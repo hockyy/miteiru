@@ -89,26 +89,33 @@ export const samePathKey = (filePath: string) => (
   isWindowsPath(filePath) ? filePath.replace(/\\/g, "/").toLowerCase() : filePath
 );
 
+const videoStem = (filePath: string) => {
+  const name = getFileNameFromPath(filePath);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
+};
+
 /**
  * What a subtitle's name adds to its video's name: ".ja.srt" for `ep01.ja.srt` beside `ep01.mkv`. Null when
  * the subtitle is not named after the video, so its counterpart for another episode can't be found by name.
+ * Matches stems case-insensitively on every OS so discovery (subtitleTagBesideVideo) and episode stepping agree.
  */
 export const subtitleSuffixAfterVideo = (videoPath: string, subtitlePath: string): string | null => {
-  const videoName = getFileNameFromPath(videoPath);
-  const dot = videoName.lastIndexOf(".");
-  const base = dot > 0 ? videoName.slice(0, dot) : videoName;
+  const base = videoStem(videoPath);
   const subtitleName = getFileNameFromPath(subtitlePath);
-  const fold = isWindowsPath(videoPath) || isWindowsPath(subtitlePath)
-    ? (text: string) => text.toLowerCase()
-    : (text: string) => text;
-  if (!fold(subtitleName).startsWith(fold(base))) return null;
-  const suffix = subtitleName.slice(base.length);
+  const foldedBase = base.toLowerCase();
+  const foldedSubtitle = subtitleName.toLowerCase();
+  if (!foldedSubtitle.startsWith(foldedBase)) return null;
+  const suffix = subtitleName.slice(0, base.length).toLowerCase() === foldedBase
+    ? subtitleName.slice(base.length)
+    : foldedSubtitle.slice(foldedBase.length);
   return suffix.length > 1 && suffix.startsWith(".") ? suffix : null;
 };
 
 /**
  * The subtitle beside the next video that plays the part `subtitlePath` plays for `videoPath` (the same
- * text after the video's name). Empty when there is none.
+ * text after the video's name). Empty when there is none. Prefers an exact-case match before falling back
+ * to a case-insensitive one, so case-sensitive folders stay unambiguous while macOS/Windows match freely.
  */
 export const matchingSubtitleForVideo = (
   videoPath: string,
@@ -118,11 +125,18 @@ export const matchingSubtitleForVideo = (
 ): string => {
   const suffix = subtitleSuffixAfterVideo(videoPath, subtitlePath);
   if (suffix === null) return "";
-  const fold = (text: string) => (isWindowsPath(nextVideoPath) ? text.toLowerCase() : text);
-  return candidates.find((candidate) => {
+  const exactName = `${videoStem(nextVideoPath)}${suffix}`;
+  const lowerSuffix = suffix.toLowerCase();
+  let exactSuffixMatch = "";
+  let foldedMatch = "";
+  for (const candidate of candidates) {
     const found = subtitleSuffixAfterVideo(nextVideoPath, candidate);
-    return found !== null && fold(found) === fold(suffix);
-  }) ?? "";
+    if (found === null || found.toLowerCase() !== lowerSuffix) continue;
+    if (getFileNameFromPath(candidate) === exactName) return candidate;
+    if (!exactSuffixMatch && found === suffix) exactSuffixMatch = candidate;
+    if (!foldedMatch) foldedMatch = candidate;
+  }
+  return exactSuffixMatch || foldedMatch;
 };
 
 /**
