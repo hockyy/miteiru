@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {describe, it} from "node:test";
 import {matchingSubtitleForVideo, samePathKey, subtitleSuffixAfterVideo} from "../renderer/utils/mediaUtils";
+import {routeSubtitlesBesideVideo} from "../renderer/utils/subtitleTags";
 
 describe("samePathKey", () => {
   it("treats a dropped Windows path and a forward-slash lookup path as the same file", () => {
@@ -19,9 +20,10 @@ describe("subtitleSuffixAfterVideo", () => {
     assert.equal(subtitleSuffixAfterVideo("/v/ep01.mkv", "/v/ep01.srt"), ".srt");
   });
 
-  it("ignores case only on Windows", () => {
+  it("ignores stem case on both Windows and POSIX paths, matching sidecar discovery", () => {
     assert.equal(subtitleSuffixAfterVideo("C:\\v\\EP01.mkv", "C:/v/ep01.ja.srt"), ".ja.srt");
-    assert.equal(subtitleSuffixAfterVideo("/v/EP01.mkv", "/v/ep01.ja.srt"), null);
+    assert.equal(subtitleSuffixAfterVideo("/v/Show 01.mkv", "/v/show 01.ja.srt"), ".ja.srt");
+    assert.equal(subtitleSuffixAfterVideo("/v/Show 01.mkv", "/v/show 01.EN.srt"), ".EN.srt");
   });
 
   it("is null for a subtitle not named after its video", () => {
@@ -39,10 +41,46 @@ describe("matchingSubtitleForVideo", () => {
     assert.equal(matchingSubtitleForVideo("/v/ep01.mkv", "/v/ep01.en.srt", "/v/ep02.mkv", beside), "/v/ep02.en.srt");
   });
 
-  it("matches across case and slash differences on Windows", () => {
+  it("keeps case-mismatched POSIX sidecars in their slots when stepping to the next episode", () => {
+    const ep1 = "/Users/me/Shows/Show 01.mkv";
+    const ep2 = "/Users/me/Shows/Show 02.mkv";
+    const ep1Subs = ["/Users/me/Shows/show 01.en.srt", "/Users/me/Shows/show 01.ja.srt"];
+    const ep2Subs = ["/Users/me/Shows/show 02.en.srt", "/Users/me/Shows/show 02.ja.srt"];
+    const routed = routeSubtitlesBesideVideo(ep1, ep1Subs, "ja");
+    assert.deepEqual(routed, [
+      {path: "/Users/me/Shows/show 01.ja.srt", target: "primary"},
+      {path: "/Users/me/Shows/show 01.en.srt", target: "secondary"}
+    ]);
+    assert.equal(matchingSubtitleForVideo(ep1, routed[0].path, ep2, ep2Subs), "/Users/me/Shows/show 02.ja.srt");
+    assert.equal(matchingSubtitleForVideo(ep1, routed[1].path, ep2, ep2Subs), "/Users/me/Shows/show 02.en.srt");
+  });
+
+  it("matches across suffix and stem case differences on POSIX and Windows paths", () => {
+    assert.equal(
+      matchingSubtitleForVideo("/v/Show 01.mkv", "/v/show 01.JA.SRT", "/v/Show 02.mkv", ["/v/show 02.en.srt", "/v/Show 02.ja.srt"]),
+      "/v/Show 02.ja.srt"
+    );
     assert.equal(
       matchingSubtitleForVideo("C:\\v\\ep01.mkv", "C:/v/EP01.JA.srt", "C:\\v\\ep02.mkv", ["C:/v/ep02.ja.srt"]),
       "C:/v/ep02.ja.srt"
+    );
+  });
+
+  it("prefers an exact-case match when multiple case variants exist", () => {
+    assert.equal(
+      matchingSubtitleForVideo("/v/Show 01.mkv", "/v/Show 01.ja.srt", "/v/Show 02.mkv", [
+        "/v/show 02.JA.srt",
+        "/v/show 02.ja.srt",
+        "/v/Show 02.ja.srt"
+      ]),
+      "/v/Show 02.ja.srt"
+    );
+    assert.equal(
+      matchingSubtitleForVideo("/v/Show 01.mkv", "/v/show 01.JA.srt", "/v/Show 02.mkv", [
+        "/v/Show 02.ja.srt",
+        "/v/show 02.JA.srt"
+      ]),
+      "/v/show 02.JA.srt"
     );
   });
 
