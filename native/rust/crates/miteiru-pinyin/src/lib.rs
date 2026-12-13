@@ -3,7 +3,7 @@
 //! - Embed the complete dict1–dict5 and number-rule data with zstd and index it on first use.
 //! - Retain the normal-mode maximum-probability matcher, tone sandhi and numeric type-all output.
 //! - Read subtitle lines through a character-aligned OpenCC t2s copy inside the native call.
-//! - Cache both display forms of each syllable and return compact per-line readings for subtitles.
+//! - Return compact per-line readings for subtitles without materializing unused intermediate buffers.
 //! - Expose batches of lines and both string tone conversions. Omit unused modes and mutable dictionaries.
 
 mod dictionary;
@@ -11,11 +11,11 @@ mod tones;
 pub use tones::convert;
 
 use dictionary::{Dictionary, DICTIONARY};
-use serde::Serialize;
+use serde::ser::SerializeSeq;
+use serde::{Serialize, Serializer};
 use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::LazyLock;
 
+#[inline]
 fn single(
     dict: &Dictionary,
     ch: char,
@@ -29,13 +29,15 @@ fn single(
             if previous == next && previous.and_then(|c| dict.first(c)).is_some() {
                 return Some(if ch == '一' { "yi" } else { "bu" });
             }
-            let ignore = if ch == '一' {
-                "的而之后也还是"
-            } else {
-                "的而之后也还地"
+            let not_ignored = |c: &char| {
+                if ch == '一' {
+                    !matches!(c, '的' | '而' | '之' | '后' | '也' | '还' | '是')
+                } else {
+                    !matches!(c, '的' | '而' | '之' | '后' | '也' | '还' | '地')
+                }
             };
             if let Some(tone) = next
-                .filter(|c| !ignore.contains(*c))
+                .filter(not_ignored)
                 .and_then(|c| dict.first(c))
                 .and_then(tones::tone)
             {
@@ -52,37 +54,168 @@ fn single(
     dict.first(ch)
 }
 
-fn visit(text: &str, mut emit: impl FnMut(char, Option<&'static str>)) {
+fn visit(text: &str, emit: impl FnMut(char, Option<&'static str>)) {
     if text.is_empty() {
         return;
     }
-    let chars: Vec<char> = text.chars().collect();
-    let dict = &*DICTIONARY;
-    let phrases = dict.phrases(&chars);
-    let mut matches = phrases.iter().peekable();
-    let mut i = 0;
-    while i < chars.len() {
-        if let Some(hit) = matches.next_if(|hit| hit.start == i) {
-            if hit.length() > 1 {
-                let mut readings = hit.pinyin().split(' ');
-                for &ch in &chars[i..i + hit.length()] {
-                    emit(ch, Some(readings.next().unwrap_or("")));
+    DICTIONARY.visit_text(text, single, emit);
+}
+
+enum InlineStr {
+    Inline { len: u8, buf: [u8; 22] },
+    Heap(String),
+}
+
+impl InlineStr {
+    #[inline]
+    fn from_str(s: &str) -> Self {
+        let bytes = s.as_bytes();
+        if bytes.len() <= 22 {
+            let mut buf = [0u8; 22];
+            buf[..bytes.len()].copy_from_slice(bytes);
+            Self::Inline {
+                len: bytes.len() as u8,
+                buf,
+            }
+        } else {
+            Self::Heap(s.to_owned())
+        }
+    }
+
+    #[inline]
+    fn from_char(ch: char) -> Self {
+        let mut buf = [0u8; 22];
+        let len = ch.encode_utf8(&mut buf).len() as u8;
+        Self::Inline { len, buf }
+    }
+
+    #[inline]
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Inline { len, buf } => {
+                // Only populated from valid UTF-8 `&str` or `char::encode_utf8`.
+                std::str::from_utf8(&buf[..*len as usize]).expect("valid inline UTF-8")
+            }
+            Self::Heap(s) => s.as_str(),
+        }
+    }
+}
+
+impl Serialize for InlineStr {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+struct CharStr(Option<char>);
+
+impl Serialize for CharStr {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.0 {
+            Some(ch) => {
+                let mut buf = [0u8; 4];
+                serializer.serialize_str(ch.encode_utf8(&mut buf))
+            }
+            None => serializer.serialize_str(""),
+        }
+    }
+}
+
+struct Polyphonic {
+    chosen: InlineStr,
+    all: Option<&'static str>,
+}
+
+impl Serialize for Polyphonic {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let chosen = self.chosen.as_str();
+        if chosen.is_empty() {
+            return serializer.serialize_seq(Some(0))?.end();
+        }
+        let count = 1 + self
+            .all
+            .map_or(0, |all| all.split(' ').filter(|&o| o != chosen).count());
+        let mut seq = serializer.serialize_seq(Some(count))?;
+        seq.serialize_element(chosen)?;
+        if let Some(all) = self.all {
+            for other in all.split(' ') {
+                if other != chosen {
+                    seq.serialize_element(other)?;
                 }
-                i += hit.length();
-                continue;
             }
         }
-        emit(
-            chars[i],
-            single(
-                dict,
-                chars[i],
-                i.checked_sub(1).map(|j| chars[j]),
-                chars.get(i + 1).copied(),
-            ),
-        );
-        i += 1;
+        seq.end()
     }
+}
+
+#[inline]
+fn split_initial(pinyin: &str) -> &'static str {
+    let bytes = pinyin.as_bytes();
+    match bytes.first().copied() {
+        Some(b'z') => {
+            if bytes.get(1) == Some(&b'h') {
+                "zh"
+            } else {
+                "z"
+            }
+        }
+        Some(b'c') => {
+            if bytes.get(1) == Some(&b'h') {
+                "ch"
+            } else {
+                "c"
+            }
+        }
+        Some(b's') => {
+            if bytes.get(1) == Some(&b'h') {
+                "sh"
+            } else {
+                "s"
+            }
+        }
+        Some(b'b') => "b",
+        Some(b'p') => "p",
+        Some(b'm') => "m",
+        Some(b'f') => "f",
+        Some(b'd') => "d",
+        Some(b't') => "t",
+        Some(b'n') => "n",
+        Some(b'l') => "l",
+        Some(b'g') => "g",
+        Some(b'k') => "k",
+        Some(b'h') => "h",
+        Some(b'j') => "j",
+        Some(b'q') => "q",
+        Some(b'x') => "x",
+        Some(b'r') => "r",
+        Some(b'y') => "y",
+        Some(b'w') => "w",
+        _ => "",
+    }
+}
+
+#[inline]
+fn is_double_final(s: &str) -> bool {
+    matches!(
+        s,
+        "ia" | "ian"
+            | "iang"
+            | "iao"
+            | "ie"
+            | "iu"
+            | "iong"
+            | "ua"
+            | "uai"
+            | "uan"
+            | "uang"
+            | "ue"
+            | "ui"
+            | "uo"
+            | "üan"
+            | "üe"
+            | "van"
+            | "ve"
+    )
 }
 
 #[derive(Serialize)]
@@ -90,40 +223,33 @@ fn visit(text: &str, mut emit: impl FnMut(char, Option<&'static str>)) {
 pub struct Reading {
     origin: char,
     pub pinyin: String,
-    initial: String,
+    initial: &'static str,
     #[serde(rename = "final")]
-    final_: String,
-    first: String,
-    final_head: String,
-    final_body: String,
-    final_tail: String,
+    final_: InlineStr,
+    first: CharStr,
+    final_head: CharStr,
+    final_body: CharStr,
+    final_tail: InlineStr,
     num: u8,
     is_zh: bool,
-    polyphonic: Vec<String>,
+    polyphonic: Polyphonic,
     in_zh_range: bool,
-    result: String,
+    result: InlineStr,
 }
 
 fn full_reading(origin: char, source: Option<&str>) -> Reading {
-    const INITIALS: &[&str] = &[
-        "zh", "ch", "sh", "z", "c", "s", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h",
-        "j", "q", "x", "r", "y", "w",
-    ];
-    const DOUBLE_FINALS: &[&str] = &[
-        "ia", "ian", "iang", "iao", "ie", "iu", "iong", "ua", "uai", "uan", "uang", "ue", "ui",
-        "uo", "üan", "üe", "van", "ve",
-    ];
-    let raw = origin.to_string();
-    let pinyin = source.map(tones::numbered).unwrap_or_default();
-    let initial = INITIALS
-        .iter()
-        .copied()
-        .find(|initial| pinyin.starts_with(initial))
-        .unwrap_or("");
-    let mut final_part = pinyin[initial.len()..].to_owned();
-    if matches!(initial, "j" | "q" | "x")
+    let (pinyin, num) = match source {
+        Some(src) => {
+            let (py, tone) = tones::numbered_and_tone(src);
+            (py, tone.unwrap_or(0))
+        }
+        None => (String::new(), tones::tone_char(origin).unwrap_or(0)),
+    };
+    let initial = split_initial(&pinyin);
+    let final_raw = &pinyin[initial.len()..];
+    let final_part = if matches!(initial, "j" | "q" | "x")
         && matches!(
-            final_part.as_str(),
+            final_raw,
             "uān"
                 | "uán"
                 | "uǎn"
@@ -146,44 +272,56 @@ fn full_reading(origin: char, source: Option<&str>) -> Reading {
                 | "u"
         )
     {
-        for (from, to) in [('u', 'ü'), ('ū', 'ǖ'), ('ú', 'ǘ'), ('ǔ', 'ǚ'), ('ù', 'ǜ')] {
-            if final_part.starts_with(from) {
-                final_part = final_part.replacen(from, &to.to_string(), 1);
-                break;
-            }
-        }
-    }
-    let mut parts = final_part.chars();
-    let head = if DOUBLE_FINALS.contains(&tones::without_tone(&final_part).as_str()) {
-        parts.next()
+        let mut s = String::with_capacity(final_raw.len() + 1);
+        let mut chars = final_raw.chars();
+        let repl = match chars.next().unwrap() {
+            'u' => 'ü',
+            'ū' => 'ǖ',
+            'ú' => 'ǘ',
+            'ǔ' => 'ǚ',
+            'ù' => 'ǜ',
+            c => c,
+        };
+        s.push(repl);
+        s.push_str(chars.as_str());
+        InlineStr::from_str(&s)
     } else {
-        None
+        InlineStr::from_str(final_raw)
     };
+    let fp = final_part.as_str();
+    let double_final = if fp.is_ascii() {
+        is_double_final(fp)
+    } else {
+        let mut plain = String::with_capacity(fp.len());
+        tones::push_without_tone(fp, &mut plain);
+        is_double_final(&plain)
+    };
+    let mut parts = fp.chars();
+    let head = if double_final { parts.next() } else { None };
     let body = parts.next();
+    let final_tail = InlineStr::from_str(parts.as_str());
     let all = DICTIONARY.all(origin);
-    let mut polyphonic = Vec::new();
-    if !pinyin.is_empty() {
-        polyphonic.push(pinyin.clone());
-        if let Some(all) = all {
-            polyphonic.extend(
-                all.split(' ')
-                    .filter(|&other| other != pinyin)
-                    .map(str::to_owned),
-            );
-        }
-    }
     let is_zh = source.is_some();
-    let result = if is_zh { pinyin.clone() } else { raw.clone() };
+    let result = if is_zh {
+        InlineStr::from_str(&pinyin)
+    } else {
+        InlineStr::from_char(origin)
+    };
+    let first = CharStr(result.as_str().chars().next());
+    let polyphonic = Polyphonic {
+        chosen: InlineStr::from_str(&pinyin),
+        all,
+    };
     Reading {
         origin,
         pinyin,
-        initial: initial.to_owned(),
-        first: result.chars().take(1).collect(),
-        final_head: head.into_iter().collect(),
-        final_body: body.into_iter().collect(),
-        final_tail: parts.collect(),
+        initial,
+        first,
+        final_head: CharStr(head),
+        final_body: CharStr(body),
+        final_tail,
         final_: final_part,
-        num: tones::tone(source.unwrap_or(&raw)).unwrap_or(0),
+        num,
         is_zh,
         polyphonic,
         in_zh_range: all.is_some(),
@@ -192,7 +330,7 @@ fn full_reading(origin: char, source: Option<&str>) -> Reading {
 }
 
 pub fn full(text: &str) -> Vec<Reading> {
-    let mut items = Vec::new();
+    let mut items = Vec::with_capacity(text.len() / 2);
     visit(text, |origin, reading| {
         items.push(full_reading(origin, reading))
     });
@@ -202,11 +340,13 @@ pub fn full(text: &str) -> Vec<Reading> {
 /// Keep offsets in Unicode characters. Some OpenCC phrase substitutions can change the length.
 fn reading_source(text: &str, simplify: bool) -> Cow<'_, str> {
     if simplify && !text.is_empty() {
-        let converted = miteiru_opencc::converter("t2s")
+        if let Cow::Owned(converted) = miteiru_opencc::converter("t2s")
             .expect("built-in t2s route")
-            .convert(text);
-        if converted != text && converted.chars().count() == text.chars().count() {
-            return Cow::Owned(converted);
+            .convert_cow(text)
+        {
+            if converted != text && converted.chars().count() == text.chars().count() {
+                return Cow::Owned(converted);
+            }
         }
     }
     Cow::Borrowed(text)
@@ -215,7 +355,7 @@ fn reading_source(text: &str, simplify: bool) -> Cow<'_, str> {
 #[derive(Serialize)]
 pub struct OriginalReading {
     origin: char,
-    pinyin: String,
+    pinyin: InlineStr,
 }
 
 #[derive(Serialize)]
@@ -231,11 +371,20 @@ pub fn line(text: &str, simplify: bool) -> Line {
         Cow::Borrowed(source) => Line::Full(full(source)),
         Cow::Owned(source) => {
             let mut originals = text.chars();
-            let mut items = Vec::new();
+            let mut items = Vec::with_capacity(source.len() / 2);
+            let mut scratch = String::with_capacity(16);
             visit(&source, |_, reading| {
+                let pinyin = match reading {
+                    Some(src) => {
+                        scratch.clear();
+                        tones::push_numbered(src, &mut scratch);
+                        InlineStr::from_str(&scratch)
+                    }
+                    None => InlineStr::from_str(""),
+                };
                 items.push(OriginalReading {
                     origin: originals.next().expect("character-aligned reading source"),
-                    pinyin: reading.map(tones::numbered).unwrap_or_default(),
+                    pinyin,
                 })
             });
             Line::Original(items)
@@ -243,24 +392,10 @@ pub fn line(text: &str, simplify: bool) -> Line {
     }
 }
 
-// A subtitle needs one displayed syllable per character. Convert each dictionary syllable once.
-static FORMS: LazyLock<HashMap<&'static str, (String, String)>> = LazyLock::new(|| {
-    let mut forms = HashMap::new();
-    for syllable in DICTIONARY.syllables() {
-        forms.entry(syllable).or_insert_with(|| {
-            let numbered = tones::numbered(syllable);
-            let marked = tones::convert(&numbered, true);
-            (numbered, marked)
-        });
-    }
-    forms
-});
-
 /// Space-separated fields preserve empty readings. The JS caller already has the original characters.
 pub fn readings(text: &str, symbols: bool, simplify: bool) -> String {
     let source = reading_source(text, simplify);
-    let forms = &*FORMS;
-    let mut output = String::with_capacity(text.len());
+    let mut output = String::with_capacity(text.len() * 2);
     let mut first = true;
     visit(&source, |_, syllable| {
         if !first {
@@ -268,8 +403,11 @@ pub fn readings(text: &str, symbols: bool, simplify: bool) -> String {
         }
         first = false;
         if let Some(syllable) = syllable {
-            let (numbered, marked) = &forms[syllable];
-            output.push_str(if symbols { marked } else { numbered });
+            if symbols {
+                output.push_str(syllable);
+            } else {
+                tones::push_numbered(syllable, &mut output);
+            }
         }
     });
     output
@@ -300,5 +438,96 @@ mod tests {
             "  nǚ diǎnr ér ma ma5"
         );
         assert_eq!(convert("nǚ diǎnr ér  m̌", false), "nü3 dian3r er2  m3");
+    }
+
+    #[test]
+    fn all_dictionary_syllables_are_canonical_marked_forms() {
+        let mut count = 0usize;
+        let mut numbered = String::new();
+        for syllable in DICTIONARY.syllables() {
+            numbered.clear();
+            tones::push_numbered(syllable, &mut numbered);
+            assert_eq!(
+                convert(&numbered, true),
+                syllable,
+                "syllable {syllable:?} did not round-trip via numbered {numbered:?}"
+            );
+            count += 1;
+        }
+        assert!(count > 20_000);
+    }
+
+    #[test]
+    fn long_lines_overflow_stack_buffers_with_exact_readings() {
+        // 72 chars (> STACK_CHARS = 64) with 36 phrases ((2e-8)^36 > 1e-300, so no decimal rollover).
+        let unit = "银行行长重庆音乐";
+        let single_num = readings(unit, false, false);
+        let single_sym = readings(unit, true, false);
+        let long_72 = unit.repeat(9);
+        assert_eq!(
+            readings(&long_72, false, false),
+            [single_num.as_str(); 9].join(" ")
+        );
+        assert_eq!(
+            readings(&long_72, true, false),
+            [single_sym.as_str(); 9].join(" ")
+        );
+
+        // 280 chars and > 100 Aho-Corasick hits (overflows STACK_CHARS, STACK_HITS, and 1e-300 decimal).
+        let repeated = "银行行长重庆音乐一不做二不休".repeat(20);
+        let num = readings(&repeated, false, false);
+        let sym = readings(&repeated, true, false);
+        assert_eq!(num.split(' ').count(), 280);
+        assert_eq!(sym.split(' ').count(), 280);
+        assert_eq!(convert(&num, true), sym);
+        assert!(num.starts_with("yin2 hang2 hang2 zhang3 chong2 qing4 yin1 yue4 yi1 bu2 zuo4 er4 bu4 xiu1"));
+        assert!(num.ends_with("yin2 hang2 hang2 zhang3 chong2 qing4 yin1 yue4 yi1 bu2 zuo4 er4 bu4 xiu1"));
+    }
+
+    #[test]
+    fn tone_edge_cases_combining_marks_and_priority() {
+        // All combining marks and multiple marks in a single token (lowest tone number wins).
+        assert_eq!(convert("n̄ m̄ m̌ m̀ ê̄ ê̌", false), "n1 m1 m3 m4 ê1 ê3");
+        assert_eq!(convert("n1 m1 m3 m4 ê1 ê3", true), "n̄ m̄ m̌ m̀ ê̄ ê̌");
+        assert_eq!(convert("m̀m̄ àā", false), "mm1 aa1");
+        // ui / iu priority and v -> ü.
+        assert_eq!(
+            convert("hui4 qiu2 iui1 uiiu1 uui1 lv3 nü3", true),
+            "huì qiú iuī uīiu uuī lǚ nǚ"
+        );
+        // Erhua and ECMAScript whitespace as tone 0.
+        assert_eq!(convert("ér er2 r a1r ar", false), "er2 er20 r a1r0 ar0");
+        assert_eq!(convert("a1r a\u{00a0} a\u{3000}", true), "ār a a");
+        // Neutral tone detection for single chars in full().
+        assert_eq!(tones::tone_char('a'), Some(0));
+        assert_eq!(tones::tone_char('n'), Some(0));
+        assert_eq!(tones::tone_char('m'), Some(0));
+        assert_eq!(tones::tone_char('ā'), Some(1));
+        assert_eq!(tones::tone_char('ḿ'), Some(2));
+        assert_eq!(tones::tone_char('x'), None);
+        assert_eq!(tones::tone_char('🙂'), None);
+    }
+
+    #[test]
+    fn line_and_readings_serialization_parity() {
+        // Line::Full for simplified/non-simplified input including polyphonic char and ASCII char.
+        let full_json = serde_json::to_string(&line("行a", false)).unwrap();
+        assert_eq!(
+            full_json,
+            r#"[{"origin":"行","pinyin":"xing2","initial":"x","final":"ing2","first":"x","finalHead":"","finalBody":"i","finalTail":"ng2","num":2,"isZh":true,"polyphonic":["xing2","xíng","háng","hàng","héng"],"inZhRange":true,"result":"xing2"},{"origin":"a","pinyin":"","initial":"","final":"","first":"a","finalHead":"","finalBody":"","finalTail":"","num":0,"isZh":false,"polyphonic":[],"inZhRange":false,"result":"a"}]"#
+        );
+
+        // Line::Original when simplify=true changes Traditional to Simplified with equal char count.
+        let orig_json = serde_json::to_string(&line("頭髮!", true)).unwrap();
+        assert_eq!(
+            orig_json,
+            r#"[{"origin":"頭","pinyin":"tou2"},{"origin":"髮","pinyin":"fa0"},{"origin":"!","pinyin":""}]"#
+        );
+
+        // Unchanged text with simplify=true stays Line::Full.
+        assert!(matches!(line("你好", true), Line::Full(_)));
+        // readings() with symbols=true vs symbols=false and simplify=true.
+        assert_eq!(readings("頭髮!", true, true), "tóu fa ");
+        assert_eq!(readings("頭髮!", false, true), "tou2 fa0 ");
     }
 }

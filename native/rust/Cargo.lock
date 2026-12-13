@@ -288,6 +288,7 @@ version = "0.0.0"
 dependencies = [
  "miteiru-opencc",
  "serde",
+ "serde_json",
  "zstd",
 ]
 
