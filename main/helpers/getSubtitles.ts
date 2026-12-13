@@ -111,7 +111,7 @@ export function parseAvailableLanguages(ytDlpOutput: string): string[] {
     // Extract language codes from language section
     if (inLanguageSection && trimmedLine) {
       // Language codes are typically at the start of the line, before whitespace
-      const langMatch = trimmedLine.match(/^([a-z]{2}(-[A-Za-z]+)?)/);
+      const langMatch = trimmedLine.match(/^([a-z]{2,3}(?:-[A-Za-z0-9]+)*)(?=\s|$)/);
       if (langMatch) {
         languages.add(langMatch[1]);
       }

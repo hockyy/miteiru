@@ -186,6 +186,7 @@ describe("pickDefaultSubtitleTracks", () => {
   it("prefers Hong Kong Chinese for Cantonese", () => {
     assert.deepEqual(picked(youtube("zh-Hans", "zh-HK", "en"), "yue"), {primary: 1, secondary: 2});
     assert.deepEqual(picked(youtube("zh", "zh-TW", "yue", "en"), "yue"), {primary: 2, secondary: 3});
+    assert.deepEqual(picked(youtube("zh-HK", "yue-Hant-HK-orig", "en"), "yue"), {primary: 1, secondary: 2});
     assert.deepEqual(picked(youtube("zh", "zh-Hant"), "yue"), {primary: 1, secondary: null});
   });
 

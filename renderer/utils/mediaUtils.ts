@@ -243,7 +243,7 @@ const ISO_639_2_TO_YOUTUBE: Record<string, string> = {
 // A learning language not listed here accepts its own base language, so ja and vi need no entry.
 const SUBTITLE_LANGUAGE_PREFERENCES: Record<string, string[][]> = {
   "zh-cn": [["zh-hans", "zh-cn", "zh-sg"], ["zh"], ["zh-hant", "zh-tw", "zh-hk"], ["zh-*"]],
-  yue: [["yue"], ["zh-hk"], ["zh-hant", "zh-tw"], ["zh"]]
+  yue: [["yue", "yue-*"], ["zh-hk", "zh-hant-hk"], ["zh-hant", "zh-tw"], ["zh"]]
 };
 
 const baseLanguage = (code: string) => code.split("-")[0];

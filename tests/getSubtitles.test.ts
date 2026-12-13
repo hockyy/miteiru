@@ -58,6 +58,7 @@ describe("parseAvailableLanguages", () => {
       "en      English   vtt, srt",
       "ja      Japanese  vtt, srt",
       "zh-Hans Chinese   vtt",
+      "yue-HK-orig Cantonese (Original) vtt",
       "",
       "[info] Done",
     ].join("\n");
@@ -65,6 +66,8 @@ describe("parseAvailableLanguages", () => {
     assert.ok(langs.includes("en"));
     assert.ok(langs.includes("ja"));
     assert.ok(langs.includes("zh-Hans"));
+    assert.ok(!langs.includes("yu"));
+    assert.equal(findBestLanguageMatch("yue", langs), "yue-HK-orig");
   });
 
   it("returns [] when no language section exists", () => {
