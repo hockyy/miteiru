@@ -40,7 +40,6 @@ import useContentString from "../hooks/useContentString";
 import useVocabSidebar from "../hooks/useVocabSidebar";
 import VocabSidebar from "../components/VideoPlayer/VocabSidebar";
 import {RIGHT_SIDEBAR_WIDTH, VOCAB_SIDEBAR_WIDTH} from "../components/VideoPlayer/SidebarShell";
-import useRubyCopy from "../hooks/useRubyCopy";
 import {useSubtitleMode} from "../hooks/useSubtitleMode";
 import {SubtitleDisplay} from "../components/Subtitle/SubtitleDisplay";
 import LyricsSearchModal from "../components/Lyrics/LyricsSearchModal";
@@ -69,8 +68,11 @@ import {useAssistantOpenVideo} from '../hooks/useAssistantOpenVideo';
 
 function Video() {
   const {
-    contentString,
-    setExternalContent
+    hasShownContent,
+    getContentString,
+    setExternalContent,
+    getRubyContent,
+    setRubyCopyContent
   } = useContentString();
   const {
     subtitleMode,
@@ -87,7 +89,7 @@ function Video() {
   const {
     openDeepL,
     openGoogleTranslate
-  } = useTranslationLinks(contentString, lang);
+  } = useTranslationLinks(getContentString, lang);
   const {
     toastInfo,
     setToastInfo
@@ -120,11 +122,7 @@ function Video() {
     showPrimarySub,
     setShowPrimarySub,
     showSecondarySub,
-    setShowSecondarySub,
-    primaryTimeCache,
-    setPrimaryTimeCache,
-    secondaryTimeCache,
-    setSecondaryTimeCache
+    setShowSecondarySub
   } = useSubtitle();
   const {
     getLearningStateClass,
@@ -189,7 +187,7 @@ function Video() {
       secondarySub, setSecondarySub,
       primaryStyling,
       tokenizeMiteiru, setEnableSeeker, changeTimeTo, player, lang, setFrequencyPrimary,
-      toneType, setPrimaryTimeCache);
+      toneType);
   const generatedAhead = useYoutubeTranscription({
     videoPath: videoSrc.path, openedVideo: videoSrc, lang, clock, player, primarySub, setPrimarySub,
     tokenizeMiteiru, forceSimplified: primaryStyling.forceSimplified, setFrequencyPrimary
@@ -215,7 +213,6 @@ function Video() {
     setShowSidebar(true);
   }, [setShowSidebar]);
 
-  const [rubyContent, setRubyCopyContent] = useRubyCopy();
   const {
     togglePlay,
     isPlaying,
@@ -321,7 +318,7 @@ function Video() {
     autoPause,
     setAutoPause,
     backToHead
-  } = usePauseAndRepeat(primaryTimeCache, clock, primaryShift, setIsPlaying, changeTimeTo);
+  } = usePauseAndRepeat(showPrimarySubtitle ? primarySub : undefined, clock, primaryShift, setIsPlaying, changeTimeTo);
 
   const router = useRouter();
   const goHome = useCallback(() => router.push('/home'), [router]);
@@ -371,7 +368,7 @@ function Video() {
   const commands = useKeyBind(setMeaning, setShowController, setShowSidebar, undo,
       setShowPrimarySub, setShowSecondarySub, primaryStyling, setPrimaryStyling,
       openDeepL, openGoogleTranslate, reloadLastPrimarySubtitle, reloadLastSecondarySubtitle,
-      setShowVocabSidebar, rubyContent, contentString, setShowLyricsSearch, openFiles, currentAppLanguage);
+      setShowVocabSidebar, getRubyContent, getContentString, setShowLyricsSearch, openFiles, currentAppLanguage);
   useVideoKeyboardControls(togglePlay, deltaTime, setPrimaryShift, setSecondaryShift,
       setToastInfo, backToHead, setIsPlaying, currentAppLanguage);
   usePlayNextAfterEnd(player, onVideoChangeHandler, setEnableSeeker, setIsPlaying);
@@ -426,14 +423,14 @@ function Video() {
   // Once, when the first subtitle line shows: how to look a word up and how to save it.
   const [wordHintShown, setWordHintShown, wordHintLoaded] = useStoreData('hint.wordLookupShown', false);
   useEffect(() => {
-    if (!wordHintLoaded || wordHintShown || !contentString) return;
+    if (!wordHintLoaded || wordHintShown || !hasShownContent) return;
     setWordHintShown(true);
     setToastInfo({
       message: 'Click a word to look it up · Right-click to save it',
       update: String(Date.now()),
       duration: 9000
     });
-  }, [wordHintLoaded, wordHintShown, contentString, setWordHintShown, setToastInfo]);
+  }, [wordHintLoaded, wordHintShown, hasShownContent, setWordHintShown, setToastInfo]);
 
   // Removing a subtitle can be undone from the toast that says it happened.
   const removeSubtitle = useCallback((slot: 'primary' | 'secondary') => {
@@ -590,8 +587,6 @@ function Video() {
                 primaryStyling={primaryStyling}
                 getLearningStateClass={getLearningStateClass}
                 changeLearningState={saveWordByRightClick}
-                primaryTimeCache={primaryTimeCache}
-                setPrimaryTimeCache={setPrimaryTimeCache}
                 setExternalContent={setExternalContent}
                 setRubyCopyContent={setRubyCopyContent}
 
@@ -600,8 +595,6 @@ function Video() {
                 secondarySub={secondarySub}
                 secondaryShift={secondaryShift}
                 secondaryStyling={secondaryStyling}
-                secondaryTimeCache={secondaryTimeCache}
-                setSecondaryTimeCache={setSecondaryTimeCache}
 
                 // Mode
                 subtitleMode={subtitleMode}

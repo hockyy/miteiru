@@ -28,8 +28,8 @@ export default function useKeyBind(
     reloadLastPrimarySubtitle,
     reloadLastSecondarySubtitle,
     setShowVocabSidebar,
-    rubyContent,
-    contentString,
+    getRubyContent: () => string,
+    getContentString: () => string,
     setShowLyricsSearch,
     // Opens the video and subtitle picker.
     openFiles,
@@ -82,8 +82,11 @@ export default function useKeyBind(
       'open-google-translate': () => openGoogleTranslate(),
       'open-deepl': () => openDeepL(),
       // Ruby for rich editors, "食(た)べる" for plain ones (utils/rubyText.ts).
-      'copy-ruby': () => rubyContent ? writeRubyToClipboard(rubyContent).catch((err) => console.error("Failed to copy text: ", err)) : undefined,
-      'copy-content': () => copy(contentString),
+      'copy-ruby': () => {
+        const ruby = getRubyContent();
+        if (ruby) return writeRubyToClipboard(ruby).catch((err) => console.error("Failed to copy text: ", err));
+      },
+      'copy-content': () => copy(getContentString()),
     };
     return keyCommandDefinitions(languageName).map(definition => ({...definition, handler: actions[definition.id]}));
   }, [
@@ -91,7 +94,7 @@ export default function useKeyBind(
     setPrimaryStyling, setShowPrimarySub,
     setShowSecondarySub, undo, primaryStyling, openGoogleTranslate, openDeepL,
     reloadLastSecondarySubtitle, reloadLastPrimarySubtitle, setShowVocabSidebar,
-    rubyContent, contentString, setShowLyricsSearch
+    getRubyContent, getContentString, setShowLyricsSearch
   ]);
 
   useEffect(() => {

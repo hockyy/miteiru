@@ -28,9 +28,6 @@ interface ScrollingLyricsProps {
   getLearningStateClass?: (newMeaning: string) => string;
   setExternalContent?: (content: any[]) => void;
   setRubyCopyContent: any;
-  // The current line's [start, end] (shifted ms), [] between lines; back-to-head and auto-pause use it.
-  timeCache?: number[];
-  setTimeCache?: (cache: number[]) => void;
   linesVisible?: number;
   currentLinePosition?: number;
 }
@@ -54,8 +51,9 @@ interface LyricsWindow {
 
 const EMPTY_WINDOW: LyricsWindow = {start: 0, current: -1, lines: []};
 
-const sameLines = (shown: LyricsLine[], visible: Line[]) => shown.length === visible.length
-  && shown.every((line, index) => line.content === visible[index].content && line.meaning === (visible[index].meaning ?? NO_MEANING));
+const sameLines = (shown: LyricsLine[], lines: Line[], start: number, count: number) =>
+  shown.length === Math.min(count, lines.length - start)
+  && shown.every((line, index) => line.content === lines[start + index].content && line.meaning === (lines[start + index].meaning ?? NO_MEANING));
 
 export const ScrollingLyrics = ({
   clock,
@@ -67,8 +65,6 @@ export const ScrollingLyrics = ({
   getLearningStateClass = () => '',
   setExternalContent,
   setRubyCopyContent,
-  timeCache,
-  setTimeCache,
   linesVisible = 3,
   currentLinePosition = 1
 }: ScrollingLyricsProps) => {
@@ -80,23 +76,15 @@ export const ScrollingLyrics = ({
 
   // Runs on every clock tick; re-renders only when the window moves or a visible line gets tokens or glosses.
   useEffect(() => {
-    let reportedCache = timeCache;
     const update = () => {
       const {start, current} = getLyricsWindow(subtitle.lines, adjustTimeWithShift(clock.get(), shift), linesVisible, currentLinePosition);
-      const visible = (subtitle.lines ?? []).slice(start, start + linesVisible);
-      const currentLine = current >= 0 ? visible[current] : null;
-      const nextCache = currentLine ? [currentLine.timeStart, currentLine.timeEnd] : [];
-      if (setTimeCache && !(reportedCache?.length === nextCache.length && reportedCache.every((time, index) => time === nextCache[index]))) {
-        reportedCache = nextCache;
-        setTimeCache(nextCache);
-      }
       const shown = shownRef.current;
-      if (shown.start === start && shown.current === current && sameLines(shown.lines, visible)) return;
+      if (shown.start === start && shown.current === current && sameLines(shown.lines, subtitle.lines, start, linesVisible)) return;
 
       const next: LyricsWindow = {
         start,
         current,
-        lines: visible.map((line, index) => ({
+        lines: subtitle.lines.slice(start, start + linesVisible).map((line, index) => ({
           content: line.content,
           meaning: line.meaning ?? NO_MEANING,
           startTime: line.timeStart,
@@ -118,7 +106,7 @@ export const ScrollingLyrics = ({
       unsubscribeClock();
       unsubscribeAnalysis?.();
     };
-  }, [clock, shift, subtitle, linesVisible, currentLinePosition, setExternalContent, timeCache, setTimeCache]);
+  }, [clock, shift, subtitle, linesVisible, currentLinePosition, setExternalContent]);
 
   // The block is as tall as its lines (a fixed height used to squeeze them, so readings and meanings ran
   // into the neighbouring lines). When it is taller than the window, scale it down to fit; a transform

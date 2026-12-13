@@ -16,8 +16,6 @@ interface SubtitleDisplayProps {
   primaryStyling: CJKStyling;
   getLearningStateClass?: (newMeaning: string) => string;
   changeLearningState?: (newMeaning: string) => void;
-  primaryTimeCache?: number[];
-  setPrimaryTimeCache?: (cache: number[]) => void;
   setExternalContent?: (content: any[]) => void;
   setRubyCopyContent: any;
 
@@ -26,8 +24,6 @@ interface SubtitleDisplayProps {
   secondarySub: SubtitleContainer;
   secondaryShift: number;
   secondaryStyling: CJKStyling;
-  secondaryTimeCache?: number[];
-  setSecondaryTimeCache?: (cache: number[]) => void;
 
   // Mode
   subtitleMode: SubtitleMode;
@@ -43,8 +39,6 @@ export const SubtitleDisplay = ({
   primaryStyling,
   getLearningStateClass,
   changeLearningState,
-  primaryTimeCache,
-  setPrimaryTimeCache,
   setExternalContent,
   setRubyCopyContent,
 
@@ -53,8 +47,6 @@ export const SubtitleDisplay = ({
   secondarySub,
   secondaryShift,
   secondaryStyling,
-  secondaryTimeCache,
-  setSecondaryTimeCache,
 
   // Mode
   subtitleMode
@@ -75,8 +67,6 @@ export const SubtitleDisplay = ({
             getLearningStateClass={getLearningStateClass}
             setExternalContent={setExternalContent}
             setRubyCopyContent={setRubyCopyContent}
-            timeCache={primaryTimeCache}
-            setTimeCache={setPrimaryTimeCache}
           />
         )}
       </>
@@ -95,8 +85,6 @@ export const SubtitleDisplay = ({
           subtitleStyling={primaryStyling}
           getLearningStateClass={getLearningStateClass}
           changeLearningState={changeLearningState}
-          timeCache={primaryTimeCache}
-          setTimeCache={setPrimaryTimeCache}
           setExternalContent={setExternalContent}
           setRubyCopyContent={setRubyCopyContent}
         />
@@ -107,8 +95,6 @@ export const SubtitleDisplay = ({
           subtitle={secondarySub}
           shift={secondaryShift}
           subtitleStyling={secondaryStyling}
-          timeCache={secondaryTimeCache}
-          setTimeCache={setSecondaryTimeCache}
         />
       )}
     </>

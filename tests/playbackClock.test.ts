@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {PlaybackClock} from "../renderer/utils/playbackClock";
-import {findLastLineStartingBy, findLineIndexAt, getLyricsWindow, Line} from "../renderer/components/Subtitle/DataStructures";
+import {findLastLineStartingBy, findLineIndexAt, getLyricsWindow, Line, SubtitleContainer} from "../renderer/components/Subtitle/DataStructures";
 import {HookHost, loadHooks} from './helpers/reactHookHost';
 
 test("PlaybackClock notifies only when the time moves", () => {
@@ -90,10 +90,10 @@ test("getLyricsWindow keeps the current line at its position and leads up to the
 
 test("auto-pause stops once in the last frames of a line and re-arms on the next line", async () => {
   const {autoPauseStep} = await import("../renderer/hooks/usePauseAndRepeat");
-  const line = [1000, 2000];
+  const line = lines[0];
   let pauseId = -1;
-  const run = (time: number, cache = line, enabled = true) => {
-    const step = autoPauseStep(cache, time, enabled, pauseId);
+  const run = (time: number, current: Line | null = line, enabled = true) => {
+    const step = autoPauseStep(current ?? undefined, time, enabled, pauseId);
     pauseId = step.pauseId;
     return step.pause;
   };
@@ -102,13 +102,13 @@ test("auto-pause stops once in the last frames of a line and re-arms on the next
   // Still in the pause period (e.g. the user pressed play again): no second pause.
   assert.equal(run(1990), false);
   // Next line arms again.
-  assert.equal(run(3100, [3000, 4000]), false);
-  assert.equal(run(3990, [3000, 4000]), true);
+  assert.equal(run(3100, lines[1]), false);
+  assert.equal(run(3990, lines[1]), true);
   // Disabled: never pauses; between lines: nothing to pause at.
   pauseId = -1;
   assert.equal(run(1200, line, false), false);
   assert.equal(run(1990, line, false), false);
-  assert.equal(run(2500, []), false);
+  assert.equal(run(2500, null), false);
   assert.equal(pauseId, -1);
 });
 
@@ -117,8 +117,9 @@ test('previewing subtitle endings does not trigger learning auto-pause', () => {
   const usePauseAndRepeat = loadHooks<typeof import('../renderer/hooks/usePauseAndRepeat')>('renderer/hooks/usePauseAndRepeat.tsx', host).default;
   const clock = new PlaybackClock();
   const pauses: number[] = [];
-  const cache = [1000, 2000];
-  const read = () => host.render(() => usePauseAndRepeat(cache, clock, 0, (value) => pauses.push(value), () => {}));
+  const subtitle = new SubtitleContainer();
+  subtitle.lines = lines;
+  const read = () => host.render(() => usePauseAndRepeat(subtitle, clock, 0, (value) => pauses.push(value), () => {}));
   try {
     clock.set(1.2);
     read().setAutoPause(true);
@@ -130,6 +131,79 @@ test('previewing subtitle endings does not trigger learning auto-pause', () => {
     clock.set(1.99);
     assert.deepEqual(pauses, [0]);
   } finally { host.dispose(); }
+});
+
+test('repeat and auto-pause follow the shifted playhead and transcript changes without page renders', () => {
+  const host = new HookHost();
+  const usePauseAndRepeat = loadHooks<typeof import('../renderer/hooks/usePauseAndRepeat')>('renderer/hooks/usePauseAndRepeat.tsx', host).default;
+  const subtitle = new SubtitleContainer();
+  subtitle.lines = lines;
+  const clock = new PlaybackClock();
+  const pauses: number[] = [];
+  const seeks: number[] = [];
+  const read = () => host.render(() => usePauseAndRepeat(subtitle, clock, 500, (value) => pauses.push(value), (value) => seeks.push(value)));
+  try {
+    const initial = read();
+    clock.set(1.7);
+    initial.backToHead();
+    clock.set(3);
+    initial.backToHead();
+    clock.set(3.8);
+    initial.backToHead();
+    assert.deepEqual(seeks, [1.5, 3.5]);
+    initial.setAutoPause(true);
+    const enabled = read();
+    clock.set(4.49);
+    clock.set(4.5);
+    clock.set(5);
+    subtitle.lines = [new Line(4300, 5100, 'new cue')];
+    subtitle.notifyChanged();
+    enabled.backToHead();
+    assert.equal(seeks.at(-1), 4.8);
+    clock.set(5.59);
+    assert.deepEqual(pauses, [0, 0]);
+  } finally { host.dispose(); }
+  clock.set(5);
+  clock.set(5.59);
+  assert.deepEqual(pauses, [0, 0]);
+});
+
+test('copy and translation shortcuts read the latest cue without subscribing the page to subsequent text changes', () => {
+  const host = new HookHost();
+  const useContentString = loadHooks<typeof import('../renderer/hooks/useContentString')>('renderer/hooks/useContentString.tsx', host).default;
+  const useTranslationLinks = loadHooks<typeof import('../renderer/hooks/useTranslationLinks')>('renderer/hooks/useTranslationLinks.tsx', host).default;
+  const urls: string[] = [];
+  const globals = globalThis as Record<string, unknown>;
+  const previous = globals.window;
+  globals.window = {miteiru: {openExternal: (url: string) => urls.push(url)}};
+  const read = () => host.render(() => {
+    const content = useContentString();
+    return {...content, ...useTranslationLinks(content.getContentString, 'ja')};
+  });
+  try {
+    const initial = read();
+    assert.equal(initial.hasShownContent, false);
+    initial.setExternalContent('first');
+    const current = read();
+    assert.equal(current.hasShownContent, true);
+    current.setExternalContent([{origin: 'next'}, {origin: ' word'}]);
+    current.setRubyCopyContent('<ruby>next</ruby>');
+    assert.equal(initial.getContentString(), 'next word');
+    assert.equal(initial.getRubyContent(), '<ruby>next</ruby>');
+    initial.openGoogleTranslate();
+    initial.openDeepL();
+    assert.equal(urls.length, 2);
+    assert.ok(urls.every(url => url.includes('next%20word')));
+    current.setExternalContent('');
+    current.setRubyCopyContent('');
+    assert.equal(initial.getContentString(), '');
+    assert.equal(initial.getRubyContent(), '');
+    assert.equal(read().setExternalContent, current.setExternalContent);
+  } finally {
+    host.dispose();
+    if (previous === undefined) delete globals.window;
+    else globals.window = previous;
+  }
 });
 
 test("subtitle learning analysis announces each finished chunk", async () => {

@@ -27,14 +27,12 @@ export const useLiveCaptionSubtitle = (
   tokenizeMiteiru: TokenizeMiteiru
 ) => {
   const [liveSubtitle, setLiveSubtitle] = useState(() => new SubtitleContainer(""));
-  const [liveTimeCache, setLiveTimeCache] = useState<number[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
     if (!caption) {
       setLiveSubtitle(new SubtitleContainer(""));
-      setLiveTimeCache([]);
       return () => {
         cancelled = true;
       };
@@ -44,13 +42,11 @@ export const useLiveCaptionSubtitle = (
     .then((subtitle) => {
       if (cancelled) return;
       setLiveSubtitle(subtitle);
-      setLiveTimeCache([]);
     })
     .catch((error) => {
       console.error("[LiveCaptionOverlay] Failed to process live caption:", error);
       if (cancelled) return;
       setLiveSubtitle(new SubtitleContainer(caption, lang));
-      setLiveTimeCache([]);
     });
 
     return () => {
@@ -58,9 +54,5 @@ export const useLiveCaptionSubtitle = (
     };
   }, [caption, lang, tokenizeMiteiru]);
 
-  return {
-    liveSubtitle,
-    liveTimeCache,
-    setLiveTimeCache
-  };
+  return liveSubtitle;
 };

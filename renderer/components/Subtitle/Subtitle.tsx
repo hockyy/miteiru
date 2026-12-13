@@ -22,10 +22,6 @@ const emptySubtitleLine: CurrentSubtitleLine = {
   meaning: NO_MEANING
 };
 
-const sameTimeCache = (left: number[] | undefined, right: number[]) => (
-  left !== undefined && left.length === right.length && left.every((time, index) => time === right[index])
-);
-
 /**
  * The line shown at the clock's time (or at a fixed `currentTime` where there is no video). Runs a
  * binary search on every clock tick and re-renders only when the line, its tokens or its glosses
@@ -35,23 +31,17 @@ const useCurrentSubtitleLine = ({
   clock,
   currentTime = 0,
   subtitle,
-  shift,
-  timeCache,
-  setTimeCache
+  shift
 }: {
   clock?: PlaybackClock,
   currentTime?: number,
   subtitle: SubtitleContainer,
-  shift: number,
-  timeCache?: number[],
-  setTimeCache?: (cache: number[]) => void
+  shift: number
 }) => {
   const [line, setLine] = useState(emptySubtitleLine);
   const shownRef = useRef(emptySubtitleLine);
 
-  // Also re-run when the caller resets the time cache: that is how it asks for a refresh while paused.
   useEffect(() => {
-    let reportedCache = timeCache;
     const update = () => {
       const adjustedTime = adjustTimeWithShift(clock ? clock.get() : currentTime, shift);
       const index = findLineIndexAt(subtitle.lines, adjustedTime);
@@ -62,11 +52,6 @@ const useCurrentSubtitleLine = ({
         shownRef.current = content === '' && meaning === NO_MEANING ? emptySubtitleLine : {content, meaning};
         setLine(shownRef.current);
       }
-      const nextCache = found ? [found.timeStart, found.timeEnd] : [];
-      if (setTimeCache && !sameTimeCache(reportedCache, nextCache)) {
-        reportedCache = nextCache;
-        setTimeCache(nextCache);
-      }
     };
     update();
     const unsubscribeClock = clock?.subscribe(update);
@@ -75,7 +60,7 @@ const useCurrentSubtitleLine = ({
       unsubscribeClock?.();
       unsubscribeAnalysis?.();
     };
-  }, [clock, currentTime, setTimeCache, shift, subtitle, timeCache]);
+  }, [clock, currentTime, shift, subtitle]);
 
   return line;
 };
@@ -177,8 +162,6 @@ export const PrimarySubtitle = ({
                                   subtitleStyling,
                                   changeLearningState,
                                   getLearningStateClass,
-                                  timeCache,
-                                  setTimeCache,
                                   setExternalContent,
                                   setRubyCopyContent
                                 }: {
@@ -190,13 +173,11 @@ export const PrimarySubtitle = ({
                                   subtitleStyling?: CJKStyling,
                                   changeLearningState?: (newMeaning: string) => void,
                                   getLearningStateClass?: (newMeaning: string) => string,
-                                  timeCache?: number[],
-                                  setTimeCache?: (cache: number[]) => void,
                                   setExternalContent?: (content: any[] | string) => void,
                                   setRubyCopyContent: any;
                                 }
 ) => {
-  const line = useCurrentSubtitleLine({clock, currentTime, subtitle, shift, timeCache, setTimeCache});
+  const line = useCurrentSubtitleLine({clock, currentTime, subtitle, shift});
   const hskWords = useMandarinHsk(subtitle.language, Boolean(subtitleStyling?.mandarinHsk));
   const {
     caption,
@@ -227,19 +208,15 @@ export const SecondarySubtitle = ({
                                     clock,
                                     subtitle,
                                     shift,
-                                    subtitleStyling = defaultSecondarySubtitleStyling,
-                                    timeCache,
-                                    setTimeCache
+                                    subtitleStyling = defaultSecondarySubtitleStyling
                                   }: {
                                     clock: PlaybackClock,
                                     subtitle: SubtitleContainer,
                                     shift: number,
-                                    subtitleStyling?: CJKStyling,
-                                    timeCache?: number[],
-                                    setTimeCache?: (cache: number[]) => void;
+                                    subtitleStyling?: CJKStyling
                                   }
 ) => {
-  const line = useCurrentSubtitleLine({clock, subtitle, shift, timeCache, setTimeCache});
+  const line = useCurrentSubtitleLine({clock, subtitle, shift});
   const caption = useMemo(() => {
     const content = line.content;
     if (content === '' || content.length === 0) {

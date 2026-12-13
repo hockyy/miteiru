@@ -37,7 +37,7 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
                       secondarySub, setSecondarySub,
                       primaryStyling,
                       tokenizeMiteiru, setEnableSeeker, changeTimeTo, player, lang, setFrequencyPrimary,
-                      toneType, setPrimaryTimeCache) => {
+                      toneType) => {
   const [videoSrc, setVideoSrc] = useState({
     src: '',
     type: '',
@@ -105,7 +105,6 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
       // A newer subtitle may have replaced this one while it was processing.
       if (!isCurrentSubtitle(tmpSub.id)) return;
       setFrequencyPrimary(tmpSub.frequency);
-      setPrimaryTimeCache?.([]);
       showToast('Subtitles ready: click any word');
     } catch (error) {
       console.error('Error processing subtitle:', error);
@@ -113,7 +112,7 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
         showToast(`Couldn't get the ${currentAppLanguage} subtitles ready: ${error.message}`);
       }
     }
-  }, [tokenizeMiteiru, setFrequencyPrimary, showToast, setPrimaryTimeCache, currentAppLanguage]);
+  }, [tokenizeMiteiru, setFrequencyPrimary, showToast, currentAppLanguage]);
 
   const loadSubtitleAsPrimary = useCallback((tmpSub, sourcePath) => {
     setPrimarySub(tmpSub);

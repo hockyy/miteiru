@@ -26,11 +26,7 @@ export const LiveCaptionOverlay = memo(({
   setExternalContent,
   setRubyCopyContent
 }: LiveCaptionOverlayProps) => {
-  const {
-    liveSubtitle,
-    liveTimeCache,
-    setLiveTimeCache
-  } = useLiveCaptionSubtitle(caption, lang, tokenizeMiteiru);
+  const liveSubtitle = useLiveCaptionSubtitle(caption, lang, tokenizeMiteiru);
 
   if (!caption || liveSubtitle.lines.length === 0) return null;
 
@@ -43,8 +39,6 @@ export const LiveCaptionOverlay = memo(({
       subtitleStyling={subtitleStyling}
       getLearningStateClass={getLearningStateClass}
       changeLearningState={changeLearningState}
-      timeCache={liveTimeCache}
-      setTimeCache={setLiveTimeCache}
       setExternalContent={setExternalContent}
       setRubyCopyContent={setRubyCopyContent}
     />
