@@ -40,7 +40,7 @@ export function useSubtitleForecast({subtitle, lang, clock, videoPath, shiftMs =
     let desired: {key: string; bucket: number; cues: {from: number; to: number; text: string}[]}[] = [];
     const attempted = new Set<string>();
     const preparedWindows: {from: number; to: number; text: string}[][] = [];
-    let lastSecond = -1;
+    let lastBucket = -1;
     let failed = false;
     const subtitleSeconds = () => Math.max(0, clock.get() - shiftMs / 1000);
     const cancel = () => {
@@ -102,16 +102,14 @@ export function useSubtitleForecast({subtitle, lang, clock, videoPath, shiftMs =
       if (disposed) return;
       if (clock.isPreviewing()) {
         desired = [];
-        lastSecond = -1;
+        lastBucket = -1;
         cancel();
         return;
       }
-      const seconds = subtitleSeconds();
-      const second = Math.floor(seconds);
-      if (!force && second === lastSecond) return;
-      lastSecond = second;
-      // Clock movement during playback or a seek selects a new batch; pausing never polls the API.
-      const bucket = Math.floor(seconds / 30);
+      // A window depends only on its 30-second bucket, the horizon, and the original cues.
+      const bucket = Math.floor(subtitleSeconds() / 30);
+      if (!force && bucket === lastBucket) return;
+      lastBucket = bucket;
       const buckets = horizonRef.current === 30 ? [bucket, bucket + 1, bucket - 1].filter((value) => value >= 0) : [bucket];
       desired = buckets.flatMap((targetBucket) => {
         const start = targetBucket * 30 * 1000;
@@ -133,7 +131,9 @@ export function useSubtitleForecast({subtitle, lang, clock, videoPath, shiftMs =
       void pump();
     };
     const unsubscribeClock = clock.subscribe(() => update());
-    const unsubscribeSubtitle = subtitle.onChange(() => update(true));
+    const unsubscribeSubtitle = subtitle.onChange((change) => {
+      if (change === 'cues') update(true);
+    });
     const refresh = () => update(true);
     refreshWindow.current = refresh;
     update(true);

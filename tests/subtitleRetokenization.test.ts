@@ -25,6 +25,36 @@ const withGlosses = async (run: () => Promise<void>, invoke = async (_channel: s
   }
 };
 
+test("repeated words are counted and removed per occurrence across reanalysis and cue replacement", async () => {
+  await withGlosses(async () => {
+    const subtitle = subtitleOf(["first", "second"]);
+    const changes: string[] = [];
+    subtitle.onChange((change) => changes.push(change));
+    await fillSubtitleWithLearningContent(subtitle, async () => [token("same"), token("same"), token("other")]);
+    assert.deepEqual(changes, ["analysis"]);
+    assert.deepEqual([...subtitle.frequency], [["same", 4], ["other", 2]]);
+    await fillLineWithLearningContent(subtitle.lines[0], "ja", async () => [token("same")], subtitle.frequency);
+    assert.deepEqual([...subtitle.frequency], [["same", 3], ["other", 1]]);
+    releaseLearningLines([subtitle.lines[1]], subtitle.frequency);
+    assert.deepEqual([...subtitle.frequency], [["same", 1]]);
+  });
+});
+
+test("repeated seeks skip completed chunks, wrap to the start, and include the final partial chunk", async () => {
+  await withGlosses(async () => {
+    const subtitle = subtitleOf(Array.from({length: 32 * 9 + 2}, (_, i) => String(i)));
+    const priorities = [134, 134, 255, 500, 128, 130, 130, Number.NaN, -1, 1];
+    const order: number[] = [];
+    await fillSubtitleWithLearningContent(subtitle, async text => {
+      order.push(Number(text));
+      return [token("same")];
+    }, () => true, () => priorities.shift()!);
+    assert.deepEqual(order.filter(index => index % 32 === 0).map(index => index / 32), [4, 5, 7, 9, 6, 8, 0, 1, 2, 3]);
+    assert.equal(order.length, subtitle.lines.length);
+    assert.equal(new Set(order).size, subtitle.lines.length);
+  });
+});
+
 test("installing a retokenizer does no initial duplicate analysis and empty/unrelated surfaces do no work", async () => {
   await withGlosses(async () => {
     const subtitle = subtitleOf(["first", "second"]);
@@ -39,6 +69,27 @@ test("installing a retokenizer does no initial duplicate analysis and empty/unre
     await refresh.whenIdle();
     assert.equal(calls, 2);
     refresh.dispose();
+  });
+});
+
+test("a same-length cue edit drops stale membership without invalidating on analysis", async () => {
+  await withGlosses(async () => {
+    const subtitle = subtitleOf(["old"]);
+    const old = subtitle.lines[0];
+    const calls: string[] = [];
+    const queue = new SubtitleRetokenizer({
+      subtitle, getPlaybackTimeMs: () => 0,
+      tokenizeMiteiru: async (text) => { calls.push(text); return [token(text)]; }
+    });
+    queue.refreshLines([old]);
+    await queue.whenIdle();
+    const replacement = new Line(0, 800, "new");
+    subtitle.lines.splice(0, 1, replacement);
+    subtitle.notifyChanged("cues");
+    queue.refreshLines([old, replacement]);
+    await queue.whenIdle();
+    assert.deepEqual(calls, ["old", "new"]);
+    queue.dispose();
   });
 });
 

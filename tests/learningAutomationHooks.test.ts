@@ -291,6 +291,30 @@ test('prepared tip history survives other AI settings and rejects non-English ca
   } finally { f.host.dispose(); }
 });
 
+test("forecast reuses the same window through clock ticks and word analysis, and sees new cues immediately", async () => {
+  const bridge = installBridge({"openrouter.apiKey": "test-key", "forecast.boxTips": true}, async () => success);
+  const f = forecast();
+  let textReads = 0;
+  const line = f.options.subtitle.lines[0];
+  const text = line.text;
+  Object.defineProperty(line, 'text', {get: () => { textReads++; return text; }});
+  try {
+    await f.initialize();
+    await flushPromises();
+    assert.ok(textReads > 0);
+    textReads = 0;
+    for (let i = 1; i < 30; i++) {
+      f.options.clock.set(i);
+      f.options.subtitle.notifyChanged('analysis');
+    }
+    assert.equal(textReads, 0, 'the forecast should not rebuild a prompt for unchanged cues');
+    f.options.subtitle.lines.splice(1, 0, new Line(15_000, 18_000, 'additional cue'));
+    f.options.subtitle.notifyChanged();
+    await flushPromises();
+    assert.equal(bridge.count('box-tips:generate'), 2);
+  } finally { f.host.dispose(); }
+});
+
 test("forecast defaults make no paid requests, and one enabled batch survives word-analysis notifications", async () => {
   const bridge = installBridge({"openrouter.apiKey": "test-key"}, async (channel) => {
     if (channel === "box-tips:generate") return success;

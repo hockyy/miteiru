@@ -53,12 +53,16 @@ export const isLearningSubtitleLanguage = (language: string) => Boolean(getSubti
 // Glosses already fetched during one subtitle's processing, by target and reading.
 type GlossCache = Map<string, string>;
 
-const glossKey = ({target, reading = "", pos = ""}: LearningLookup) => `${target}\u0000${reading}\u0000${pos}`;
+// Each cache serves one language. Only Japanese lookups have a reading and part of speech.
+const glossKey = ({target, reading, pos = ""}: LearningLookup) =>
+  reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
 
 // A dictionary refresh invalidates older work before its replacement is ready. All learning paths
 // share this guard, including an initial subtitle analysis that is still running in the background.
 const lineRevisions = new WeakMap<Line, number>();
-const countedLines = new WeakMap<Map<string, number>, WeakMap<Line, Map<string, number>>>();
+// Keep only the keys contributed by a line, including repeats. A separate hash table per cue
+// would duplicate the subtitle's frequency index for the entire lifetime of the video.
+const countedLines = new WeakMap<Map<string, number>, WeakMap<Line, string[]>>();
 
 export interface AiSubtitleRetokenization {
   from: number;
@@ -96,16 +100,21 @@ export const invalidateLearningLines = (lines: readonly Line[]) => {
   for (const line of lines) lineRevisions.set(line, (lineRevisions.get(line) ?? 0) + 1);
 };
 
+const subtractFrequency = (frequency: Map<string, number>, words: string[] | undefined) => {
+  if (!words) return;
+  for (const word of words) {
+    const remaining = (frequency.get(word) ?? 0) - 1;
+    if (remaining > 0) frequency.set(word, remaining);
+    else frequency.delete(word);
+  }
+};
+
 /** Drop cues replaced by newly merged transcription boundaries, including any work still in flight. */
 export const releaseLearningLines = (lines: readonly Line[], frequency: Map<string, number>) => {
   invalidateLearningLines(lines);
   const counted = countedLines.get(frequency);
   for (const line of lines) {
-    for (const [word, count] of counted?.get(line) ?? []) {
-      const remaining = (frequency.get(word) ?? 0) - count;
-      if (remaining > 0) frequency.set(word, remaining);
-      else frequency.delete(word);
-    }
+    subtractFrequency(frequency, counted?.get(line));
     counted?.delete(line);
   }
 };
@@ -116,17 +125,13 @@ const commitLineFrequency = (line: Line, tokens: any[], support: SubtitleLanguag
     counted = new WeakMap();
     countedLines.set(frequency, counted);
   }
-  for (const [word, count] of counted.get(line) ?? []) {
-    const remaining = (frequency.get(word) ?? 0) - count;
-    if (remaining > 0) frequency.set(word, remaining);
-    else frequency.delete(word);
+  subtractFrequency(frequency, counted.get(line));
+  const next = new Array<string>(tokens.length);
+  for (let index = 0; index < tokens.length; index++) {
+    const word = support.frequencyKey(tokens[index]);
+    next[index] = word;
+    frequency.set(word, (frequency.get(word) ?? 0) + 1);
   }
-  const next = new Map<string, number>();
-  for (const token of tokens) {
-    const word = support.frequencyKey(token);
-    next.set(word, (next.get(word) ?? 0) + 1);
-  }
-  for (const [word, count] of next) frequency.set(word, (frequency.get(word) ?? 0) + count);
   counted.set(line, next);
 };
 
@@ -173,7 +178,7 @@ export const applyAiSubtitleRetokenizations = (subtitle: SubtitleContainer, anal
     line.meaning = tokens.map((token) => suppliedMeaning(token) ?? '');
     changed++;
   }
-  if (changed) subtitle.notifyChanged();
+  if (changed) subtitle.notifyChanged('analysis');
   return changed;
 };
 
@@ -196,14 +201,13 @@ const fillLearningContent = async (
 ) => {
   const requests: LearningLookup[] = [];
   const requested = new Set<string>();
-  // Each line's glosses, assigned in one go at the end: subtitle views notice a new array, not edits.
-  const meanings = new Map<Line, string[]>();
+  // These lines are private drafts, published only after the batch is complete.
   const slots: { meaning: string[]; index: number; key: string }[] = [];
 
   for (const line of lines) {
     if (!Array.isArray(line.content)) continue;
     const meaning = Array(line.content.length).fill("");
-    meanings.set(line, meaning);
+    line.meaning = meaning;
     line.content.forEach((token, index) => {
       const supplied = suppliedMeaning(token);
       if (supplied !== undefined) {
@@ -213,8 +217,13 @@ const fillLearningContent = async (
       const lookup = support.lookup(token);
       if (!lookup) return;
       const key = glossKey(lookup);
+      const known = cache.get(key);
+      if (known !== undefined) {
+        meaning[index] = known;
+        return;
+      }
       slots.push({meaning, index, key});
-      if (cache.has(key) || requested.has(key)) return;
+      if (requested.has(key)) return;
       requested.add(key);
       requests.push(lookup);
     });
@@ -233,7 +242,6 @@ const fillLearningContent = async (
     }
   }
   for (const {meaning, index, key} of slots) meaning[index] = cache.get(key) ?? "";
-  for (const [line, meaning] of meanings) line.meaning = meaning;
 };
 
 const fillLearningLines = async (
@@ -310,25 +318,36 @@ export const fillSubtitleWithLearningContent = async (
   }
 
   const cache: GlossCache = new Map();
-  const pending = new Set(Array.from({length: Math.ceil(subtitle.lines.length / LEARNING_CHUNK_LINES)}, (_, index) => index));
-  while (pending.size > 0 && shouldContinue()) {
+  const chunks = Math.ceil(subtitle.lines.length / LEARNING_CHUNK_LINES);
+  // A finished chunk links to the next available one, with `chunks` as an end marker. Compress
+  // those links on each lookup so that a stationary playhead needn't rescan a growing prefix.
+  const next = new Uint32Array(chunks + 1);
+  const pendingFrom = (index: number) => {
+    while (next[index]) {
+      const following = next[index];
+      next[index] = next[following] || following;
+      index = next[index];
+    }
+    return index;
+  };
+  for (let remaining = chunks; remaining > 0 && shouldContinue(); remaining--) {
     // Resolved tokenizer/cache promises can otherwise chain thousands of microtasks without giving
     // playback, painting or input a turn. Also lets a seek change which chunk is needed next.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     if (!shouldContinue()) break;
     const priorityLine = getPriorityLineIndex();
     const priorityChunk = Number.isFinite(priorityLine)
-      ? Math.floor(Math.max(0, Math.min(priorityLine, subtitle.lines.length - 1)) / LEARNING_CHUNK_LINES)
-      : -1;
+      ? Math.min(chunks - 1, Math.floor(Math.max(0, priorityLine) / LEARNING_CHUNK_LINES))
+      : 0;
     // From the playhead forward first, then whatever is left before it.
-    const ahead = [...pending].filter((index) => index >= priorityChunk);
-    const chunkIndex = Math.min(...(ahead.length ? ahead : pending));
-    pending.delete(chunkIndex);
+    const ahead = pendingFrom(priorityChunk);
+    const chunkIndex = ahead < chunks ? ahead : pendingFrom(0);
+    next[chunkIndex] = pendingFrom(chunkIndex + 1);
     const start = chunkIndex * LEARNING_CHUNK_LINES;
     const chunk = subtitle.lines.slice(start, start + LEARNING_CHUNK_LINES);
     if (await fillLearningLines(chunk, support, tokenizeMiteiru, subtitle.frequency, cache, shouldContinue, false, shouldIncludeLine)) {
       // Lets a shown line pick up its tokens now, even while the video is paused.
-      subtitle.notifyChanged?.();
+      subtitle.notifyChanged?.('analysis');
     }
   }
   subtitle.progress = "done";
@@ -346,13 +365,22 @@ export class SubtitleRetokenizer {
   private knownLines: Line[] | null = null;
   private knownLineCount = 0;
   private presentLines = new Set<Line>();
+  private readonly unsubscribe: () => void;
 
   constructor(private readonly options: {
     subtitle: SubtitleContainer;
     tokenizeMiteiru: TokenizeMiteiru;
     getPlaybackTimeMs: () => number;
     onChanged?: () => void;
-  }) {}
+  }) {
+    this.unsubscribe = options.subtitle.onChange((change) => {
+      if (change === 'cues') {
+        // A transcription can replace cues in place without changing the length.
+        this.knownLines = null;
+        this.presentLines.clear();
+      }
+    });
+  }
 
   refresh(surfaces: readonly string[]) {
     if (this.disposed) return;
@@ -379,6 +407,9 @@ export class SubtitleRetokenizer {
 
   dispose() {
     this.disposed = true;
+    this.unsubscribe();
+    this.presentLines.clear();
+    this.knownLines = null;
     invalidateLearningLines([...this.pending, ...this.active]);
     this.pending.clear();
     this.queue = [];
@@ -426,7 +457,7 @@ export class SubtitleRetokenizer {
       const analyses = new Map(chunk.map((line) => [line, aiLineAnalysis.get(line)]));
       try {
         if (await fillLearningLines(chunk, support, this.options.tokenizeMiteiru, subtitle.frequency, this.cache, () => !this.disposed, true, (line) => this.includesLine(line))) {
-          subtitle.notifyChanged();
+          subtitle.notifyChanged('analysis');
           this.options.onChanged?.();
         }
       } catch (error) {

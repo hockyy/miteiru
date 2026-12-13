@@ -123,7 +123,7 @@ export function useYoutubeTranscription(options: {
           batch.frequency = subtitle.frequency;
           const changed = () => {
             if (!valid()) return;
-            subtitle.notifyChanged();
+            subtitle.notifyChanged('analysis');
             latest.current.setFrequencyPrimary(new Map(subtitle.frequency));
           };
           const unsubscribe = batch.onChange(changed);

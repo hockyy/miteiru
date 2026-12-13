@@ -26,21 +26,17 @@ export function useSubtitleRetokenization({subtitle, enabled, tokenizeMiteiru, c
       onChanged: () => latest.current.setFrequencyPrimary(new Map(subtitle.frequency))
     });
     controller.current = refresh;
-    // Applying analyses announces a change, and this runs on every change: never re-enter it.
-    let applying = false;
+    // New cues can match a cached forecast, but new tokens on existing cues cannot. Skipping those
+    // notifications also prevents re-entering this callback when it publishes its own analysis.
     const applyAnalyses = () => {
-      if (applying || !enabledRef.current) return;
-      applying = true;
-      try {
-        if (applyAiSubtitleRetokenizations(subtitle, analyses.current)) {
-          latest.current.setFrequencyPrimary(new Map(subtitle.frequency));
-        }
-      } finally {
-        applying = false;
+      if (enabledRef.current && applyAiSubtitleRetokenizations(subtitle, analyses.current)) {
+        latest.current.setFrequencyPrimary(new Map(subtitle.frequency));
       }
     };
     applyLatest.current = applyAnalyses;
-    const unsubscribeSubtitle = subtitle.onChange(applyAnalyses);
+    const unsubscribeSubtitle = subtitle.onChange((change) => {
+      if (change === 'cues') applyAnalyses();
+    });
     applyAnalyses();
     const unsubscribe = window.backend.on('user-dictionary:changed', (change: {language?: string; surfaces?: string[]}) => {
       if (enabledRef.current && (!change.language || change.language === subtitle.language)) refresh.refresh(change.surfaces ?? []);
@@ -72,7 +68,7 @@ export function useSubtitleRetokenization({subtitle, enabled, tokenizeMiteiru, c
     return () => { disposed = true; };
   }, [subtitle, enabled]);
 
-  // New analyses from the forecast: applied through the same guarded path as subtitle changes.
+  // A new forecast can match existing lines just as new cues can match a cached forecast.
   useEffect(() => {
     if (enabled) applyLatest.current();
   }, [subtitle, enabled, aiRetokenizations]);

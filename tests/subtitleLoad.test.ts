@@ -6,6 +6,7 @@ import {
   convertSubtitlesToEntries,
   findLineIndexAt,
   Line,
+  mergeSameTimeEntries,
   SubtitleContainer,
 } from '../renderer/components/Subtitle/DataStructures';
 
@@ -33,6 +34,22 @@ test('SubtitleContainer.create returns undefined for empty filename', async () =
   mockParseSubtitle(async () => SRT_ENTRIES);
   const result = await SubtitleContainer.create('', 'ja', true);
   assert.equal(result, undefined);
+});
+
+test('subtitle sorting and cue compaction preserve equal-start order and leave source entries untouched', async () => {
+  const entries = [
+    {id: '4', from: 8000, to: 9000, text: 'last'},
+    {id: '1', from: 1000, to: 5000, text: 'first'},
+    {id: '2', from: 1000, to: 1000, text: 'stale'},
+    {id: '3', from: 1000, to: 5000, text: 'second'},
+  ];
+  const original = structuredClone(entries);
+  for (const ordered of [entries, entries.slice().sort((a, b) => a.from - b.from)]) {
+    assert.deepEqual(mergeSameTimeEntries(ordered).map(cue => cue.text), ['first\nsecond', 'stale', 'last']);
+    const result = await SubtitleContainer.createFromArrayEntries(null, ordered, 'ja');
+    assert.deepEqual(result.lines.map(line => [line.timeStart, line.text]), [[1000, 'first\nsecond'], [8000, 'last']]);
+  }
+  assert.deepEqual(entries, original);
 });
 
 test('Mandarin file loading converts merged cues together, after removing subtitle tags', async () => {

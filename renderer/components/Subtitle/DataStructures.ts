@@ -114,9 +114,10 @@ const buildRubyMapFromToken = (token: any): Record<string, string> => {
  * often first), with cues that share both start and end joined into one: two speakers shown at once.
  */
 export const mergeSameTimeEntries = (entries: Entry[]): Entry[] => {
-  const sorted = entries.map((entry, index) => ({entry, index}))
-      .sort((a, b) => a.entry.from - b.entry.from || a.index - b.index)
-      .map(({entry}) => entry);
+  // SRT and transcript entries usually arrive in order. Array.sort is stable for equal starts.
+  const sorted = entries.some((entry, i) => i > 0 && entries[i - 1].from > entry.from)
+    ? entries.slice().sort((a, b) => a.from - b.from)
+    : entries;
   const merged: Entry[] = [];
   for (const entry of sorted) {
     // Equal starts sit side by side after the sort, so only the tail can match.
@@ -170,6 +171,8 @@ export const isCurrentSubtitle = (id: string) => globalSubtitleId === id;
 /** The gloss list of a line without glosses; shared so views can compare it by identity. */
 export const NO_MEANING: string[] = [];
 
+type SubtitleChange = 'cues' | 'analysis';
+
 export class SubtitleContainer {
   id: string;
   lines: Line[];
@@ -178,18 +181,18 @@ export class SubtitleContainer {
   progress: string = '';
 
   frequency: Map<string, number>;
-  private readonly changeListeners = new Set<() => void>();
+  private readonly changeListeners = new Set<(change: SubtitleChange) => void>();
 
-  /** Runs `listener` whenever analysis gives lines tokens or glosses; returns the unsubscribe function. */
-  onChange(listener: () => void) {
+  /** Analysis changes only tokens and glosses. A cue change can replace the text or timeline. */
+  onChange(listener: (change: SubtitleChange) => void) {
     this.changeListeners.add(listener);
     return () => {
       this.changeListeners.delete(listener);
     };
   }
 
-  notifyChanged() {
-    this.changeListeners.forEach((listener) => listener());
+  notifyChanged(change: SubtitleChange = 'cues') {
+    this.changeListeners.forEach((listener) => listener(change));
   }
 
   constructor(content: string = '', language: string = languageCodes.japanese) {
@@ -246,25 +249,25 @@ export class SubtitleContainer {
       subtitleContainer = new SubtitleContainer();
     }
     subtitleContainer.language = lang;
-    const cues: {from: number; to: number; text: string}[] = [];
+    const cues = mergeSameTimeEntries(entries);
     let last = 0;
-    for (const {
-      from,
-      to,
-      text
-    } of mergeSameTimeEntries(entries)) {
-      // process transcript entry
-      const realFrom = Math.max(from - videoConstants.subtitleFramerate * videoConstants.subtitleStartPlusMultiplier, last);
-      const realTo = to + videoConstants.subtitleFramerate * videoConstants.subtitleEndPlusMultiplier;
+    let kept = 0;
+    for (const cue of cues) {
+      const realFrom = Math.max(cue.from - videoConstants.subtitleFramerate * videoConstants.subtitleStartPlusMultiplier, last);
+      const realTo = cue.to + videoConstants.subtitleFramerate * videoConstants.subtitleEndPlusMultiplier;
       if (realFrom > realTo) continue;
-      cues.push({from: Math.max(from, last), to: realTo, text: removeTags(text)});
+      // mergeSameTimeEntries already copied the input, so compact the accepted cues in place.
+      cue.from = Math.max(cue.from, last);
+      cue.to = realTo;
+      cue.text = removeTags(cue.text);
+      cues[kept++] = cue;
       last = Math.max(last, realTo + videoConstants.subtitleFramerate + 1);
     }
-    const texts = cues.map(cue => cue.text);
-    const converted: string[] = lang === languageCodes.mandarin && texts.length
-      ? await window.backend.invoke('subtitle:convert-chinese', isSimplified ? 'tw2s' : 's2tw', texts)
-      : texts;
-    cues.forEach((cue, i) => subtitleContainer.lines.push(new Line(cue.from, cue.to, converted[i])));
+    cues.length = kept;
+    const converted: string[] | null = lang === languageCodes.mandarin && cues.length
+      ? await window.backend.invoke('subtitle:convert-chinese', isSimplified ? 'tw2s' : 's2tw', cues.map(cue => cue.text))
+      : null;
+    cues.forEach((cue, i) => subtitleContainer.lines.push(new Line(cue.from, cue.to, converted ? converted[i] : cue.text)));
     return subtitleContainer;
   }
 
