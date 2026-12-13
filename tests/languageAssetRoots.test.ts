@@ -3,7 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {after, before, test} from "node:test";
-import {japaneseDictionaryFolder, loadLanguagePlugin, resolveAsset, setLanguageAssetRoots} from "../main/handler/languages/registry";
+import {japaneseDictionaryFolder, languagePlugins, loadLanguagePlugin, resolveAsset, setLanguageAssetRoots} from "../main/handler/languages/registry";
+import {createAssetProbe} from "../renderer/platform/backend/assetProbe";
+import {setSys} from "../renderer/platform/backend/sys";
 
 let directory: string;
 let bundled: string;
@@ -77,6 +79,41 @@ test("a pack's root is only asked for the plugin folders it carries", async () =
 test("with no root that may hold the plugin, the bundled location is named", async () => {
   const named = await resolveAsset([{dir: hanzi, plugins: ["han-character-core"]}], "mandarin", "chinese/chinese.json", "");
   assert.ok(named.endsWith(path.join("language-assets", "mandarin", "chinese", "chinese.json")), named);
+});
+
+test("one desktop probe per group, reusing results only within a language load", async () => {
+  const calls: string[][] = [];
+  const found: string[] = [];
+  let installed = false;
+  setSys(async (cmd, args) => {
+    assert.equal(cmd, "langpack_probe");
+    const paths = args.paths as string[];
+    calls.push(paths);
+    return paths.map((file) => installed && file === path.join(japanese, "japanese/dict/jmdict.pack"));
+  });
+  setLanguageAssetRoots(async () => [bundled, japanese], createAssetProbe());
+  languagePlugins.push({
+    id: "probe-test", kind: "resource", name: "Probe test",
+    async setup({assetPath}) {
+      const [dict] = await Promise.all([
+        assetPath("japanese", "dict/jmdict.json", ""),
+        assetPath("japanese", "dict/kanjidic.json", "")
+      ]);
+      found.push(dict);
+    },
+    engineKey: ({assetPath}) => assetPath("japanese", "dict/jmdict.json", "")
+  });
+  try {
+    const load = () => loadLanguagePlugin("probe-test", {appDataDirectory: directory, setTokenizer: () => undefined});
+    await load();
+    installed = true;
+    await load();
+    assert.deepEqual(found, [bundled, japanese].map(root => path.join(root, "japanese/dict/jmdict.json")));
+    assert.deepEqual(calls.map(paths => paths.length), [16, 16]);
+  } finally {
+    languagePlugins.pop();
+    setLanguageAssetRoots(async () => [bundled]);
+  }
 });
 
 test("the preload finds the Kuromoji dictionary in an installed Japanese pack", async () => {

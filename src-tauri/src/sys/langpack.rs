@@ -783,6 +783,15 @@ pub fn collect_garbage(root: &Path) -> Vec<String> {
 
 // ---- Commands ------------------------------------------------------------------------------
 
+/// The worker only needs existence, in input order. Like fs_stat, count a symlink
+/// itself even when dangling. Unreadable candidates are skipped by the resolver.
+#[tauri::command]
+pub async fn langpack_probe(paths: Vec<String>) -> Result<Vec<bool>, String> {
+  tauri::async_runtime::spawn_blocking(move || {
+    paths.iter().map(|path| fs::symlink_metadata(path).is_ok()).collect()
+  }).await.map_err(|error| format!("EIO: language asset lookup failed: {error}"))
+}
+
 #[tauri::command]
 pub async fn langpack_status(app: tauri::AppHandle, installs: State<'_, Installs>) -> Result<LanguagePackStatus, String> {
   let env = env_of(&app)?;

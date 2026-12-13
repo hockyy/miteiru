@@ -3,6 +3,7 @@
  * or via scripts/buildBackendWorker.mjs aliases for Node modules), which call Rust through the main thread.
  */
 import {setSys, sys} from './sys';
+import {createAssetProbe} from './assetProbe';
 import type {AnalyzerRequestEvent, WorkerInbound, WorkerOutbound} from './protocol';
 import type {AnalyzerRequest, AnalyzerResponse} from '../../../main/handler/languages/analyzerServer';
 import {SYS_KV_BATCH, SYS_WRITE_BYTES, SYS_ZSTD_DECOMPRESS} from './protocol';
@@ -138,7 +139,7 @@ const boot = async () => {
       console.error('[backend] langpack_status failed; reading the bundled language data only:', error);
       return [{dir: bundledAssets}];
     }
-  });
+  }, createAssetProbe());
 
   setStoreFactory(() => openStore());
 
@@ -147,6 +148,10 @@ const boot = async () => {
   let tokenizerCommand = '';
   const setTokenizer = (value: string) => {
     tokenizerCommand = value;
+    // On a first visit or a switch to Japanese, overlap loading with navigation.
+    if (value === 'kuromoji' && !Japanese.kuromojiTokenizerPromise) {
+      void Japanese.loadKuromojiTokenizer().catch((error) => console.error('[backend] Japanese preload failed:', error));
+    }
     notifyLiveCaptionsLanguageChange();
   };
   const getTokenizer = () => tokenizerCommand;
@@ -169,8 +174,6 @@ const boot = async () => {
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();
-  // Japanese starts loading early when its data is here, bundled or an installed pack.
-  japaneseDictionaryFolder().then((folder) => Japanese.preloadKuromoji(folder), () => Japanese.preloadKuromoji());
 
   Learning.setup();
   Learning.registerHandler();
@@ -178,6 +181,13 @@ const boot = async () => {
   // The assistant tools (main/mcp), served over MCP and REST by the local API below. The language tools
   // load each language's engine on its own and never change the player's language.
   const toolDeps = createMiteiruToolDeps({appDataDirectory, version: info.version, getTokenizer, setTokenizer, getToneType});
+  // IPADIC and the JMdict overlay stay resident once loaded. Only prewarm them
+  // on launch for a returning Japanese learner.
+  void toolDeps.rememberedLanguage().then(async (language) => {
+    if (language?.tokenizerMode !== 'kuromoji' || getTokenizer()) return;
+    const folder = await japaneseDictionaryFolder();
+    if (!getTokenizer()) await Japanese.preloadKuromoji(folder);
+  }).catch((error) => console.error('[backend] Japanese preload failed:', error));
   const learnerLanguage = async () => (toolDeps.loadedLanguage() ?? await toolDeps.rememberedLanguage())?.code ?? null;
   const tools = createMiteiruTools({
     ...toolDeps,

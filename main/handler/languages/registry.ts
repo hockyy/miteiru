@@ -5,7 +5,7 @@ import {limiter} from "../../helpers/limiter";
 import Japanese from "../japanese";
 import Chinese, {cantoneseEngine, mandarinEngine} from "../chinese";
 import Vietnamese from "../vietnamese";
-import {LanguageEngineContext, LanguagePlugin, LanguagePluginContext, LanguagePluginLoadResult} from "./types";
+import {LanguageAssets, LanguageEngineContext, LanguagePlugin, LanguagePluginContext, LanguagePluginLoadResult} from "./types";
 
 const languageAssetsRoot = path.join(__dirname, "language-assets");
 
@@ -27,32 +27,31 @@ const asRoot = (root: RootSpec): AssetRoot => (typeof root === "string" ? {dir: 
  * folder of each language pack the user installed (src-tauri/src/sys/langpack.rs). The app supplies
  * the provider; it is asked again each time a language loads, so a pack installed a moment ago counts.
  */
-let assetRoots: AssetRoot[] = [{dir: languageAssetsRoot}];
+const accessible = (file: string) => fsPromises.access(file).then(() => true, () => false);
+let pathExists = accessible;
 let assetRootsProvider: () => Promise<RootSpec[]> = async () => [languageAssetsRoot];
 
-export const setLanguageAssetRoots = (provider: () => Promise<RootSpec[]>) => {
+export const setLanguageAssetRoots = (provider: () => Promise<RootSpec[]>, probe = accessible) => {
   assetRootsProvider = provider;
+  pathExists = probe;
 };
 
-const refreshAssetRoots = async () => {
+const getAssetRoots = async (): Promise<AssetRoot[]> => {
   try {
     const seen = new Set<string>();
-    assetRoots = (await assetRootsProvider()).map(asRoot).filter((root) => !seen.has(root.dir) && Boolean(seen.add(root.dir)));
+    const roots = (await assetRootsProvider()).map(asRoot).filter((root) => !seen.has(root.dir) && Boolean(seen.add(root.dir)));
+    if (roots.length) return roots;
   } catch (error) {
     console.error("[languages] could not list the installed language packs; using the bundled data only:", error);
-    assetRoots = [{dir: languageAssetsRoot}];
   }
-  if (assetRoots.length === 0) assetRoots = [{dir: languageAssetsRoot}];
+  return [{dir: languageAssetsRoot}];
 };
-
-const pathExists = (filePath: string) => fsPromises.access(filePath).then(() => true, () => false);
 
 /**
  * Whether the asset is there in any form: the plain file, or its `.zst` or `.gz` copy (large files
  * packaged by scripts/compressLanguageAssets.js), or the data table that replaces it (`x.json` and a
- * folder `x` both become `x.pack`; docs/DATA_FORMAT.md). The forms are asked at once: in the app each
- * check is a round trip to Rust, and on macOS and Linux webviews asking them one after another made a
- * language take several seconds to load.
+ * folder `x` both become `x.pack`; docs/DATA_FORMAT.md). Ask at once so the desktop worker can
+ * send all the candidate names for a group of assets to Rust in one request.
  */
 export const assetCandidateExists = async (candidate: string) => {
   const table = `${candidate.replace(/\.json$/i, "")}.pack`;
@@ -82,16 +81,27 @@ export const resolveAsset = async (roots: RootSpec[], pluginId: string, relative
   return candidates.length > 0 ? firstExistingPath(...candidates) : path.join(languageAssetsRoot, pluginId, relativePath);
 };
 
-const assetDirectory = (pluginId: string, relativePath: string, legacyDirectory: string) => resolveAsset(
-  assetRoots, pluginId, relativePath, legacyDirectory
-);
+// Capture roots for this load only. A concurrent status check cannot change them, and
+// the next load sees newly installed packs even if a file was missing this time.
+const assetsForLoad = async (): Promise<LanguageAssets> => {
+  const roots = await getAssetRoots();
+  const paths = new Map<string, Promise<string>>();
+  return {
+    assetPath(pluginId, relativePath, legacyPath) {
+      const key = JSON.stringify([pluginId, relativePath, legacyPath]);
+      let pending = paths.get(key);
+      if (!pending) {
+        pending = resolveAsset(roots, pluginId, relativePath, legacyPath);
+        paths.set(key, pending);
+      }
+      return pending;
+    }
+  };
+};
 
-const assetPath = (pluginId: string, relativePath: string, legacyPath: string) => resolveAsset(
-  assetRoots, pluginId, relativePath, legacyPath
-);
+type SettingsContext = LanguageEngineContext & LanguageAssets;
 
-// Each language's paths are resolved together: every lookup is a round trip to Rust in the app.
-const getHanCharacterCoreSettings = async () => {
+const getHanCharacterCoreSettings = async ({assetPath}: LanguageAssets) => {
   const [kanjiSvgPath, hanziSvgPath, wanikaniKanji, wanikaniRadical] = await Promise.all([
     assetPath("han-character-core", "kanji", "kanji"),
     assetPath("han-character-core", "hanzi", "hanzi"),
@@ -101,12 +111,13 @@ const getHanCharacterCoreSettings = async () => {
   return {kanjiSvgPath, hanziSvgPath, wanikaniKanji, wanikaniRadical};
 };
 
-const getJapaneseSettings = async (appDataDirectory: string) => {
+const getJapaneseSettings = async (context: SettingsContext) => {
+  const {assetPath, appDataDirectory} = context;
   const [hanCharacterCore, importKanjiDict, importDict, kuromojiDictPath] = await Promise.all([
-    getHanCharacterCoreSettings(),
+    getHanCharacterCoreSettings(context),
     assetPath("japanese", "dict/kanjidic.json", "dict/kanjidic.json"),
     assetPath("japanese", "dict/jmdict.json", "dict/jmdict.json"),
-    assetDirectory("japanese", "dict", "dict")
+    assetPath("japanese", "dict", "dict")
   ]);
 
   return Japanese.getJapaneseSettings(appDataDirectory, {
@@ -119,7 +130,7 @@ const getJapaneseSettings = async (appDataDirectory: string) => {
   });
 };
 
-const getChineseSettings = async (pluginId: string, folder: string, jiebaFile: string, dictionaryFile: string) => {
+const getChineseSettings = async ({assetPath}: LanguageAssets, pluginId: string, folder: string, jiebaFile: string, dictionaryFile: string) => {
   const [jiebaDictPath, importDict, hanzi] = await Promise.all([
     assetPath(pluginId, `${folder}/${jiebaFile}`, `${folder}/${jiebaFile}`),
     assetPath(pluginId, `${folder}/${dictionaryFile}`, `${folder}/${dictionaryFile}`),
@@ -128,15 +139,15 @@ const getChineseSettings = async (pluginId: string, folder: string, jiebaFile: s
   return {jiebaDictPath, importDict, importBaseSVG: hanzi};
 };
 
-const getMandarinSettings = async (appDataDirectory: string) => Chinese.getMandarinSettings(
-  appDataDirectory, await getChineseSettings("mandarin", "chinese", "zh.jieba.txt", "chinese.json")
+const getMandarinSettings = async (context: SettingsContext) => Chinese.getMandarinSettings(
+  context.appDataDirectory, await getChineseSettings(context, "mandarin", "chinese", "zh.jieba.txt", "chinese.json")
 );
 
-const getCantoneseSettings = async (appDataDirectory: string) => Chinese.getCantoneseSettings(
-  appDataDirectory, await getChineseSettings("cantonese", "cantonese", "yue.jieba.txt", "cantodict.json")
+const getCantoneseSettings = async (context: SettingsContext) => Chinese.getCantoneseSettings(
+  context.appDataDirectory, await getChineseSettings(context, "cantonese", "cantonese", "yue.jieba.txt", "cantodict.json")
 );
 
-const getVietnameseSettings = async (appDataDirectory: string) => Vietnamese.getVietnameseSettings(appDataDirectory, {
+const getVietnameseSettings = async ({appDataDirectory, assetPath}: SettingsContext) => Vietnamese.getVietnameseSettings(appDataDirectory, {
   dictPath: await assetPath("vietnamese", "vietnamese/vnedict.txt", "vietnamese/vnedict.txt")
 });
 
@@ -147,15 +158,15 @@ export const languagePlugins: LanguagePlugin[] = [
     id: "han-character-core",
     kind: "resource",
     name: "Han Character Core",
-    setup: async () => {
-      const settings = await getHanCharacterCoreSettings();
+    setup: async (context) => {
+      const settings = await getHanCharacterCoreSettings(context);
       return Japanese.setupHanCharacterCore({
         importWanikaniKanji: settings.wanikaniKanji,
         importWanikaniRadical: settings.wanikaniRadical,
         importBaseSVG: settings.kanjiSvgPath
       });
     },
-    engineKey: () => keyOf(getHanCharacterCoreSettings()),
+    engineKey: (context) => keyOf(getHanCharacterCoreSettings(context)),
     engineReady: () => Japanese.wanikanji !== undefined
   },
   {
@@ -165,8 +176,8 @@ export const languagePlugins: LanguagePlugin[] = [
     tokenizerMode: "kuromoji",
     languageCode: "ja",
     dependencies: ["han-character-core"],
-    setup: async ({appDataDirectory}) => Japanese.setup(await getJapaneseSettings(appDataDirectory)),
-    engineKey: ({appDataDirectory}) => keyOf(getJapaneseSettings(appDataDirectory)),
+    setup: async (context) => Japanese.setup(await getJapaneseSettings(context)),
+    engineKey: (context) => keyOf(getJapaneseSettings(context)),
     engineReady: () => Boolean(Japanese.Dict.db && Japanese.KanjiDict.db)
   },
   {
@@ -176,9 +187,9 @@ export const languagePlugins: LanguagePlugin[] = [
     tokenizerMode: "cantonese",
     languageCode: "yue",
     dependencies: ["han-character-core"],
-    setup: async ({appDataDirectory}) => Chinese.setup(await getCantoneseSettings(appDataDirectory)),
-    setupEngine: async ({appDataDirectory}) => cantoneseEngine.setup(await getCantoneseSettings(appDataDirectory)),
-    engineKey: ({appDataDirectory}) => keyOf(getCantoneseSettings(appDataDirectory)),
+    setup: async (context) => Chinese.setup(await getCantoneseSettings(context)),
+    setupEngine: async (context) => cantoneseEngine.setup(await getCantoneseSettings(context)),
+    engineKey: (context) => keyOf(getCantoneseSettings(context)),
     engineReady: () => Boolean(cantoneseEngine.Dict.db && cantoneseEngine.jieba)
   },
   {
@@ -188,9 +199,9 @@ export const languagePlugins: LanguagePlugin[] = [
     tokenizerMode: "jieba",
     languageCode: "zh-CN",
     dependencies: ["han-character-core"],
-    setup: async ({appDataDirectory}) => Chinese.setup(await getMandarinSettings(appDataDirectory)),
-    setupEngine: async ({appDataDirectory}) => mandarinEngine.setup(await getMandarinSettings(appDataDirectory)),
-    engineKey: ({appDataDirectory}) => keyOf(getMandarinSettings(appDataDirectory)),
+    setup: async (context) => Chinese.setup(await getMandarinSettings(context)),
+    setupEngine: async (context) => mandarinEngine.setup(await getMandarinSettings(context)),
+    engineKey: (context) => keyOf(getMandarinSettings(context)),
     engineReady: () => Boolean(mandarinEngine.Dict.db && mandarinEngine.jieba)
   },
   {
@@ -199,8 +210,8 @@ export const languagePlugins: LanguagePlugin[] = [
     name: "Vietnamese",
     tokenizerMode: "vietnamese",
     languageCode: "vi",
-    setup: async ({appDataDirectory}) => Vietnamese.setup(await getVietnameseSettings(appDataDirectory)),
-    engineKey: ({appDataDirectory}) => keyOf(getVietnameseSettings(appDataDirectory)),
+    setup: async (context) => Vietnamese.setup(await getVietnameseSettings(context)),
+    engineKey: (context) => keyOf(getVietnameseSettings(context)),
     engineReady: () => Vietnamese.isLoaded
   }
 ];
@@ -214,8 +225,7 @@ export const startupChannelPluginIds: Record<string, string> = {
 
 /** The Kuromoji dictionary folder of the Japanese data on this computer (bundled or a pack), for the preload. */
 export const japaneseDictionaryFolder = async (): Promise<string> => {
-  await refreshAssetRoots();
-  return assetDirectory("japanese", "dict", "dict");
+  return resolveAsset(await getAssetRoots(), "japanese", "dict", "dict");
 };
 
 export const getLanguagePlugin = (pluginId: string) => languagePlugins.find(({id}) => id === pluginId);
@@ -234,8 +244,7 @@ export const loadLanguagePlugin = (
   context: LanguagePluginContext,
   loadedPluginIds: Set<string> = new Set()
 ): Promise<LanguagePluginLoadResult> => oneLoadAtATime(async () => {
-  await refreshAssetRoots();
-  return loadPlugin(pluginId, context, loadedPluginIds);
+  return loadPlugin(pluginId, {...context, ...await assetsForLoad()}, loadedPluginIds);
 });
 
 /**
@@ -248,13 +257,12 @@ export const loadLanguagePluginUnless = (
   context: LanguagePluginContext
 ): Promise<LanguagePluginLoadResult | null> => oneLoadAtATime(async () => {
   if (skip()) return null;
-  await refreshAssetRoots();
-  return loadPlugin(pluginId, context, new Set());
+  return loadPlugin(pluginId, {...context, ...await assetsForLoad()}, new Set());
 });
 
 const loadPlugin = async (
   pluginId: string,
-  context: LanguagePluginContext,
+  context: LanguagePluginContext & LanguageAssets,
   loadedPluginIds: Set<string>
 ): Promise<LanguagePluginLoadResult> => {
   if (loadedPluginIds.has(pluginId)) {
@@ -291,7 +299,7 @@ const loadPlugin = async (
 /** The data each plugin was last set up with (engineKey), by Home or by the tools. */
 const engineKeys = new Map<string, string>();
 
-const rememberEngine = async (plugin: LanguagePlugin, context: LanguageEngineContext) => {
+const rememberEngine = async (plugin: LanguagePlugin, context: SettingsContext) => {
   if (!plugin.engineKey) return;
   try {
     engineKeys.set(plugin.id, await plugin.engineKey(context));
@@ -302,7 +310,7 @@ const rememberEngine = async (plugin: LanguagePlugin, context: LanguageEngineCon
 
 const loadEngine = async (
   pluginId: string,
-  context: LanguageEngineContext,
+  context: SettingsContext,
   loadedPluginIds: Set<string>
 ): Promise<LanguagePluginLoadResult> => {
   if (loadedPluginIds.has(pluginId)) return {ok: 1, message: "Setup is ready"};
@@ -332,8 +340,7 @@ const loadEngine = async (
  */
 export const loadLanguageEngine = (pluginId: string, context: LanguageEngineContext): Promise<LanguagePluginLoadResult> => (
   oneLoadAtATime(async () => {
-    await refreshAssetRoots();
-    return loadEngine(pluginId, context, new Set());
+    return loadEngine(pluginId, {...context, ...await assetsForLoad()}, new Set());
   })
 );
 
@@ -349,7 +356,7 @@ const LANGUAGE_MARKERS: Record<string, [string, string]> = {
 export const languageDataPresent = async (pluginId: string): Promise<boolean> => {
   const marker = LANGUAGE_MARKERS[pluginId];
   if (!marker) return false;
-  await refreshAssetRoots();
+  const assetRoots = await getAssetRoots();
   const [folder, relative] = marker;
   const candidates = assetRoots.filter((root) => !root.plugins || root.plugins.includes(folder))
     .map((root) => path.join(root.dir, folder, relative));
@@ -360,7 +367,7 @@ export const languageDataPresent = async (pluginId: string): Promise<boolean> =>
 export const languageDataRoot = async (pluginId: string): Promise<string | null> => {
   const marker = LANGUAGE_MARKERS[pluginId];
   if (!marker) return null;
-  await refreshAssetRoots();
+  const assetRoots = await getAssetRoots();
   const [folder, relative] = marker;
   const roots = assetRoots.filter((root) => !root.plugins || root.plugins.includes(folder));
   const found = await Promise.all(roots.map((root) => assetCandidateExists(path.join(root.dir, folder, relative))));

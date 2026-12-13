@@ -68,6 +68,7 @@ const COMMANDS: &[&str] = &[
     "mkv_tracks",
     "mkv_extract_subtitle",
     "langpack_status",
+    "langpack_probe",
     "langpack_install",
     "langpack_install_file",
     "langpack_cancel",

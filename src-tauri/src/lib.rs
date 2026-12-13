@@ -118,6 +118,7 @@ pub fn run() {
       sys::mkv::mkv_tracks,
       sys::mkv::mkv_extract_subtitle,
       sys::langpack::langpack_status,
+      sys::langpack::langpack_probe,
       sys::langpack::langpack_install,
       sys::langpack::langpack_install_file,
       sys::langpack::langpack_cancel,
