@@ -7,7 +7,7 @@ import {jyutpingBatch} from "../language/jyutping";
 import {Jieba} from "../../renderer/platform/backend/shims/jieba";
 import {formatJyutpingReading, formatPinyinReading} from "./pinyinTones";
 import {readStrokeSvg} from "../helpers/strokeSvg";
-import {enabledUserDictionaryEntries, lookupUserDictionaryEntry, userChineseDictionaryResult, userDictionaryToken, UserDictionaryEntry} from "../helpers/userDictionary";
+import {enabledUserDictionaryEntries, lookupUserDictionaryEntry, userChineseDictionaryResult, userDictionaryBySurface, userDictionaryToken, UserDictionaryEntry} from "../helpers/userDictionary";
 import type {DictionaryDb} from "../dictionary/levelDictionary";
 
 
@@ -17,9 +17,6 @@ interface JyutpingResult {
   part?: string;
   separation: { main: string; jyutping: string | null }[];
 }
-
-const NO_USER_WORDS: UserDictionaryEntry[] = [];
-const userWordMaps = new WeakMap<UserDictionaryEntry[], Map<string, UserDictionaryEntry>>();
 
 export type ChineseLanguageCode = "zh-CN" | "yue";
 
@@ -118,8 +115,7 @@ export class ChineseEngine {
   }
 
   async updateUserWords() {
-    const enabled = await enabledUserDictionaryEntries(this.languageCode);
-    const entries = enabled.length ? enabled : NO_USER_WORDS;
+    const entries = await enabledUserDictionaryEntries(this.languageCode);
     const work = this.userWordsUpdating.catch(() => undefined).then(async () => {
       if (this.userWords === entries) return;
       await this.jieba.setUserWords(entries.map(({surface, source}) => ({surface, source})));
@@ -127,8 +123,7 @@ export class ChineseEngine {
     });
     this.userWordsUpdating = work;
     await work;
-    if (!userWordMaps.has(entries)) userWordMaps.set(entries, new Map(entries.map((entry) => [entry.surface, entry])));
-    return userWordMaps.get(entries)!;
+    return userDictionaryBySurface(entries);
   }
 
   getJyutpingForSentence(sentence: string, toneType: string): Promise<JyutpingResult[]> {

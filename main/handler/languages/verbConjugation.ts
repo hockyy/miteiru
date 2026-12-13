@@ -268,14 +268,16 @@ export const isConjugationOf = (surface: string, dictionaryForm: string): boolea
   for (let depth = 0; depth <= MAX_DERIVATIONS && frontier.length > 0; depth++) {
     const next: Form[] = [];
     for (const form of frontier) {
+      // Most generated siblings have the wrong stem. Discard them before constructing
+      // a visited key or inspecting sentence endings, both of which also require that stem.
+      if (form.text === surface) return true;
+      if (!surface.startsWith(keptPrefix(form))) continue;
       const key = `${form.kind}:${form.kind === "verb" ? form.verbClass : ""}:${form.text}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (form.text === surface) return true;
       const plain = plainKindOf(form);
       if (plain && surface.startsWith(form.text) && PLAIN_FORM_ENDINGS[plain].includes(surface.slice(form.text.length))) return true;
-      if (!surface.startsWith(keptPrefix(form))) continue;
-      next.push(...inflect(form));
+      if (form.kind !== "final" && depth < MAX_DERIVATIONS) next.push(...inflect(form));
     }
     frontier = next;
   }

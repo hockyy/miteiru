@@ -22,6 +22,9 @@ type StoredDictionaryState = DictionaryState & {suppressions: DictionarySuppress
 type DictionaryStore = {get: (key: string, fallback?: unknown) => unknown; set: (key: string, value: unknown) => void};
 const MAX_ENTRIES = 2000;
 const MAX_SUPPRESSIONS = 2000;
+// Tokenizers key their native overlay revisions by group identity, including the disabled state.
+const NO_USER_WORDS: UserDictionaryEntry[] = [];
+Object.freeze(NO_USER_WORDS);
 const languageSet = new Set<string>(USER_DICTIONARY_LANGUAGES);
 const identity = (entry: Pick<UserDictionaryEntry, "language" | "surface">) => `${entry.language}\0${entry.surface}`;
 const boundedText = (value: unknown, max: number, field: string, optional = false) => {
@@ -80,13 +83,14 @@ export function createUserDictionary(options: {getStore: () => Promise<Dictionar
     return {revision: data.revision, entries: data.entries.filter((entry) => !language || entry.language === language)};
   };
   const enabledEntries = async (language: string): Promise<UserDictionaryEntry[]> => {
-    if (!languageSet.has(language)) return [];
+    if (!languageSet.has(language)) return NO_USER_WORDS;
     const store = await options.getStore();
-    if (store.get(USER_DICTIONARY_ENABLED_KEY, false) !== true) return [];
+    if (store.get(USER_DICTIONARY_ENABLED_KEY, false) !== true) return NO_USER_WORDS;
     const data = read(store);
     if (!groups.has(language)) {
       const suppressed = new Set(data.suppressions.filter((entry) => entry.language === language).map((entry) => entry.surface));
-      groups.set(language, data.entries.filter((entry) => entry.language === language && !suppressed.has(entry.surface)));
+      const entries = data.entries.filter((entry) => entry.language === language && !suppressed.has(entry.surface));
+      groups.set(language, entries.length ? entries : NO_USER_WORDS);
     }
     return groups.get(language);
   };
@@ -153,9 +157,24 @@ export const onUserDictionaryChanged = (notify: (change: UserDictionaryChange) =
   subscribers.add(notify);
   return () => subscribers.delete(notify);
 };
-export const enabledUserDictionaryEntries = (language: string) => userDictionary.enabledEntries(language).catch(() => []);
-export const lookupUserDictionaryEntry = async (language: string, surface: string) =>
-  (await enabledUserDictionaryEntries(language)).find((entry) => entry.surface === surface.normalize("NFC"));
+export const enabledUserDictionaryEntries = (language: string) => userDictionary.enabledEntries(language).catch(() => NO_USER_WORDS);
+
+// Each enabled language group (or filtered tokenizer group) is replaced on edits. Its index
+// can be shared by every subtitle line and released with the old group.
+const surfaceIndexes = new WeakMap<UserDictionaryEntry[], ReadonlyMap<string, UserDictionaryEntry>>();
+export const userDictionaryBySurface = (entries: UserDictionaryEntry[]): ReadonlyMap<string, UserDictionaryEntry> => {
+  const cached = surfaceIndexes.get(entries);
+  if (cached) return cached;
+  const index = new Map<string, UserDictionaryEntry>();
+  for (const entry of entries) index.set(entry.surface, entry);
+  surfaceIndexes.set(entries, index);
+  return index;
+};
+
+export const lookupUserDictionaryEntry = async (language: string, surface: string) => {
+  const entries = await enabledUserDictionaryEntries(language);
+  return entries.length ? userDictionaryBySurface(entries).get(surface.normalize("NFC")) : undefined;
+};
 
 /** The ordinary dictionary panels keep their existing result formats. */
 export const userJapaneseDictionaryResult = (entry: UserDictionaryEntry) => ({

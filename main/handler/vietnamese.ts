@@ -23,8 +23,20 @@ interface VietnameseTokenResult {
   separation: { main: string; meaning?: string }[];
 }
 
+/** A suffix cannot cover more syllables than the longest key in this dictionary. */
+class VietnameseDictionary extends Map<string, string> {
+  maxSyllables = 1;
+
+  override set(term: string, meaning: string) {
+    let syllables = 1;
+    for (let i = 0; i < term.length; i++) if (term[i] === " ") syllables++;
+    this.maxSyllables = Math.max(this.maxSyllables, syllables);
+    return super.set(term, meaning);
+  }
+}
+
 class Vietnamese {
-  static dictionary: Map<string, string> = new Map();
+  static dictionary: Map<string, string> = new VietnameseDictionary();
   static dictPath: string;
   static isLoaded = false;
 
@@ -50,20 +62,20 @@ class Vietnamese {
   static async loadDictionary() {
     try {
       const data = await readTextAsset(this.dictPath);
-      const lines = data.split('\n');
-      
-      this.dictionary.clear();
-      
-      for (const line of lines) {
-        const trimmedLine = line.trim();
-        if (trimmedLine && trimmedLine.includes(' : ')) {
-          const [vietnamese, english] = trimmedLine.split(' : ', 2);
-          if (vietnamese && english) {
-            this.dictionary.set(vietnamese.trim(), english.trim());
-          }
-        }
+      const dictionary = new VietnameseDictionary();
+      // Scan one line at a time to avoid materializing every line and its split fields.
+      for (let start = 0; start < data.length;) {
+        const newline = data.indexOf('\n', start);
+        const end = newline < 0 ? data.length : newline;
+        const line = data.slice(start, end).trim();
+        start = end + 1;
+        const separator = line.indexOf(' : ');
+        if (separator < 0) continue;
+        const next = line.indexOf(' : ', separator + 3);
+        const english = line.slice(separator + 3, next < 0 ? line.length : next);
+        if (english) dictionary.set(line.slice(0, separator).trim(), english.trim());
       }
-
+      this.dictionary = dictionary;
     } catch (e) {
       console.error('Error loading Vietnamese dictionary:', e);
       throw e;
@@ -75,8 +87,14 @@ class Vietnamese {
    * (sentence-initial "Nước Nga" → "nước Nga") and then to all lowercase.
    */
   static findDictionaryKey(term: string): string | null {
-    const candidates = [term, term.charAt(0).toLowerCase() + term.slice(1), term.toLowerCase()];
-    return candidates.find((candidate) => this.dictionary.has(candidate)) ?? null;
+    if (this.dictionary.has(term)) return term;
+    const initial = term.charAt(0).toLowerCase();
+    if (initial !== term.charAt(0)) {
+      const candidate = initial + term.slice(1);
+      if (this.dictionary.has(candidate)) return candidate;
+    }
+    const lowercase = term.toLowerCase();
+    return lowercase !== term && this.dictionary.has(lowercase) ? lowercase : null;
   }
 
   /**
@@ -94,30 +112,33 @@ class Vietnamese {
       const [, lead, core, trail] = raw.match(/^([\p{P}\p{S}]*)(.*?)([\p{P}\p{S}]*)$/u);
       return {raw, lead, core, trail};
     });
-    const canSpan = (j: number, i: number) => chunks.slice(j, i + 1).every((chunk, offset) => (
-      chunk.core !== ''
-      && (offset === 0 || chunk.lead === '')
-      && (j + offset === i || chunk.trail === '')
-    ));
+    const maxSyllables = this.dictionary instanceof VietnameseDictionary ? this.dictionary.maxSyllables : chunks.length;
 
     const result: VietnameseTokenResult[] = [];
     for (let i = chunks.length - 1; i >= 0; i--) {
-      let matched = false;
-      for (let j = 0; j <= i; j++) {
-        if (!canSpan(j, i)) continue;
-        const key = this.findDictionaryKey(chunks.slice(j, i + 1).map((chunk) => chunk.core).join(' '));
-        if (key) {
-          result.push({
-            origin: key,
-            meaning: this.dictionary.get(key) || '',
-            separation: chunks.slice(j, i + 1).map((chunk) => ({main: chunk.raw}))
-          });
-          matched = true;
-          i = j;
-          break;
+      // Extend left only across unbroken syllables. Keep the longest match seen.
+      let term = "";
+      let key: string | null = null;
+      let first = i;
+      for (let j = i; j >= 0 && i - j < maxSyllables; j--) {
+        const {core, lead, trail} = chunks[j];
+        if (!core || (j < i && trail)) break;
+        term = term ? core + " " + term : core;
+        const candidate = this.findDictionaryKey(term);
+        if (candidate) {
+          key = candidate;
+          first = j;
         }
+        if (lead) break;
       }
-      if (!matched) {
+      if (key) {
+        result.push({
+          origin: key,
+          meaning: this.dictionary.get(key) || '',
+          separation: chunks.slice(first, i + 1).map((chunk) => ({main: chunk.raw}))
+        });
+        i = first;
+      } else {
         result.push({
           origin: chunks[i].core || chunks[i].raw,
           meaning: '',

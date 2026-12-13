@@ -3,7 +3,7 @@ import Japanese from "../japanese";
 import {cantoneseEngine, mandarinEngine} from "../chinese";
 import Vietnamese from "../vietnamese";
 import {MiteiruJapaneseWordWithSeparations} from "./japaneseAnalysis";
-import {analyzeWithUserDictionary, enabledUserDictionaryEntries} from "../../helpers/userDictionary";
+import {analyzeWithUserDictionary, enabledUserDictionaryEntries, userDictionaryBySurface} from "../../helpers/userDictionary";
 import {japaneseTokenizerEntries, japaneseUserDictionaryToken} from '../../helpers/japaneseTokenizerWords';
 import {hasExactJapaneseDefault} from '../../helpers/japaneseDictionaryPriority';
 
@@ -23,7 +23,7 @@ const ALWAYS_AUXILIARY_VERBS = ["いる", "ある", "おる", "られる", "れ�
 
 /** Whether a token can continue the verb before it: auxiliaries, particles, and suffix or dependent verbs. */
 const continuesVerb = (token: MiteiruJapaneseWordWithSeparations, learnerUnits: boolean, previous?: MiteiruJapaneseWordWithSeparations) => {
-  const [pos, detail] = token.pos.split("-");
+  const [pos, detail] = token.pos.split("-", 2);
   if (learnerUnits && pos === '助詞' && !['て', 'で', 'ちゃ', 'じゃ', 'たら', 'だら', 'たり', 'だり', 'ながら', 'ば'].includes(token.origin)) return false;
   if (learnerUnits && ['ちゃ', 'じゃ'].includes(token.origin) && previous?.origin === previous?.basicForm) return false;
   if (learnerUnits && (['らしい', 'よう', 'みたい', 'っす'].includes(token.basicForm)
@@ -46,12 +46,16 @@ export const parseJapaneseVerbs = async (
 ): Promise<MiteiruJapaneseWordWithSeparations[]> => {
   const newRes: MiteiruJapaneseWordWithSeparations[] = [];
   for (let i = 0; i < res.length; i++) {
-    if (!res[i].pos.split('-').includes("動詞")) {
+    if (!/(?:^|-)動詞(?:-|$)/.test(res[i].pos)) {
       newRes.push(res[i]);
       continue;
     }
     let last = i;
     while (last + 1 < res.length && continuesVerb(res[last + 1], learnerUnits, res[last])) last++;
+    if (last === i) {
+      newRes.push(res[i]);
+      continue;
+    }
     const basicForm = res[i].basicForm;
     // surfaces[k]: the chain's first k + 1 tokens.
     const surfaces: string[] = [];
@@ -85,13 +89,17 @@ export const analyzeText = async (
   }
 
   if (tokenizerMode === 'kuromoji') {
-    const entries = await japaneseTokenizerEntries(await enabledUserDictionaryEntries('ja'), Japanese.Dict.db);
+    const enabled = await enabledUserDictionaryEntries('ja');
+    const entries = enabled.length ? await japaneseTokenizerEntries(enabled, Japanese.Dict.db) : enabled;
     const tokens = await Japanese.tokenizeUsingKuromoji(sentence, entries);
-    const bySurface = new Map(entries.map((entry) => [entry.surface, entry]));
-    const separated = Japanese.processKuromojinToSeparations(tokens).map((token) => {
-      const entry = bySurface.get(token.origin);
-      return entry ? japaneseUserDictionaryToken(entry, toneType) : token;
-    });
+    const separated = Japanese.processKuromojinToSeparations(tokens);
+    if (entries.length) {
+      const bySurface = userDictionaryBySurface(entries);
+      for (let i = 0; i < separated.length; i++) {
+        const entry = bySurface.get(separated[i].origin);
+        if (entry) separated[i] = japaneseUserDictionaryToken(entry, toneType);
+      }
+    }
     return parseJapaneseVerbs(separated, {learnerUnits: true});
   }
 

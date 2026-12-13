@@ -3,6 +3,8 @@ import {test} from "node:test";
 import {
   analyzeWithUserDictionary,
   createUserDictionary,
+  lookupUserDictionaryEntry,
+  userDictionaryBySurface,
   USER_DICTIONARY_ENABLED_KEY,
   USER_DICTIONARY_KEY,
   userDictionaryToken,
@@ -141,6 +143,26 @@ test("removal changes only the selected language and invalidates enabled entry g
   assert.deepEqual(await dictionary.remove("yue", "香港"), removed);
   assert.equal(changes.length, count);
   assert.deepEqual(changes.at(-1), {revision: 2, language: "yue", surfaces: ["香港"]});
+});
+
+test("surface indexes follow edits, suppression, enablement and normalized lookup", async () => {
+  const database = memory(true);
+  setStoreFactory(async () => database.store);
+  const saved = entry({language: "vi", surface: "tiếng", meaning: "language", reading: ""});
+  database.values.set(USER_DICTIONARY_KEY, {revision: 1, entries: [saved]});
+  const dictionary = createUserDictionary({getStore: async () => database.store});
+  const index = userDictionaryBySurface(await dictionary.enabledEntries("vi"));
+  assert.equal(userDictionaryBySurface(await dictionary.enabledEntries("vi")), index);
+  assert.equal((await lookupUserDictionaryEntry("vi", "tiếng"))?.meaning, "language");
+  await dictionary.upsert([{...saved, meaning: "sound"}]);
+  assert.equal((await lookupUserDictionaryEntry("vi", saved.surface))?.meaning, "sound");
+  assert.equal(index.get(saved.surface)?.meaning, "language");
+  database.values.set(USER_DICTIONARY_ENABLED_KEY, false);
+  assert.equal(await lookupUserDictionaryEntry("vi", saved.surface), undefined);
+  database.values.set(USER_DICTIONARY_ENABLED_KEY, true);
+  assert.equal((await lookupUserDictionaryEntry("vi", saved.surface))?.meaning, "sound");
+  await dictionary.remove("vi", saved.surface);
+  assert.equal(await lookupUserDictionaryEntry("vi", saved.surface), undefined);
 });
 
 test("a removed AI surface stays suppressed across forecasts and restarts until manually saved", async () => {

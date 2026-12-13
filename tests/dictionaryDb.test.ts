@@ -7,7 +7,8 @@ import {Level} from "level";
 import {getJmdictTags, kanjiBeginning, readingBeginning, setupJmdict} from "../main/dictionary/jmdictDb";
 import {searchKanji, setupKanjidic} from "../main/dictionary/kanjidicDb";
 import {charAnywhere, charBeginning, hanzi, setupChineseDictionary} from "../main/dictionary/chineseDictionaryDb";
-import {allSubstrings, valuesWithPrefix} from "../main/dictionary/levelDictionary";
+import {allSubstrings, valuesWithPrefix, type DictionaryDb} from "../main/dictionary/levelDictionary";
+import {queryChineseDictionary, searchJapanese} from "../main/handler/languages/learningGlosses";
 
 let directory: string;
 const openDbs: { close: () => Promise<void> }[] = [];
@@ -51,6 +52,46 @@ const jmdictFile = {
     jmdictWord("4", ["ＡＢＣ順"], ["エービーシーじゅん"], "alphabetical order"),
   ],
 };
+
+test("combined dictionary searches fetch each storage row once and preserve index limits and ties", async () => {
+  const reads: string[][] = [];
+  const scans: [string, number][] = [];
+  const indexes = new Map([
+    ["indexes/我", ["0", "0~1", "1"]],
+    ["partial/我", ["0~1", "0", "1"]],
+    ["indexes/kana/なる-", ["2", "3"]],
+    ["indexes/kana/なる", ["2", "3", "4", "5"]],
+    ["indexes/kanji/なる", ["4"]]
+  ]);
+  const rows = new Map([
+    ["raw/words/0", JSON.stringify({id: "0", content: "我", meaning: ["last match"]})],
+    ["raw/words/0~1", JSON.stringify({id: "0", content: "我", meaning: ["first match"]})],
+    ["raw/words/2", JSON.stringify(jmdictWord("2", ["成る"], ["なる"], "become"))],
+    ["raw/words/3", JSON.stringify(jmdictWord("3", ["鳴る"], ["なる"], "sound"))],
+    ["raw/words/4", JSON.stringify(jmdictWord("4", ["なる程"], ["なるほど"], "I see"))]
+  ]);
+  const db: DictionaryDb = {
+    get: async (key) => rows.get(key),
+    getMany: async (keys) => {
+      reads.push(keys);
+      return keys.map((key) => rows.get(key));
+    },
+    values: ({gte, limit}) => ({all: async () => {
+      scans.push([gte, limit]);
+      const ids = indexes.get(gte) ?? [];
+      return limit < 0 ? ids : ids.slice(0, limit);
+    }}),
+    close: async () => {}
+  };
+
+  assert.deepEqual(await queryChineseDictionary(db, "我", 2), [{id: "0", content: "我", meaning: ["last match"]}]);
+  assert.deepEqual(reads.splice(0), [["raw/words/0~1", "raw/words/0"]]);
+  assert.deepEqual(scans.splice(0), [["indexes/我", 2], ["partial/我", 2]]);
+
+  assert.deepEqual((await searchJapanese(db, "なる", 1)).map((entry) => entry.id), ["2", "3", "4"]);
+  assert.deepEqual(reads, [["raw/words/2", "raw/words/3", "raw/words/4"]]);
+  assert.deepEqual(scans.find(([prefix]) => prefix === "indexes/kana/なる"), ["indexes/kana/なる", 3]);
+});
 
 test("JMdict imports once and searches readings and kanji by prefix", async () => {
   const file = await writeJson("jmdict.json", jmdictFile);

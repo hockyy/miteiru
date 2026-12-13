@@ -1,6 +1,6 @@
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
-import {kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
-import {charAnywhere, charBeginning} from "../../dictionary/chineseDictionaryDb";
+import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
+import {chineseSearchCandidates} from "../../dictionary/chineseDictionaryDb";
 import {getJsonRecords, valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
 import {normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
 import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
@@ -34,31 +34,46 @@ const GRAMMAR_POS = new Set(["pn", "aux", "aux-v", "aux-adj", "cop"]);
  * Measured on 167 frequent lookups: scripts/evaluateJmdictRanking.ts.
  */
 export const rankJapaneseMatches = (matches: JmdictWord[], query: string): JmdictWord[] => {
-  const unique = [...new Map(matches.map((word) => [word.id, word])).values()];
+  const unique = new Map<string, JmdictWord>();
+  for (const word of matches) unique.set(word.id, word);
   const kanaQuery = isKana(query);
   const score = (word: JmdictWord): number[] => {
-    const elements = [...word.kanji, ...word.kana];
-    const exact = elements.filter((element) => element.text === query);
+    let exact = false;
+    let commonExact = false;
+    let common = false;
+    let shortest = Infinity;
+    for (const forms of [word.kanji, word.kana]) {
+      for (const form of forms) {
+        shortest = Math.min(shortest, form.text.length);
+        if (form.common) common = true;
+        if (form.text === query) {
+          exact = true;
+          if (form.common) commonExact = true;
+        }
+      }
+    }
     const firstPos = word.sense[0]?.partOfSpeech ?? [];
     const affixOnly = firstPos.length > 0 && firstPos.every((pos) => AFFIX_POS.has(pos));
     const mainSpelling = (word.kanji[0] ?? word.kana[0])?.text === query || word.kana[0]?.text === query;
-    const grammar = word.sense.some((sense) => sense.partOfSpeech.some((pos) => GRAMMAR_POS.has(pos)));
+    const grammar = kanaQuery && word.sense.some((sense) => sense.partOfSpeech.some((pos) => GRAMMAR_POS.has(pos)));
     return [
-      exact.length > 0 ? 1 : 0,
-      exact.some((element) => element.common) ? 1 : 0,
+      exact ? 1 : 0,
+      commonExact ? 1 : 0,
       affixOnly ? 0 : 1,
       mainSpelling ? 1 : 0,
-      elements.some((element) => element.common) ? 1 : 0,
-      kanaQuery && grammar ? 1 : 0,
+      common ? 1 : 0,
+      grammar ? 1 : 0,
       kanaQuery ? word.sense.length : 0,
-      -Math.min(...elements.map((element) => element.text.length)),
+      -shortest,
       -Number(word.id)
     ];
   };
-  const scored = unique.map((word) => ({word, score: score(word)}));
+  const scored = Array.from(unique.values(), (word) => ({word, score: score(word)}));
   scored.sort((a, b) => {
-    const key = a.score.findIndex((value, index) => value !== b.score[index]);
-    return key < 0 ? 0 : b.score[key] - a.score[key];
+    for (let i = 0; i < a.score.length; i++) {
+      if (a.score[i] !== b.score[i]) return b.score[i] - a.score[i];
+    }
+    return 0;
   });
   return scored.map(({word}) => word);
 };
@@ -75,15 +90,8 @@ export const exactJapaneseMatches = async (db: DictionaryDb, query: string) =>
  * Dictionary search results for `query`, best first: every word read exactly `query`, `limit` more
  * whose reading starts with it (all when negative), and every word whose spelling starts with it.
  */
-export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1) => {
-  const [exactReadings, spellings] = await Promise.all([
-    readingBeginning(db, `${query}-`),
-    kanjiBeginning(db, query)
-  ]);
-  // "-" sorts before kana, so a reading prefix scan returns the `<query>-<id>` keys first: skip past them.
-  const readings = await readingBeginning(db, query, limit < 0 ? -1 : exactReadings.length + limit);
-  return rankJapaneseMatches([...exactReadings, ...readings, ...spellings], query);
-};
+export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1) =>
+  rankJapaneseMatches(await japaneseSearchCandidates(db, query, limit), query);
 
 /**
  * The entry a learning word refers to: preferably one spelled `target` and read `reading` (数 read
@@ -131,10 +139,16 @@ export const japaneseLearningGloss = async (
 
 /** Orders `queryChinese` results: duplicates removed, shortest headword first, then most meanings. */
 export const rankChineseMatches = (matches: any[]) => {
-  const ids = matches.map((entry) => entry.id);
-  return matches
-  .filter(({id}, index) => !ids.includes(id, index + 1))
-  .sort((a, b) => {
+  // Distinct storage keys can still carry the same original dictionary ID.
+  const seen = new Set();
+  const unique = [];
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const entry = matches[i];
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    unique.push(entry);
+  }
+  return unique.reverse().sort((a, b) => {
     if (a.content.length !== b.content.length) return a.content.length - b.content.length;
     if (a.meaning.length !== b.meaning.length) return b.meaning.length - a.meaning.length;
     return a.content < b.content ? -1 : 1;
@@ -143,7 +157,7 @@ export const rankChineseMatches = (matches: any[]) => {
 
 /** Chinese dictionary matches for `query`, as the meaning panel searches them. */
 export const queryChineseDictionary = async (db: DictionaryDb, query: string, limit: number) =>
-  rankChineseMatches([...await charBeginning(db, query, limit), ...await charAnywhere(db, query, limit)]);
+  rankChineseMatches(await chineseSearchCandidates(db, query, limit));
 
 /** The longest hint a subtitle word gets; a longer first meaning is cut at a word, with "…". */
 export const CHINESE_HINT_LENGTH = 24;

@@ -86,6 +86,16 @@ export const charBeginning = async (db: DictionaryDb, prefix: string, limit = -1
 export const charAnywhere = async (db: DictionaryDb, text: string, limit = -1) =>
   wordsForIds(db, await valuesWithPrefix(db, `${PARTIAL_INDEX}${text}`, limit));
 
+/** Apply the limit to each index, then fetch each matching row once in last-match order. */
+export const chineseSearchCandidates = async (db: DictionaryDb, query: string, limit = -1) => {
+  const [prefix, partial] = await Promise.all([
+    valuesWithPrefix(db, `indexes/${query}`, limit),
+    valuesWithPrefix(db, `${PARTIAL_INDEX}${query}`, limit)
+  ]);
+  const ids = new Set(prefix.concat(partial).reverse());
+  return wordsForIds(db, [...ids].reverse());
+};
+
 /** Single-character entries (decomposition, etymology, strokes) for `character`. */
 export const hanzi = async (db: DictionaryDb, character: string, limit = -1) => {
   const ids = await valuesWithPrefix(db, `indexchar/${character}`, limit);

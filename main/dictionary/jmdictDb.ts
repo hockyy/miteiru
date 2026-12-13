@@ -86,18 +86,33 @@ export const setupJmdict = async (dbPath: string, importPath = "") => {
   return {db, dictDate: metadata["raw/dictDate"], version: metadata["raw/version"]};
 };
 
-const searchBeginning = async (db: DictionaryDb, index: "kana" | "kanji", prefix: string, limit: number) => {
-  const ids = await valuesWithPrefix(db, `indexes/${index}/${prefix}`, limit);
-  return getJsonRecords<JmdictWord>(db, ids.map((id) => `raw/words/${id}`));
-};
+const idsBeginning = (db: DictionaryDb, index: "kana" | "kanji", prefix: string, limit = -1) =>
+  valuesWithPrefix(db, `indexes/${index}/${prefix}`, limit);
+
+const wordsForIds = (db: DictionaryDb, ids: string[]) =>
+  getJsonRecords<JmdictWord>(db, ids.map((id) => `raw/words/${id}`));
 
 /** Words with a kana reading that starts with `prefix`, in index order. */
-export const readingBeginning = (db: DictionaryDb, prefix: string, limit = -1) =>
-  searchBeginning(db, "kana", prefix, limit);
+export const readingBeginning = async (db: DictionaryDb, prefix: string, limit = -1) =>
+  wordsForIds(db, await idsBeginning(db, "kana", prefix, limit));
 
 /** Words with a kanji spelling that starts with `prefix`, in index order. */
-export const kanjiBeginning = (db: DictionaryDb, prefix: string, limit = -1) =>
-  searchBeginning(db, "kanji", prefix, limit);
+export const kanjiBeginning = async (db: DictionaryDb, prefix: string, limit = -1) =>
+  wordsForIds(db, await idsBeginning(db, "kanji", prefix, limit));
+
+/** Gather IDs before loading rows so overlapping readings and spellings cost one read and parse. */
+export const japaneseSearchCandidates = async (db: DictionaryDb, query: string, limit: number) => {
+  const readings = async () => {
+    if (limit < 0) return idsBeginning(db, "kana", query);
+    const exact = await idsBeginning(db, "kana", `${query}-`);
+    if (limit === 0) return exact;
+    // "-" sorts before kana. Keep every exact reading even if there are more than the limit.
+    const prefix = await idsBeginning(db, "kana", query, exact.length + limit);
+    return exact.concat(prefix);
+  };
+  const [kana, kanji] = await Promise.all([readings(), idsBeginning(db, "kanji", query)]);
+  return wordsForIds(db, [...new Set(kana.concat(kanji))]);
+};
 
 /** JMdict tag code → description, e.g. "v5r" → "Godan verb with 'ru' ending". */
 export const getJmdictTags = async (db: DictionaryDb): Promise<Record<string, string>> =>
