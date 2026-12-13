@@ -33,6 +33,7 @@
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "measure:ai": "tsx scripts/measureAiSpeed.ts",
     "mcp": "node scripts/miteiru-mcp.mjs",
+    "dictionary:add": "tsx scripts/addDictionaryEntries.ts",
     "build:headless": "node scripts/miteiru-mcp.mjs --build",
     "test:macos-drop": "node scripts/testMacosDrop.mjs",
     "lint": "npm run lint:smells && npm run lint:eslint",

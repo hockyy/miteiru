@@ -118,6 +118,35 @@ So a plain checkout works with no Miteiru installed: `npm install`, `npm run scr
 
 Nothing but MCP messages is written to stdout; progress and errors go to stderr. `get_status` says `"server": "headless"`, which languages are installed and loaded, and where each one's data comes from. A language with no data anywhere answers `409` saying how to get it (install its pack, or download and `--build` this checkout's data).
 
+## Add missing personal dictionary entries
+
+From a checkout with dependencies installed, use the local `dictionary:add` command to preview reviewed terms.
+It reads a UTF-8 JSON array on standard input. For example, save this as `entries.json`.
+
+```json
+[
+  {"language":"ja","surface":"風呂キャン","reading":"ふろきゃん","meaning":"Skipping a bath or shower."},
+  {"language":"yue","surface":"笑位","reading":"siu3 wai2","meaning":"The funny part of a joke or scene."}
+]
+```
+
+Close Miteiru before writing. The first command previews the change, and the second saves it.
+
+```sh
+npm run dictionary:add < entries.json
+npm run dictionary:add -- --write < entries.json
+```
+
+In Windows PowerShell, use `cmd /c "npm run dictionary:add < entries.json"` to preserve the UTF-8 input.
+When the dictionary is off, pass `-- --enable` to preview enabling it and `-- --enable --write` to
+enable it with the first additions. Use `--profile DIR` after the separator to select an existing profile.
+
+The command accepts 1–2,000 proposed entries for Japanese (`ja`), Cantonese (`yue`), Mandarin
+(`zh-CN`) or Vietnamese (`vi`). It marks additions as AI suggestions and skips existing or previously
+removed terms. It keeps the first occurrence of each normalized spelling per language. The dictionary
+holds up to 2,000 entries. An invalid batch leaves the profile untouched. No learning levels change.
+Restart a long-running headless reader to pick up the new entries. This command adds no MCP permissions.
+
 ## Tools
 
 | Tool | What it does |
