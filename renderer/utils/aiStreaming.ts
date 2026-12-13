@@ -2,8 +2,6 @@
  * Helpers for showing a streamed JSON answer before it is complete.
  * Used by: utils/openRouterClient.ts (throttle), hooks/useSentenceAnalysis.ts, hooks/useAiTranslation.ts
  */
-import { parsePartialJson } from 'ai';
-
 export const PARTIAL_UPDATE_INTERVAL_MS = 60;
 
 export interface ThrottledEmitter {
@@ -67,14 +65,15 @@ export function partialJsonObjectText(text: string): string | null {
 
 export async function parsePartialObject(
   text: string,
-  parse: (jsonText: string) => Promise<{ value: unknown }> = parsePartialJson,
+  parse?: (jsonText: string) => Promise<{ value: unknown }>,
 ): Promise<unknown> {
   const jsonText = partialJsonObjectText(text);
   if (!jsonText) {
     return undefined;
   }
   try {
-    const { value } = await parse(jsonText);
+    const parseJson = parse ?? (await import('./openRouterSdk')).parsePartialJson;
+    const { value } = await parseJson(jsonText);
     return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
   } catch {
     return undefined;

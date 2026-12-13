@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {APICallError, RetryError} from "ai";
-import {describeOpenRouterError, streamOpenRouterCompletion} from "../renderer/utils/openRouterClient";
+import {describeOpenRouterError} from "../renderer/utils/openRouterSdk";
+import {streamOpenRouterCompletion} from "../renderer/utils/openRouterClient";
 
 const apiError = (statusCode: number) => new APICallError({
   message: `HTTP ${statusCode}`,

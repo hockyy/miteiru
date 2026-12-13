@@ -4,49 +4,18 @@
  * For non-streaming / fetch-based AI see MeaningBox.tsx (user notes generation).
  * API key + model settings: components/VideoPlayer/OpenRouterSettings.tsx
  */
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
-import { APICallError, RetryError, streamText } from 'ai';
 import { createAbortError } from './aiResultCache';
 import { createThrottledEmitter } from './aiStreaming';
 import {
   DEFAULT_OPENROUTER_THINKING,
   OPENROUTER_REQUEST_HEADERS,
   OPENROUTER_THINKING_KEY,
-  openRouterStatusMessage,
   reasoningForThinking,
   refusesAnswerWithoutThinking,
 } from './openRouterConstants';
 
 // One wording for every AI feature (openRouterConstants.ts).
 export { openRouterMessages } from './openRouterConstants';
-
-/**
- * What to tell the learner for OpenRouter's usual refusals; any other error keeps its own message.
- * Also unwraps a RetryError (the SDK's report once its retries run out) and an error OpenRouter sent
- * inside the stream, which arrives as a plain object like {code: 429, message}.
- */
-export function describeOpenRouterError(error: unknown): Error {
-  const failure = RetryError.isInstance(error) ? error.lastError : error;
-  if (APICallError.isInstance(failure)) {
-    const message = failure.statusCode === undefined ? null : openRouterStatusMessage(failure.statusCode);
-    return message ? new Error(message) : failure;
-  }
-  if (failure instanceof Error) {
-    return failure;
-  }
-  if (failure && typeof failure === 'object') {
-    const { code, message } = failure as { code?: unknown; message?: unknown };
-    const friendly = typeof code === 'number' ? openRouterStatusMessage(code) : null;
-    if (friendly) return new Error(friendly);
-    if (typeof message === 'string') return new Error(message);
-    try {
-      return new Error(JSON.stringify(failure).slice(0, 300));
-    } catch {
-      return new Error('OpenRouter sent an error');
-    }
-  }
-  return new Error(String(failure));
-}
 
 type OpenRouterMessage = {
   role: 'system' | 'user';
@@ -98,27 +67,31 @@ export async function streamOpenRouterCompletion(
   messages: OpenRouterMessage[],
   options?: StreamOptions,
 ): Promise<string> {
+  if (options?.signal?.aborted) throw createAbortError();
+  const sdk = await import('./openRouterSdk');
   const reasoning = modelMustThink(model) ? undefined : reasoningForThinking(options?.thinking ?? await readThinkingSetting());
   try {
-    return await streamOnce(apiKey, model, messages, options, reasoning);
+    return await streamOnce(sdk, apiKey, model, messages, options, reasoning);
   } catch (error) {
     // Nothing has streamed yet when a request is refused, so asking again shows no doubled text.
-    if (reasoning && APICallError.isInstance(error)
+    if (reasoning && sdk.APICallError.isInstance(error)
       && refusesAnswerWithoutThinking(error.statusCode, `${error.message} ${error.responseBody ?? ''}`)) {
       rememberModelMustThink(model);
-      return streamOnce(apiKey, model, messages, options, undefined);
+      return streamOnce(sdk, apiKey, model, messages, options, undefined);
     }
     throw error;
   }
 }
 
 async function streamOnce(
+  { createOpenRouter, streamText, describeOpenRouterError }: typeof import('./openRouterSdk'),
   apiKey: string,
   model: string,
   messages: OpenRouterMessage[],
   options: StreamOptions | undefined,
   reasoning: Reasoning,
 ): Promise<string> {
+  if (options?.signal?.aborted) throw createAbortError();
   const openrouter = createOpenRouter({
     apiKey,
     headers: OPENROUTER_REQUEST_HEADERS,

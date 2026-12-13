@@ -1,9 +1,23 @@
 import {useEffect, useMemo, useState} from 'react';
+import dynamic from 'next/dynamic';
 import {NativeVideo} from './NativeVideo';
-import VideoJS from './VideoJS';
 import {isTauri} from '../../utils/nativePlayer';
 import {extractVideoId} from '../../utils/utils';
 import type {PlaybackClock} from '../../utils/playbackClock';
+
+// Only the iframe fallback needs Video.js, its CSS and the YouTube tech.
+const Loading = () => (
+    <div className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center text-sm font-semibold text-white/70">
+      Loading from YouTube…
+    </div>
+);
+const VideoJS = dynamic(() => import('./VideoJS'), {
+  ssr: false,
+  loading: ({error}) => {
+    if (error) throw error;
+    return <Loading/>;
+  }
+});
 
 type Stream = { url: string; headers: Record<string, string> };
 type Mode =
@@ -67,13 +81,7 @@ export const YouTubeVideo = ({options, onReady, clock}: { options: any; onReady:
     return options;
   }, [mode, options]);
 
-  if (mode.kind === 'resolving') {
-    return (
-        <div className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center text-sm font-semibold text-white/70">
-          Loading from YouTube…
-        </div>
-    );
-  }
+  if (mode.kind === 'resolving') return <Loading/>;
   if (mode.kind === 'native') {
     return (
         <NativeVideo options={modeOptions} onReady={onReady} clock={clock}
