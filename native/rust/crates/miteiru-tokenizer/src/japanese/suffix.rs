@@ -273,10 +273,8 @@ pub(super) fn join(
     let tokens = repair::boundaries(tokens, lemmas, &mut tokenize);
     let tokens = honorific::compose(tokens, lemmas, &mut tokenize);
     let mut result = Vec::with_capacity(tokens.len());
-    let mut start = 0;
-    while start < tokens.len() {
-        let original = &tokens[start];
-        let mut corrected = None;
+    let mut remaining = tokens.into_iter();
+    while let Some(original) = remaining.as_mut_slice().first_mut() {
         if original.word_id >= 0
             && !lemmas.contains_key(original.basic_form.as_str())
             && matches!(original.pos.as_str(), "動詞" | "形容詞")
@@ -295,16 +293,12 @@ pub(super) fn join(
                             .is_some_and(|bits| bits & conditions & allowed != 0)
                     })
             {
-                let mut token = original.clone();
-                token.basic_form = base;
-                corrected = Some(token);
+                original.basic_form = base;
             }
         }
-        let first = corrected.as_ref().unwrap_or(original);
-        if let Some(next) = tokens
-            .get(start + 1)
-            .filter(|next| next.surface_form == "う")
-        {
+        let tokens = remaining.as_slice();
+        let first = &tokens[0];
+        if let Some(next) = tokens.get(1).filter(|next| next.surface_form == "う") {
             let surface = format!("{}{}", first.surface_form, next.surface_form);
             if matches!(surface.as_str(), "だろう" | "でしょう")
                 && lemmas.contains_key(surface.as_str())
@@ -323,11 +317,11 @@ pub(super) fn join(
                     .zip(next.pronunciation.as_ref())
                     .map(|(first, next)| format!("{first}{next}"));
                 result.push(modal);
-                start += 2;
+                remaining.nth(1);
                 continue;
             }
         }
-        let mut lookup_base = first.basic_form.clone();
+        let mut lookup_base = std::borrow::Cow::Borrowed(first.basic_form.as_str());
         let mut lemma = lemmas.get(first.basic_form.as_str()).copied();
         let uncertain = first.pos == "助動詞" && first.conjugated_form == "体言接続";
         let recover = uncertain
@@ -338,7 +332,7 @@ pub(super) fn join(
         if uncertain {
             lemma = None;
         }
-        let mut best = start;
+        let mut best = 0;
         let content =
             first.pos != "名詞" || !matches!(first.pos_detail_1.as_str(), "非自立" | "接尾" | "数");
         let verbal_auxiliary = first.pos == "助動詞"
@@ -351,7 +345,7 @@ pub(super) fn join(
         {
             if lemma.is_some() || recover {
                 let mut surface = first.surface_form.clone();
-                for (end, token) in tokens.iter().enumerate().skip(start + 1).take(15) {
+                for (end, token) in tokens.iter().enumerate().skip(1).take(15) {
                     if matches!(
                         token.basic_form.as_str(),
                         "らしい" | "じゃん" | "っす" | "っけ" | "よう" | "みたい"
@@ -400,7 +394,7 @@ pub(super) fn join(
                     let candidates = deinflect(&surface);
                     if let Some(bits) = lemma {
                         if candidates.iter().any(|(form, conditions)| {
-                            form == &lookup_base && conditions & bits != 0
+                            form == lookup_base.as_ref() && conditions & bits != 0
                         }) {
                             best = end;
                         }
@@ -413,21 +407,25 @@ pub(super) fn join(
                                 })
                         })
                     {
-                        lookup_base = base;
-                        lemma = lemmas.get(lookup_base.as_str()).copied();
+                        lemma = lemmas.get(base.as_str()).copied();
+                        lookup_base = std::borrow::Cow::Owned(base);
                         best = end;
                     }
                 }
             }
         }
-        let mut joined = first.clone();
-        if best > start {
-            let chain = &tokens[start..=best];
+        if best == 0 {
+            result.push(remaining.next().unwrap());
+        } else {
+            let mut joined = first.clone();
+            let chain = &tokens[..=best];
             joined.surface_form = chain
                 .iter()
                 .map(|token| token.surface_form.as_str())
                 .collect();
-            joined.basic_form = lookup_base;
+            if let std::borrow::Cow::Owned(base) = lookup_base {
+                joined.basic_form = base;
+            }
             if recover {
                 joined.pos = if lemma.unwrap_or(0) & ADJI != 0 {
                     "形容詞"
@@ -472,36 +470,33 @@ pub(super) fn join(
                     }
                 }
             }
-            let reading = |token: &Token, spoken: bool| {
-                let known = if spoken {
-                    &token.pronunciation
-                } else {
-                    &token.reading
-                };
-                known.clone().or_else(|| {
-                    token
-                        .surface_form
-                        .chars()
-                        .all(is_kana)
-                        .then(|| token.surface_form.clone())
-                })
-            };
-            joined.reading = chain
-                .iter()
-                .map(|token| reading(token, false))
-                .collect::<Option<Vec<_>>>()
-                .map(|parts| parts.concat());
-            joined.pronunciation = chain
-                .iter()
-                .map(|token| reading(token, true))
-                .collect::<Option<Vec<_>>>()
-                .map(|parts| parts.concat());
+            joined.reading = chain_reading(chain, false);
+            joined.pronunciation = chain_reading(chain, true);
             joined.conjugated_form = tokens[best].conjugated_form.clone();
+            result.push(joined);
+            remaining.nth(best);
         }
-        result.push(joined);
-        start = best + 1;
     }
     result
+}
+
+fn chain_reading(chain: &[Token], spoken: bool) -> Option<String> {
+    chain
+        .iter()
+        .map(|part| {
+            let known = if spoken {
+                &part.pronunciation
+            } else {
+                &part.reading
+            };
+            known.as_deref().or_else(|| {
+                part.surface_form
+                    .chars()
+                    .all(is_kana)
+                    .then_some(part.surface_form.as_str())
+            })
+        })
+        .collect()
 }
 
 fn is_kana(character: char) -> bool {

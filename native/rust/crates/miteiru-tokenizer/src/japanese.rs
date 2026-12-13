@@ -55,11 +55,21 @@ enum Kind {
 struct Node {
     id: u32,
     kind: Kind,
-    start: usize,
     end: usize,
     right: u16,
     cost: i64,
     previous: usize,
+    same_end: usize,
+}
+
+const NO_NODE: usize = usize::MAX;
+
+fn predecessors(nodes: &[Node], mut index: usize) -> impl Iterator<Item = usize> + '_ {
+    std::iter::from_fn(move || {
+        let current = index;
+        index = nodes.get(current)?.same_end;
+        Some(current)
+    })
 }
 
 struct Candidate {
@@ -230,20 +240,23 @@ impl Tokenizer {
             group_ends[start] = end;
             following = Some((category, end));
         }
-        let mut ends: Vec<Vec<usize>> = vec![Vec::new(); text.len() + 1];
-        let mut nodes = vec![Node {
+        // Each end position heads a list of nodes in reverse insertion order.
+        // This avoids allocating a separate vector at every reachable byte.
+        let mut ends = vec![NO_NODE; text.len() + 1];
+        let mut nodes = Vec::with_capacity(text.len().min(1024) + 1);
+        nodes.push(Node {
             id: 0,
             kind: Kind::Known,
-            start: 0,
             end: 0,
             right: 0,
             cost: 0,
             previous: 0,
-        }];
-        ends[0].push(0);
+            same_end: NO_NODE,
+        });
+        ends[0] = 0;
         let mut candidates = Vec::with_capacity(32);
         for (start, character) in text.char_indices() {
-            if ends[start].is_empty() {
+            if ends[start] == NO_NODE {
                 continue;
             }
             candidates.clear();
@@ -330,31 +343,37 @@ impl Tokenizer {
             for candidate in &candidates {
                 let mut best = i64::MAX;
                 let mut previous = 0;
-                for predecessor in &ends[start] {
-                    let node = &nodes[*predecessor];
+                for predecessor in predecessors(&nodes, ends[start]) {
+                    let node = &nodes[predecessor];
                     let cost = node.cost
                         + i64::from(self.dictionary.connection(node.right, candidate.left))
                         + i64::from(candidate.cost);
-                    if cost < best {
+                    // On ties retain the earliest inserted predecessor.
+                    if cost <= best {
                         best = cost;
-                        previous = *predecessor;
+                        previous = predecessor;
                     }
                 }
                 let index = nodes.len();
                 nodes.push(Node {
                     id: candidate.id,
                     kind: candidate.kind,
-                    start,
                     end: candidate.end,
                     right: candidate.right,
                     cost: best,
                     previous,
+                    same_end: ends[candidate.end],
                 });
-                ends[candidate.end].push(index);
+                ends[candidate.end] = index;
             }
         }
-        let Some(mut index) = ends[text.len()].iter().copied().min_by_key(|index| {
-            nodes[*index].cost + i64::from(self.dictionary.connection(nodes[*index].right, 0))
+        let last = predecessors(&nodes, ends[text.len()]);
+        let Some(mut index) = last.min_by_key(|&index| {
+            let node = &nodes[index];
+            (
+                node.cost + i64::from(self.dictionary.connection(node.right, 0)),
+                index,
+            )
         }) else {
             return Vec::new();
         };
@@ -368,7 +387,7 @@ impl Tokenizer {
         path.into_iter()
             .map(|index| {
                 let node = &nodes[index];
-                let surface = &text[node.start..node.end];
+                let surface = &text[nodes[node.previous].end..node.end];
                 let token = self.format(node, surface, position);
                 position += surface.chars().count();
                 token
@@ -401,18 +420,24 @@ impl Tokenizer {
         } else {
             &self.dictionary.known
         };
-        let features: Vec<_> = if extra {
-            Vec::new()
-        } else {
-            entries.feature(node.id).split(',').collect()
-        };
-        let field = |index| features.get(index).copied().unwrap_or("*").to_string();
+        // IPADIC has ten fields. Read them in order without allocating a
+        // temporary vector of slices for every token.
+        let mut fields = if extra { "" } else { entries.feature(node.id) }.split(',');
+        fields.next(); // surface
+        let mut field = || fields.next().unwrap_or("*").to_string();
+        let pos = if extra { "名詞".into() } else { field() };
+        let pos_detail_1 = if extra { "一般".into() } else { field() };
+        let pos_detail_2 = field();
+        let pos_detail_3 = field();
+        let conjugated_type = field();
+        let conjugated_form = field();
+        let basic_form = if extra { surface.into() } else { field() };
         let reading = if matches!(node.kind, Kind::App) {
             Some(self.app_readings[node.id as usize].to_string())
         } else if unknown || extra {
             None
         } else {
-            features.get(8).map(|value| (*value).to_string())
+            fields.next().map(str::to_string)
         };
         Token {
             word_id: if extra {
@@ -423,19 +448,19 @@ impl Tokenizer {
             word_type: if unknown { "UNKNOWN" } else { "KNOWN" }.into(),
             word_position: position,
             surface_form: surface.into(),
-            pos: if extra { "名詞".into() } else { field(1) },
-            pos_detail_1: if extra { "一般".into() } else { field(2) },
-            pos_detail_2: field(3),
-            pos_detail_3: field(4),
-            conjugated_type: field(5),
-            conjugated_form: field(6),
-            basic_form: if extra { surface.into() } else { field(7) },
+            pos,
+            pos_detail_1,
+            pos_detail_2,
+            pos_detail_3,
+            conjugated_type,
+            conjugated_form,
+            basic_form,
             pronunciation: if unknown || matches!(node.kind, Kind::User) {
                 None
             } else if extra {
                 reading.clone()
             } else {
-                features.get(9).map(|value| (*value).into())
+                fields.next().map(str::to_string)
             },
             reading,
             counter_reading: None,

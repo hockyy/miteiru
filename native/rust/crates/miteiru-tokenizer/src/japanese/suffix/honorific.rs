@@ -1,4 +1,4 @@
-use super::{deinflect, is_kana, Token, GODAN, NOUN, V1, V5, V5KS, VK, VS};
+use super::{chain_reading, deinflect, Token, GODAN, NOUN, V1, V5, V5KS, VK, VS};
 use std::collections::HashMap;
 
 type Lemmas = HashMap<Box<str>, u16>;
@@ -135,27 +135,8 @@ fn combined(
     token.pos_detail_2 = "*".into();
     token.pos_detail_3 = "*".into();
     token.conjugated_form = chain.last().unwrap().conjugated_form.clone();
-    let reading = |spoken| {
-        chain
-            .iter()
-            .map(|part| {
-                let known = if spoken {
-                    &part.pronunciation
-                } else {
-                    &part.reading
-                };
-                known.clone().or_else(|| {
-                    part.surface_form
-                        .chars()
-                        .all(is_kana)
-                        .then(|| part.surface_form.clone())
-                })
-            })
-            .collect::<Option<Vec<_>>>()
-            .map(|parts| parts.concat())
-    };
-    token.reading = reading(false);
-    token.pronunciation = reading(true);
+    token.reading = chain_reading(chain, false);
+    token.pronunciation = chain_reading(chain, true);
     token
 }
 
@@ -165,9 +146,9 @@ pub(super) fn compose(
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Vec<Token> {
     let mut result = Vec::with_capacity(tokens.len());
-    let mut start = 0;
-    while start < tokens.len() {
-        let first = &tokens[start];
+    let mut remaining = tokens.into_iter();
+    while let Some(first) = remaining.as_slice().first() {
+        let tokens = remaining.as_slice();
         // お as its own prefix (お + 待ち + ください), or IPADIC's one noun for お + a verb stem
         // (お送り, お話し + した). honorific_base still needs a verb under the stem and refuses
         // lexical suru nouns, so お茶 + する and お願い + します stay apart.
@@ -179,7 +160,7 @@ pub(super) fn compose(
         let mut best = None;
         if first.word_id >= 0 && (honorific || copula) {
             let mut surface = first.surface_form.clone();
-            for (end, next) in tokens.iter().enumerate().skip(start + 1).take(15) {
+            for (end, next) in tokens.iter().enumerate().skip(1).take(15) {
                 // A nominalizer (ん, の, こと, ところ) ends the predicate, as it ends a plain verb
                 // chain: お話ししたんです is お話しした / ん / です.
                 if next.word_id < 0
@@ -209,11 +190,10 @@ pub(super) fn compose(
             }
         }
         if let Some((end, base)) = best {
-            result.push(combined(&tokens[start..=end], base, honorific, tokenize));
-            start = end + 1;
+            result.push(combined(&tokens[..=end], base, honorific, tokenize));
+            remaining.nth(end);
         } else {
-            result.push(first.clone());
-            start += 1;
+            result.push(remaining.next().unwrap());
         }
     }
     result

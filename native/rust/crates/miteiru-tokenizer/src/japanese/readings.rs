@@ -264,22 +264,22 @@ fn merge_numbers(tokens: Vec<Token>) -> Vec<Token> {
         return tokens;
     }
     let mut result: Vec<Token> = Vec::with_capacity(tokens.len());
-    let mut index = 0;
-    while index < tokens.len() {
-        let question = tokens[index].surface_form == "何" && is_number(&tokens[index]);
-        if !numeral(&tokens[index]) && !question {
-            result.push(tokens[index].clone());
-            index += 1;
+    let mut remaining = tokens.into_iter();
+    while let Some(first) = remaining.as_slice().first() {
+        let question = first.surface_form == "何" && is_number(first);
+        if !numeral(first) && !question {
+            result.push(remaining.next().unwrap());
             continue;
         }
-        let mut end = index + 1;
+        let tokens = remaining.as_slice();
+        let mut end = 1;
         while end < tokens.len() && numeral(&tokens[end]) {
             end += 1;
         }
         // The longest run from here that writes one number.
         let mut taken = None;
-        for last in (index + 1..=end).rev() {
-            let surface: String = tokens[index..last]
+        for last in (1..=end).rev() {
+            let surface: String = tokens[..last]
                 .iter()
                 .map(|token| token.surface_form.as_str())
                 .collect();
@@ -299,11 +299,8 @@ fn merge_numbers(tokens: Vec<Token>) -> Vec<Token> {
             }
         }
         match taken {
-            Some((last, surface, reading))
-                if last > index + 1 || tokens[index].reading.is_none() =>
-            {
-                let first = &tokens[index];
-                let known = tokens[index..last]
+            Some((last, surface, reading)) if last > 1 || first.reading.is_none() => {
+                let known = tokens[..last]
                     .iter()
                     .all(|token| token.word_type == "KNOWN");
                 result.push(Token {
@@ -322,11 +319,10 @@ fn merge_numbers(tokens: Vec<Token>) -> Vec<Token> {
                     reading: Some(reading),
                     counter_reading: None,
                 });
-                index = last;
+                remaining.nth(last - 1);
             }
             _ => {
-                result.push(tokens[index].clone());
-                index += 1;
+                result.push(remaining.next().unwrap());
             }
         }
     }
@@ -1423,7 +1419,7 @@ impl Tokenizer {
             let node = Node {
                 id,
                 kind: Kind::Known,
-                start: 0,
+                same_end: super::NO_NODE,
                 end: 0,
                 right: 0,
                 cost: 0,

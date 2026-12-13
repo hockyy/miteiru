@@ -29,14 +29,6 @@ impl Default for Lexicon {
 }
 
 impl Lexicon {
-    fn insert(&mut self, word: &str, cost: f64) {
-        if let Some((index, _, _)) = self.trie.exact_match_search(word) {
-            self.costs[index as usize] = cost;
-        } else {
-            self.insert_new(word, cost);
-        }
-    }
-
     fn insert_new(&mut self, word: &str, cost: f64) {
         self.trie.update(word, self.costs.len() as i32);
         self.costs.push(cost);
@@ -46,6 +38,14 @@ impl Lexicon {
         self.trie
             .exact_match_search(word)
             .map(|(index, _, _)| self.costs[index as usize])
+    }
+
+    fn prefixes<'a>(&'a self, suffix: &'a str) -> impl Iterator<Item = (i32, usize)> + 'a {
+        // Cedar's reduced trie uses a zero byte to terminate a key that is
+        // also a prefix. A literal NUL in subtitle text must stay separate.
+        self.trie
+            .common_prefix_iter(suffix)
+            .take_while(|&(_, offset)| suffix.as_bytes()[offset] != 0)
     }
 }
 
@@ -153,7 +153,7 @@ impl Tokenizer {
                     }
                     lexicon.insert_new(word, 0.0);
                     frequencies.push(frequency);
-                    lengths.push(word.chars().count().min(3));
+                    lengths.push(word.chars().take(3).count() as u8);
                     tag_ids.push(tag_id);
                     allowed.push(admissible);
                 }
@@ -177,12 +177,16 @@ impl Tokenizer {
                 f64::INFINITY
             };
             if frequency > 0 {
-                buckets[lengths[index]].push(frequency);
+                buckets[lengths[index] as usize].push(frequency);
             }
         }
         let extra_caps = buckets.map(|mut bucket| {
-            bucket.sort_unstable();
-            unknown_cost - (bucket.get(bucket.len() * 9 / 10).copied().unwrap_or(1) as f64).ln()
+            if bucket.is_empty() {
+                return unknown_cost;
+            }
+            let percentile = bucket.len() * 9 / 10;
+            let (_, &mut frequency, _) = bucket.select_nth_unstable(percentile);
+            unknown_cost - (frequency as f64).ln()
         });
         let mut name_counts: Vec<_> = name_weights.values().copied().collect();
         name_counts.sort_unstable_by(f64::total_cmp);
@@ -241,7 +245,7 @@ impl Tokenizer {
                 .get(word)
                 .filter(|cost| cost.is_finite())
             {
-                overlay.insert(word, *cost);
+                overlay.insert_new(word, *cost);
                 stats.restored += 1;
                 continue;
             }
@@ -257,7 +261,7 @@ impl Tokenizer {
                 stats.filtered += 1;
                 continue;
             }
-            overlay.insert(word, self.extra_cost(word, WordSource::AppDictionary));
+            overlay.insert_new(word, self.extra_cost(word, WordSource::AppDictionary));
             stats.added += 1;
         }
         self.app = Arc::new(overlay);
@@ -280,7 +284,7 @@ impl Tokenizer {
         }
         let mut overlay = Lexicon::default();
         for (word, source) in unique {
-            overlay.insert(word, self.extra_cost(word, source));
+            overlay.insert_new(word, self.extra_cost(word, source));
         }
         self.user = overlay;
         Ok(())
@@ -322,23 +326,24 @@ impl Tokenizer {
     }
 
     fn productive_phrase(&self, word: &str) -> bool {
-        let letters: Vec<_> = word.chars().collect();
-        let first_end = letters[0].len_utf8();
-        let first = &word[..first_end];
-        let rest = &word[first_end..];
+        let first_end = word.chars().next().unwrap().len_utf8();
+        let (first, rest) = word.split_at(first_end);
+        let last = rest.chars().next_back().unwrap();
+        let middle = &rest[..rest.len() - last.len_utf8()];
         if matches!(first, "每" | "又" | "仲" | "不") {
             return true;
         }
-        if self.part(first) == b'v'
-            && (rest.chars().count() >= 2 && self.part(rest) == b'n'
+        let part = self.part(first);
+        if part == b'v'
+            && (!middle.is_empty() && self.part(rest) == b'n'
                 || counted_form(rest)
-                || "住吓先".contains(letters[letters.len() - 1])
-                || letters.len() == 2 && letters[0] == letters[1])
+                || "住吓先".contains(last)
+                || first == rest)
         {
             return true;
         }
         if matches!(first, "去" | "嚟" | "來" | "来" | "有" | "冇")
-            && rest.chars().count() >= 2
+            && !middle.is_empty()
             && matches!(self.part(rest), b'n' | b'v')
         {
             return true;
@@ -346,16 +351,15 @@ impl Tokenizer {
         if matches!(
             rest,
             "我" | "你" | "佢" | "他" | "她" | "它" | "您" | "我哋" | "你哋" | "佢哋"
-        ) && (matches!(self.part(first), b'v' | b'p' | b'k')
+        ) && (matches!(part, b'v' | b'p' | b'k')
             || matches!(first, "畀" | "比" | "给" | "給" | "為" | "为" | "跟" | "同"))
         {
             return true;
         }
-        if letters.len() > 2
-            && self.part(first) == b'v'
-            && letters[1..letters.len() - 1]
-                .iter()
-                .any(|letter| "不得唔咗緊嘅啲".contains(*letter))
+        if part == b'v'
+            && middle
+                .chars()
+                .any(|letter| "不得唔咗緊嘅啲".contains(letter))
         {
             return true;
         }
@@ -382,17 +386,11 @@ impl Tokenizer {
             .get(position + 2)
             .map_or(text.len(), |item| item.0);
         let suffix = &text[given_start..];
-        if self
-            .base
-            .lexicon
-            .trie
-            .common_prefix_iter(suffix)
-            .any(|(index, offset)| {
-                offset + 1 > given.len_utf8()
-                    && self.base_tag(index).part != b'R'
-                    && self.base.lexicon.costs[index as usize].is_finite()
-            })
-        {
+        if self.base.lexicon.prefixes(suffix).any(|(index, offset)| {
+            offset + 1 > given.len_utf8()
+                && self.base_tag(index).part != b'R'
+                && self.base.lexicon.costs[index as usize].is_finite()
+        }) {
             return None;
         }
         let weight = self
@@ -530,16 +528,36 @@ impl Tokenizer {
         position: usize,
     ) -> Option<(usize, f64)> {
         let (start, first) = characters[position];
-        if !is_han(first)
-            || is_numeral(first)
-            || "我你佢他她它是有在的地得了著着過过不無无冇呢嗰這这那".contains(first)
-        {
+        if !is_han(first) || position + 2 >= characters.len() {
             return None;
         }
         if position > 0 {
             let previous = characters[position - 1].1;
             if is_han(previous)
-                && !"請请和同叫找替問问給给幫帮為为向跟讓让把對对".contains(previous)
+                && !matches!(
+                    previous,
+                    '請' | '请'
+                        | '和'
+                        | '同'
+                        | '叫'
+                        | '找'
+                        | '替'
+                        | '問'
+                        | '问'
+                        | '給'
+                        | '给'
+                        | '幫'
+                        | '帮'
+                        | '為'
+                        | '为'
+                        | '向'
+                        | '跟'
+                        | '讓'
+                        | '让'
+                        | '把'
+                        | '對'
+                        | '对'
+                )
             {
                 return None;
             }
@@ -550,6 +568,11 @@ impl Tokenizer {
             };
             if !person_title(&text[end..]) {
                 continue;
+            }
+            if is_numeral(first)
+                || "我你佢他她它是有在的地得了著着過过不無无冇呢嗰這这那".contains(first)
+            {
+                return None;
             }
             let word = &text[start..end];
             if !word.chars().all(is_han)
@@ -599,59 +622,38 @@ impl Tokenizer {
             return Vec::new();
         }
         let characters: Vec<_> = text.char_indices().collect();
-        let (atoms, boundaries) = typed_atoms(text, &characters, oov);
+        let atoms = typed_atoms(text, &characters, oov);
         let mut route = vec![(f64::INFINITY, text.len()); text.len() + 1];
         route[text.len()] = (0.0, text.len());
         let mut ascii_end = text.len();
         for position in (0..characters.len()).rev() {
             let (start, letter) = characters[position];
+            let atom_end = atoms.get(start).copied().unwrap_or_default();
+            if atom_end == INSIDE_ATOM {
+                continue;
+            }
             let end = characters
                 .get(position + 1)
                 .map_or(text.len(), |item| item.0);
-            let mut fallback_end = end;
-            if letter.is_ascii_alphanumeric() {
-                let next = characters.get(position + 1).map(|item| item.1);
-                if next.is_some_and(|next| next.is_ascii_alphanumeric()) {
-                    fallback_end = ascii_end;
-                } else if oov
-                    && letter.is_ascii_digit()
-                    && next == Some('.')
-                    && characters
-                        .get(position + 2)
-                        .is_some_and(|item| item.1.is_ascii_digit())
-                {
-                    fallback_end = route[end].1;
-                } else if oov && letter.is_ascii_digit() && next == Some('%') {
-                    fallback_end = end + 1;
-                }
-                ascii_end = fallback_end;
+            let fallback_end = if atom_end != 0 {
+                atom_end
+            } else if !oov && letter.is_ascii_alphanumeric() {
+                ascii_end
+            } else if !oov && letter == '\r' && text[end..].starts_with('\n') {
+                ascii_end = start;
+                end + 1
             } else {
-                if oov
-                    && letter == '.'
-                    && position > 0
-                    && characters[position - 1].1.is_ascii_digit()
-                    && characters
-                        .get(position + 1)
-                        .is_some_and(|item| item.1.is_ascii_digit())
-                {
-                    fallback_end = ascii_end;
-                } else {
-                    ascii_end = end;
-                }
-                if letter == '\r' && text[end..].starts_with('\n') {
-                    fallback_end = end + 1;
-                }
-            }
-            if let Some(atom_end) = atoms.get(start).copied().filter(|end| *end != 0) {
-                fallback_end = atom_end;
-            }
+                ascii_end = start;
+                end
+            };
             let fallback = &text[start..fallback_end];
             let mut cost = self
                 .base
                 .lexicon
                 .cost(fallback)
                 .unwrap_or(self.base.unknown_cost);
-            if oov && fallback.chars().count() > 1 && fallback.chars().all(is_numeral) {
+            // typed_atoms builds a numeral run only from numeral characters.
+            if atom_end != 0 && is_numeral(letter) {
                 let component_cost: f64 = fallback
                     .char_indices()
                     .map(|(offset, letter)| {
@@ -692,9 +694,9 @@ impl Tokenizer {
                 if letter == '\0' {
                     continue;
                 }
-                for (index, offset) in lexicon.trie.common_prefix_iter(suffix) {
+                for (index, offset) in lexicon.prefixes(suffix) {
                     let end = start + offset + 1;
-                    if !boundaries[end] {
+                    if atoms.get(end) == Some(&INSIDE_ATOM) {
                         continue;
                     }
                     if std::ptr::eq(lexicon, self.app.as_ref())
@@ -733,11 +735,14 @@ impl Tokenizer {
     }
 }
 
-fn typed_atoms(text: &str, characters: &[(usize, char)], enabled: bool) -> (Vec<usize>, Vec<bool>) {
-    let mut ends = vec![0; text.len() + 1];
-    let mut boundaries = vec![true; text.len() + 1];
+// No route can enter a protected atom halfway through. Numerals are only candidates,
+// so their interior character boundaries remain available to dictionary words.
+const INSIDE_ATOM: usize = usize::MAX;
+
+fn typed_atoms(text: &str, characters: &[(usize, char)], enabled: bool) -> Vec<usize> {
+    let mut ends = Vec::new();
     if !enabled {
-        return (ends, boundaries);
+        return ends;
     }
     let mut position = 0;
     while position < characters.len() {
@@ -777,20 +782,50 @@ fn typed_atoms(text: &str, characters: &[(usize, char)], enabled: bool) -> (Vec<
         }
         if stop > position + 1 {
             let end = characters.get(stop).map_or(text.len(), |item| item.0);
+            if ends.is_empty() {
+                ends.resize(text.len(), 0);
+            }
             ends[start] = end;
             if !is_numeral(first) {
                 for &(inside, _) in &characters[position + 1..stop] {
-                    boundaries[inside] = false;
+                    ends[inside] = INSIDE_ATOM;
                 }
             }
         }
         position = stop;
     }
-    (ends, boundaries)
+    ends
 }
 
 fn is_numeral(letter: char) -> bool {
-    "零〇一二三四五六七八九十百千萬万億亿兆兩两幾几廿卅卌".contains(letter)
+    matches!(
+        letter,
+        '零' | '〇'
+            | '一'
+            | '二'
+            | '三'
+            | '四'
+            | '五'
+            | '六'
+            | '七'
+            | '八'
+            | '九'
+            | '十'
+            | '百'
+            | '千'
+            | '萬'
+            | '万'
+            | '億'
+            | '亿'
+            | '兆'
+            | '兩'
+            | '两'
+            | '幾'
+            | '几'
+            | '廿'
+            | '卅'
+            | '卌'
+    )
 }
 
 fn counted_form(word: &str) -> bool {
@@ -967,6 +1002,44 @@ mod tests {
                 "12:30", " ", "20%", " ", "五百", "\r\n  ", "好"
             ]
         );
+    }
+
+    #[test]
+    fn protected_atoms_block_partial_edges_but_allow_whole_dictionary_matches() {
+        let tokenizer = Tokenizer::with_dict(
+            &mut Cursor::new("北 1\n京 1\n北Wi 100000\n京USB-C 100000\n"),
+            Language::Mandarin,
+        )
+        .unwrap();
+        assert_eq!(
+            tokenizer.cut("北Wi-Fi 京USB-C", true),
+            ["北", "Wi-Fi", " ", "京USB-C"]
+        );
+        assert_eq!(
+            tokenizer.cut("12:30 20% v2.0\r\n北京abc", false),
+            ["12", ":", "30", " ", "20", "%", " ", "v2", ".", "0", "\r\n", "北", "京", "abc"]
+        );
+        let label = "x".repeat(16384);
+        assert_eq!(tokenizer.cut(&label, true), [label.as_str()]);
+    }
+
+    #[test]
+    fn reduced_trie_keeps_prefix_values_in_both_insertion_orders() {
+        for words in [
+            "中 1 n\n中文 3 v\n中文化 2 a\n",
+            "中文化 2 a\n中文 3 v\n中 1 n\n",
+        ] {
+            let tokenizer =
+                Tokenizer::with_dict(&mut Cursor::new(words), Language::Mandarin).unwrap();
+            assert_eq!(tokenizer.tag("中"), Some("n"));
+            assert_eq!(tokenizer.tag("中文"), Some("v"));
+            assert_eq!(tokenizer.tag("中文化"), Some("a"));
+            assert_eq!(tokenizer.cut("中\0中文", true), ["中", "\0", "中文"]);
+            assert_eq!(
+                tokenizer.cut("中文化中文中", true),
+                ["中文化", "中文", "中"]
+            );
+        }
     }
 
     #[test]

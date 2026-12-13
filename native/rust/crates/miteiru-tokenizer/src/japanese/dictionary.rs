@@ -20,7 +20,7 @@ pub(super) fn short(bytes: &[u8], offset: usize) -> i16 {
 
 pub(super) struct Entries {
     pub data: Vec<u8>,
-    features: Vec<u8>,
+    features: String,
     spans: Vec<(u32, u32)>,
     ids: Vec<u32>,
 }
@@ -68,14 +68,14 @@ impl Entries {
                 .min(features.len()),
         );
         features.shrink_to_fit();
-        let feature_text =
-            std::str::from_utf8(&features).map_err(|_| invalid("features are not UTF-8"))?;
         if !features.ends_with(&[0]) {
             return Err(invalid("unterminated features"));
         }
+        let features =
+            String::from_utf8(features).map_err(|_| invalid("features are not UTF-8"))?;
         for id in &ids {
             let feature = integer(&data, *id as usize + 6)? as usize;
-            if feature >= features.len() || !feature_text.is_char_boundary(feature) {
+            if feature >= features.len() || !features.is_char_boundary(feature) {
                 return Err(invalid("feature points outside text"));
             }
         }
@@ -103,11 +103,7 @@ impl Entries {
     pub fn feature(&self, id: u32) -> &str {
         let offset = integer(&self.data, id as usize + 6).unwrap() as usize;
         let tail = &self.features[offset..];
-        let length = tail
-            .iter()
-            .position(|byte| *byte == 0)
-            .unwrap_or(tail.len());
-        std::str::from_utf8(&tail[..length]).unwrap_or("")
+        tail.split_once('\0').unwrap().0
     }
 
     fn memory_bytes(&self) -> usize {
@@ -139,9 +135,18 @@ impl Dictionary {
         if base.len() != check.len() || base.len() < 4 || base.len() % 4 != 0 {
             return Err(invalid("bad double array"));
         }
+        // Kuromoji pads the double array to a power of two. A negative check
+        // cannot match a parent, so the unused tail is equivalent to a miss.
+        let checks = check.chunks_exact(4);
+        let used = checks
+            .clone()
+            .rposition(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()) >= 0)
+            .unwrap_or(0)
+            + 1;
         let cells = base
             .chunks_exact(4)
-            .zip(check.chunks_exact(4))
+            .zip(checks)
+            .take(used)
             .map(|(base, check)| {
                 (
                     i32::from_le_bytes(base.try_into().unwrap()),
@@ -149,6 +154,7 @@ impl Dictionary {
                 )
             })
             .collect();
+        drop((base, check));
         let known = Entries::load(read("tid")?, read("tid_pos")?, read("tid_map")?)?;
         let unknown = Entries::load(read("unk")?, read("unk_pos")?, read("unk_map")?)?;
         let raw_matrix = read("cc")?;
@@ -301,4 +307,27 @@ pub fn gzip_asset(directory: &Path, name: &str) -> Result<Vec<u8>, String> {
         return Err(invalid("asset exceeds size limit"));
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Entries;
+
+    #[test]
+    fn feature_offsets_must_point_into_valid_terminated_utf8() {
+        let load = |offset: u32, text: &[u8]| {
+            let mut data = vec![0; 10];
+            data[6..].copy_from_slice(&offset.to_le_bytes());
+            let map = [1u32, 0, 1, 0]
+                .into_iter()
+                .flat_map(u32::to_le_bytes)
+                .collect();
+            Entries::load(data, text.to_vec(), map)
+        };
+        let text = "猫\0犬\0".as_bytes();
+        assert_eq!(load(4, text).unwrap().feature(0), "犬");
+        assert!(load(1, text).is_err());
+        assert!(load(0, b"unterminated").is_err());
+        assert!(load(0, &[0xff, 0]).is_err());
+    }
 }
