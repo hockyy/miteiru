@@ -53,10 +53,17 @@ const useLiveCaptions = () => {
 
   const queueCaptionUpdate = useCallback((nextCaption: string) => {
     latestCaptionRef.current = nextCaption;
+    // The bridge also sends the current text with state changes. A duplicate
+    // must not consume the next refresh or leave a reverted edit queued.
+    if (nextCaption === visibleCaptionRef.current) {
+      clearCaptionTimer();
+      return;
+    }
     const elapsed = Date.now() - lastCaptionFlushRef.current;
     const refreshMs = refreshIntervalRef.current;
 
-    if (elapsed >= refreshMs) {
+    // Show the first words immediately. Only throttle revisions to visible text.
+    if (!visibleCaptionRef.current || !nextCaption || elapsed >= refreshMs) {
       clearCaptionTimer();
       flushCaption();
       return;

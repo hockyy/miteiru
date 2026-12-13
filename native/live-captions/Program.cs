@@ -154,55 +154,41 @@ internal static class Program
 
     private static void StreamCaptions(AutomationElement window, CancellationToken cancellationToken)
     {
-        var lastText = string.Empty;
-        var windowStart = 0;
-        var hasSkippedInitialCaption = false;
+        var captions = new CaptionStream();
         var missingCaptionElementCount = 0;
         WriteMessage("debug", "Starting caption polling loop.");
 
         while (!cancellationToken.IsCancellationRequested)
         {
-            string text;
+            string? rawText;
             try
             {
-                var rollingBuffer = NormalizeLiveCaptionsBuffer(GetCaptions(window));
-                if (!hasSkippedInitialCaption)
-                {
-                    hasSkippedInitialCaption = true;
-                    if (!string.IsNullOrWhiteSpace(rollingBuffer))
-                    {
-                        WriteMessage("debug", $"Skipped initial cached Live Captions text ({rollingBuffer.Length} chars).");
-                        continue;
-                    }
-                }
-
-                text = ExtractCaptionWindow(rollingBuffer, ref windowStart);
+                captionsTextBlock ??= FindElementByAutomationId(window, CaptionAutomationId);
+                rawText = captionsTextBlock?.Current.Name;
             }
             catch (ElementNotAvailableException)
             {
                 WriteMessage("debug", "Live Captions automation element disappeared. Relaunching.");
                 captionsTextBlock = null;
                 window = LaunchLiveCaptions();
-                windowStart = 0;
-                lastText = string.Empty;
-                hasSkippedInitialCaption = false;
+                captions = new CaptionStream();
+                missingCaptionElementCount = 0;
                 WriteMessage("state", "restarted");
                 Thread.Sleep(200);
                 continue;
             }
 
-            if (!string.Equals(text, lastText, StringComparison.Ordinal))
-            {
-                lastText = text;
-                WriteCaption(text);
-            }
-            else if (captionsTextBlock == null)
+            if (captionsTextBlock == null)
             {
                 missingCaptionElementCount++;
                 if (missingCaptionElementCount % 25 == 0)
                 {
                     WriteMessage("debug", "CaptionsTextBlock not found yet. Is Windows Live Captions fully configured?");
                 }
+            }
+            else if (captions.Update(rawText ?? string.Empty) is { } text)
+            {
+                WriteCaption(text);
             }
 
             Thread.Sleep(80);
@@ -211,45 +197,112 @@ internal static class Program
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private static string GetCaptions(AutomationElement window)
+    private sealed class CaptionStream
     {
-        captionsTextBlock ??= FindElementByAutomationId(window, CaptionAutomationId);
-        return captionsTextBlock?.Current.Name ?? string.Empty;
-    }
+        private string? lastRaw;
+        private string? startupBuffer;
+        private string lastText = string.Empty;
+        private int windowStart;
+        private char[] scratch = [];
 
-    private static string NormalizeLiveCaptionsBuffer(string rawText)
-    {
-        if (string.IsNullOrWhiteSpace(rawText))
+        // null means no update. An empty string clears the displayed caption.
+        public string? Update(string rawText)
         {
-            return string.Empty;
+            if (rawText == lastRaw)
+            {
+                return null;
+            }
+
+            var initial = lastRaw == null;
+            lastRaw = rawText;
+            var buffer = NormalizeLiveCaptionsBuffer(rawText);
+
+            // Cached text must not advance the window or reappear after a line rewrap.
+            if (initial)
+            {
+                if (!buffer.IsEmpty)
+                {
+                    startupBuffer = buffer.ToString();
+                    WriteMessage("debug", $"Skipped initial cached Live Captions text ({buffer.Length} chars).");
+                }
+
+                return null;
+            }
+
+            if (startupBuffer != null)
+            {
+                if (buffer.SequenceEqual(startupBuffer))
+                {
+                    return null;
+                }
+
+                startupBuffer = null;
+            }
+
+            var window = ExtractCaptionWindow(buffer, ref windowStart);
+            if (window.SequenceEqual(lastText))
+            {
+                return null;
+            }
+
+            // Reuse the original string only when the span points at the entire input.
+            lastText = window == rawText.AsSpan() ? rawText : window.ToString();
+            return lastText;
         }
 
-        var rollingBuffer = rawText
-            .Replace("\r\n", "\n")
-            .Replace('\r', '\n')
-            .Split('\n')
-            .Select(line => line.Trim())
-            .Where(line => !string.IsNullOrWhiteSpace(line))
-            .ToArray();
-
-        return NormalizeSpaces(string.Join(" ", rollingBuffer));
-    }
-
-    private static string NormalizeSpaces(string text)
-    {
-        return string.Join(" ", text.Split(
-            [' ', '\t', '\n', '\r'],
-            StringSplitOptions.RemoveEmptyEntries));
-    }
-
-    private static string ExtractCaptionWindow(string rollingBuffer, ref int windowStart)
-    {
-        if (string.IsNullOrWhiteSpace(rollingBuffer))
+        private ReadOnlySpan<char> NormalizeLiveCaptionsBuffer(string rawText)
         {
-            windowStart = 0;
-            return string.Empty;
-        }
+            var text = rawText.AsSpan().Trim();
+            if (text.IndexOfAny('\r', '\n', '\t') < 0 && text.IndexOf("  ") < 0)
+            {
+                return text;
+            }
 
+            if (scratch.Length < text.Length)
+            {
+                scratch = new char[Math.Max(text.Length, scratch.Length * 2)];
+            }
+
+            // Trim Unicode whitespace at line edges only. Inside a line only ASCII
+            // spaces and tabs collapse, so e.g. ideographic spaces remain intact.
+            var written = 0;
+            var pendingSpace = false;
+            while (!text.IsEmpty)
+            {
+                var end = text.IndexOfAny('\r', '\n');
+                var line = (end < 0 ? text : text[..end]).Trim();
+                foreach (var ch in line)
+                {
+                    if (ch is ' ' or '\t')
+                    {
+                        pendingSpace = true;
+                        continue;
+                    }
+
+                    if (pendingSpace)
+                    {
+                        scratch[written++] = ' ';
+                        pendingSpace = false;
+                    }
+
+                    scratch[written++] = ch;
+                }
+
+                if (end < 0)
+                {
+                    break;
+                }
+
+                text = text[(end + 1)..];
+                pendingSpace = written > 0;
+            }
+
+            return scratch.AsSpan(0, written);
+        }
+    }
+
+    private static ReadOnlySpan<char> ExtractCaptionWindow(ReadOnlySpan<char> rollingBuffer, ref int windowStart)
+    {
         windowStart = Math.Clamp(windowStart, 0, rollingBuffer.Length);
 
         if (rollingBuffer.Length - windowStart > MaxCaptionChars)
@@ -257,17 +310,15 @@ internal static class Program
             windowStart = Math.Max(0, rollingBuffer.Length - CaptionCharsToKeepAfterOverflow);
         }
 
+        // The normalized buffer has single separators and no trailing spaces.
         var window = rollingBuffer[windowStart..].TrimStart();
-
-        var words = window.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length > MaxCaptionWords)
+        var spaces = 0;
+        for (var i = window.Length - 1; i >= 0; i--)
         {
-            window = string.Join(" ", words.Skip(words.Length - MaxCaptionWords));
-        }
-
-        if (window.Length > MaxCaptionChars)
-        {
-            window = window[^MaxCaptionChars..].TrimStart();
+            if (window[i] == ' ' && ++spaces == MaxCaptionWords)
+            {
+                return window[(i + 1)..];
+            }
         }
 
         return window;
