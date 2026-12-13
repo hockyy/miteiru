@@ -62,6 +62,8 @@ struct BlockRef {
   offset: u64,
   length: u64,
   count: u64,
+  /// Only readers missing the same block have to wait for its decompression.
+  loading: Mutex<()>,
 }
 
 struct Table {
@@ -110,7 +112,7 @@ fn parse_header(value: &Value, path: &str, data_length: u64) -> Result<Vec<Block
       return Err(bad(&format!("block {number} is out of order")));
     }
     total = total.checked_add(count).ok_or_else(|| bad("block entry counts do not add up"))?;
-    blocks.push(BlockRef { first, offset, length, count });
+    blocks.push(BlockRef { first, offset, length, count, loading: Mutex::new(()) });
   }
   if total != entries {
     return Err(bad("block entry counts do not add up"));
@@ -188,19 +190,20 @@ pub fn chinese_headwords(path: &str) -> Result<Vec<String>, String> {
 /// A decoded block: its raw bytes and where each entry's key and value sit in them.
 struct Block {
   raw: Vec<u8>,
-  /// (key start, key length, value start, value length) per entry.
-  entries: Vec<(u32, u32, u32, u32)>,
+  /// (key start, value start). Each start follows a four-byte length field,
+  /// so the next start also tells us where the previous slice ends.
+  entries: Vec<(u32, u32)>,
 }
 
 impl Block {
   fn key(&self, i: usize) -> &[u8] {
-    let (start, length, _, _) = self.entries[i];
-    &self.raw[start as usize..(start + length) as usize]
+    let (key, value) = self.entries[i];
+    &self.raw[key as usize..value as usize - 4]
   }
 
   fn value(&self, i: usize) -> &[u8] {
-    let (_, _, start, length) = self.entries[i];
-    &self.raw[start as usize..(start + length) as usize]
+    let end = self.entries.get(i + 1).map_or(self.raw.len(), |&(key, _)| key as usize - 4);
+    &self.raw[self.entries[i].1 as usize..end]
   }
 
   /// The first entry whose key is at or above `key`.
@@ -219,30 +222,28 @@ impl Block {
 
   /// What the cache counts for this block.
   fn size(&self) -> usize {
-    self.raw.len() + self.entries.len() * std::mem::size_of::<(u32, u32, u32, u32)>()
+    self.raw.capacity() + self.entries.capacity() * std::mem::size_of::<(u32, u32)>()
   }
 }
 
 /// Splits a decompressed block: repeated [u32 key length][key][u32 value length][value], keys ascending.
 fn decode_block(raw: Vec<u8>, expected: u64, path: &str) -> Result<Block, String> {
   let ends_inside = || corrupt(path, "block ends inside an entry");
-  let mut entries = Vec::with_capacity(expected.min(1 << 20) as usize);
+  let mut entries = Vec::with_capacity((expected.min(1 << 20) as usize).min(raw.len() / 8));
   let mut at = 0usize;
-  let piece = |at: &mut usize| -> Result<(u32, u32), String> {
+  let piece = |at: &mut usize| -> Result<u32, String> {
     let head = raw.get(*at..*at + 4).ok_or_else(ends_inside)?;
     let length = u32::from_le_bytes(head.try_into().unwrap());
     *at += 4;
     let start = *at;
-    if start + length as usize > raw.len() {
+    if length as usize > raw.len() - start {
       return Err(ends_inside());
     }
     *at += length as usize;
-    Ok((start as u32, length))
+    Ok(start as u32)
   };
   while at < raw.len() {
-    let (key_start, key_length) = piece(&mut at)?;
-    let (value_start, value_length) = piece(&mut at)?;
-    entries.push((key_start, key_length, value_start, value_length));
+    entries.push((piece(&mut at)?, piece(&mut at)?));
   }
   if entries.len() as u64 != expected {
     return Err(corrupt(path, &format!("block holds {} entries, not {expected}", entries.len())));
@@ -387,13 +388,21 @@ impl Tables {
       return Ok(block);
     }
     let block_ref = &table.blocks[index];
+    let _loading = block_ref.loading.lock().unwrap();
+    if let Some(block) = self.cache.lock().unwrap().get(key) {
+      return Ok(block);
+    }
     let mut compressed = vec![0u8; block_ref.length as usize];
     read_exact_at(&table.file, &mut compressed, table.data_start + block_ref.offset, &table.path)?;
     let raw = crate::zstd::decompress(&compressed, MAX_BLOCK_BYTES)
       .map_err(|e| corrupt(&table.path, &format!("block {index} does not decompress: {e}")))?;
-    // Decoded outside the lock; two readers racing for one block both decode it, and the later insert wins.
     let block = Arc::new(decode_block(raw, block_ref.count, &table.path)?);
-    self.cache.lock().unwrap().insert(key, block.clone());
+    // A concurrent final close may have evicted this table during I/O. Keep
+    // registry -> cache lock order consistent with close().
+    let registry = self.registry.lock().unwrap();
+    if registry.slots.contains_key(&table.id) {
+      self.cache.lock().unwrap().insert(key, block.clone());
+    }
     Ok(block)
   }
 
@@ -706,6 +715,21 @@ mod tests {
     // Over the budget only by the one block that was just read.
     assert!(blocks == 1 || bytes <= 2000, "{blocks} blocks, {bytes} bytes");
     tables.close(handle);
+    assert_eq!(tables.cached(), (0, 0));
+  }
+
+  #[test]
+  fn concurrent_misses_share_one_decoded_block_and_close_forgets_it() {
+    let (tables, handle, _) = open_many("table-concurrent");
+    let table = tables.table(handle).unwrap();
+    std::thread::scope(|scope| {
+      let tasks: Vec<_> = (0..8).map(|_| scope.spawn(|| tables.block(&table, 0).unwrap())).collect();
+      let blocks: Vec<_> = tasks.into_iter().map(|task| task.join().unwrap()).collect();
+      assert!(blocks.iter().all(|block| Arc::ptr_eq(block, &blocks[0])));
+    });
+    tables.close(handle);
+    // A query with an outstanding table reference can finish without repopulating the cache.
+    tables.block(&table, 0).unwrap();
     assert_eq!(tables.cached(), (0, 0));
   }
 
