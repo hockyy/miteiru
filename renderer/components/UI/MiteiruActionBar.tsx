@@ -20,7 +20,7 @@ export const MiteiruActionBar: React.FC<MiteiruActionBarProps> = ({
   <section className={`${UI_SECTION} ${className}`.trim()}>
     <div className={`${UI_SECTION_BODY} space-y-2`}>
       {top}
-      <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-3">{children}</div>
+      <div className="grid min-w-0 auto-cols-fr grid-flow-col gap-1.5">{children}</div>
     </div>
   </section>
 );

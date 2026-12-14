@@ -28,6 +28,8 @@ Keep an encrypted backup of the private key outside the checkout. A downloaded `
 
 ### Normal release
 
+The `v8.6.0` draft is a one-time exception. With `draft=true`, the Release workflow verifies the Developer ID signatures, signed image hash and installed app on a fresh Mac. It skips submission, the wait timer, stapling and Gatekeeper assessment. This path requires a manual-install build and an unpublished draft. All other tags use the normal steps below.
+
 1. `sign` applies Developer ID signatures and secure timestamps to the libmpv libraries, Live Captions helper, app and disk image. It enables hardened runtime for the code, deletes the temporary keychain, saves the signed DMG and submits it once. The job summary records the Apple request ID and the SHA-256 of the submitted DMG.
 2. GitHub waits 10 minutes before assigning a runner to `notary-delay`. The wait consumes no runner minutes. A short Ubuntu job then lets `notarize` start.
 3. `notarize` downloads the original artifact by ID, verifies the DMG hash and asks Apple for its status once. An `In Progress` result fails the job promptly and blocks publication. After acceptance, the job staples and validates the ticket, with up to four stapling attempts for ticket propagation. The check and stapling step has a five-minute limit within a seven-minute job.

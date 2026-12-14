@@ -306,7 +306,7 @@ jobs:
           if ($failed.Count -gt 0) { throw "smoke test failed: $($failed -join ', ')" }
 
       # Exercise the packaged app before upload. The signing workflow runs the checks
-      # again inside the notarized DMG on a clean runner.
+      # again inside the signed DMG on a clean runner.
       - name: Smoke test the packaged app
         if: runner.os != 'Windows'
         shell: bash
@@ -391,6 +391,8 @@ jobs:
     uses: ./.github/workflows/sign-macos.yml
     with:
       tag: ${{ inputs.tag }}
+      # This one manually reviewed draft ships with Developer ID signatures only.
+      developer_id_only: ${{ inputs.draft && inputs.tag == 'v8.6.0' }}
     secrets:
       # Only the protected macos-signing jobs resolve the environment values.
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}

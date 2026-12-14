@@ -7,17 +7,18 @@ import {delimiter, join} from "node:path";
 import {test} from "node:test";
 
 type Step = {
-  id?: string; run?: string; uses?: string; env?: Record<string, string>;
+  id?: string; if?: string; run?: string; uses?: string; env?: Record<string, string>;
   "timeout-minutes"?: number; with?: Record<string, string | number | boolean>;
 };
 type Job = {
   if?: string;
+  with?: Record<string, string>;
   needs: string | string[]; "runs-on": string; environment?: string; permissions?: Record<string, string>;
   steps: Step[]; "timeout-minutes": number; outputs: Record<string, string>; secrets: Record<string, string>;
 };
 type Workflow = {
   jobs: Record<string, Job>;
-  on: {workflow_call: {secrets: Record<string, {required: boolean}>}};
+  on: {workflow_call: {inputs: Record<string, {default?: boolean}>; secrets: Record<string, {required: boolean}>}};
 };
 declare const Bun: {YAML: {parse(text: string): Workflow}};
 
@@ -158,7 +159,64 @@ test("the delay uses only GitHub's environment timer and the Mac checks are time
   assert.deepEqual(notarize.needs, ["sign", "notary-delay"]);
   assert.equal(notarize["timeout-minutes"], 7);
   assert.equal(resume?.["timeout-minutes"], 5);
-  assert.equal(verification.needs, "notarize");
+  assert.deepEqual(verification.needs, ["sign", "notarize"]);
+});
+
+test("only the reviewed 8.6.0 draft skips Apple submission and the timer", () => {
+  const caller = Bun.YAML.parse(readFileSync(".github/workflows/release.yml", "utf8")).jobs["sign-macos"];
+  assert.equal(caller.with?.developer_id_only, "${{ inputs.draft && inputs.tag == 'v8.6.0' }}");
+  assert.equal(signing.on.workflow_call.inputs.developer_id_only.default, false);
+  for (const task of [sign.steps.find(step => step.id === "submit"), delay, notarize]) {
+    assert.equal(task?.if, "${{ !inputs.developer_id_only }}");
+  }
+  assert.match(verification.if ?? "", /!cancelled\(\) && needs.sign.result == 'success'/);
+  assert.match(verification.if ?? "", /!inputs.developer_id_only && needs.notarize.result == 'success'/);
+  assert.match(verification.if ?? "", /inputs.developer_id_only && inputs.tag == 'v8.6.0' && needs.notarize.result == 'skipped'/);
+  const downloads = verification.steps.filter(step => step.with?.path === "signed");
+  assert.deepEqual(downloads.map(step => step.if), ["${{ !inputs.developer_id_only }}", "inputs.developer_id_only"]);
+  assert.equal(downloads[1].with?.["artifact-ids"], "${{ needs.sign.outputs.artifact_id || '0' }}");
+  const target = sign.steps.find(step => step.run?.includes("echo \"DMG="))?.run;
+  assert.ok(target);
+  for (const [tag, draft, updater, ok] of [
+    ["v8.6.0", "true", "false", true], ["v8.6.1", "true", "false", false],
+    ["v8.6.0", "false", "false", false], ["v8.6.0", "true", "true", false]
+  ] as const) {
+    const result = spawnSync(bash, ["--noprofile", "--norc", "-c", 'gh() { echo "$DRAFT"; }\n' + target], {
+      windowsHide: true, timeout: 5000, encoding: "utf8",
+      env: {NODE_ENV: "test", SystemRoot: process.env.SystemRoot, GITHUB_REF: "refs/heads/main", GITHUB_ENV: "/dev/null",
+        TAG: tag, SOURCE_SHA256: "", GITHUB_REPOSITORY: "test/repo", DEVELOPER_ID_ONLY: "true",
+        HAS_UPDATER: updater, DRAFT: draft}
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status === 0, ok, result.stderr);
+  }
+});
+
+test("a signed-only image must match the signing job before the smoke test runs", () => {
+  const step = verification.steps.find(step => step.run?.includes("testSignedMacosRelease.sh"));
+  assert.ok(step?.run);
+  assert.equal(step.env?.DIGEST, "${{ needs.sign.outputs.digest }}");
+  const dir = mkdtempSync(join(tmpdir(), "miteiru-signed-"));
+  try {
+    mkdirSync(join(dir, "signed"));
+    const path = "signed/Miteiru_8.6.0_aarch64.dmg";
+    for (const [signedOnly, bytes, expected] of [
+      ["true", original, "--developer-id-only"], ["true", original + "!", null], ["false", "stapled", ""]
+    ] as const) {
+      writeFileSync(join(dir, path), bytes);
+      const mock = 'bash() { echo "smoke $*"; }\n';
+      const result = spawnSync(bash, ["--noprofile", "--norc", "-c", fixtures + mock + step.run], {
+        cwd: dir, windowsHide: true, timeout: 5000, encoding: "utf8",
+        env: {NODE_ENV: "test", SystemRoot: process.env.SystemRoot, TAG: "v8.6.0", DIGEST: digest, DEVELOPER_ID_ONLY: signedOnly}
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status === 0, expected !== null, result.stderr);
+      if (expected === null) assert.doesNotMatch(result.stdout, /smoke /);
+      else assert.ok(result.stdout.trim().endsWith(`smoke scripts/testSignedMacosRelease.sh ${path} 8.6.0 ${expected}`.trim()));
+    }
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 test("a manual status check cannot sign, staple, publish or hold a Mac open", () => {

@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# A second macOS runner tests the stapled download with no signing credentials.
+# A second macOS runner tests the signed download with no signing credentials.
 set -euo pipefail
 dmg=$1
 version=$2
-xcrun stapler validate "$dmg"
+mode=${3:-}
+if [[ -n "$mode" ]]; then
+  [[ "$mode" == --developer-id-only && "$version" == 8.6.0 ]]
+  echo "8.6.0 uses Developer ID only. Skipping ticket and Gatekeeper checks."
+else
+  xcrun stapler validate "$dmg"
+  spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg"
+fi
 codesign --verify --strict "$dmg"
-spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg"
 volume=$(mktemp -d "$RUNNER_TEMP/miteiru-test.XXXXXXXX")
 app="$volume/Miteiru.app"
 cleanup() {
@@ -15,13 +21,17 @@ cleanup() {
 trap cleanup EXIT
 hdiutil attach -readonly -nobrowse -mountpoint "$volume" "$dmg"
 codesign --verify --deep --strict --verbose=2 "$app"
-spctl --assess --type execute --verbose=4 "$app"
+if [[ -z "$mode" ]]; then
+  spctl --assess --type execute --verbose=4 "$app"
+fi
 [[ "$(readlink "$volume/Applications")" == /Applications ]]
 team=$(codesign -dv --verbose=4 "$dmg" 2>&1 | sed -n 's/^TeamIdentifier=//p')
 [[ "$team" =~ ^[A-Z0-9]{10}$ ]]
+requirement="=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\""
+codesign --verify --strict -R "$requirement" "$dmg"
 resources="$app/Contents/Resources"
 for code in "$app" "$resources/live-captions/MiteiruLiveCaptionsBridge" "$resources"/libmpv/*.dylib; do
-  codesign --verify --strict -R "=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\"" "$code"
+  codesign --verify --strict -R "$requirement" "$code"
   details=$(codesign -dv --verbose=4 "$code" 2>&1)
   [[ "$details" == *"(runtime)"* && "$details" == *"Timestamp="* ]]
 done

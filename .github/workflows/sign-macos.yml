@@ -8,6 +8,9 @@ on:
       tag:
         type: string
         required: true
+      developer_id_only:
+        type: boolean
+        default: false
     secrets:
       # Supplied by the macos-signing environment, never the smoke-test job.
       APPLE_CERTIFICATE:
@@ -93,7 +96,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       submission: ${{ steps.submit.outputs.submission }}
-      digest: ${{ steps.submit.outputs.digest }}
+      digest: ${{ steps.submit.outputs.digest || steps.signed_only.outputs.digest }}
       artifact_id: ${{ steps.pending.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -104,9 +107,15 @@ jobs:
       - name: Check release target
         env:
           GH_TOKEN: ${{ github.token }}
+          DEVELOPER_ID_ONLY: ${{ inputs.developer_id_only }}
+          HAS_UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$DEVELOPER_ID_ONLY" == true ]]; then
+            [[ "$TAG" == v8.6.0 && -z "$SOURCE_SHA256" && "$HAS_UPDATER" == false ]]
+            [[ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" == true ]]
+          fi
           name="Miteiru_${TAG#v}_aarch64.dmg"
           echo "DMG=$name" >> "$GITHUB_ENV"
           if [[ -n "$SOURCE_SHA256" ]]; then
@@ -129,12 +138,21 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/signMacosRelease.sh "${TAG#v}"
 
-      # Retain the exact bytes submitted to Apple. Re-signing changes the timestamp
+      - name: Record the signed 8.6.0 image without submitting to Apple
+        id: signed_only
+        if: inputs.developer_id_only
+        run: |
+          digest=$(shasum -a 256 "signed/$DMG" | cut -d ' ' -f 1)
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Developer ID only for $TAG. No notarization requested. SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+
+      # Retain the exact signed bytes. Re-signing changes the timestamp
       # and invalidates the association between the disk image and its ticket.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: pending
         with:
-          name: macos-pending-notarization-${{ github.run_attempt }}
+          name: macos-${{ inputs.developer_id_only && 'developer-id' || 'pending-notarization' }}-${{ github.run_attempt }}
           path: signed/*.dmg
           if-no-files-found: error
           retention-days: 30
@@ -142,6 +160,7 @@ jobs:
 
       - name: Submit the signed image to Apple
         id: submit
+        if: ${{ !inputs.developer_id_only }}
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
@@ -152,6 +171,7 @@ jobs:
   # of notarize skips this delay and reuses the original sign job's outputs.
   notary-delay:
     needs: sign
+    if: ${{ !inputs.developer_id_only }}
     environment: macos-notary-delay
     runs-on: ubuntu-latest
     permissions: {}
@@ -161,6 +181,7 @@ jobs:
 
   notarize:
     needs: [sign, notary-delay]
+    if: ${{ !inputs.developer_id_only }}
     runs-on: macos-latest
     environment: macos-signing
     timeout-minutes: 7
@@ -203,7 +224,11 @@ jobs:
           compression-level: 0
 
   verify:
-    needs: notarize
+    needs: [sign, notarize]
+    if: >-
+      !cancelled() && needs.sign.result == 'success' &&
+      ((!inputs.developer_id_only && needs.notarize.result == 'success') ||
+       (inputs.developer_id_only && inputs.tag == 'v8.6.0' && needs.notarize.result == 'skipped'))
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
@@ -214,8 +239,16 @@ jobs:
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !inputs.developer_id_only }}
         with:
           artifact-ids: ${{ needs.notarize.outputs.artifact_id || '0' }}
+          merge-multiple: true
+          path: signed
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.developer_id_only
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact_id || '0' }}
           merge-multiple: true
           path: signed
 
@@ -231,8 +264,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$TAG" --pattern '*.mtrpack' --dir dist/language-packs
 
-      - name: Check Gatekeeper, nested signatures and the installed app
-        run: bash scripts/testSignedMacosRelease.sh "signed/Miteiru_${TAG#v}_aarch64.dmg" "${TAG#v}"
+      - name: Verify the signed image, nested signatures and installed app
+        env:
+          DEVELOPER_ID_ONLY: ${{ inputs.developer_id_only }}
+          DIGEST: ${{ needs.sign.outputs.digest }}
+        run: |
+          set -euo pipefail
+          dmg="signed/Miteiru_${TAG#v}_aarch64.dmg"
+          if [[ "$DEVELOPER_ID_ONLY" == true ]]; then
+            [[ "$TAG" == v8.6.0 && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+            echo "$DIGEST  $dmg" | shasum -a 256 -c -
+            bash scripts/testSignedMacosRelease.sh "$dmg" "${TAG#v}" --developer-id-only
+          else
+            bash scripts/testSignedMacosRelease.sh "$dmg" "${TAG#v}"
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -275,11 +320,14 @@ jobs:
       - name: Attach only verified macOS files
         env:
           GH_TOKEN: ${{ github.token }}
+          DEVELOPER_ID_ONLY: ${{ inputs.developer_id_only }}
         run: |
           set -euo pipefail
           name="Miteiru_${TAG#v}_aarch64.dmg"
-          if [[ -n "$SOURCE_SHA256" ]]; then
+          if [[ -n "$SOURCE_SHA256" || "$DEVELOPER_ID_ONLY" == true ]]; then
             [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" == true ]]
+          fi
+          if [[ -n "$SOURCE_SHA256" ]]; then
             digest=$(gh release view "$TAG" --json assets | jq -r --arg name "$name" '.assets[] | select(.name==$name) | .digest')
             [[ "$digest" == "sha256:$SOURCE_SHA256" ]]
           fi
