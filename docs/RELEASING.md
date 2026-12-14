@@ -14,7 +14,7 @@ gh workflow run release.yml --ref main -f tag=vX.Y.Z -f platform=all -f publish=
 
 ## Developer ID and notarization
 
-The `macos-signing` GitHub Actions environment allows deployments only from the `main` branch. Keep the following secrets in that environment.
+Restrict both GitHub Actions environments to the `main` branch. Configure `macos-notary-delay` with a [10-minute wait timer](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#wait-timer) and no secrets. Keep the five Apple secrets in `macos-signing`. The [release workflow](../.github/workflows/release.yml) passes their names to the [signing workflow](../.github/workflows/sign-macos.yml). Only the `sign` and `notarize` jobs use this protected environment.
 
 | Secret | Contents |
 | --- | --- |
@@ -24,7 +24,56 @@ The `macos-signing` GitHub Actions environment allows deployments only from the 
 | `APPLE_ID` | Apple Account email used for notarization |
 | `APPLE_PASSWORD` | Dedicated app-specific password from [Apple Account](https://account.apple.com/) |
 
-The [signing workflow](../.github/workflows/sign-macos.yml) signs each libmpv library, the Live Captions helper, the app and its disk image. It uses hardened runtime and secure timestamps, deletes the temporary keychain, submits the DMG to Apple and staples the accepted ticket. A fresh runner checks Gatekeeper and the signatures and runs the app's smoke test before uploading the DMG.
+Keep an encrypted backup of the private key outside the checkout. A downloaded `.cer` contains the public certificate only. Renew the Developer ID Application identity before it expires and rotate the two PKCS#12 secrets together. The Tauri updater uses separate keys.
+
+### Normal release
+
+1. `sign` applies Developer ID signatures and secure timestamps to the libmpv libraries, Live Captions helper, app and disk image. It enables hardened runtime for the code, deletes the temporary keychain, saves the signed DMG and submits it once. The job summary records the Apple request ID and the SHA-256 of the submitted DMG.
+2. GitHub waits 10 minutes before assigning a runner to `notary-delay`. The wait consumes no runner minutes. A short Ubuntu job then lets `notarize` start.
+3. `notarize` downloads the original artifact by ID, verifies the DMG hash and asks Apple for its status once. An `In Progress` result fails the job promptly and blocks publication. After acceptance, the job staples and validates the ticket, with up to four stapling attempts for ticket propagation. The check and stapling step has a five-minute limit within a seven-minute job.
+4. `verify` checks Gatekeeper and the nested signatures on a fresh Mac, then smoke-tests the installed app before uploading the verified files. See [Apple's notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
+
+### Resume an existing submission
+
+If Apple is still processing the request or the status check failed, **keep the original run and signed DMG**. Rerunning `sign`, rerunning all jobs or dispatching signing with a source hash creates a new submission. Re-signing changes the signed bytes.
+
+Copy the `bun scripts/checkMacosTicket.mjs --record` command, including the record name, from the successful `sign` summary and run it locally on any OS. The [ticket checker](../scripts/checkMacosTicket.mjs) sends only a public code-signature record name to Apple. It needs no Apple credentials. If the summary lacks a command, use the [saved image](#signed-image-backups-and-older-runs).
+
+| Exit code | Meaning | Next step |
+| --- | --- | --- |
+| `0` | Apple has a public ticket | Retry `notarize` to confirm acceptance and staple it. |
+| `2` | No public ticket found | Check later or query Apple directly. Pending and rejected requests can both produce this result. |
+| `1` | Inconclusive | Check the error, the supplied record or the signed DMG hash before trying again. |
+
+For the authoritative status, use `xcrun notarytool info SUBMISSION_ID --keychain-profile PROFILE` on a Mac with a saved credentials profile, or [Apple's authenticated status API](https://developer.apple.com/documentation/notaryapi/get-submission-status). For `Invalid` or `Rejected`, review the Apple log in the failed job or run `xcrun notarytool log SUBMISSION_ID --keychain-profile PROFILE`. Correct the reported issues before submitting a new build.
+
+From Windows or Linux, the signing workflow also offers a **status-only** check. Pass the submission UUID and leave `source_sha256` empty. It runs one short job on a hosted Mac with no checkout or release write access. Use the free local check for routine monitoring. A successful status check can still say `In Progress` in its summary.
+
+```bash
+gh workflow run sign-macos.yml --ref main -f tag=vX.Y.Z -f check_submission=SUBMISSION_ID
+```
+
+Once a ticket is available or Apple confirms acceptance, select **Re-run this job** on `notarize` in Actions. The [CLI equivalent](https://cli.github.com/manual/gh_run_rerun) uses the numeric `databaseId` of the latest `notarize` job from the original run. Replace the uppercase placeholders below.
+
+```bash
+gh run view RUN_ID --json jobs --jq '.jobs[] | [.name, .databaseId, .conclusion] | @tsv'
+gh run rerun --job NOTARIZE_JOB_ID
+```
+
+This skips signing and the initial delay. GitHub reruns dependent jobs, including verification. A **Release** run can publish automatically if the original inputs allowed it. If only `verify` failed for a transient reason, retry that job using its own ID.
+
+### Signed image backups and older runs
+
+Current runs retain `macos-pending-notarization-<attempt>` and `macos-notarized-<attempt>` for 30 days. Published macOS builds also retain the language packs for 30 days. To preserve the submitted bytes, download the pending artifact from the successful signing attempt before it expires. Use its full name and the **signed DMG SHA-256** from the submission summary or log. The draft's source hash and the artifact ZIP hash refer to different files.
+
+```bash
+gh run download RUN_ID --name ARTIFACT_NAME --dir ../submission-RUN_ID
+bun scripts/checkMacosTicket.mjs ../submission-RUN_ID/Miteiru_X.Y.Z_aarch64.dmg SIGNED_DMG_SHA256
+```
+
+[GitHub reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) use the original revision and are available for 30 days from the initial run. Older runs used `macos-pending-notarization` with seven-day retention and could poll Apple on a Mac for four hours. Confirm acceptance before retrying those runs. A local copy preserves the image for manual recovery on a Mac. It cannot restore an expired Actions artifact to the original job.
+
+### First-time signing of an existing draft
 
 For a draft that already contains a reviewed ad hoc DMG, calculate its SHA-256 locally. These commands replace only the macOS files after verification and leave the draft unpublished. Substitute the release version for `X.Y.Z`.
 
@@ -32,8 +81,6 @@ For a draft that already contains a reviewed ad hoc DMG, calculate its SHA-256 l
 digest=$(shasum -a 256 Miteiru_X.Y.Z_aarch64.dmg | awk '{print $1}')
 gh workflow run sign-macos.yml --ref main -f tag=vX.Y.Z -f source_sha256="$digest"
 ```
-
-Protect the private key and keep an encrypted backup outside the checkout. A downloaded `.cer` contains the public certificate only. Renew the Developer ID Application identity before it expires and rotate the two PKCS#12 secrets together. The separate updater keys below have a different purpose.
 
 ## In-app updates
 

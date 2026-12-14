@@ -158,7 +158,8 @@ jobs:
           compression-level: 0
           path: dist/language-packs/
           if-no-files-found: error
-          retention-days: 7
+          # The macOS smoke test may need these after a later notarization retry.
+          retention-days: ${{ inputs.publish && (inputs.platform == 'all' || inputs.platform == 'macos') && 30 || 7 }}
 
       - name: Create release if missing
         if: ${{ inputs.publish }}
@@ -391,6 +392,12 @@ jobs:
     with:
       tag: ${{ inputs.tag }}
     secrets:
+      # Only the protected macos-signing jobs resolve the environment values.
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
