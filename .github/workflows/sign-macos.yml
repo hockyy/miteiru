@@ -1,0 +1,188 @@
+name: Sign macOS release
+
+# Release passes a freshly built DMG. A maintainer can also finish an existing draft
+# from main by providing the exact SHA-256 of the reviewed DMG. Neither path publishes it.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      # Supplied by the macos-signing environment on the sign job only.
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_PASSWORD:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft release tag (vX.Y.Z)
+        required: true
+        type: string
+      source_sha256:
+        description: SHA-256 of the existing draft DMG
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign-macos-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  SOURCE_SHA256: ${{ inputs.source_sha256 }}
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    environment: macos-signing
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Check release target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name="Miteiru_${TAG#v}_aarch64.dmg"
+          echo "DMG=$name" >> "$GITHUB_ENV"
+          if [[ -n "$SOURCE_SHA256" ]]; then
+            [[ "$SOURCE_SHA256" =~ ^[a-f0-9]{64}$ ]]
+            [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" == true ]]
+            gh release download "$TAG" --pattern "$name" --dir candidate
+            echo "$SOURCE_SHA256  candidate/$name" | shasum -a 256 -c -
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SOURCE_SHA256 == ''
+        with:
+          name: macos-candidate
+          path: candidate
+
+      - name: Sign all code and the disk image with Developer ID
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/signMacosRelease.sh "${TAG#v}"
+
+      - name: Notarize with Apple and staple the ticket
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/notarizeMacosRelease.sh "signed/$DMG"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-notarized
+          path: signed/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  verify:
+    needs: sign
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-notarized
+          path: signed
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SOURCE_SHA256 == ''
+        with:
+          name: language-packs
+          path: dist/language-packs
+
+      - name: Get the draft's packs
+        if: env.SOURCE_SHA256 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --pattern '*.mtrpack' --dir dist/language-packs
+
+      - name: Check Gatekeeper, nested signatures and the installed app
+        run: bash scripts/testSignedMacosRelease.sh "signed/Miteiru_${TAG#v}_aarch64.dmg" "${TAG#v}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: signed-macos-smoke
+          path: |
+            smoke.json
+            smoke*.png
+          retention-days: 7
+
+      - name: Check for the optional Tauri updater
+        id: updater
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: echo "enabled=$HAS_KEY" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.updater.outputs.enabled == 'true'
+        with:
+          bun-version-file: package.json
+
+      - name: Prepare the Tauri signer
+        if: steps.updater.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bind the notarized app archive to this update version
+        if: steps.updater.outputs.enabled == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          [[ -n "$(bun -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]]
+          archive="signed/Miteiru_${TAG#v}_aarch64.app.tar.gz"
+          xcrun stapler staple "$RUNNER_TEMP/Miteiru.app"
+          xcrun stapler validate "$RUNNER_TEMP/Miteiru.app"
+          tar -czf "$archive" -C "$RUNNER_TEMP" Miteiru.app
+          bun run tauri signer sign --app-version "${TAG#v}" "$archive"
+          test -s "$archive.sig"
+
+      - name: Attach only verified macOS files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="Miteiru_${TAG#v}_aarch64.dmg"
+          if [[ -n "$SOURCE_SHA256" ]]; then
+            [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" == true ]]
+            digest=$(gh release view "$TAG" --json assets | jq -r --arg name "$name" '.assets[] | select(.name==$name) | .digest')
+            [[ "$digest" == "sha256:$SOURCE_SHA256" ]]
+          fi
+          files=("signed/$name")
+          if [[ -f "signed/${name%.dmg}.app.tar.gz.sig" ]]; then
+            files+=("signed/${name%.dmg}.app.tar.gz" "signed/${name%.dmg}.app.tar.gz.sig")
+          fi
+          shasum -a 256 "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
