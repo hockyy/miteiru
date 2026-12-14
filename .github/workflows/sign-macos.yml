@@ -9,7 +9,7 @@ on:
         type: string
         required: true
     secrets:
-      # Supplied by the macos-signing environment on the sign job only.
+      # Supplied by the macos-signing environment, never the smoke-test job.
       APPLE_CERTIFICATE:
         required: false
       APPLE_CERTIFICATE_PASSWORD:
@@ -53,7 +53,10 @@ jobs:
     # GitHub hides draft assets from read-only tokens. Only the input check uses GH_TOKEN.
     permissions:
       contents: write
-    timeout-minutes: 300
+    timeout-minutes: 20
+    outputs:
+      submission: ${{ steps.submit.outputs.submission }}
+      digest: ${{ steps.submit.outputs.digest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -88,12 +91,55 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/signMacosRelease.sh "${TAG#v}"
 
-      - name: Notarize with Apple and staple the ticket
+      # Retain the exact bytes submitted to Apple. Re-signing changes the timestamp
+      # and invalidates the association between the disk image and its ticket.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-pending-notarization
+          path: signed/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+
+      - name: Submit the signed image to Apple
+        id: submit
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/notarizeMacosRelease.sh "signed/$DMG"
+
+  # Retrying this job reuses the original notarization request, even after a runner outage.
+  notarize:
+    needs: sign
+    runs-on: macos-latest
+    environment: macos-signing
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-pending-notarization
+          path: signed
+
+      - name: Wait for Apple and staple the accepted ticket
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SUBMISSION: ${{ needs.sign.outputs.submission }}
+          DIGEST: ${{ needs.sign.outputs.digest }}
+        run: |
+          set -euo pipefail
+          dmg="signed/Miteiru_${TAG#v}_aarch64.dmg"
+          [[ "$SUBMISSION" =~ ^[a-fA-F0-9-]{36}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          echo "$DIGEST  $dmg" | shasum -a 256 -c -
+          bash scripts/notarizeMacosRelease.sh "$dmg" "$SUBMISSION"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -102,9 +148,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+          overwrite: true
 
   verify:
-    needs: sign
+    needs: notarize
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
@@ -138,6 +185,7 @@ jobs:
         if: always()
         with:
           name: signed-macos-smoke
+          overwrite: true
           path: |
             smoke.json
             smoke*.png
