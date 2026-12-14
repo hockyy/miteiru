@@ -21,7 +21,7 @@ team=$(codesign -dv --verbose=4 "$dmg" 2>&1 | sed -n 's/^TeamIdentifier=//p')
 [[ "$team" =~ ^[A-Z0-9]{10}$ ]]
 resources="$app/Contents/Resources"
 for code in "$app" "$resources/live-captions/MiteiruLiveCaptionsBridge" "$resources"/libmpv/*.dylib; do
-  codesign --verify --strict -R "anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\"" "$code"
+  codesign --verify --strict -R "=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\"" "$code"
   details=$(codesign -dv --verbose=4 "$code" 2>&1)
   [[ "$details" == *"(runtime)"* && "$details" == *"Timestamp="* ]]
 done

@@ -71,7 +71,8 @@ fi
 
 # Resources are outside the standard nested-code locations. Sign each library and helper
 # explicitly before sealing the outer application, keeping hardened library validation on.
-requirement="anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\""
+# A leading '=' tells codesign this is an inline requirement, not a file path.
+requirement="=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\""
 sign_code() {
   codesign --force --timestamp --options runtime --sign "$identity" "$1"
   codesign --verify --strict -R "$requirement" "$1"
