@@ -15,8 +15,13 @@ keychain="$work/signing.keychain-db"
 mount="$work/volume"
 stage="$work/image"
 app="$stage/Miteiru.app"
+previous=()
+while IFS= read -r chain; do
+  previous+=("$chain")
+done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"$//')
 cleanup() {
   hdiutil detach "$mount" >/dev/null 2>&1 || true
+  if (( ${#previous[@]} )); then security list-keychains -d user -s "${previous[@]}" || true; fi
   security delete-keychain "$keychain" >/dev/null 2>&1 || true
   rm -f "$work/identity.p12"
 }
@@ -54,8 +59,10 @@ security import "$work/identity.p12" -k "$keychain" -f pkcs12 -P "$APPLE_CERTIFI
 rm -f "$work/identity.p12"
 unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+security list-keychains -d user -s "$keychain" "${previous[@]}"
+security unlock-keychain -p "$keychain_password" "$keychain"
 unset keychain_password
-identity=$(security find-identity -v -p codesigning "$keychain" |
+identity=$(security find-identity -v -p codesigning |
   awk -v team="($APPLE_TEAM_ID)" '/"Developer ID Application: / && index($0, team) {print $2}')
 if [[ ! "$identity" =~ ^[A-Fa-f0-9]{40}$ ]]; then
   echo "::error::Expected one valid Developer ID Application identity for the configured team"
@@ -66,7 +73,7 @@ fi
 # explicitly before sealing the outer application, keeping hardened library validation on.
 requirement="anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\""
 sign_code() {
-  codesign --force --timestamp --options runtime --keychain "$keychain" --sign "$identity" "$1"
+  codesign --force --timestamp --options runtime --sign "$identity" "$1"
   codesign --verify --strict -R "$requirement" "$1"
 }
 resources="$app/Contents/Resources"
@@ -78,6 +85,6 @@ sign_code "$resources/live-captions/MiteiruLiveCaptionsBridge"
 sign_code "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 hdiutil create -volname Miteiru -fs HFS+ -format UDZO -srcfolder "$stage" "$output"
-codesign --force --timestamp --keychain "$keychain" --sign "$identity" "$output"
+codesign --force --timestamp --sign "$identity" "$output"
 codesign --verify --strict -R "$requirement" "$output"
 echo "Verified Developer ID signatures for Miteiru $version, its helper, libraries and disk image."
