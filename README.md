@@ -147,7 +147,11 @@ If Miteiru helps you learn, **[give it a ⭐](https://github.com/hockyy/miteiru/
 
 ## For developers
 
-Miteiru is a [Tauri](https://tauri.app) app: a Next.js interface in the system webview, a Rust shell (`src-tauri/`) and [libmpv](https://mpv.io) for video. It needs **Node.js 22.15+**, a stable **Rust** toolchain and [Tauri's system dependencies](https://tauri.app/start/prerequisites/) (on Linux also `libmpv-dev`). `script:initrepo` downloads language assets from the [assets release](https://github.com/hockyy/miteiru/releases/tag/assets) into `renderer/public/language-assets`; Windows and macOS builds fetch a pinned LGPL libmpv on their own.
+Miteiru uses [Tauri](https://tauri.app), a Next.js interface in the system webview, a Rust shell (`src-tauri/`) and [libmpv](https://mpv.io) for video.
+
+Use **Node.js 26 LTS**, stable **Rust** and [Tauri's system dependencies](https://tauri.app/start/prerequisites/) (on Linux also `libmpv-dev`). CI, desktop checks and releases read the Node.js version from [`.nvmrc`](.nvmrc). The minimum supported version remains Node.js 22.15.
+
+`script:initrepo` downloads language assets from the [assets release](https://github.com/hockyy/miteiru/releases/tag/assets) into `renderer/public/language-assets`. Windows and macOS builds fetch a pinned LGPL libmpv on their own.
 
 ```bash
 npm install
