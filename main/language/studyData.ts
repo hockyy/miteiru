@@ -43,7 +43,7 @@ const readJson = async (relative: string): Promise<unknown> => {
       // Not here (a packaged build keeps them only in the page's export), or damaged: the next place.
     }
   }
-  // A web worker's relative URL is the page's own origin; Node has no `location`.
+  // The worker resolves relative URLs against the page's origin. Headless tools use the files above.
   if (typeof (globalThis as {location?: unknown}).location !== "undefined" && typeof fetch === "function") {
     try {
       const response = await fetch(`/${relative}`);

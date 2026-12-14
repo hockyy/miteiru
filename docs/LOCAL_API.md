@@ -138,8 +138,8 @@ bun run dictionary:add --write < entries.json
 ```
 
 In Windows PowerShell, use `cmd /c "bun run dictionary:add < entries.json"` to preserve the UTF-8 input.
-When the dictionary is off, pass `-- --enable` to preview enabling it and `-- --enable --write` to
-enable it with the first additions. Use `--profile DIR` after the separator to select an existing profile.
+When the dictionary is off, pass `--enable` to preview enabling it and `--enable --write` to
+enable it with the first additions. Use `--profile DIR` to select an existing profile.
 
 The command accepts 1–2,000 proposed entries for Japanese (`ja`), Cantonese (`yue`), Mandarin
 (`zh-CN`) or Vietnamese (`vi`). It marks additions as AI suggestions and skips existing or previously

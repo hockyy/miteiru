@@ -8,7 +8,7 @@
  *
  * When no path is given, the database is downloaded once into
  * scripts/.cache/kanjidb.sqlite and reused on later runs.
- * Requires Node >= 22.5 (node:sqlite).
+ * Reads the database with Bun's built-in node:sqlite implementation.
  */
 const fs = require('fs');
 const path = require('path');

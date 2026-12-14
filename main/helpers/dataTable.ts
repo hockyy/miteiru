@@ -7,7 +7,7 @@ const zstdDecompress = promisify(zlib.zstdDecompress) as (data: Uint8Array) => P
 /**
  * MTRPACK2: a read-only table of (key, value) pairs sorted by the UTF-8 bytes of the key, in zstd
  * blocks. The byte layout, the header fields and the rules for changing them are in
- * docs/DATA_FORMAT.md. scripts/data/writeTable.ts writes tables; this module reads them, in Node
+ * docs/DATA_FORMAT.md. scripts/data/writeTable.ts writes tables; this module reads them in Bun
  * and in the app's worker (where zlib.zstdDecompress goes to the Rust command zstd_decompress).
  */
 export const TABLE_MAGIC = "MTRPACK2";
