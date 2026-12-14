@@ -50,6 +50,9 @@ jobs:
   sign:
     runs-on: macos-latest
     environment: macos-signing
+    # GitHub hides draft assets from read-only tokens. Only the input check uses GH_TOKEN.
+    permissions:
+      contents: write
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -67,8 +70,8 @@ jobs:
           echo "DMG=$name" >> "$GITHUB_ENV"
           if [[ -n "$SOURCE_SHA256" ]]; then
             [[ "$SOURCE_SHA256" =~ ^[a-f0-9]{64}$ ]]
-            [[ "$(gh release view "$TAG" --json isDraft -q .isDraft)" == true ]]
-            gh release download "$TAG" --pattern "$name" --dir candidate
+            [[ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" == true ]]
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir candidate
             echo "$SOURCE_SHA256  candidate/$name" | shasum -a 256 -c -
           fi
 
