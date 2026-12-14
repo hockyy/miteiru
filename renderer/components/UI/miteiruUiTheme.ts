@@ -15,7 +15,7 @@
  * | `UI_ACTION_BTN`          | Compact inline actions (prefer over raw `<button>`) |
  * | `UI_LINK_PILL`           | Quiet pill button that opens a web page (home header "Star on GitHub") |
  * | `Button` (`Utils/Button`) | Primary/secondary actions in toolbars |
- * | `MiteiruActionBar`       | Voice select + small button grid (learn page pattern) |
+ * | `MiteiruActionBar`       | Study preferences + small button grid |
  * | `MiteiruSubtitleSlot`    | Tokenized subtitle preview areas |
  *
  * ## Conventions

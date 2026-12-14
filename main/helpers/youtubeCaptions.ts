@@ -23,20 +23,39 @@ export interface YoutubeCaptionInfo {
   http_headers?: Record<string, string>;
 }
 
-/** A complete caption file from the metadata already fetched for playback; HLS needs yt-dlp. */
-export function youtubeCaptionSource(info: YoutubeCaptionInfo, language: string) {
-  const formats = info.subtitles?.[language]?.length
-    ? info.subtitles[language]
-    : info.automatic_captions?.[language] ?? [];
+function directCaption(formats: CaptionFormat[]) {
   // VTT retains the inline timestamps used to unroll YouTube's automatic captions.
   for (const ext of ["vtt", "srt"] as const) {
     const format = formats.find((candidate) => candidate.ext === ext
       && /^https?:\/\//i.test(candidate.url ?? "")
       && !candidate.protocol?.includes("m3u8")
       && !/\.m3u8(?:[?#]|$)/i.test(candidate.url));
-    if (format) return {url: format.url, ext, headers: {...info.http_headers, ...format.http_headers}};
+    if (format) return {ext, url: format.url, http_headers: format.http_headers};
   }
   return null;
+}
+
+/** A complete caption file from the metadata already fetched for playback. HLS needs yt-dlp. */
+export function youtubeCaptionSource(info: YoutubeCaptionInfo, language: string) {
+  const formats = info.subtitles?.[language]?.length
+    ? info.subtitles[language]
+    : info.automatic_captions?.[language] ?? [];
+  const file = directCaption(formats);
+  return file && {url: file.url, ext: file.ext, headers: {...info.http_headers, ...file.http_headers}};
+}
+
+/** Keep the first display name and only the URL the downloader would actually choose.
+ * Preserve HLS-only tracks by name so that the normal yt-dlp fallback can still find them. */
+export function compactCaptionMap(map: CaptionMap | undefined): CaptionMap {
+  const result: CaptionMap = Object.create(null);
+  for (const [code, formats] of Object.entries(map ?? {})) {
+    if (!Array.isArray(formats) || !formats.length) {
+      result[code] = [];
+      continue;
+    }
+    result[code] = [{name: firstName(formats), ...directCaption(formats)}];
+  }
+  return result;
 }
 
 // A livestream's chat replay is listed beside its subtitles; it is not a language track.

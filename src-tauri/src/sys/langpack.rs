@@ -26,7 +26,6 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
-use tauri_plugin_http::reqwest;
 
 const MANIFEST_FILE: &str = "language-packs.json";
 const PACK_JSON: &str = "pack.json";
@@ -657,7 +656,7 @@ async fn download(
   cancel: &AtomicBool,
   reporter: &Reporter,
 ) -> Result<(), String> {
-  let client = reqwest::Client::builder()
+  let client = super::http::client_builder()
     .connect_timeout(CONNECT_TIMEOUT)
     .read_timeout(READ_TIMEOUT)
     .redirect(reqwest::redirect::Policy::limited(10))

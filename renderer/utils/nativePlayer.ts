@@ -1,4 +1,5 @@
-import {seekSeconds} from "./playbackClock";
+import {seekSeconds, type PlaybackClock} from "./playbackClock";
+import {videoConstants} from "./constants";
 import {invoke} from "@tauri-apps/api/core";
 import {getCurrentWebviewWindow} from "@tauri-apps/api/webviewWindow";
 
@@ -21,7 +22,7 @@ type PlayerEvent = {
   text?: string;
 };
 
-const OBSERVED = ["time-pos", "duration", "pause", "eof-reached", "speed", "volume", "mute"];
+const OBSERVED = ["time-pos", "duration", "pause", "eof-reached", "paused-for-cache", "speed", "volume"];
 /** How long a queued player command may take before the ones after it go ahead anyway. */
 const COMMAND_TIMEOUT_MS = 5000;
 
@@ -33,7 +34,7 @@ const setActiveNativePlayer = (player: NativePlayer | null) => {
 };
 
 /**
- * libmpv playing in the window under the page, behind the same small video.js-shaped API the
+ * libmpv playing in the window under the page, behind the same playback API the
  * video page and its hooks use (on/off, currentTime, duration, paused, play/pause, playbackRate,
  * volume, src). mpv draws into the window itself, so nothing here touches frames.
  */
@@ -44,11 +45,12 @@ export class NativePlayer {
   private source = "";
   private lastTime = 0;
   private lastTimeAt = 0;
+  private ticking: ReturnType<typeof setInterval> | undefined;
   private unlisten: (() => void) | null = null;
   /** Commands reach mpv in the order given: a seek after the loadfile it is for, a loadfile after its headers. */
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly element: HTMLElement) {}
+  constructor(private readonly element: HTMLElement, private readonly clock: Pick<PlaybackClock, "set">) {}
 
   async open() {
     // A retry after a failed start must not leave the earlier listener behind.
@@ -56,12 +58,30 @@ export class NativePlayer {
     this.unlisten = null;
     // Miteiru draws subtitles itself; mpv only shows the picture.
     await invoke("player_open", {options: {"sub-visibility": "no"}});
-    this.unlisten = await getCurrentWebviewWindow().listen<PlayerEvent>("player://event", (e) => this.onEvent(e.payload));
+    if (this.disposed) return;
+    const unlisten = await getCurrentWebviewWindow().listen<PlayerEvent>("player://event", (e) => this.onEvent(e.payload));
+    if (this.disposed) return unlisten();
+    this.unlisten = unlisten;
     await invoke("player_observe", {names: OBSERVED});
-    setActiveNativePlayer(this);
+    if (!this.disposed) setActiveNativePlayer(this);
+  }
+
+  /** Interpolate only during playback. A paused seek arrives directly through time-pos. */
+  private syncClock() {
+    const running = this.lastTimeAt && !this.paused() && this.props.get("eof-reached") !== "yes"
+      && this.props.get("paused-for-cache") !== "yes";
+    if (running && this.ticking === undefined) {
+      this.lastTimeAt = performance.now();
+      this.ticking = setInterval(() => this.clock.set(this.currentTime()), videoConstants.subtitleFramerate);
+    } else if (!running && this.ticking !== undefined) {
+      clearInterval(this.ticking);
+      this.ticking = undefined;
+    }
+    if (this.lastTimeAt) this.clock.set(this.lastTime);
   }
 
   private onEvent(ev: PlayerEvent) {
+    if (this.disposed) return;
     if (ev.type === "property" && ev.name) {
       const previous = this.props.get(ev.name);
       const value = ev.value ?? null;
@@ -71,6 +91,10 @@ export class NativePlayer {
           if (value !== null) {
             this.lastTime = Number(value);
             this.lastTimeAt = performance.now();
+            if (this.ticking === undefined) this.syncClock();
+          } else {
+            this.lastTimeAt = 0;
+            this.syncClock();
           }
           break;
         case "duration":
@@ -80,6 +104,7 @@ export class NativePlayer {
           }
           break;
         case "pause":
+          this.syncClock();
           if (value === "yes") this.emit("pause");
           else if (value === "no" && previous !== undefined) {
             this.emit("play");
@@ -87,14 +112,22 @@ export class NativePlayer {
           }
           break;
         case "eof-reached":
+          this.syncClock();
           if (value === "yes") this.emit("ended");
+          break;
+        case "paused-for-cache":
+          this.syncClock();
           break;
       }
     } else if (ev.type === "playback-restart") {
       if (!this.paused()) this.emit("playing");
-    } else if (ev.type === "end-file" && ev.reason === "error") {
-      console.error("[native-video] playback failed", ev.error);
-      this.emit("error");
+    } else if (ev.type === "end-file") {
+      this.lastTimeAt = 0;
+      this.syncClock();
+      if (ev.reason === "error") {
+        console.error("[native-video] playback failed", ev.error);
+        this.emit("error");
+      }
     } else if (ev.type === "log" && ev.level === "error") {
       console.error("[native-video]", ev.text?.trim());
     }
@@ -144,7 +177,9 @@ export class NativePlayer {
     this.source = source.src;
     this.props.delete("duration");
     this.lastTime = 0;
-    this.lastTimeAt = performance.now();
+    this.lastTimeAt = 0;
+    this.syncClock();
+    this.clock.set(0);
     // A stream (YouTube through yt-dlp) brings the headers its URLs need. Local files need none,
     // so whatever an earlier stream set can stay.
     if (source.httpHeaders) {
@@ -167,7 +202,7 @@ export class NativePlayer {
       this.run("player_command", {args: ["seek", String(seconds), "absolute+exact"]});
       return seconds;
     }
-    if (this.paused() || !this.lastTimeAt) return this.lastTime;
+    if (this.ticking === undefined || !this.lastTimeAt) return this.lastTime;
     const ahead = ((performance.now() - this.lastTimeAt) / 1000) * this.playbackRate();
     const duration = this.duration();
     const t = this.lastTime + Math.min(ahead, 0.25);
@@ -241,10 +276,6 @@ export class NativePlayer {
     return null;
   }
 
-  tech() {
-    return undefined;
-  }
-
   isDisposed() {
     return this.disposed;
   }
@@ -252,6 +283,8 @@ export class NativePlayer {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    clearInterval(this.ticking);
+    this.ticking = undefined;
     if (activePlayer === this) setActiveNativePlayer(null);
     this.unlisten?.();
     this.listeners.clear();

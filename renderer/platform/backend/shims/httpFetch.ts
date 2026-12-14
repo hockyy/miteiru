@@ -40,10 +40,18 @@ export async function httpFetch(input: RequestInfo | URL, init?: RequestInit): P
     }
   }
 
+  if (request.signal.aborted) throw abortError();
+  let onAbort: () => void;
   const aborted = new Promise<never>((_resolve, reject) => {
-    request.signal.addEventListener('abort', () => reject(abortError()), {once: true});
+    onAbort = () => reject(abortError());
+    request.signal.addEventListener('abort', onAbort, {once: true});
   });
-  const reply = await Promise.race([sys('http_request', {request: payload}) as Promise<HttpResponse>, aborted]);
+  let reply: HttpResponse;
+  try {
+    reply = await Promise.race([sys('http_request', {request: payload}) as Promise<HttpResponse>, aborted]);
+  } finally {
+    request.signal.removeEventListener('abort', onAbort!);
+  }
 
   const body = NO_BODY_STATUS.has(reply.status) ? null : fromBase64(reply.bodyBase64 ?? '');
   const response = new Response(body as BodyInit | null, {

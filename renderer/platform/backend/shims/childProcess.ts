@@ -38,6 +38,8 @@ class OutputStream extends EventEmitter {
   }
 
   finish() {
+    const rest = this.decoder?.decode();
+    if (rest) this.emit('data', rest);
     this.emit('end');
     this.emit('close');
   }

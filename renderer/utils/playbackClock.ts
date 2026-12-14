@@ -4,7 +4,7 @@ import {useEffect, useRef, useState, useSyncExternalStore} from "react";
 export const seekSeconds = (target: number): number => (Number.isFinite(target) ? Math.max(0, target) : 0);
 
 /**
- * The video's current time in seconds. VideoJS samples the player about 33 times a second; keeping
+ * The video's current time in seconds. Playback is sampled about 33 times a second; keeping
  * that in page state re-rendered the whole video page on every sample. Components subscribe to the
  * clock instead and re-render only when what they show changes.
  */

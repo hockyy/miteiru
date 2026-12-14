@@ -1,11 +1,10 @@
 /**
  * What the helper tools (yt-dlp, FFmpeg) are for and how to get them, in plain words.
- * Videos with separate subtitle files need neither; YouTube captions need yt-dlp. Subtitles stored
- * inside MKV and WebM files are read natively; those inside other containers (MP4, AVI, ...) need FFmpeg.
+ * Separate subtitle files, MKV/WebM text and standard MP4 timed text work without these tools.
  */
 
 export const SUBTITLES_UNREADABLE_TOAST =
-  "Couldn't read the subtitles inside this video. Files other than MKV need FFmpeg for that: Home → Settings & tools.";
+  "Couldn't read the subtitles inside this video. This format may need FFmpeg. See Home → Settings & tools.";
 
 /** What the toast says when a video's tracks could not be read: missing FFmpeg, or the file itself. */
 export const analysisFailureMessage = (error: string | null | undefined): string => (
@@ -67,11 +66,11 @@ export const capabilityRows = (details: ToolStatusMap | undefined): CapabilityRo
   },
   {
     id: "inside-files",
-    title: "Subtitles inside MP4 and other non-MKV files",
-    needs: "needs FFmpeg",
+    title: "YouTube audio clips and extra subtitle formats",
+    needs: "optional FFmpeg tools",
     found: Boolean(details?.ffmpeg?.available && details?.ffprobe?.available),
     getTool: "ffmpeg"
   }
 ];
 
-export const TOOLS_WITHOUT_NOTE = "Videos with separate subtitle files work without these.";
+export const TOOLS_WITHOUT_NOTE = "Playback, separate subtitles, MKV/WebM text and standard MP4 timed text work without these tools.";

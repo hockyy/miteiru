@@ -1,11 +1,10 @@
 import {useEffect, useRef} from 'react';
-import {videoConstants} from "../../utils/constants";
 import type {PlaybackClock} from "../../utils/playbackClock";
 import {NativePlayer} from "../../utils/nativePlayer";
 
 /**
  * Local-file playback in the desktop shell: libmpv draws into the window behind the page, which
- * stays transparent over the video. Same props and player API as VideoJS, so the page and its
+ * stays transparent over the video. Same playback controls as the YouTube embed, so the page and its
  * hooks don't need to know which one is running.
  */
 export const NativeVideo = ({options, onReady, clock, onError}: {
@@ -37,7 +36,7 @@ export const NativeVideo = ({options, onReady, clock, onError}: {
 
   useEffect(() => {
     const element = elementRef.current;
-    const player = new NativePlayer(element);
+    const player = new NativePlayer(element, clock);
     playerRef.current = player;
     player.on('error', () => {
       playbackFailedRef.current = true;
@@ -76,7 +75,7 @@ export const NativeVideo = ({options, onReady, clock, onError}: {
       onReadyRef.current?.(null);
     };
     // Mount once; source changes go through the effect below.
-  }, []);
+  }, [clock]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -95,14 +94,6 @@ export const NativeVideo = ({options, onReady, clock, onError}: {
       player.src(options.sources);
     }
   }, [options]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const player = playerRef.current;
-      if (player && !player.isDisposed()) clock.set(player.currentTime());
-    }, videoConstants.subtitleFramerate);
-    return () => clearInterval(interval);
-  }, [clock]);
 
   return (
       <div className={'z-0'} style={{pointerEvents: 'none'}}>

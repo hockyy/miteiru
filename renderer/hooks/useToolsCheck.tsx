@@ -113,18 +113,12 @@ export const useToolsCheck = () => {
     }
   }, [isDownloading, getToolsConfig]);
 
-  // Backward compatibility - alias for old FFmpeg check
-  const checkFFmpegTools = checkMediaTools;
-
   return {
     toolsCheck,
     isChecking,
     isDownloading,
     checkMediaTools,
     downloadTool,
-    getToolsConfig,
-    // Backward compatibility exports
-    ffmpegCheck: toolsCheck,
-    checkFFmpegTools
+    getToolsConfig
   };
 };

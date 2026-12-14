@@ -57,7 +57,7 @@ Get the newest version from **[Releases](https://github.com/hockyy/miteiru/relea
 | Platform | File | Note |
 | --- | --- | --- |
 | Windows 10/11 | `Miteiru_<version>_x64-setup.exe` | The installer isn't code-signed, so SmartScreen may warn: **More info → Run anyway**. |
-| macOS (Apple silicon) | `Miteiru_<version>_aarch64.dmg` | Not notarized (no paid Apple Developer account): [open it anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). |
+| macOS (Apple silicon) | `Miteiru_<version>_aarch64.dmg` | Check the release notes for signing and notarization status. [Apple's guidance for older builds](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). |
 | Linux | `Miteiru_<version>_amd64.deb` or `.AppImage` | Built on Ubuntu 22.04. Video plays through the system's libmpv: the `.deb` installs it; for the AppImage, install `libmpv2` (or `libmpv1` on Ubuntu 22.04). |
 
 Upgrading from 7.x keeps your words, notes and settings: Miteiru 8 reads the same data folder.
@@ -79,7 +79,7 @@ Miteiru 8.0 doesn't update itself yet: new versions appear on the [releases page
 4. Click any word. **R** repeats the line, **X** opens the settings, **Z** shows the controls and **Ctrl+H** goes home. Every shortcut is listed on the home screen.
 
 > [!TIP]
-> - **YouTube captions** come through [yt-dlp](https://github.com/yt-dlp/yt-dlp), and subtitles inside video files through FFmpeg. **Home → Settings & tools → Optional media tools** shows whether they're found and links to them.
+> - Miteiru reads common text subtitles in MKV and MP4 files directly. [yt-dlp](https://github.com/yt-dlp/yt-dlp) retrieves YouTube captions. The optional FFmpeg tools prepare YouTube audio clips for transcription and handle extra subtitle formats. Check **Home → Settings & tools → Optional media tools**.
 > - **Anime subtitles:** many Japanese ones are on [kitsunekko](https://kitsunekko.net/).
 
 ## Languages

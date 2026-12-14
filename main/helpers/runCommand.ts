@@ -48,6 +48,15 @@ export type RunCommandOptions = {
   onStderr?: (chunk: string) => void;
   timeoutMs?: number;
   cwd?: string;
+  /** For progress streams, keep only the diagnostic tail. Callbacks still receive every chunk. */
+  captureTail?: number;
+};
+
+const appendOutput = (previous: string, chunk: string, tail?: number) => {
+  if (tail == null) return previous + chunk;
+  if (tail <= 0) return "";
+  if (chunk.length >= tail) return chunk.slice(-tail);
+  return previous.slice(chunk.length - tail) + chunk;
 };
 
 /** The factory also permits exercising the Tauri spawn lifecycle without launching OS processes. */
@@ -109,14 +118,15 @@ export const createCommandRunner = (spawnCommand: typeof spawn = spawn) => funct
       }, timeoutMs);
     }
 
-    child.stdout?.on("data", (data) => {
+    // A UTF-8 code point in a title or JSON field may span two OS pipe reads.
+    child.stdout?.setEncoding("utf8").on("data", (data) => {
       const chunk = data.toString();
-      stdout += chunk;
+      stdout = appendOutput(stdout, chunk, options.captureTail);
       onStdout?.(chunk);
     });
-    child.stderr?.on("data", (data) => {
+    child.stderr?.setEncoding("utf8").on("data", (data) => {
       const chunk = data.toString();
-      stderr += chunk;
+      stderr = appendOutput(stderr, chunk, options.captureTail);
       onStderr?.(chunk);
     });
     child.on("error", (error) => {

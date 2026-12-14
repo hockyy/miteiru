@@ -49,23 +49,17 @@ function Home() {
   useEffect(() => {
     let mounted = true;
 
-    const initializeHome = async () => {
-      if (!mounted) return;
-
-      await checkMediaTools();
-
-      window.miteiru.liveCaptions.isSupported()
-        .then((supported) => {
-          if (!mounted) return;
-          setLiveCaptionsSupported(supported);
-        })
-        .catch(() => {
-          if (!mounted) return;
-          setLiveCaptionsSupported(false);
-        });
-    };
-
-    initializeHome();
+    // Independent checks. A slow filesystem lookup must not delay Live Captions.
+    void checkMediaTools();
+    window.miteiru.liveCaptions.isSupported()
+      .then((supported) => {
+        if (!mounted) return;
+        setLiveCaptionsSupported(supported);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setLiveCaptionsSupported(false);
+      });
 
     return () => {
       mounted = false;

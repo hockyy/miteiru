@@ -2,7 +2,7 @@ import { toRomaji } from '../../../main/language/wanakana'
 import { videoConstants } from "../../utils/constants";
 import { v4 as uuidv4 } from 'uuid';
 import type { SubtitleEntry as Entry } from "../../../main/helpers/subtitleParser";
-import { parse as parseASS } from 'ass-compiler';
+import {parseAssEntries} from '../../../main/helpers/assSubtitles';
 import { parseLRC } from "./LrcParser";
 import {fillSubtitleWithLearningContent, TokenizeMiteiru} from "./subtitleLanguageSupport";
 import {languageCodes} from "../../languages/manifest";
@@ -215,8 +215,8 @@ export class SubtitleContainer {
       let entries = []
 
       if (parsedSubtitle.type === 'ass') {
-        const assData = parseASS(parsedSubtitle.content);
-        entries = this.parseAssSubtitle(assData);
+        const {content} = parsedSubtitle;
+        entries = typeof content === 'string' ? parseAssEntries(content) : content.entries;
       } else if (parsedSubtitle.type === 'lrc' || filename.toLowerCase().endsWith('.lrc')) {
         // Handle LRC format
         entries = parseLRC(parsedSubtitle.content);
@@ -231,18 +231,6 @@ export class SubtitleContainer {
       throw error;
     }
   }
-
-  static parseAssSubtitle(parsedASS) {
-    return parsedASS.events.dialogue.map((event, index) => {
-      return {
-        id: index.toString(),
-        from: Math.round(event.Start * 1000),
-        to: Math.round(event.End * 1000),
-        text: event.Text.combined.replace(/\\N/g, '\n')
-      };
-    });
-  }
-
 
   static async createFromArrayEntries(subtitleContainer: SubtitleContainer, entries: Entry[], lang: string, isSimplified: boolean = true) {
     if (subtitleContainer === null) {

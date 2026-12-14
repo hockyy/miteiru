@@ -39,3 +39,19 @@ test("an already cancelled command never dispatches proc_spawn", () => {
   assert.throws(() => runCommand("ffmpeg", [], {signal: abort.signal}), /cancelled/i);
   assert.equal(calls, 0);
 });
+
+test("progress capture keeps only the requested tail and joins UTF-8 across pipe events", async () => {
+  setSys(async () => 203);
+  const progress: string[] = [];
+  const result = runCommand("ffmpeg", [], {captureTail: 5, onStderr: (s) => progress.push(s)});
+  const emit = (stream: "stdout" | "stderr", value: Buffer) =>
+    dispatchProcEvent("data", {id: 203, stream, data: value.toString("base64")});
+  const bytes = Buffer.from("粵語");
+  emit("stdout", bytes.subarray(0, 2));
+  emit("stdout", bytes.subarray(2));
+  emit("stderr", Buffer.from("012345678"));
+  emit("stderr", Buffer.from("90"));
+  dispatchProcEvent("exit", {id: 203, code: 0, signal: null});
+  assert.deepEqual(await result, {code: 0, stdout: "粵語", stderr: "67890"});
+  assert.equal(progress.join(""), "01234567890");
+});

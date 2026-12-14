@@ -2,8 +2,7 @@ import {
   cantoneseToneMap,
   hanCharacterRegex,
   languageCodes,
-  ocrLanguageCodes,
-  speechLanguageCodes
+  ocrLanguageCodes
 } from "../languages/manifest";
 
 // A subtitle loaded with the all-caps fix is read from a sentence-case copy in the temp folder whose
@@ -20,7 +19,7 @@ export const videoConstants = {
     'm4v', 'm2ts', 'mts', 'mpg', 'mpeg', 'ogv', 'm4a', 'flac', 'opus'
   ],
   supportedSubtitleFormats: [
-    'ass', 'srt', 'vrt', 'vtt', 'txt', 'lrc', 'huf'
+    'ass', 'ssa', 'srt', 'vrt', 'vtt', 'txt', 'lrc', 'huf'
   ],
   shiftAmount: 100,
   subtitleFramerate: 30,
@@ -34,7 +33,6 @@ export const videoConstants = {
   japaneseLang: languageCodes.japanese,
   chineseLang: languageCodes.mandarin,
   vietnameseLang: languageCodes.vietnamese,
-  varLang: speechLanguageCodes,
   ocrLang: ocrLanguageCodes,
   cantoneseToneMap,
   learningStateLength: 3

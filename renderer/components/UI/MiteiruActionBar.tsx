@@ -2,7 +2,7 @@ import React, { ReactNode } from 'react';
 import { UI_SECTION, UI_SECTION_BODY } from './miteiruUiTheme';
 
 export interface MiteiruActionBarProps {
-  /** Voice select or other top control. */
+  /** Options shown above the action buttons. */
   top?: ReactNode;
   children: ReactNode;
   className?: string;

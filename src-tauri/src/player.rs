@@ -16,11 +16,16 @@ pub struct Players(Mutex<HashMap<String, Arc<MpvClient>>>);
 #[serde(rename_all = "camelCase")]
 struct PlayerEvent {
     r#type: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<String>,
     value: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     level: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     text: Option<String>,
 }
 
@@ -152,7 +157,7 @@ pub fn player_open(
     let mut last_error = String::from("libmpv was not found");
     let mut client = None;
     for dll_path in libmpv_candidates(&app) {
-        let opts = ClientOptions { dll_path, video: video.clone(), mpv_options: mpv_options.clone() };
+        let opts = ClientOptions { dll_path, video, mpv_options: mpv_options.clone() };
         match MpvClient::new(opts, on_event.clone()) {
             Ok(c) => {
                 client = Some(c);

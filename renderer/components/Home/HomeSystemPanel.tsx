@@ -216,8 +216,8 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
     : !checked
       ? toolsCheckMessage
       : allFound
-        ? 'YouTube and built-in subtitles ready'
-        : 'Some subtitle helpers not found';
+        ? 'Optional media tools available'
+        : 'Local playback ready';
   return (
   <details className={`${HOME_SHELL} group`}>
     <summary className={`${HOME_SECTION_LABEL} flex cursor-pointer list-none items-center justify-between gap-3 rounded-t-3xl [&::-webkit-details-marker]:hidden`}>
@@ -233,7 +233,7 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
     <div className={`${HOME_BODY} bg-blue-100 pt-4`}>
       <div className="flex flex-wrap gap-2">
         {liveCaptionsSupported && <StatusPill symbol="✅" message="Live captions available" variant="green" />}
-        <StatusPill symbol={checkSymbol[checked && !toolsCheckInProgress ? (allFound ? 1 : 2) : toolsCheckOk]} message={toolsPillMessage} variant="blue" />
+        <StatusPill symbol={checkSymbol[checked && !toolsCheckInProgress ? 1 : toolsCheckOk]} message={toolsPillMessage} variant="blue" />
         {showCacheStatus && (
           <StatusPill symbol={checkSymbol[cacheCheckOk]} message={cacheCheckMessage} variant="slate" />
         )}
@@ -246,13 +246,13 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
       {packs?.packsEnabled && <LanguagesPanel packs={packs}/>}
 
       <details className={HOME_INNER_PANEL}>
-        <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>YouTube and built-in subtitles</summary>
+        <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Optional media tools</summary>
         <div className="space-y-2 bg-blue-50 px-3 py-2.5 text-sm text-blue-900">
           <div className="grid gap-1">
             {rows.map((row) => (
               <div key={row.id} className="flex items-center justify-between gap-2 rounded-xl border-2 border-blue-300 bg-white px-2 py-1 text-[12px] font-medium text-blue-900">
                 <span>
-                  {checked ? (row.found ? '✅' : '❌') : '⏳'} <b>{row.title}</b> · {row.needs} · {checked ? (row.found ? 'Found' : 'Not found') : 'Checking…'}
+                  {checked ? (row.found ? '✅' : '○') : '⏳'} <b>{row.title}</b> · {row.needs} · {checked ? (row.found ? 'Found' : 'Not found') : 'Checking…'}
                 </span>
                 {checked && !row.found && (
                   <Button

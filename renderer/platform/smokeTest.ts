@@ -6,6 +6,7 @@
  * webview, how the My words panel holds its scroll position and how AI answers stream.
  * .github/workflows/release.yml runs it on the packaged apps, and desktop-check.yml on debug builds.
  */
+import {mountYoutubeEmbed} from '../utils/youtubePlayer';
 import {Channel, invoke} from '@tauri-apps/api/core';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
@@ -69,60 +70,32 @@ const checkPlayer = async (platform: string) => {
   return result;
 };
 
-/** Loads the trailer through the IFrame API and waits until it plays (muted) or reports an error. */
-const checkYouTube = (videoId: string) => new Promise<string>((resolveCheck, rejectCheck) => {
-  // What the player got through, reported if it never plays.
-  const progress: string[] = [];
-  const timer = setTimeout(() => rejectCheck(new Error(`no playback after 40 s; got: ${progress.join(', ') || 'nothing'}`)), 40000);
-  const resolve = (value: string) => {
-    clearTimeout(timer);
-    resolveCheck(value);
-  };
-  const reject = (error: Error) => {
-    clearTimeout(timer);
-    rejectCheck(error);
-  };
-  const page = window as unknown as {
-    YT?: { Player: new (element: HTMLElement, options: unknown) => { mute: () => void; playVideo: () => void } };
-    onYouTubeIframeAPIReady?: () => void;
-  };
+/** Exercise the production fallback in this platform's webview, including its referrer and cleanup. */
+const checkYouTube = async (videoId: string) => {
   const mount = document.createElement('div');
-  Object.assign(mount.style, {position: 'fixed', right: '16px', bottom: '16px', zIndex: '50'});
-  const inner = document.createElement('div');
-  mount.appendChild(inner);
+  Object.assign(mount.style, {position: 'fixed', right: '16px', bottom: '16px', zIndex: '50', width: '360px', height: '210px'});
   document.body.appendChild(mount);
-  const create = () => {
-    const player = new page.YT!.Player(inner, {
-      videoId,
-      width: 320,
-      height: 180,
-      events: {
-        onReady: () => {
-          progress.push('ready');
-          player.mute();
-          player.playVideo();
+  let dispose: (() => void) | undefined;
+  let timeout: ReturnType<typeof setTimeout>;
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      timeout = setTimeout(() => reject(new Error('No YouTube playback after 40 s')), 40_000);
+      dispose = mountYoutubeEmbed(mount, {
+        source: `https://www.youtube.com/watch?v=${videoId}`, muted: true, start: 0,
+        clock: {set: () => undefined},
+        onReady: (player) => {
+          player.on('playing', () => resolve('playing'));
+          player.play();
         },
-        onStateChange: (event: { data: number }) => {
-          progress.push(`state ${event.data}`);
-          if (event.data === 1) resolve('playing');
-        },
-        onError: (event: { data: number }) => reject(new Error(`YouTube player error ${event.data}`))
-      }
+        onError: reject
+      });
     });
-  };
-  if (page.YT?.Player) {
-    create();
-    return;
+  } finally {
+    clearTimeout(timeout);
+    dispose?.();
+    mount.remove();
   }
-  page.onYouTubeIframeAPIReady = () => {
-    progress.push('api');
-    create();
-  };
-  const script = document.createElement('script');
-  script.src = 'https://www.youtube.com/iframe_api';
-  script.onerror = () => reject(new Error('could not load the YouTube IFrame API'));
-  document.head.appendChild(script);
-});
+};
 
 /**
  * Loads every language from the assets as this build ships them (zstd-compressed or in tables

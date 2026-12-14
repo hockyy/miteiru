@@ -160,7 +160,7 @@ const boot = async () => {
     return store.get('toneType', 'num') as string;
   };
 
-  // Subtitles inside MKV/WebM files are read in Rust, so they need no FFmpeg.
+  // Rust reads MKV/WebM and MP4 timed text. Keep the original IPC command names.
   const {setNativeSubtitleReader} = await import('../../../main/helpers/mediaAnalyzer');
   setNativeSubtitleReader({
     tracks: (path) => sys('mkv_tracks', {path}),

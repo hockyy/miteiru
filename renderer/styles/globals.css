@@ -200,11 +200,6 @@ html {
   height: 100% !important;
 }
 
-video-js {
-  width: 100% !important;
-  height: 100% !important;
-}
-
 /* Desktop shell: libmpv draws the video behind the page, so the page stays see-through. */
 html.miteiru-native-video,
 html.miteiru-native-video body,

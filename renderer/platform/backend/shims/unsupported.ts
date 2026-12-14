@@ -1,6 +1,6 @@
 /**
  * node:http, node:stream and node:url for the worker bundle: no backend code uses them, but bundled
- * packages may import them (iconv-lite probes for streams). These stand-ins keep such imports from
+ * packages may import them. These stand-ins keep such imports from
  * breaking the bundle and fail loudly if actually used.
  */
 const fail = (name: string) => (): never => {

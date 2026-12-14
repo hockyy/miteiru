@@ -241,29 +241,7 @@ function Video() {
   );
   const videoOptions = useMemo(() => ({
     muted: typeof window !== 'undefined' && window.__MITEIRU_START_MUTED__ === true,
-    techOrder: ["html5", "youtube"],
-    sources: [videoSrc],
-    youtube: {
-      customVars: {
-        cc_load_policy: 0,
-        autoplay: 1,
-        loop: 0,
-        disablekb: 1,
-        controls: 0,
-        playsinline: 1,
-        rel: 0,
-        modestbranding: 1
-      }
-    },
-    responsive: true,
-    playbackRates: [0.5, 1, 1.5, 2],
-    controlBar: {
-      liveDisplay: false,
-      pictureInPictureToggle: false,
-      remainingTimeDisplay: true,
-      playbackRateMenuButton: false,
-      durationDisplay: true
-    }
+    sources: [videoSrc]
   }), [videoSrc]);
 
   const handleMediaTrackSelection = useMediaTrackSubtitleSelection({

@@ -5,12 +5,11 @@
 //! seeks, so a 2 GB episode costs a scan of its cluster headers. Every size comes from the file, so
 //! every read is bounds-checked and every allocation is capped; a corrupt file is an error, never a panic.
 
-use super::fs_err;
+use super::media::{write_temp, MediaInfo, MediaTrack, Timestamp};
 use flate2::read::ZlibDecoder;
-use serde::Serialize;
 use std::collections::HashMap;
-use std::io::{BufReader, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
 
 const ID_EBML: u32 = 0x1A45_DFA3;
 const ID_DOCTYPE: u32 = 0x4282;
@@ -66,32 +65,6 @@ const MAX_OPEN_CUE_MS: i64 = 10_000;
 const TYPE_VIDEO: u64 = 1;
 const TYPE_AUDIO: u64 = 2;
 const TYPE_SUBTITLE: u64 = 0x11;
-
-// ---- what the frontend gets ------------------------------------------------------------------
-
-/// The same shape `MediaAnalyzer.parseFFprobeOutput` builds.
-#[derive(Serialize, Debug, PartialEq, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct MediaTrack {
-  pub index: usize,
-  #[serde(rename = "type")]
-  pub kind: &'static str,
-  pub codec: String,
-  #[serde(skip_serializing_if = "Option::is_none")]
-  pub language: Option<String>,
-  #[serde(skip_serializing_if = "Option::is_none")]
-  pub title: Option<String>,
-  pub default: bool,
-}
-
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct MediaInfo {
-  pub duration: f64,
-  pub audio_tracks: Vec<MediaTrack>,
-  pub subtitle_tracks: Vec<MediaTrack>,
-  pub video_tracks: Vec<MediaTrack>,
-}
 
 // ---- parsed pieces ---------------------------------------------------------------------------
 
@@ -387,11 +360,12 @@ fn truncated() -> String {
 }
 
 impl<F: Read + Seek> Rd<F> {
-  fn new(mut f: F) -> std::io::Result<Self> {
+  fn new(mut f: F, extracting: bool) -> std::io::Result<Self> {
     let len = f.seek(SeekFrom::End(0))?;
     f.seek(SeekFrom::Start(0))?;
-    // A big buffer: the many small headers between payloads stay in it, and only a long skip leaves it.
-    Ok(Rd { r: BufReader::with_capacity(1 << 20, f), pos: 0, len, kept: 0 })
+    // Listing touches only headers. A cluster scan benefits from a larger read-ahead buffer.
+    let capacity = if extracting { 128 * 1024 } else { 16 * 1024 };
+    Ok(Rd { r: BufReader::with_capacity(capacity, f), pos: 0, len, kept: 0 })
   }
 
   fn fill(&mut self, buf: &mut [u8]) -> Result<(), String> {
@@ -440,6 +414,16 @@ impl<F: Read + Seek> Rd<F> {
     self.fill(&mut b[1..size_len])?;
     let (size, _, unknown) = vint(&b[..size_len]).ok_or("corrupt file: bad element size")?;
     Ok(Hdr { id, size: if unknown { None } else { Some(size) }, start: self.pos, len: self.pos - begin })
+  }
+
+  fn number(&mut self, h: &Hdr) -> Result<u64, String> {
+    let size = Self::sized(h)?;
+    if size > 8 {
+      return Err("corrupt file: a number is longer than 8 bytes".into());
+    }
+    let mut bytes = [0; 8];
+    self.fill(&mut bytes[8 - size as usize..])?;
+    Ok(u64::from_be_bytes(bytes))
   }
 
   fn rewind(&mut self, n: u64) -> Result<(), String> {
@@ -497,15 +481,15 @@ impl<F: Read + Seek> Rd<F> {
     if size - n as u64 > self.len - self.pos.min(self.len) {
       return Err(truncated());
     }
-    let mut all = vec![0u8; size as usize];
-    all[..n].copy_from_slice(&head[..n]);
-    self.fill(&mut all[n..])?;
-    let rel = i16::from_be_bytes([all[track_len], all[track_len + 1]]);
-    let flags = all[track_len + 2];
-    if flags & 0x06 != 0 {
+    let rel = i16::from_be_bytes([head[track_len], head[track_len + 1]]);
+    if head[track_len + 2] & 0x06 != 0 {
       return Err("this subtitle track uses lacing, which is not supported".into());
     }
-    Ok(Some((i64::from(rel), all[track_len + 3..].to_vec())))
+    let header = track_len + 3;
+    let mut data = vec![0u8; size as usize - header];
+    data[..n - header].copy_from_slice(&head[header..n]);
+    self.fill(&mut data[n - header..])?;
+    Ok(Some((i64::from(rel), data)))
   }
 }
 
@@ -527,7 +511,7 @@ fn read_block_group<F: Read + Seek>(rd: &mut Rd<F>, h: &Hdr, want: u64, out: &mu
     let c = rd.header()?;
     match c.id {
       ID_BLOCK => block = rd.block(&c, want)?,
-      ID_BLOCK_DURATION => duration = Some(uint(&rd.payload(&c, 8)?)?),
+      ID_BLOCK_DURATION => duration = Some(rd.number(&c)?),
       _ => rd.skip_element(&c)?,
     }
   }
@@ -564,7 +548,7 @@ fn read_cluster<F: Read + Seek>(rd: &mut Rd<F>, h: &Hdr, want: u64, out: &mut Ve
       break;
     }
     match c.id {
-      ID_CLUSTER_TIMESTAMP => cluster_ticks = i64::try_from(uint(&rd.payload(&c, 8)?)?).unwrap_or(i64::MAX),
+      ID_CLUSTER_TIMESTAMP => cluster_ticks = i64::try_from(rd.number(&c)?).unwrap_or(i64::MAX),
       ID_SIMPLE_BLOCK => {
         if let Some((rel, data)) = rd.block(&c, want)? {
           out.push(RawBlock { ticks: rel, duration_ticks: None, data });
@@ -644,7 +628,7 @@ fn text_format(t: &Track) -> Result<&'static str, String> {
 /// Walk the file. With `want` (a track index) it also collects that subtitle track's blocks;
 /// without, it stops at the first cluster once the track list and info are known.
 fn scan<F: Read + Seek>(f: F, want: Option<usize>) -> Result<Option<Parsed>, String> {
-  let mut rd = Rd::new(f).map_err(|e| e.to_string())?;
+  let mut rd = Rd::new(f, want.is_some()).map_err(|e| e.to_string())?;
   if !read_ebml_header(&mut rd)? {
     return Ok(None);
   }
@@ -760,18 +744,14 @@ fn media_info(p: &Parsed) -> MediaInfo {
 }
 
 /// The tracks of a Matroska/WebM file, or None when the file is something else.
-pub fn tracks(path: &Path) -> Result<Option<MediaInfo>, String> {
-  let f = std::fs::File::open(path).map_err(|e| fs_err(&e, "open", &path.to_string_lossy()))?;
+pub(super) fn tracks(f: std::fs::File) -> Result<Option<MediaInfo>, String> {
   Ok(scan(f, None)?.map(|p| media_info(&p)))
 }
 
 // ---- extraction ------------------------------------------------------------------------------
 
 /// Undo the track's ContentEncoding (zlib or stripped header bytes) on one block.
-fn decode_block(t: &Track, data: Vec<u8>) -> Result<Vec<u8>, String> {
-  let mut encodings: Vec<&Encoding> = t.encodings.iter().filter(|e| e.scope & 1 != 0).collect();
-  // The highest order was applied last, so it is undone first.
-  encodings.sort_by_key(|e| std::cmp::Reverse(e.order));
+fn decode_block(encodings: &[&Encoding], data: Vec<u8>) -> Result<Vec<u8>, String> {
   let mut data = data;
   for e in encodings {
     if e.kind != 0 {
@@ -790,7 +770,11 @@ fn decode_block(t: &Track, data: Vec<u8>) -> Result<Vec<u8>, String> {
         data = out;
       }
       3 => {
-        let mut out = e.settings.clone();
+        if e.settings.len() + data.len() > MAX_BLOCK as usize {
+          return Err("corrupt file: stripped header exceeds the subtitle block limit".into());
+        }
+        let mut out = Vec::with_capacity(e.settings.len() + data.len());
+        out.extend_from_slice(&e.settings);
         out.extend_from_slice(&data);
         data = out;
       }
@@ -812,86 +796,74 @@ fn ticks_to_ms(ticks: i64, scale: u64) -> i64 {
   i64::try_from((ns + 500_000) / 1_000_000).unwrap_or(i64::MAX)
 }
 
-fn cues(p: &Parsed, t: &Track) -> Result<Vec<Cue>, String> {
+fn cues(blocks: Vec<RawBlock>, scale: u64, t: &Track) -> Result<Vec<Cue>, String> {
   if t.private_too_big {
     return Err("corrupt file: the subtitle header is too large".into());
   }
-  let mut out = Vec::with_capacity(p.blocks.len());
-  for b in &p.blocks {
-    let data = decode_block(t, b.data.clone())?;
-    let start = ticks_to_ms(b.ticks, p.scale);
-    let end = b.duration_ticks.map(|d| ticks_to_ms(b.ticks.saturating_add(i64::try_from(d).unwrap_or(i64::MAX)), p.scale));
-    out.push(Cue { start, end, data: String::from_utf8_lossy(&data).into_owned() });
-  }
-  Ok(out)
+  let mut encodings: Vec<&Encoding> = t.encodings.iter().filter(|e| e.scope & 1 != 0).collect();
+  encodings.sort_by_key(|e| std::cmp::Reverse(e.order));
+  let mut kept = 0;
+  blocks.into_iter().map(|b| {
+    let data = decode_block(&encodings, b.data)?;
+    kept += data.len() as u64;
+    if kept > MAX_TRACK_BYTES {
+      return Err("corrupt file: decoded subtitles exceed the track limit".into());
+    }
+    let start = ticks_to_ms(b.ticks, scale);
+    let end = b.duration_ticks.map(|d| ticks_to_ms(b.ticks.saturating_add(i64::try_from(d).unwrap_or(i64::MAX)), scale));
+    let data = String::from_utf8(data).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+    Ok(Cue { start, end, data })
+  }).collect()
 }
 
-/// Give every cue without a duration the time until the next later cue, at most 10 seconds.
+/// The nearest later timestamp in file order, even for out-of-order ASS events. Every
+/// start is pushed and popped at most once, including thousands of simultaneous cues.
 fn close_open_cues(cues: &mut [Cue]) {
-  let starts: Vec<i64> = cues.iter().map(|c| c.start).collect();
-  for (i, c) in cues.iter_mut().enumerate() {
+  if cues.iter().all(|c| c.end.is_some()) {
+    return;
+  }
+  let mut later = Vec::new();
+  for c in cues.iter_mut().rev() {
+    while later.last().is_some_and(|&time| time <= c.start) {
+      later.pop();
+    }
     if c.end.is_none() {
-      let next = starts[i + 1..].iter().copied().find(|&s| s > c.start);
-      c.end = Some(c.start + next.map_or(MAX_OPEN_CUE_MS, |s| (s - c.start).min(MAX_OPEN_CUE_MS)));
+      let limit = c.start.saturating_add(MAX_OPEN_CUE_MS);
+      c.end = Some(later.last().copied().unwrap_or(limit).min(limit));
     }
+    later.push(c.start);
   }
 }
 
-fn split_ms(ms: i64) -> (i64, i64, i64, i64) {
-  let ms = ms.max(0);
-  (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+fn plain_text(s: &str) -> std::borrow::Cow<'_, str> {
+  if !s.contains('\r') {
+    return std::borrow::Cow::Borrowed(s.trim_matches('\n'));
+  }
+  let trimmed = s.trim_matches(['\r', '\n']);
+  std::borrow::Cow::Owned(trimmed.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
-/// `HH:MM:SS,mmm`
-fn srt_time(ms: i64) -> String {
-  let (h, m, s, f) = split_ms(ms);
-  format!("{h:02}:{m:02}:{s:02},{f:03}")
-}
-
-/// `HH:MM:SS.mmm`
-fn vtt_time(ms: i64) -> String {
-  let (h, m, s, f) = split_ms(ms);
-  format!("{h:02}:{m:02}:{s:02}.{f:03}")
-}
-
-/// `H:MM:SS.cc`
-fn ass_time(ms: i64) -> String {
-  let (h, m, s, f) = split_ms(ms);
-  format!("{h}:{m:02}:{s:02}.{:02}", f / 10)
-}
-
-fn plain_text(s: &str) -> String {
-  s.replace("\r\n", "\n").replace('\r', "\n").trim_matches('\n').to_string()
-}
-
-fn render_srt(mut cues: Vec<Cue>) -> String {
+fn render_plain(out: &mut impl Write, mut cues: Vec<Cue>, vtt: bool) -> std::io::Result<()> {
   cues.sort_by_key(|c| c.start);
   close_open_cues(&mut cues);
-  let mut out = String::new();
+  if vtt {
+    out.write_all(b"WEBVTT\n\n")?;
+  }
   let mut n = 0;
-  for c in &cues {
+  for c in cues {
     let body = plain_text(&c.data);
     if body.is_empty() {
       continue;
     }
-    n += 1;
-    out.push_str(&format!("{n}\n{} --> {}\n{body}\n\n", srt_time(c.start), srt_time(c.end.unwrap_or(c.start))));
-  }
-  out
-}
-
-fn render_vtt(mut cues: Vec<Cue>) -> String {
-  cues.sort_by_key(|c| c.start);
-  close_open_cues(&mut cues);
-  let mut out = String::from("WEBVTT\n\n");
-  for c in &cues {
-    let body = plain_text(&c.data);
-    if body.is_empty() {
-      continue;
+    let end = c.end.unwrap_or(c.start);
+    if vtt {
+      writeln!(out, "{} --> {}\n{body}\n", Timestamp::Vtt(c.start), Timestamp::Vtt(end))?;
+    } else {
+      n += 1;
+      writeln!(out, "{n}\n{} --> {}\n{body}\n", Timestamp::Srt(c.start), Timestamp::Srt(end))?;
     }
-    out.push_str(&format!("{} --> {}\n{body}\n\n", vtt_time(c.start), vtt_time(c.end.unwrap_or(c.start))));
   }
-  out
+  Ok(())
 }
 
 const ASS_FORMAT: &str = "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text";
@@ -924,90 +896,60 @@ fn ass_header(private: &[u8]) -> String {
   head
 }
 
-/// Matroska stores `ReadOrder,Layer,Style,Name,MarginL,MarginR,MarginV,Effect,Text`; the text may hold commas.
-fn render_ass(cues: Vec<Cue>, private: &[u8]) -> String {
-  let mut cues = cues;
+/// Sort small references into the cue buffer by ReadOrder, then write one dialogue at a time.
+fn render_ass(out: &mut impl Write, mut cues: Vec<Cue>, private: &[u8]) -> std::io::Result<()> {
   close_open_cues(&mut cues);
-  let mut events: Vec<(u64, String)> = Vec::new();
+  let header = ass_header(private);
+  let eol = if header.contains("\r\n") { "\r\n" } else { "\n" };
+  out.write_all(header.as_bytes())?;
+  let mut events = Vec::with_capacity(cues.len());
   for (i, c) in cues.iter().enumerate() {
     let line = c.data.trim_end_matches(['\r', '\n']);
-    let parts: Vec<&str> = line.splitn(9, ',').collect();
-    if parts.len() < 9 {
+    let Some((order, body)) = line.split_once(',') else { continue };
+    let Some((layer, rest)) = body.split_once(',') else { continue };
+    if rest.splitn(7, ',').count() < 7 {
       continue;
     }
-    // A damaged ReadOrder keeps the block's place in the file.
-    let order = parts[0].trim().parse::<u64>().unwrap_or(i as u64);
-    events.push((
-      order,
-      format!(
-        "Dialogue: {},{},{},{},{},{},{},{},{},{}",
-        parts[1].trim(),
-        ass_time(c.start),
-        ass_time(c.end.unwrap_or(c.start)),
-        parts[2],
-        parts[3],
-        parts[4],
-        parts[5],
-        parts[6],
-        parts[7],
-        parts[8]
-      ),
-    ));
+    let order = order.trim().parse::<u64>().unwrap_or(i as u64);
+    events.push((order, c, layer.trim(), rest));
   }
   events.sort_by_key(|e| e.0);
-  let mut out = ass_header(private);
-  let eol = if out.contains("\r\n") { "\r\n" } else { "\n" };
-  for (_, line) in events {
-    out.push_str(&line);
-    out.push_str(eol);
+  for (_, c, layer, rest) in events {
+    write!(
+      out, "Dialogue: {layer},{},{},{rest}{eol}",
+      Timestamp::Ass(c.start), Timestamp::Ass(c.end.unwrap_or(c.start))
+    )?;
   }
-  out
+  Ok(())
 }
 
-/// The text of one subtitle track, and the file extension it belongs in.
-fn subtitle_text<F: Read + Seek>(f: F, index: usize) -> Result<(String, &'static str), String> {
-  let p = scan(f, Some(index))?.ok_or("This file is not a Matroska or WebM file")?;
-  let t = p
-    .tracks
-    .as_ref()
-    .and_then(|ts| ts.get(index))
-    .ok_or_else(|| format!("This file has no stream {index}"))?;
-  let ext = text_format(t)?;
-  let cues = cues(&p, t)?;
-  let body = match ext {
-    "srt" => render_srt(cues),
-    "vtt" => render_vtt(cues),
-    _ => render_ass(cues, &t.private),
-  };
-  Ok((body, ext))
+struct Subtitle {
+  ext: &'static str,
+  cues: Vec<Cue>,
+  private: Vec<u8>,
 }
 
-/// Write the subtitle track `index` to the temp folder and return the file's path. The name is the
-/// one MediaAnalyzer.isTempSubtitlePath accepts, so the app deletes it when the video closes.
-pub fn extract_subtitle(path: &Path, index: usize) -> Result<PathBuf, String> {
-  let f = std::fs::File::open(path).map_err(|e| fs_err(&e, "open", &path.to_string_lossy()))?;
-  let (body, ext) = subtitle_text(f, index)?;
-  let ms = std::time::SystemTime::now()
-    .duration_since(std::time::UNIX_EPOCH)
-    .map_or(0, |d| d.as_millis());
-  let out = std::env::temp_dir().join(format!("miteiru_subtitle_{ms}_{index}.{ext}"));
-  std::fs::write(&out, body).map_err(|e| fs_err(&e, "write", &out.to_string_lossy()))?;
-  Ok(out)
+impl Subtitle {
+  fn read(f: impl Read + Seek, index: usize) -> Result<Self, String> {
+    let mut p = scan(f, Some(index))?.ok_or("This file is not a Matroska or WebM file")?;
+    let t = p.tracks.as_mut().and_then(|ts| ts.get_mut(index)).ok_or_else(|| format!("This file has no stream {index}"))?;
+    let ext = text_format(t)?;
+    let cues = cues(p.blocks, p.scale, t)?;
+    Ok(Self {ext, cues, private: std::mem::take(&mut t.private)})
+  }
+
+  fn write(self, out: &mut impl Write) -> std::io::Result<()> {
+    match self.ext {
+      "srt" => render_plain(out, self.cues, false),
+      "vtt" => render_plain(out, self.cues, true),
+      _ => render_ass(out, self.cues, &self.private),
+    }
+  }
 }
 
-#[tauri::command]
-pub async fn mkv_tracks(path: String) -> Result<Option<MediaInfo>, String> {
-  tauri::async_runtime::spawn_blocking(move || tracks(Path::new(&path)))
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn mkv_extract_subtitle(path: String, index: usize) -> Result<String, String> {
-  tauri::async_runtime::spawn_blocking(move || extract_subtitle(Path::new(&path), index))
-    .await
-    .map_err(|e| e.to_string())?
-    .map(|p| p.to_string_lossy().into_owned())
+pub(super) fn extract_subtitle(f: std::fs::File, index: usize) -> Result<PathBuf, String> {
+  let sub = Subtitle::read(f, index)?;
+  write_temp(index, sub.ext, |out| sub.write(out)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -1114,7 +1056,11 @@ mod tests {
     cat(&[header(doc), el(ID_SEGMENT, &cat(segment))])
   }
   fn extract(bytes: Vec<u8>, index: usize) -> Result<(String, &'static str), String> {
-    subtitle_text(Cursor::new(bytes), index)
+    let sub = Subtitle::read(Cursor::new(bytes), index)?;
+    let ext = sub.ext;
+    let mut buf = Vec::new();
+    sub.write(&mut buf).unwrap();
+    Ok((String::from_utf8(buf).unwrap(), ext))
   }
   fn list(bytes: Vec<u8>) -> Result<Option<MediaInfo>, String> {
     Ok(scan(Cursor::new(bytes), None)?.map(|p| media_info(&p)))
@@ -1269,11 +1215,11 @@ mod tests {
 
   #[test]
   fn time_formats() {
-    assert_eq!(srt_time(3_723_456), "01:02:03,456");
-    assert_eq!(srt_time(0), "00:00:00,000");
-    assert_eq!(ass_time(3_723_456), "1:02:03.45");
-    assert_eq!(ass_time(59), "0:00:00.05");
-    assert_eq!(vtt_time(36_000_001), "10:00:00.001");
+    assert_eq!(Timestamp::Srt(3_723_456).to_string(), "01:02:03,456");
+    assert_eq!(Timestamp::Srt(0).to_string(), "00:00:00,000");
+    assert_eq!(Timestamp::Ass(3_723_456).to_string(), "1:02:03.45");
+    assert_eq!(Timestamp::Ass(59).to_string(), "0:00:00.05");
+    assert_eq!(Timestamp::Vtt(36_000_001).to_string(), "10:00:00.001");
   }
 
   fn zlib(data: &[u8]) -> Vec<u8> {
@@ -1430,15 +1376,18 @@ mod tests {
   fn real_file_dump() {
     let Ok(path) = std::env::var("MITEIRU_MKV_FILE") else { return };
     let started = std::time::Instant::now();
-    let info = tracks(Path::new(&path)).unwrap();
+    use super::super::media;
+    use std::path::Path;
+    let info = media::tracks(Path::new(&path)).unwrap();
     let listed = started.elapsed();
     println!("TRACKS_MS {}", listed.as_secs_f64() * 1000.0);
     println!("TRACKS_JSON {}", serde_json::to_string(&info).unwrap());
     let Some(out) = std::env::var("MITEIRU_MKV_OUT").ok() else { return };
     for t in info.iter().flat_map(|i| &i.subtitle_tracks) {
       let started = std::time::Instant::now();
-      match extract_subtitle(Path::new(&path), t.index) {
-        Ok(p) => {
+      match media::extract_subtitle(Path::new(&path), t.index) {
+        Ok(None) => continue,
+        Ok(Some(p)) => {
           let dest = Path::new(&out).join(format!("native_{}.{}", t.index, p.extension().unwrap().to_string_lossy()));
           std::fs::rename(&p, dest).or_else(|_| std::fs::copy(&p, Path::new(&out).join(format!("native_{}.{}", t.index, p.extension().unwrap().to_string_lossy()))).map(|_| ())).unwrap();
           println!("EXTRACT_MS {} {}", t.index, started.elapsed().as_secs_f64() * 1000.0);

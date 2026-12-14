@@ -59,9 +59,9 @@ impl MpvClient {
             return Err("mpv_create failed".into());
         }
         // Built-in defaults; a build without some of these features (no Lua, so no `osc`) still starts.
-        let mut defaults: Vec<(String, String)> = [
+        let defaults = [
             // Miteiru's UI handles every input and draws its own subtitles and controls.
-            ("vo", "gpu-next"),
+            ("vo", if matches!(opts.video, VideoOutput::RenderApi) { "libmpv" } else { "gpu-next" }),
             ("hwdec", "auto-safe"),
             ("keep-open", "yes"),
             ("idle", "yes"),
@@ -73,28 +73,31 @@ impl MpvClient {
             ("input-cursor", "no"),
             ("cursor-autohide", "no"),
             ("sub-auto", "no"),
+            // sub-visibility=no alone still selects and decodes an ASS/PGS track.
+            // Miteiru reads text independently and supplies its own fonts.
+            ("sid", "no"),
+            ("embeddedfonts", "no"),
+            // Keep cache=auto: local playback still reads about one second ahead.
+            // On streams, bound read-ahead and retain a seekable history for replaying lines.
+            ("cache-secs", "30"),
+            ("demuxer-max-bytes", "48MiB"),
+            ("demuxer-max-back-bytes", "16MiB"),
             ("msg-level", "all=warn"),
-        ]
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
-        let mut required: Vec<(String, String)> = Vec::new();
-        match opts.video {
-            VideoOutput::Window(wid) => required.push(("wid".into(), wid.to_string())),
-            VideoOutput::RenderApi => defaults[0] = ("vo".into(), "libmpv".into()),
-            VideoOutput::None => required.push(("vid".into(), "no".into())),
-        }
-        required.extend(opts.mpv_options);
+        ];
         let init = (|| {
-            for (k, v) in &defaults {
+            for (k, v) in defaults {
                 mpv.set_option_if_known(handle, k, v)?;
             }
-            for (k, v) in &required {
+            match opts.video {
+                VideoOutput::Window(wid) => mpv.set_option(handle, "wid", &wid.to_string())?,
+                VideoOutput::None => mpv.set_option(handle, "vid", "no")?,
+                VideoOutput::RenderApi => {}
+            }
+            for (k, v) in &opts.mpv_options {
                 mpv.set_option(handle, k, v)?;
             }
             mpv.check(unsafe { (mpv.initialize)(handle) }, "mpv_initialize")?;
-            let level = std::ffi::CString::new("warn").unwrap();
-            mpv.check(unsafe { (mpv.request_log_messages)(handle, level.as_ptr()) }, "request_log_messages")
+            mpv.check(unsafe { (mpv.request_log_messages)(handle, c"warn".as_ptr()) }, "request_log_messages")
         })();
         if let Err(e) = init {
             unsafe { (mpv.terminate_destroy)(handle) };
@@ -201,7 +204,8 @@ fn event_loop(sh: Arc<Shared>, on_event: EventFn) {
     let mpv = &sh.mpv;
     while !sh.stop.load(Ordering::Acquire) {
         // SAFETY: the event stays valid until the next mpv_wait_event call on this handle.
-        let ev = unsafe { &*(mpv.wait_event)(sh.handle.0, 0.25) };
+        // destroy() calls mpv_wakeup. libmpv also remembers a wakeup delivered before the wait.
+        let ev = unsafe { &*(mpv.wait_event)(sh.handle.0, -1.0) };
         match ev.event_id {
             MPV_EVENT_NONE => {}
             MPV_EVENT_SHUTDOWN => {
@@ -216,7 +220,14 @@ fn event_loop(sh: Arc<Shared>, on_event: EventFn) {
                 } else {
                     None
                 };
-                sh.props.lock().unwrap().insert(name.clone(), value.clone());
+                {
+                    let mut props = sh.props.lock().unwrap();
+                    if let Some(cached) = props.get_mut(&name) {
+                        cached.clone_from(&value);
+                    } else {
+                        props.insert(name.clone(), value.clone());
+                    }
+                }
                 on_event(Event::Property { name, value });
             },
             MPV_EVENT_SET_PROPERTY_REPLY | MPV_EVENT_COMMAND_REPLY if ev.error < 0 => {

@@ -5,13 +5,13 @@ import {isTauri} from '../../utils/nativePlayer';
 import {extractVideoId} from '../../utils/utils';
 import type {PlaybackClock} from '../../utils/playbackClock';
 
-// Only the iframe fallback needs Video.js, its CSS and the YouTube tech.
+// Defer the embed adapter and the YouTube API until native playback is unavailable.
 const Loading = () => (
     <div className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center text-sm font-semibold text-white/70">
       Loading from YouTube…
     </div>
 );
-const VideoJS = dynamic(() => import('./VideoJS'), {
+const YoutubeEmbed = dynamic(() => import('./YoutubeEmbed'), {
   ssr: false,
   loading: ({error}) => {
     if (error) throw error;
@@ -75,9 +75,6 @@ export const YouTubeVideo = ({options, onReady, clock}: { options: any; onReady:
     if (mode.kind === 'native') {
       return {...options, sources: [{...options.sources[0], path: mode.stream.url, httpHeaders: mode.stream.headers}]};
     }
-    if (mode.kind === 'embed' && mode.start > 0) {
-      return {...options, youtube: {...options.youtube, customVars: {...options.youtube?.customVars, start: mode.start}}};
-    }
     return options;
   }, [mode, options]);
 
@@ -88,7 +85,7 @@ export const YouTubeVideo = ({options, onReady, clock}: { options: any; onReady:
                      onError={(seconds) => setMode({kind: 'embed', start: Math.floor(seconds)})}/>
     );
   }
-  return <VideoJS options={modeOptions} onReady={onReady} clock={clock}/>;
+  return <YoutubeEmbed source={source} muted={options.muted} start={mode.start} onReady={onReady} clock={clock}/>;
 };
 
 export default YouTubeVideo;

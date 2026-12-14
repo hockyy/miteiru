@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tauri_plugin_http::reqwest;
 
 const DEFINITIONS: &str = include_str!("../../main/mcp/definitions.json");
 const PACKAGE_JSON: &str = include_str!("../../package.json");
@@ -304,7 +303,7 @@ fn post(app: &RunningApp, body: &str) -> Result<(u16, String), String> {
   let body = body.to_owned();
   tauri::async_runtime::block_on(async move {
     // No proxy: a proxy set for the web must not see the token or be asked for 127.0.0.1.
-    let client = reqwest::Client::builder()
+    let client = crate::sys::http::client_builder()
       .timeout(CALL_TIMEOUT)
       .connect_timeout(CONNECT_TIMEOUT)
       .no_proxy()

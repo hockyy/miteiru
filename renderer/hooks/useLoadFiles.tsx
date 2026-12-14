@@ -389,7 +389,8 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
         setEnableSeeker(true);
         const start = pendingStart.current;
         pendingStart.current = null;
-        changeTimeTo(start && filePathOf(start.path) === filePathOf(videoSrc.path) ? start.seconds : 0);
+        // An embed taking over from mpv resumes at the position where the stream failed.
+        changeTimeTo(start && filePathOf(start.path) === filePathOf(videoSrc.path) ? start.seconds : player.initialTime ?? 0);
       }
       player.on('loadedmetadata', enableSeeker)
       return () => {

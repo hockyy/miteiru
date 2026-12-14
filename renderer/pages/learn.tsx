@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import React, {useCallback, useEffect, useRef, useState} from "react";
 import Head from "next/head";
 import {PrimarySubtitle} from "../components/Subtitle/Subtitle";
 import {setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
@@ -23,8 +23,6 @@ import useGoogleTranslator from "../hooks/useGoogleTranslator";
 import TranslationDisplay from "../components/Subtitle/TranslationDisplay";
 import useRubyCopy from "../hooks/useRubyCopy";
 import {SentenceList} from "../components/Meaning/SentenceList";
-import {FaVolumeUp} from 'react-icons/fa';
-import useSpeech from "../hooks/useSpeech";
 import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
 import {AIAnalysisPanel} from "../components/Learn/AIAnalysisPanel";
 import {AnkiCardBuilderPanel} from "../components/Learn/AnkiCardBuilderPanel";
@@ -33,7 +31,7 @@ import {AnkiCardBuilderPanel} from "../components/Learn/AnkiCardBuilderPanel";
 import {useSentenceAnalysis} from "../hooks/useSentenceAnalysis";
 import {useSentenceAnki} from "../hooks/useSentenceAnki";
 import {splitIntoLines} from "../utils/textUtils";
-import {getLanguageDisplayName, languageCodes, speechLanguageCodes} from "../languages/manifest";
+import {getLanguageDisplayName, languageCodes} from "../languages/manifest";
 import useLiveCaptions from "../hooks/useLiveCaptions";
 import {LiveCaptionOverlay} from "../components/Subtitle/LiveCaptionOverlay";
 import {LearnLiveCaptionControl} from "../components/Learn/LearnLiveCaptionControl";
@@ -46,7 +44,6 @@ import {
   UI_HINT_TEXT,
   UI_SECTION,
   UI_SECTION_LABEL,
-  UI_SELECT,
   UI_TEXTAREA,
 } from "../components/UI";
 
@@ -189,8 +186,6 @@ function Learn() {
     }
   }, [isDraggingLeft, isDraggingRight, isDraggingVertical, handleMouseMove, handleMouseUp]);
 
-  const [selectedVoice, setSelectedVoice] = useStoreData('tts.option.voice','');
-
   const {
     showVocabSidebar,
     setShowVocabSidebar,
@@ -310,34 +305,6 @@ function Learn() {
   const toggleAutoTranslate = () => {
     setIsAutoTranslating(prev => !prev);
   };
-
-  const {
-    speak,
-    speaking,
-    supported,
-    voices
-  } = useSpeech(); // Use the useSpeech hook
-
-  // Function to get supported language codes
-  const getSupportedLangCodes = useCallback(() => {
-    return Object.values(speechLanguageCodes).flat();
-  }, []);
-  // Filter voices based on supported languages
-  const filteredVoices = useMemo(() => {
-    const supportedLangCodes = getSupportedLangCodes();
-    return voices.filter(voice =>
-        supportedLangCodes.some(langCode => voice.lang.startsWith(langCode))
-    );
-  }, [getSupportedLangCodes, voices]);
-
-  const handleSpeak = useCallback(() => {
-    if (supported) {
-      speak(directInput, {
-        voice: selectedVoice,
-        lang
-      });
-    }
-  }, [speak, supported, directInput, selectedVoice, lang]);
 
   useEffect(() => {
     if (sentences.length == 1) {
@@ -489,23 +456,7 @@ function Learn() {
                   </MiteiruPanel>
                 )}
 
-                <MiteiruActionBar
-                  top={
-                    <select
-                      value={selectedVoice}
-                      onChange={(e) => setSelectedVoice(e.target.value)}
-                      title="Voice selection"
-                      className={UI_SELECT}
-                    >
-                      <option value="">Default Voice</option>
-                      {filteredVoices.map((voice) => (
-                        <option key={voice.name} value={voice.name}>
-                          {`${voice.name} (${voice.lang})`}
-                        </option>
-                      ))}
-                    </select>
-                  }
-                >
+                <MiteiruActionBar>
                   <Button type="primary" size="small" onPress={() => handleTranslate(true)}>
                     Google Translate
                   </Button>
@@ -515,14 +466,6 @@ function Learn() {
                     onPress={toggleAutoTranslate}
                   >
                     {isAutoTranslating ? 'Stop auto-translate' : 'Auto-translate'}
-                  </Button>
-                  <Button
-                    type="primary"
-                    size="small"
-                    onPress={handleSpeak}
-                    disabled={!supported || speaking}
-                  >
-                    {speaking ? '…' : <FaVolumeUp/>}
                   </Button>
                 </MiteiruActionBar>
 

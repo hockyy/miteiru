@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {describe, it} from "node:test";
-import {listYoutubeCaptionTracks} from "../main/helpers/youtubeCaptions";
+import {compactCaptionMap, listYoutubeCaptionTracks, youtubeCaptionSource} from "../main/helpers/youtubeCaptions";
 
 // Trimmed from real `yt-dlp -J` output (2026.08.19): urls and client details dropped, keys, ext and name kept.
 const FORMATS = ["json3", "srv1", "srv2", "srv3", "ttml", "srt", "vtt"];
@@ -43,6 +43,31 @@ const asrOnly = (original: [string, string]) => ({
 });
 
 describe("listYoutubeCaptionTracks", () => {
+  it("retains language choices, names and the preferred direct URL after discarding unused formats", () => {
+    const info = {
+      http_headers: {common: "abc"},
+      subtitles: {
+        yue: [
+          {ext: "ttml", name: "Cantonese", url: "https://test.invalid/unused"},
+          {ext: "srt", url: "https://test.invalid/second"},
+          {ext: "vtt", url: "https://test.invalid/list.m3u8"},
+          {ext: "vtt", url: "https://test.invalid/first", http_headers: {token: "test"}}
+        ],
+        ja: [{name: "Japanese", ext: "vtt", protocol: "m3u8_native", url: "https://test.invalid/list"}],
+        empty: []
+      },
+      automatic_captions: asrOnly(["zh-orig", "Chinese (Original)"]).automatic_captions
+    };
+    const compact = {
+      ...info, subtitles: compactCaptionMap(info.subtitles), automatic_captions: compactCaptionMap(info.automatic_captions)
+    };
+    assert.deepEqual(listYoutubeCaptionTracks(compact), listYoutubeCaptionTracks(info));
+    for (const lang of ["yue", "ja", "zh-orig", "en", "empty"]) {
+      assert.deepEqual(youtubeCaptionSource(compact, lang), youtubeCaptionSource(info, lang));
+    }
+    assert.equal(compact.subtitles.yue.length, 1);
+    assert.ok(!JSON.stringify(compact).includes("unused"));
+  });
   it("lists every manual track of a video and ignores the nameless HLS duplicates", () => {
     const list = listYoutubeCaptionTracks({
       subtitles: tracks(PEPPA),

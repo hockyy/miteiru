@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import fs from "fs/promises";
 import {findBestLanguageMatch} from "../../helpers/getSubtitles";
-import {CAPTION_CODE, listYoutubeCaptionTracks} from "../../helpers/youtubeCaptions";
+import {CAPTION_CODE, compactCaptionMap, listYoutubeCaptionTracks} from "../../helpers/youtubeCaptions";
 import {downloadYoutubeCaption} from "../../helpers/youtubeCaptionDownload";
 import {parseSubtitleCues} from "../../helpers/subtitleParser";
 import {requireMediaTool} from "./mediaTools";
@@ -25,9 +25,9 @@ const YT_DLP_TIMEOUT_MS = 120_000;
 
 export const runYtDlp = (ytDlpPath: string, args: string[], timeoutMs = YT_DLP_TIMEOUT_MS) => new Promise<string>((resolve, reject) => {
   const child = spawn(ytDlpPath, args);
-  // The JSON listing can be several MB: collect the chunks and decode once.
-  const stdout: Buffer[] = [];
-  const stderr: Buffer[] = [];
+  // Stream the UTF-8 decode. Do not retain both the byte chunks and a concatenated copy.
+  let stdout = "";
+  let stderr = "";
 
   // A stalled yt-dlp would otherwise leave the subtitle picker loading forever.
   const timer = setTimeout(() => {
@@ -35,8 +35,8 @@ export const runYtDlp = (ytDlpPath: string, args: string[], timeoutMs = YT_DLP_T
     reject(new Error(`yt-dlp did not finish within ${Math.round(timeoutMs / 1000)} seconds.`));
   }, timeoutMs);
 
-  child.stdout.on("data", (data) => stdout.push(data));
-  child.stderr.on("data", (data) => stderr.push(data));
+  child.stdout.setEncoding("utf8").on("data", (data) => { stdout += data; });
+  child.stderr.setEncoding("utf8").on("data", (data) => { stderr = (stderr + data).slice(-8192); });
   child.on("error", (err) => {
     clearTimeout(timer);
     reject(new Error(`Failed to run yt-dlp: ${err.message}`));
@@ -44,18 +44,39 @@ export const runYtDlp = (ytDlpPath: string, args: string[], timeoutMs = YT_DLP_T
   child.on("close", (code) => {
     clearTimeout(timer);
     if (code === 0) {
-      resolve(Buffer.concat(stdout).toString("utf8"));
+      resolve(stdout);
     } else {
-      reject(new Error(ytDlpErrorMessage(Buffer.concat(stderr).toString("utf8"), code)));
+      reject(new Error(ytDlpErrorMessage(stderr, code)));
     }
   });
 });
 
-/**
- * yt-dlp's `-J` description of a video: its streams (for mpv) and its caption tracks. Opening a
- * video asks for both, so one run serves them, kept for 20 minutes; the stream URLs it holds stay
- * valid for hours.
- */
+// Restrict yt-dlp's output before it crosses process and worker boundaries. A full
+// description also contains every unused quality, thumbnail, chapter and fragment.
+const CAPTION_INFO_FIELDS = [
+  "title", "channel", "uploader", "duration", "upload_date", "view_count", "live_status",
+  "subtitles", "automatic_captions", "http_headers"
+];
+const STREAM_INFO_FIELDS = [...CAPTION_INFO_FIELDS, "url", "is_live", "requested_formats"];
+const printFields = (fields: string[]) => ["--simulate", "--print", `%(.{${fields.join(",")}})j`];
+const MAX_STREAM_INFOS = 8;
+
+function readVideoInfo(output: string) {
+  try {
+    const info = JSON.parse(output);
+    if (!info || typeof info !== "object" || Array.isArray(info)) throw new Error();
+    info.subtitles = compactCaptionMap(info.subtitles);
+    info.automatic_captions = compactCaptionMap(info.automatic_captions);
+    if (Array.isArray(info.requested_formats)) {
+      info.requested_formats = info.requested_formats.map(({url, http_headers}) => ({url, http_headers}));
+    }
+    return info;
+  } catch {
+    throw new Error("yt-dlp returned video data that could not be read.");
+  }
+}
+
+/** Playback, the language picker and the title share one lookup and the same signed URLs. */
 const INFO_LIFETIME_MS = 20 * 60_000;
 const youtubeInfoCache = new Map<string, { at: number; info: Promise<any> }>();
 
@@ -63,24 +84,21 @@ export const youtubeInfo = (videoID: string): Promise<any> => {
   const now = Date.now();
   const cached = youtubeInfoCache.get(videoID);
   if (cached && now - cached.at < INFO_LIFETIME_MS) return cached.info;
-  // Each entry holds a few MB of formats and caption tracks: drop the expired ones.
+  // Bound the cache even when quickly opening many different videos.
   for (const [id, entry] of youtubeInfoCache) {
     if (now - entry.at >= INFO_LIFETIME_MS) youtubeInfoCache.delete(id);
   }
+  while (youtubeInfoCache.size >= MAX_STREAM_INFOS) youtubeInfoCache.delete(youtubeInfoCache.keys().next().value);
   const info = (async () => {
     const ytDlpPath = await requireMediaTool("yt-dlp");
     const output = await runYtDlp(ytDlpPath, [
-      "-J",
+      ...printFields(STREAM_INFO_FIELDS),
       "--no-playlist",
       "--no-warnings",
       ...YOUTUBE_STREAM_FORMAT_ARGS,
       `https://www.youtube.com/watch?v=${videoID}`
     ]);
-    try {
-      return JSON.parse(output);
-    } catch {
-      throw new Error("yt-dlp returned video data that could not be read.");
-    }
+    return readVideoInfo(output);
   })();
   youtubeInfoCache.set(videoID, {at: now, info});
   // A failed run is not kept, so the next try runs yt-dlp again.
@@ -92,10 +110,6 @@ export const youtubeInfo = (videoID: string): Promise<any> => {
 
 // What the AI assistant's tools (main/mcp) read of a description: its captions and what names the
 // video, never its streams.
-const CAPTION_INFO_FIELDS = [
-  "title", "channel", "uploader", "duration", "upload_date", "view_count", "live_status",
-  "subtitles", "automatic_captions", "http_headers"
-];
 const captionInfoOf = (info: any) => Object.fromEntries(CAPTION_INFO_FIELDS.filter((key) => key in (info ?? {})).map((key) => [key, info[key]]));
 const captionInfoCache = new Map<string, { at: number; info: Promise<any> }>();
 const MAX_CAPTION_INFOS = 30;
@@ -120,13 +134,9 @@ export const youtubeCaptionInfo = (videoID: string, timeoutMs?: number): Promise
   const info = (async () => {
     const ytDlpPath = await requireMediaTool("yt-dlp");
     const output = await runYtDlp(ytDlpPath, [
-      "-J", "--no-playlist", "--no-warnings", `https://www.youtube.com/watch?v=${videoID}`
+      ...printFields(CAPTION_INFO_FIELDS), "--no-playlist", "--no-warnings", `https://www.youtube.com/watch?v=${videoID}`
     ], timeoutMs);
-    try {
-      return captionInfoOf(JSON.parse(output));
-    } catch {
-      throw new Error("yt-dlp returned video data that could not be read.");
-    }
+    return readVideoInfo(output);
   })();
   captionInfoCache.set(videoID, {at: now, info});
   info.catch(() => {

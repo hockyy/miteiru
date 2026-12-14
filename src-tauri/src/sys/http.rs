@@ -2,7 +2,6 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::Duration;
-use tauri_plugin_http::reqwest;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,18 +23,39 @@ pub struct HttpResponse {
   pub body_base64: String,
 }
 
+/// The stdio bridge can run without starting Tauri, before the updater could
+/// install ring. Use the same provider for all three entry points.
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+  if rustls::crypto::CryptoProvider::get_default().is_none() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+  }
+  reqwest::Client::builder()
+}
+
+fn client() -> Result<&'static reqwest::Client, String> {
+  static POOL: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+  if let Some(client) = POOL.get() {
+    return Ok(client);
+  }
+  let built = client_builder()
+    .redirect(reqwest::redirect::Policy::limited(10))
+    .pool_max_idle_per_host(4)
+    .pool_idle_timeout(Duration::from_secs(60))
+    .build()
+    .map_err(|e| format!("EIO: i/o error, http client: {e}"))?;
+  Ok(POOL.get_or_init(|| built))
+}
+
 #[tauri::command]
 pub async fn http_request(request: HttpRequest) -> Result<HttpResponse, String> {
   let method = reqwest::Method::from_bytes(
     request.method.as_deref().unwrap_or("GET").to_ascii_uppercase().as_bytes(),
   )
   .map_err(|e| format!("EINVAL: invalid argument, http method: {e}"))?;
-  let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::limited(10));
+  let mut req = client()?.request(method, &request.url);
   if let Some(ms) = request.timeout_ms.filter(|ms| *ms > 0) {
-    builder = builder.timeout(Duration::from_millis(ms));
+    req = req.timeout(Duration::from_millis(ms));
   }
-  let client = builder.build().map_err(|e| format!("EIO: i/o error, http client: {e}"))?;
-  let mut req = client.request(method, &request.url);
   for (k, v) in request.headers.unwrap_or_default() {
     req = req.header(k, v);
   }

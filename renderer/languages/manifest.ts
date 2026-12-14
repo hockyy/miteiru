@@ -68,13 +68,6 @@ export const languageModes = [
   }
 ];
 
-export const speechLanguageCodes = {
-  [languageCodes.cantonese]: ["zh-HK", "yue"],
-  [languageCodes.japanese]: ["ja"],
-  [languageCodes.mandarin]: ["zh-TW", "zh-CN"],
-  [languageCodes.vietnamese]: ["vi"]
-};
-
 export const ocrLanguageCodes = {
   [languageCodes.cantonese]: "chi_tra",
   [languageCodes.japanese]: "jpn",

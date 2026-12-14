@@ -4,6 +4,7 @@ import { TrackSelection } from '../components/Utils/MediaTrackSelectionModal';
 import { getActiveNativePlayer } from '../utils/nativePlayer';
 import { isLocalPath, isYoutube } from '../utils/utils';
 import { playingAudioTrack } from '../utils/mediaUtils';
+import { mainSubtitleName, TRANSLATION_NAME } from '../utils/subtitleLabels';
 
 // Only a file on this computer is read for its tracks: a YouTube link asks for captions instead, and
 // another web link is played as it is.
@@ -136,61 +137,47 @@ const useMediaAnalysis = (videoPath: string, openedVideo?: object) => {
   }, [videoPath, openedVideo, analyzeMedia]);
 
   // Handle track selection from modal (now only for subtitles)
-  const handleTrackSelection = useCallback(async (selection: TrackSelection, onSubtitleLoad?: (path: string, type: 'primary' | 'secondary', preprocessOptions?: TrackSelection['preprocessOptions']) => void) => {
+  const handleTrackSelection = useCallback(async (selection: TrackSelection, onSubtitleLoad?: (path: string, type: 'primary' | 'secondary', preprocessOptions?: TrackSelection['preprocessOptions']) => void | Promise<void>) => {
     setSelectedTracks(selection);
     setShowTrackSelectionModal(false);
 
-    try {
-      // Extract and load selected subtitle tracks
-      const promises = [];
-      
-      if (selection.primarySubtitleType === 'embedded' && selection.primarySubtitleTrackIndex !== null && mediaInfo.subtitleTracks[selection.primarySubtitleTrackIndex]) {
-        const track = mediaInfo.subtitleTracks[selection.primarySubtitleTrackIndex];
-        promises.push(
-          window.miteiru.extractEmbeddedSubtitle(
-            videoPath, 
-            track.index, 
-            track.codec === 'ass' ? 'ass' : 'srt'
-          ).then(tempPath => ({ track, tempPath, type: 'primary' }))
-        );
+    // Each opening owns a fresh list, even when the same path is reopened.
+    const files = tempSubtitleFiles.current;
+    const current = () => files === tempSubtitleFiles.current && activeVideoPath.current === videoPath;
+    const slots = (['primary', 'secondary'] as const).flatMap(type => {
+      const index = selection[`${type}SubtitleTrackIndex`];
+      if (selection[`${type}SubtitleType`] !== 'embedded' || index == null) return [];
+      const track = mediaInfo.subtitleTracks[index];
+      return track ? [{type, track}] : [];
+    });
+    // Let a native track load immediately even when its sibling needs an external tool.
+    const results = await Promise.allSettled(slots.map(async ({type, track}) => {
+      const tempPath = await window.miteiru.extractEmbeddedSubtitle(videoPath, track.index, track.codec === 'ass' ? 'ass' : 'srt');
+      if (!current()) {
+        deleteTempSubtitle(tempPath);
+        return;
       }
-
-      if (selection.secondarySubtitleType === 'embedded' && selection.secondarySubtitleTrackIndex !== null && mediaInfo.subtitleTracks[selection.secondarySubtitleTrackIndex]) {
-        const track = mediaInfo.subtitleTracks[selection.secondarySubtitleTrackIndex];
-        promises.push(
-          window.miteiru.extractEmbeddedSubtitle(
-            videoPath, 
-            track.index, 
-            track.codec === 'ass' ? 'ass' : 'srt'
-          ).then(tempPath => ({ track, tempPath, type: 'secondary' }))
-        );
-      }
-
-      if (promises.length > 0) {
-        const extractedSubtitles = await Promise.all(promises);
-        const tempPaths = extractedSubtitles.map(sub => sub.tempPath);
-
-        // The video changed (or the page closed) while extracting: these belong to the old one.
-        if (activeVideoPath.current !== videoPath) {
-          tempPaths.forEach(deleteTempSubtitle);
-          return {extractedSubtitles: []};
+      files.push(tempPath);
+      try {
+        await onSubtitleLoad?.(tempPath, type, selection.preprocessOptions);
+      } catch (error) {
+        // A video change has already cleaned its entire list.
+        if (current()) {
+          files.splice(files.indexOf(tempPath), 1);
+          deleteTempSubtitle(tempPath);
         }
-
-        // Store temp files for cleanup
-        tempSubtitleFiles.current.push(...tempPaths);
-
-        // Load extracted subtitles using the existing subtitle loading mechanism
-        if (onSubtitleLoad) {
-          for (const subtitle of extractedSubtitles) {
-            onSubtitleLoad(subtitle.tempPath, subtitle.type as 'primary' | 'secondary', selection.preprocessOptions);
-          }
-        }
-        return {extractedSubtitles};
+        throw error;
       }
-      return {extractedSubtitles: []};
-    } catch (error) {
-      throw error;
-    }
+      return {track, tempPath, type};
+    }));
+    if (!current()) return {extractedSubtitles: []};
+    const failures = results.flatMap((result, index) => {
+      if (result.status === 'fulfilled') return [];
+      const slot = slots[index].type === 'primary' ? mainSubtitleName() : TRANSLATION_NAME;
+      return [`${slot} failed. ${result.reason?.message ?? result.reason}`];
+    });
+    if (failures.length) throw new Error(failures.join(' '));
+    return {extractedSubtitles: results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])};
   }, [videoPath, mediaInfo]);
 
   const handleCloseTrackSelectionModal = useCallback(() => {

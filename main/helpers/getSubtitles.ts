@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
 import {videoConstants} from "../../renderer/utils/constants";
-import {resolveToolCommand} from "../handler/common/mediaTools";
+import {requireMediaTool} from "../handler/common/mediaTools";
 
 interface SubtitleEntry {
   start: string;
@@ -13,18 +13,6 @@ interface SubtitleEntry {
 
 // Cache to prevent duplicate requests for the same video
 const activeRequests = new Map<string, Promise<SubtitleEntry[]>>();
-
-const getYtDlpPath = () => resolveToolCommand('yt-dlp');
-
-// Check if yt-dlp is available
-async function checkYtDlpAvailable(): Promise<boolean> {
-  const ytDlpPath = await getYtDlpPath();
-  return new Promise((resolve) => {
-    const child = spawn(ytDlpPath, ['--version']);
-    child.on('close', (code) => resolve(code === 0));
-    child.on('error', () => resolve(false));
-  });
-}
 
 // Parse SRT subtitle content to SubtitleEntry array
 export function parseSrtContent(srtContent: string): SubtitleEntry[] {
@@ -182,13 +170,8 @@ export async function getYoutubeVideoTitle(videoID: string): Promise<string | nu
     return null;
   }
 
-  const ytDlpAvailable = await checkYtDlpAvailable();
-  if (!ytDlpAvailable) {
-    return null;
-  }
-
-  const ytDlpPath = await getYtDlpPath();
   try {
+    const ytDlpPath = await requireMediaTool("yt-dlp");
     const stdout = await new Promise<string>((resolve, reject) => {
       const child = spawn(ytDlpPath, [
         "--print", "%(title)s",
@@ -221,8 +204,7 @@ export async function getYoutubeVideoTitle(videoID: string): Promise<string | nu
 }
 
 // Execute yt-dlp command and return result
-async function runYtDlp(args: string[]): Promise<string> {
-  const ytDlpPath = await getYtDlpPath();
+async function runYtDlp(ytDlpPath: string, args: string[]): Promise<string> {
   
   return new Promise((resolve, reject) => {
     const child = spawn(ytDlpPath, args);
@@ -265,12 +247,7 @@ export async function getSubtitles({
   
   // Create the request promise
   const requestPromise = (async (): Promise<SubtitleEntry[]> => {
-    // Check if yt-dlp is available
-    const ytDlpAvailable = await checkYtDlpAvailable();
-    if (!ytDlpAvailable) {
-      throw new Error('yt-dlp is not available. Please install yt-dlp to extract YouTube subtitles.');
-    }
-
+    const ytDlpPath = await requireMediaTool("yt-dlp");
     const videoUrl = `https://youtube.com/watch?v=${videoID}`;
     console.log(`[getSubtitles] Extracting ${lang} subtitles for ${videoID}`);
     
@@ -287,7 +264,7 @@ export async function getSubtitles({
         videoUrl
       ];
       
-      const subsInfo = await runYtDlp(listArgs);
+      const subsInfo = await runYtDlp(ytDlpPath, listArgs);
       console.log(`[getSubtitles] Available subtitles retrieved`);
       
       // Parse available languages from yt-dlp output
@@ -313,7 +290,7 @@ export async function getSubtitles({
         videoUrl
       ];
       
-      await runYtDlp(extractArgs);
+      await runYtDlp(ytDlpPath, extractArgs);
       
       // Find the downloaded subtitle file (more flexible matching)
       const files = await fs.readdir(tempDir);

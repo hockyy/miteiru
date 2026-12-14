@@ -1,6 +1,7 @@
 import {ipcMain} from "../../../renderer/platform/backend/shims/desktop";
 import * as fsPromises from "node:fs/promises";
 import path from "node:path";
+import {parseAssEntries} from "../../helpers/assSubtitles";
 import {decodeText} from "../../helpers/textEncoding";
 import {parseSubtitleCues} from "../../helpers/subtitleParser";
 import {convertOpencc} from "#miteiru/opencc";
@@ -118,69 +119,11 @@ const parseLrcToEntries = (content: string): SubtitleEntry[] => {
   return entries.filter((entry) => entry.text.length > 0);
 };
 
-const parseAssTimestamp = (timestamp: string) => {
-  const match = timestamp.trim().match(/^(\d+):(\d{2}):(\d{2})\.(\d{1,2})$/);
-  if (!match) return null;
-
-  const hours = parseInt(match[1]);
-  const minutes = parseInt(match[2]);
-  const seconds = parseInt(match[3]);
-  const centiseconds = parseInt(match[4].padEnd(2, "0"));
-
-  return (((hours * 60 + minutes) * 60 + seconds) * 1000) + centiseconds * 10;
-};
-
-const parseAssToEntries = (content: string): SubtitleEntry[] => {
-  const entries: SubtitleEntry[] = [];
-  let formatFields: string[] = [];
-
-  for (const line of content.split(/\r?\n/)) {
-    const trimmedLine = line.trim();
-    if (trimmedLine.toLowerCase().startsWith("format:")) {
-      formatFields = trimmedLine
-        .slice("format:".length)
-        .split(",")
-        .map((field) => field.trim().toLowerCase());
-      continue;
-    }
-
-    if (!trimmedLine.toLowerCase().startsWith("dialogue:") || formatFields.length === 0) {
-      continue;
-    }
-
-    const dialogue = trimmedLine.slice("dialogue:".length).trim();
-    const parts = dialogue.split(",", formatFields.length);
-    if (parts.length < formatFields.length) continue;
-
-    const textIndex = formatFields.indexOf("text");
-    const startIndex = formatFields.indexOf("start");
-    const endIndex = formatFields.indexOf("end");
-    if (textIndex === -1 || startIndex === -1 || endIndex === -1) continue;
-
-    if (textIndex === formatFields.length - 1) {
-      parts[textIndex] = dialogue.split(",").slice(textIndex).join(",");
-    }
-
-    const from = parseAssTimestamp(parts[startIndex]);
-    const to = parseAssTimestamp(parts[endIndex]);
-    if (from === null || to === null) continue;
-
-    entries.push({
-      id: entries.length.toString(),
-      from,
-      to,
-      text: parts[textIndex].replace(/\{\\.*?}/g, "").replace(/\\N/g, "\n")
-    });
-  }
-
-  return entries;
-};
-
 const getSubtitleEntries = async (filename: string, text: string): Promise<SubtitleEntry[]> => {
   const lowerFilename = filename.toLowerCase();
 
-  if (lowerFilename.endsWith(".ass")) {
-    return parseAssToEntries(text);
+  if (lowerFilename.endsWith(".ass") || lowerFilename.endsWith(".ssa")) {
+    return parseAssEntries(text);
   }
 
   if (lowerFilename.endsWith(".lrc")) {
@@ -231,8 +174,8 @@ const entriesToSrt = (entries: SubtitleEntry[]) => {
 
 export function registerMediaHandlers() {
   ipcMain.handle("subtitle:convert-chinese", (_event, mode: 's2tw' | 'tw2s', lines: string[]) => convertOpencc(mode, lines));
-  const preprocessCache = new FileIdentityCache<string>();
-  const parseCache = new FileIdentityCache<unknown>();
+  const preprocessCache = new FileIdentityCache<string>(64);
+  const parseCache = new FileIdentityCache<unknown>(8, 8 * 1024 * 1024);
 
   ipcMain.handle("parse-subtitle", async (event, filename) => {
     try {
@@ -259,11 +202,9 @@ export function registerMediaHandlers() {
       };
 
       let result;
-      if (lowerFilename.endsWith(".ass")) {
-        result = {
-          type: "ass",
-          content: text
-        };
+      if (lowerFilename.endsWith(".ass") || lowerFilename.endsWith(".ssa")) {
+        // Parse once in the worker. Embedded fonts, effects and drawings never cross IPC.
+        result = {type: "ass", content: {entries: parseAssEntries(text)}};
       } else if (lowerFilename.endsWith(".lrc")) {
         result = {
           type: "lrc",
@@ -347,7 +288,7 @@ export function registerMediaHandlers() {
   ipcMain.handle("extract-embedded-subtitle", async (event, inputPath, streamIndex, outputFormat = "srt") => {
     console.log(`[IPC] extract-embedded-subtitle called: ${inputPath}, stream ${streamIndex}, format ${outputFormat}`);
     try {
-      // MKV and WebM text tracks are read natively; FFmpeg is for other containers.
+      // Use the built-in reader before looking for any external tool.
       let nativeError: unknown = null;
       try {
         const nativePath = await MediaAnalyzer.extractSubtitleNatively(inputPath, streamIndex);
@@ -360,16 +301,13 @@ export function registerMediaHandlers() {
         console.warn("[IPC] Native subtitle extraction failed, trying FFmpeg:", error);
       }
 
-      const toolsStatus = await MediaAnalyzer.checkToolsAvailable();
-      if (!toolsStatus.ffmpeg) {
-        // The file was ours to read and that failed: that is the news, not the missing FFmpeg.
-        if (nativeError) throw nativeError;
-        throw new Error("FFmpeg not found. Please install FFmpeg and make sure it's in your PATH.");
+      try {
+        return await MediaAnalyzer.extractSubtitle(inputPath, streamIndex, outputFormat);
+      } catch (error) {
+        // If the fallback is absent, preserve the more specific file/codec diagnosis.
+        if (nativeError && /not found|ENOENT/i.test(error.message)) throw nativeError;
+        throw error;
       }
-
-      const result = await MediaAnalyzer.extractSubtitle(inputPath, streamIndex, outputFormat);
-      console.log("[IPC] Subtitle extracted successfully:", result);
-      return result;
     } catch (error) {
       console.error("[IPC] Subtitle extraction failed:", error);
       throw error;
@@ -383,6 +321,8 @@ export function registerMediaHandlers() {
       return;
     }
     try {
+      parseCache.delete(normalizeFileSystemPath(filePath));
+      preprocessCache.delete(normalizeFileSystemPath(filePath));
       await MediaAnalyzer.cleanupTempFile(filePath);
     } catch (error) {
       console.error("Failed to cleanup temp file:", error);

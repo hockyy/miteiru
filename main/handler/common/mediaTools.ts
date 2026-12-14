@@ -2,6 +2,7 @@ import {spawn} from "child_process";
 import os from "node:os";
 import path from "path";
 import * as fsPromises from "node:fs/promises";
+import {sys} from "../../../renderer/platform/backend/sys";
 import {app} from "../../../renderer/platform/backend/shims/desktop";
 import {systemMediaToolPaths, ytDlpDownloadLink} from "../../helpers/mediaToolPaths";
 
@@ -59,79 +60,59 @@ const localToolPaths = (executableName: string): string[] =>
 
 const findTool = (name: ToolName): ToolConfig => MEDIA_TOOLS_CONFIG.find((tool) => tool.name === name);
 
-/** The command to run for a tool: the user's local copy when present, otherwise the name on PATH. */
-export async function resolveToolCommand(name: ToolName): Promise<string> {
-  const tool = findTool(name);
-  for (const candidate of localToolPaths(tool.executable_name)) {
-    try {
-      await fsPromises.access(candidate);
-      return candidate;
-    } catch {
-      // Not placed here; try the next location.
-    }
-  }
-  for (const candidate of systemMediaToolPaths(tool.name)) {
-    if (await runsSuccessfully(candidate, [tool.check_command])) return candidate;
-  }
-  return tool.name;
-}
-
 const runsSuccessfully = (command: string, args: string[]) => new Promise<boolean>((resolve) => {
   const child = spawn(command, args, {stdio: "ignore", timeout: 10000});
   child.on("close", (code) => resolve(code === 0));
   child.on("error", () => resolve(false));
 });
 
-export async function checkToolPath(tool: ToolConfig): Promise<{ available: boolean; path: string | null; isInternal: boolean }> {
-  for (const internalPath of localToolPaths(tool.executable_name)) {
-    try {
-      await fsPromises.access(internalPath);
-    } catch {
-      continue;
-    }
-    if (await runsSuccessfully(internalPath, [tool.check_command])) {
-      return {available: true, path: internalPath, isInternal: true};
+type ToolLocation = {available: boolean; path: string | null; isInternal: boolean};
+type Which = (name: string) => Promise<string | null>;
+
+async function locate(tool: ToolConfig, which: Which, verify = false): Promise<ToolLocation> {
+  const local = localToolPaths(tool.executable_name);
+  const candidates = [...local, ...systemMediaToolPaths(tool.name)];
+  for (const [index, candidate] of candidates.entries()) {
+    const isInternal = index < local.length;
+    const command = isInternal || path.isAbsolute(candidate)
+      ? await fsPromises.stat(candidate).then((stat) => stat.isFile() ? candidate : null, () => null)
+      : await which(candidate).catch(() => null);
+    if (command && (!verify || await runsSuccessfully(command, [tool.check_command]))) {
+      return {available: true, path: command, isInternal};
     }
   }
-
-  for (const candidate of systemMediaToolPaths(tool.name)) {
-    if (await runsSuccessfully(candidate, [tool.check_command])) {
-      return {available: true, path: candidate, isInternal: false};
-    }
-  }
-
   return {available: false, path: null, isInternal: false};
 }
 
-/**
- * Whether a tool is on this computer, found without running it: a run takes a second or more and can
- * time out on a busy computer, which would call a present tool missing. A copy that is there but broken
- * shows up as an error when it is used. `which` looks a command up on PATH.
- */
-export async function toolIsInstalled(name: ToolName, which: (command: string) => Promise<string | null>): Promise<boolean> {
-  const tool = findTool(name);
-  const exists = (file: string) => fsPromises.access(file).then(() => true, () => false);
-  for (const candidate of localToolPaths(tool.executable_name)) {
-    if (await exists(candidate)) return true;
-  }
-  for (const candidate of systemMediaToolPaths(tool.name)) {
-    if (path.isAbsolute(candidate) ? await exists(candidate) : Boolean(await which(candidate).catch(() => null))) return true;
-  }
-  return false;
+/** The home screen needs a location. Only an explicit refresh runs the version checks. */
+export const checkToolPath = (tool: ToolConfig, verify = false) =>
+  locate(tool, (name) => sys("proc_which", {name}), verify);
+
+export async function toolIsInstalled(name: ToolName, which: Which): Promise<boolean> {
+  return (await locate(findTool(name), which)).available;
 }
 
-/**
- * The command for a tool that must be present; throws a message saying where to put it when it is not.
- * Uses checkMediaTools' 30-second cache, so a run that needs several tools checks them once.
- */
-export async function requireMediaTool(name: ToolName): Promise<string> {
-  const cached = (await checkMediaTools())?.details?.[name];
-  // A cached "missing" may be stale (the tool was just added), so that case is checked again.
-  const {available, path: toolPath} = cached?.available ? cached : await checkToolPath(findTool(name));
-  if (!available || !toolPath) {
-    throw new Error(`${name} was not found. Put ${findTool(name).executable_name} in ${getMiteiruToolsPath()} or on your PATH.`);
+const pending = new Map<ToolName, Promise<ToolLocation>>();
+
+async function lookup(name: ToolName): Promise<string | null> {
+  if (Date.now() - mediaToolsCache.timestamp < mediaToolsCache.CACHE_DURATION) {
+    const hit = mediaToolsCache.result?.details?.[name];
+    if (hit?.available) return hit.path;
   }
-  return toolPath;
+  // Do not start yt-dlp and ffprobe just to convert a local audio file. Concurrent
+  // requests for the same tool share a lookup. A newly installed tool is visible immediately.
+  let location = pending.get(name);
+  if (!location) {
+    location = checkToolPath(findTool(name)).finally(() => pending.delete(name));
+    pending.set(name, location);
+  }
+  return (await location).path;
+}
+
+export async function requireMediaTool(name: ToolName): Promise<string> {
+  const command = await lookup(name);
+  if (command) return command;
+  throw new Error(`${name} was not found. Put ${findTool(name).executable_name} in ${getMiteiruToolsPath()} or on your PATH.`);
 }
 
 export async function checkMediaTools(forceRefresh = false) {
@@ -154,7 +135,7 @@ export async function checkMediaTools(forceRefresh = false) {
     const missingTools = [];
     const availableTools = [];
 
-    const toolChecks = await Promise.all(MEDIA_TOOLS_CONFIG.map((tool) => checkToolPath(tool)));
+    const toolChecks = await Promise.all(MEDIA_TOOLS_CONFIG.map((tool) => checkToolPath(tool, forceRefresh)));
     for (const [index, tool] of MEDIA_TOOLS_CONFIG.entries()) {
       const toolCheck = toolChecks[index];
 
@@ -181,7 +162,7 @@ export async function checkMediaTools(forceRefresh = false) {
       message: allAvailable
         ? `All optional tools available: ${availableTools.join(", ")}`
         : missingTools.length === MEDIA_TOOLS_CONFIG.length
-          ? "YouTube captions and subtitles inside video files need these. Videos with separate subtitle files work without them."
+          ? "These add YouTube captions, audio conversion and support for more subtitle formats."
           : `Available: ${availableTools.join(", ")} | Optional: ${missingTools.join(", ")}`,
       details: toolsStatus,
       missingTools,

@@ -434,7 +434,9 @@ This guide should help you implement support for new languages following the est
 
 ## Subtitles Inside Video Files
 
-Text subtitles stored in MKV and WebM files (SRT, ASS, SSA, WebVTT) are read natively, with no FFmpeg:
+Miteiru detects the container from its file signature. The existing `mkv_tracks` and `mkv_extract_subtitle` commands in `src-tauri/src/sys/media.rs` dispatch to both native readers. Stream indexes count all tracks, including video and audio.
 
-- `src-tauri/src/sys/mkv.rs` reads only the Matroska headers, so a large episode costs a scan of its cluster headers. `mkv_tracks` lists the tracks in the shape `MediaAnalyzer.parseFFprobeOutput` builds (same stream indexes and codec names as ffprobe), and `mkv_extract_subtitle` writes one text track to `miteiru_subtitle_<ms>_<index>.<srt|ass|vtt>` in the temp folder.
-- `main/helpers/mediaAnalyzer.ts` tries that reader first (`setNativeSubtitleReader`, set by `renderer/platform/backend/worker.ts`; `main/` stays testable under Bun). A file that is not Matroska, a read error, or a picture track (PGS, VobSub) falls back to ffprobe/ffmpeg, so other containers such as MP4 still need FFmpeg.
+- `src-tauri/src/sys/mkv.rs` reads SRT, ASS, SSA and WebVTT from MKV and WebM. It skips unrelated media payloads.
+- `src-tauri/src/sys/mp4.rs` reads 3GPP timed text (`tx3g`) and ordinary WebVTT (`wvtt`) from self-contained MP4 files. It reads the selected track’s sample tables and checks each sample against the movie’s media ranges. The WebVTT reader joins continuing cues across sample boundaries and preserves overlapping speakers.
+
+The native readers write one track at a time to an exclusively created temporary file. The worker registers them through `setNativeSubtitleReader` in `renderer/platform/backend/worker.ts`. For unsupported containers, fragmented MP4 files, complex formatting or failed native reads, `main/helpers/mediaAnalyzer.ts` can fall back to ffprobe and FFmpeg. Bitmap subtitles such as PGS need OCR to become study text. YouTube transcription uses yt-dlp to locate the audio and FFmpeg to prepare a short MP3 clip.

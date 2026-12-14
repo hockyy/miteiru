@@ -49,6 +49,24 @@ describe("normalizedSubtitleOutputPath", () => {
 });
 
 describe("FileIdentityCache", () => {
+  it("bounds entries and input bytes, keeps recent hits and releases replaced files", () => {
+    const cache = new FileIdentityCache<string>(2, 10);
+    const identity = {mtimeMs: 1, size: 4};
+    cache.set("a", identity, "first");
+    cache.set("b", identity, "second");
+    assert.equal(cache.get("a", identity), "first");
+    cache.set("c", identity, "third");
+    assert.equal(cache.get("b", identity), undefined);
+    cache.set("a", {...identity, size: 7}, "larger");
+    assert.equal(cache.get("c", identity), undefined);
+    cache.set("a", {...identity, size: 11}, "too large");
+    assert.equal(cache.get("a", {...identity, size: 11}), undefined);
+    cache.set("a", identity, "small");
+    cache.set("b", identity, "small");
+    assert.equal(cache.get("a", identity), "small");
+    cache.delete("a");
+    assert.equal(cache.get("a", identity), undefined);
+  });
   it("returns a hit only when mtime and size match", () => {
     const cache = new FileIdentityCache<string>();
     cache.set("a.srt", {mtimeMs: 1, size: 10}, "cached");
