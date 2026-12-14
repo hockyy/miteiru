@@ -1,4 +1,4 @@
-// node scripts/data/packOpencc.mjs <unpacked opencc-js 1.4.1 package>
+// bun scripts/data/packOpencc.mjs <unpacked opencc-js 1.4.1 package>
 // Each unbundled release dictionary is a single data literal. Preserve its bytes and entry order.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

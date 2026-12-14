@@ -19,11 +19,11 @@ description: Bump Miteiru version, write docs/whats-new release notes, commit, a
    "version": "X.Y.Z"
    ```
 
-3. **Regenerate lockfile** (do not hand-edit dependency versions in `package-lock.json`):
+3. **Check the lockfile**. A version-only bump leaves `bun.lock` unchanged.
    ```bash
-   npm install --package-lock-only
+   bun install --frozen-lockfile
    ```
-   If the lockfile is corrupted, delete it and run `npm install`.
+   If dependencies changed, run `bun install` and review the diff in `bun.lock`.
 
 4. **Add what's new** — create `docs/whats-new/X.Y.Z.md` matching existing files:
 
@@ -82,7 +82,7 @@ description: Bump Miteiru version, write docs/whats-new release notes, commit, a
 
 ## Do not
 
-- Use `replace_all` on `package-lock.json` for version bumps (corrupts dependency entries).
+- Edit `bun.lock` by hand for version bumps.
 - Commit secrets (`.env`, API keys).
 - Force-push `main` unless explicitly requested.
 - Skip what's-new when user asks for a release with notes.
@@ -91,4 +91,4 @@ description: Bump Miteiru version, write docs/whats-new release notes, commit, a
 
 User: "bump version, add whats new, commit, push"
 
-→ Bump `7.2.0` → `7.3.0`, add `docs/whats-new/7.3.0.md`, `npm install --package-lock-only`, commit, push.
+→ Bump `7.2.0` → `7.3.0`, add `docs/whats-new/7.3.0.md`, `bun install --frozen-lockfile`, commit, push.

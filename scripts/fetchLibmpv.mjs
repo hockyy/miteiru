@@ -1,6 +1,6 @@
 // Fetches the libmpv build the desktop app bundles into resources/libmpv/ (gitignored).
 // Each archive is pinned and checked against its SHA-256 before use.
-//   node scripts/fetchLibmpv.mjs [--if-needed]
+//   bun scripts/fetchLibmpv.mjs [--if-needed]
 // LIBMPV_ARCHIVE=<path> uses an already-downloaded copy of the pinned archive instead of downloading.
 // MITEIRU_LIBMPV_TARGET=darwin-universal picks the universal macOS build (default: this machine's).
 // Linux has no entry: the app uses the distribution's libmpv there.

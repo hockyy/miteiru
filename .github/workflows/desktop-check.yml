@@ -48,11 +48,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version-file: .nvmrc
-          check-latest: true
-          cache: npm
+          bun-version-file: package.json
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -64,12 +62,12 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev \
             patchelf libmpv-dev xvfb imagemagick gdb \
             gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
-      - run: npm ci
+      - run: bun install --frozen-lockfile
       - name: Fetch libmpv
         if: matrix.key != 'linux'
-        run: node scripts/fetchLibmpv.mjs --if-needed
+        run: bun scripts/fetchLibmpv.mjs --if-needed
       - name: Build renderer
-        run: npm run build:renderer
+        run: bun run build:renderer
       - name: Build desktop app (debug, frontend embedded)
         working-directory: src-tauri
         run: cargo build --features tauri/custom-protocol
@@ -107,7 +105,7 @@ jobs:
             "${run[@]}"
           fi
           cat smoke.json || echo "no smoke.json"
-          node -e 'const r = require("./smoke.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
+          bun -e 'const r = require("./smoke.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
 
       # Most Linux desktops are Wayland sessions now. The smoke test above runs on X11 (Xvfb), where
       # GTK's GL area gets a GLX context; under Wayland it gets an EGL one, which video_gl.rs handles
@@ -130,7 +128,7 @@ jobs:
           kill "$weston_pid" 2>/dev/null || true
           echo "--- weston log (tail)"; tail -n 20 "$RUNNER_TEMP/weston.log" || true
           cat smoke-wayland.json || echo "no smoke-wayland.json"
-          node -e 'const r = require("./smoke-wayland.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed under Wayland:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
+          bun -e 'const r = require("./smoke-wayland.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed under Wayland:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
 
       - name: Upload smoke test results
         if: always() && matrix.key != 'windows'

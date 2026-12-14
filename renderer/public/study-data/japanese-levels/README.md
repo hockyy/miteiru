@@ -46,5 +46,5 @@ of language use through about 2021 and, as its README says, is unlikely to be up
 Regenerate from the repository root (it checks both licences before writing):
 
 ```sh
-npx tsx scripts/data/buildJapaneseLevels.ts
+bun scripts/data/buildJapaneseLevels.ts
 ```

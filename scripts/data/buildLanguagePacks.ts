@@ -4,9 +4,9 @@
  * `language-packs.json` the app reads to know what exists. A pack is an MTRPACK2 table with codec
  * `file`: the key is a file's path under language-assets/, the value is its bytes.
  *
- *   npx tsx scripts/data/buildLanguagePacks.ts [language-assets directory] [output directory]
+ *   bun scripts/data/buildLanguagePacks.ts [language-assets directory] [output directory]
  *
- * With no arguments, `npm run build:language-packs` stages and compresses renderer/public/language-assets
+ * With no arguments, `bun run build:language-packs` stages and compresses renderer/public/language-assets
  * itself (see the bottom of this file) and writes to dist/language-packs/.
  */
 import crypto from "node:crypto";
@@ -197,7 +197,7 @@ const stageAndBuild = () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const {compressLanguageAssets} = require("../compressLanguageAssets.js") as { compressLanguageAssets: (appDirectory: string) => void };
   const source = path.join(repoRoot, "renderer", "public", "language-assets");
-  if (!fs.existsSync(source)) throw new Error(`No language assets in ${source}; run npm run script:download-language-assets first.`);
+  if (!fs.existsSync(source)) throw new Error(`No language assets in ${source}; run bun run script:download-language-assets first.`);
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), "miteiru-language-packs-"));
   try {
     fs.cpSync(source, path.join(stage, "language-assets"), {recursive: true, filter: (name) => !IGNORED_NAMES.has(path.basename(name))});

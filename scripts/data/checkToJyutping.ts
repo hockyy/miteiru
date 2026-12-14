@@ -1,6 +1,6 @@
-// From the repo root, before removal: npx tsx scripts/data/checkToJyutping.ts
-// To rebuild later: npm install --prefix <temp> --ignore-scripts to-jyutping@3.1.1
-// npx tsx scripts/data/checkToJyutping.ts <temp>/node_modules/to-jyutping
+// From the repo root, before removal: bun scripts/data/checkToJyutping.ts
+// To rebuild later: bun add --cwd <temp> --no-save --ignore-scripts to-jyutping@3.1.1
+// bun scripts/data/checkToJyutping.ts <temp>/node_modules/to-jyutping
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {createRequire} from "node:module";

@@ -15,7 +15,7 @@
  * Only files read by the main process through main/helpers/assetFiles.ts are listed; files the
  * renderer fetches by URL (pitch accents, grammar) and anything read another way stay plain.
  *
- * Also runnable by hand: node scripts/compressLanguageAssets.js [appDirectory]
+ * Also runnable by hand: bun scripts/compressLanguageAssets.js [appDirectory]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,14 +43,14 @@ const ZSTD_OPTIONS = {params: {
   [zlib.constants.ZSTD_c_enableLongDistanceMatching]: 1,
 }};
 
-// Builds the stroke tables with the TypeScript builder (run through tsx, from the repo root so the
-// import resolves). Without the stroke folders (none staged, or already packed) nothing changes.
+// Run each table builder in its own Bun process so its heap is released before the next one.
+// Without the stroke folders (none staged, or already packed) nothing changes.
 const packStrokes = (root) => {
   const result = {files: 0, before: 0, after: 0};
   const repo = path.resolve(__dirname, '..');
   const output = execFileSync(
     process.execPath,
-    ['--import', 'tsx', path.join(__dirname, 'data', 'buildStrokePacks.ts'), root],
+    [path.join(__dirname, 'data', 'buildStrokePacks.ts'), root],
     {cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 20}
   );
   const megabytes = (bytes) => (bytes / 1048576).toFixed(2);
@@ -64,14 +64,13 @@ const packStrokes = (root) => {
   return result;
 };
 
-// Builds the dictionary tables the same way. The builder holds a whole dictionary in memory
-// (CC-CEDICT's substring index is 1.3 million keys), so it gets a larger heap than the default.
+// The builder holds a whole dictionary in memory (CC-CEDICT's substring index is 1.3 million keys).
 const packDictionaries = (root) => {
   const result = {files: 0, before: 0, after: 0};
   const repo = path.resolve(__dirname, '..');
   const output = execFileSync(
     process.execPath,
-    ['--max-old-space-size=8192', '--import', 'tsx', path.join(__dirname, 'data', 'buildDictionaryTables.ts'), root],
+    [path.join(__dirname, 'data', 'buildDictionaryTables.ts'), root],
     {cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 20}
   );
   const megabytes = (bytes) => (bytes / 1048576).toFixed(2);

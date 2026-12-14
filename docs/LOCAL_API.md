@@ -40,27 +40,27 @@ Other apps that take MCP servers (Claude Desktop, Cursor, Codex and others) take
 
 `miteiru --mcp` doesn't open a window. It speaks MCP over stdin and stdout, answers the handshake and the tool list by itself so the assistant connects even while Miteiru is closed, and passes each tool call to the open app (`POST /mcp` below). When the app is closed, a tool call answers that Miteiru isn't open. A development build (`tauri dev`) is found too. A call the assistant cancels gets no answer; the app still finishes it. A client may write its requests and close stdin at once: every call still running is answered before `miteiru --mcp` exits. A registration left by an app that has closed is skipped without trying its port.
 
-`miteiru --mcp --headless` is not part of the app: an installed Miteiru has no Node runtime, and its language code runs inside the app's window. Given `--headless`, `miteiru --mcp` says so on stderr and works as above. With Miteiru closed, use the headless server below.
+`miteiru --mcp --headless` is not part of the app: an installed Miteiru runs its language code inside the app's window. Given `--headless`, `miteiru --mcp` says so on stderr and works as above. With Miteiru closed, use the headless server below.
 
 On a Mac, open Miteiru from the Applications folder before copying the command: an app opened straight from Downloads runs from a temporary copy whose path changes on every launch, and Settings says so.
 
 ## The headless server (Miteiru closed)
 
-A stdio MCP server that runs Miteiru's own language code (`main/`) in Node, tokenizes with the app's own Rust tokenizers through a small Node addon (`native/rust/crates/miteiru-node`), and reads the installed app's language packs, settings and saved words. It never opens a window and needs Miteiru neither open nor running.
+The stdio MCP server runs Miteiru's language code (`main/`) in Bun, calls the app's Rust tokenizers through a Node-API addon (`native/rust/crates/miteiru-node`), and reads the installed app's language packs, settings and saved words. It never opens a window and works with Miteiru closed.
 
 From a checkout of this repository:
 
 ```bash
-node <repo>/scripts/miteiru-mcp.mjs
+bun <repo>/scripts/miteiru-mcp.mjs
 ```
 
-or `npm run --silent mcp` in the repository (the `--silent` matters: npm otherwise prints a banner on stdout, which is the MCP channel). For an MCP client:
+From the repository root you can also use `bun run --silent mcp`. To configure an MCP client, give it the absolute path to the launcher.
 
 ```json
 {
   "mcpServers": {
     "miteiru": {
-      "command": "node",
+      "command": "bun",
       "args": ["C:/path/to/miteiru/scripts/miteiru-mcp.mjs"]
     }
   }
@@ -68,7 +68,7 @@ or `npm run --silent mcp` in the repository (the `--silent` matters: npm otherwi
 ```
 
 ```bash
-claude mcp add miteiru-headless -- node C:/path/to/miteiru/scripts/miteiru-mcp.mjs
+claude mcp add miteiru-headless -- bun C:/path/to/miteiru/scripts/miteiru-mcp.mjs
 ```
 
 From Python, with the [MCP SDK](https://pypi.org/project/mcp/):
@@ -78,7 +78,7 @@ import asyncio
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-server = StdioServerParameters(command="node", args=[r"C:\path\to\miteiru\scripts\miteiru-mcp.mjs"])
+server = StdioServerParameters(command="bun", args=[r"C:\path\to\miteiru\scripts\miteiru-mcp.mjs"])
 
 async def main():
     async with stdio_client(server) as (read, write):
@@ -90,15 +90,15 @@ async def main():
 asyncio.run(main())
 ```
 
-**Needs:** Node 22.15 or newer, and Rust (`cargo`) the first time: the first start builds the addon (`cargo build --release -p miteiru-node`, about 20 seconds) and bundles the server with esbuild (under a second); later starts reuse both until their sources change. Build ahead with `npm run build:headless`.
+Install Bun and Rust (`cargo`) and run `bun install --frozen-lockfile` in the checkout. The first start builds the addon (`cargo build --release -p miteiru-node`, about 20 seconds) and bundles the server with esbuild (under a second). Later starts reuse both until their sources change. Build ahead with `bun run build:headless`.
 
 **Language data.** Each language is read from the first of:
 
 1. folders given with `--assets`;
 2. the installed Miteiru's language packs (choose a language once on Miteiru's Home screen to download its pack);
-3. this checkout's own data: `npm run script:initrepo` downloads it into `renderer/public/language-assets`, and `node scripts/miteiru-mcp.mjs --build` prepares it for the server in `dist/headless/language-assets`, the form a pack holds it in (the JSON dictionaries become data tables; every other file is a hard link to the checkout's). This takes about 90 seconds, once: `--build` prepares it again only when the downloaded data changed.
+3. this checkout's own data: `bun run script:initrepo` downloads it into `renderer/public/language-assets`, and `bun scripts/miteiru-mcp.mjs --build` prepares it for the server in `dist/headless/language-assets`, the form a pack holds it in (the JSON dictionaries become data tables; every other file is a hard link to the checkout's). This takes about 90 seconds, once: `--build` prepares it again only when the downloaded data changed.
 
-So a plain checkout works with no Miteiru installed: `npm install`, `npm run script:initrepo`, `node scripts/miteiru-mcp.mjs --build`, then `node scripts/miteiru-mcp.mjs`. When the downloaded data changed since the last `--build`, the server says so on stderr at start (and keeps reading the earlier preparation). `get_status` says where each language's data came from (`languages.<code>.data`: `installed pack`, `checkout` or `assets`).
+So a plain checkout works with no Miteiru installed: `bun install --frozen-lockfile`, `bun run script:initrepo`, `bun scripts/miteiru-mcp.mjs --build`, then `bun scripts/miteiru-mcp.mjs`. When the downloaded data changed since the last `--build`, the server says so on stderr at start (and keeps reading the earlier preparation). `get_status` says where each language's data came from (`languages.<code>.data`: `installed pack`, `checkout` or `assets`).
 
 | Option | Meaning |
 | --- | --- |
@@ -133,11 +133,11 @@ It reads a UTF-8 JSON array on standard input. For example, save this as `entrie
 Close Miteiru before writing. The first command previews the change, and the second saves it.
 
 ```sh
-npm run dictionary:add < entries.json
-npm run dictionary:add -- --write < entries.json
+bun run dictionary:add < entries.json
+bun run dictionary:add --write < entries.json
 ```
 
-In Windows PowerShell, use `cmd /c "npm run dictionary:add < entries.json"` to preserve the UTF-8 input.
+In Windows PowerShell, use `cmd /c "bun run dictionary:add < entries.json"` to preserve the UTF-8 input.
 When the dictionary is off, pass `-- --enable` to preview enabling it and `-- --enable --write` to
 enable it with the first additions. Use `--profile DIR` after the separator to select an existing profile.
 

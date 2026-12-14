@@ -87,9 +87,9 @@ Boundaries are unchanged or better on the tokenizer-eval gold, measured through 
 lacks (令和, 着ぐるみ) and names (不知火, 兎田). On Mathesis's side a teacher can pin a reading the
 dictionary allows.
 
-Reproduce: `npx tsx --test tests/japaneseReadings.test.ts` (needs the addon:
+Reproduce: `bun test tests/japaneseReadings.test.ts` (needs the addon:
 `cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node`), and
-`npx tsx scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv>` with the CSV from
+`bun scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv>` with the CSV from
 https://github.com/CyberAgentAILab/jvs_nonpara_kana (commit 3c7f1cd).
 
 ## Extra lexicons
@@ -108,9 +108,9 @@ Set `tokenizer.japanese.useJmdictWords` to `true` and restart to enable the expe
 
 ```powershell
 $env:CARGO_TARGET_DIR='C:/Users/miki/miteiru/src-tauri/target'
-npm.cmd ci
+bun install --frozen-lockfile
 cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-tokenizer --example japanese_tokenize
-npx tsx scripts/compareJapaneseTokenizers.ts --dict <ipadic-directory> --jmdict <existing-jmdict.pack-or-json>
+bun scripts/compareJapaneseTokenizers.ts --dict <ipadic-directory> --jmdict <existing-jmdict.pack-or-json>
 ```
 
 The report uses 505 individually authored subtitle lines plus Japanese strings from repository tests and JSON fixtures. The gold fixture directory is explicitly excluded. JSON outputs contain every raw token field, changed lines, separate base/app/suffix/suffix_app/user predictions, throughput and retained dictionary bytes. The `--dict` argument defaults to the downloaded Japanese pack at `renderer/public/language-assets/japanese/dict`. Retained Rust allocation estimates are not RSS or JS heap and must not be mislabeled. End-to-end timings and worker heap are measured separately in the app.

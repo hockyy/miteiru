@@ -193,7 +193,7 @@ export function selectedScope(options: Map<string, string>) {
 if (require.main === module) {
   try {
     const options = cliOptions(process.argv.slice(2), ["--predictions", "--fixtures", "--variant", "--split", "--worst", "--json", "--markdown"]);
-    if (!options.has("--predictions")) throw new Error("Usage: npx tsx scripts/evalTokenizers.ts --predictions FILE [--split dev|test|all] [--variant ja|zh-Hans|zh-Hant|yue|all] [--json FILE] [--markdown FILE]");
+    if (!options.has("--predictions")) throw new Error("Usage: bun scripts/evalTokenizers.ts --predictions FILE [--split dev|test|all] [--variant ja|zh-Hans|zh-Hant|yue|all] [--json FILE] [--markdown FILE]");
     const scope = selectedScope(options);
     const report = evaluate(loadFixtures(options.get("--fixtures"), scope.variants, scope.splits),
       readJsonl(options.get("--predictions")!), Number(options.get("--worst") ?? 10));

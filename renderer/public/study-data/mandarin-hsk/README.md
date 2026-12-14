@@ -11,7 +11,7 @@ Only word forms and HSK 3.0 membership are copied, without definitions or other 
 Regenerate from the repository root:
 
 ```sh
-npx tsx scripts/data/buildMandarinHsk.ts
+bun scripts/data/buildMandarinHsk.ts
 ```
 
 `words.json` maps simplified and all source traditional forms to their earliest

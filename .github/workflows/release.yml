@@ -80,19 +80,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version-file: .nvmrc
-          check-latest: true
-          cache: npm
+          bun-version-file: package.json
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       # The manifest's download address names the release after package.json's version.
       - name: Check the tag matches the version
         run: |
-          version=$(node -p "require('./package.json').version")
+          version=$(bun -p "require('./package.json').version")
           if [ "v$version" != "${{ inputs.tag }}" ]; then
             echo "::error::Tag ${{ inputs.tag }} is not v$version (package.json); the packs would be built to download from the wrong release."
             exit 1
@@ -102,12 +100,12 @@ jobs:
       # `assets` release. GITHUB_TOKEN authenticates the release-list API call (unauthenticated
       # calls share a 60 req/hr pool per runner IP and often 403).
       - name: Download language assets
-        run: npm run script:download-language-assets
+        run: bun run script:download-language-assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the language packs
-        run: npm run build:language-packs
+        run: bun run build:language-packs
 
       - name: Keep the packs for the build jobs
         uses: actions/upload-artifact@v4
@@ -154,11 +152,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version-file: .nvmrc
-          check-latest: true
-          cache: npm
+          bun-version-file: package.json
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -175,7 +171,7 @@ jobs:
             gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
 
       - name: Install dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       # The installers carry only the packs' manifest; the packs themselves were built by the
       # language-packs job, and the smoke test below installs them.
@@ -187,12 +183,12 @@ jobs:
 
       - name: Build the live captions helper
         if: runner.os != 'Linux'
-        run: npm run build:live-captions
+        run: bun run build:live-captions
 
       # Stages the language packs' manifest, libmpv and the live captions helper
       # (scripts/stageTauriResources.mjs) and builds the installers. With the updater key (secrets
       # TAURI_SIGNING_PRIVATE_KEY and
-      # TAURI_SIGNING_PRIVATE_KEY_PASSWORD, from `npx tauri signer generate`) it also signs the
+      # TAURI_SIGNING_PRIVATE_KEY_PASSWORD, from `bun run tauri signer generate`) it also signs the
       # update artifacts the app installs from latest.json.
       - name: Build installers
         shell: bash
@@ -203,7 +199,7 @@ jobs:
         run: |
           updater=()
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            if [ -z "$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
+            if [ -z "$(bun -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
               echo "::error::The updater key is set, but plugins.updater.pubkey in src-tauri/tauri.conf.json is empty. Put the matching public key there."
               exit 1
             fi
@@ -211,7 +207,7 @@ jobs:
           else
             echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret: this release is built without update artifacts, so installed copies will not be offered it."
           fi
-          npx tauri build --config src-tauri/tauri.release.conf.json "${updater[@]}" --bundles ${{ matrix.bundles }}
+          bun run tauri build --config src-tauri/tauri.release.conf.json "${updater[@]}" --bundles ${{ matrix.bundles }}
 
       # Tauri names the macOS update archive after the app only; give it the version and architecture.
       - name: Name the macOS update archive
@@ -219,7 +215,7 @@ jobs:
         shell: bash
         run: |
           cd src-tauri/target/release/bundle/macos
-          version=$(node -p "require('../../../../../package.json').version")
+          version=$(bun -p "require('../../../../../package.json').version")
           for file in Miteiru.app.tar.gz Miteiru.app.tar.gz.sig; do
             [ -e "$file" ] && mv "$file" "Miteiru_${version}_aarch64${file#Miteiru}"
           done
@@ -293,7 +289,7 @@ jobs:
           fi
           kill "$pack_server" || true
           cat smoke.json || echo "no smoke.json"
-          node -e 'const r = require("./smoke.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
+          bun -e 'const r = require("./smoke.json"); const bad = Object.entries(r).filter(([, v]) => !v.ok); if (bad.length) { console.error("failed:", bad.map(([k]) => k).join(", ")); process.exit(1); }'
 
       - name: Upload smoke test results
         if: always()
@@ -380,12 +376,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          bun-version-file: package.json
       - name: Publish latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node scripts/makeUpdaterManifest.mjs "${{ inputs.tag }}"
+        run: bun scripts/makeUpdaterManifest.mjs "${{ inputs.tag }}"

@@ -1,7 +1,7 @@
 /*
  * Prints a data table's header, and with a key its value (decoded by the table's codec).
  *
- *   npx tsx scripts/data/inspectTable.ts <file.pack> [key]
+ *   bun scripts/data/inspectTable.ts <file.pack> [key]
  */
 import path from "node:path";
 import {get, openTable} from "../../main/helpers/dataTable";

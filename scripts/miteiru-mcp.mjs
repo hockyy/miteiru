@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Miteiru's headless language server: the MCP tools over stdin and stdout, without the app open and
 // without a window. It reads the installed Miteiru's language packs, settings and saved words (or a
 // profile named with --profile) and tokenizes with the app's own Rust tokenizers. docs/LOCAL_API.md.
 //
-//   node scripts/miteiru-mcp.mjs [--profile <dir>] [--dev-profile] [--assets <dir>]
+//   bun scripts/miteiru-mcp.mjs [--profile <dir>] [--dev-profile] [--assets <dir>]
 //                                [--preload learner|all|none] [--no-proxy] [--build] [--check]
 //
 //   --profile <dir>   a Miteiru user data folder (as MITEIRU_USER_DATA_DIR); its packs are <dir>/language-packs
@@ -14,9 +14,9 @@
 //   --build           rebuild the bundle and the addon, stage this checkout's language data, then exit
 //   --check           print the paths it would use, then exit
 //
-// The first start builds the Node addon with cargo (about 20 seconds) and bundles the server with
+// The first start builds the Node-API addon with cargo (about 20 seconds) and bundles the server with
 // esbuild (under a second); later starts reuse both until their sources change. --build also stages the
-// language data this checkout downloaded (npm run script:initrepo) into dist/headless/language-assets,
+// language data this checkout downloaded (bun run script:initrepo) into dist/headless/language-assets,
 // about 90 seconds once (scripts/stageHeadlessData.mjs); the server reads it for any language the
 // installed Miteiru has no pack for. Nothing but MCP messages is written to stdout: progress goes to stderr.
 import {spawnSync} from 'node:child_process';
@@ -59,7 +59,7 @@ const addonIsStale = () => {
 };
 
 const buildAddon = () => {
-  log('building the Node addon (cargo build --release -p miteiru-node)…');
+  log('building the Node-API addon (cargo build --release -p miteiru-node)…');
   // cargo's output goes to stderr only: stdout is the MCP channel.
   const result = spawnSync('cargo', ['build', '--release', '--manifest-path', path.join(root, 'native', 'rust', 'Cargo.toml'), '-p', 'miteiru-node'], {
     cwd: root,
@@ -97,7 +97,7 @@ if (flag('--build') || headlessBundleIsStale()) {
 if (flag('--build')) {
   try {
     const plugins = stageHeadlessData();
-    log(plugins.length ? `this checkout's language data is ready: ${plugins.join(', ')}` : 'this checkout has no language data (npm run script:initrepo downloads it); only installed packs will be read');
+    log(plugins.length ? `this checkout's language data is ready: ${plugins.join(', ')}` : 'this checkout has no language data (bun run script:initrepo downloads it); only installed packs will be read');
   } catch (error) {
     log(`the language data was not staged: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
@@ -107,8 +107,8 @@ if (flag('--build')) {
 // A server start only looks (about 10 ms); staging takes a minute, which an MCP client would not wait for.
 if (headlessDataIsStale({quick: true})) {
   log(downloadedPlugins(sourceFiles(undefined, {quick: true})).length
-    ? "this checkout's language data changed since the last --build, or was never staged: run node scripts/miteiru-mcp.mjs --build to use it. Until then only the installed language packs are read."
-    : 'this checkout has no language data any more; run node scripts/miteiru-mcp.mjs --build to clear the old stage.');
+    ? "this checkout's language data changed since the last --build, or was never staged: run bun scripts/miteiru-mcp.mjs --build to use it. Until then only the installed language packs are read."
+    : 'this checkout has no language data any more; run bun scripts/miteiru-mcp.mjs --build to clear the old stage.');
 }
 
 const preload = option('--preload');

@@ -22,7 +22,7 @@ import {SettingsStore} from "./settingsStore";
 import {serveStdio} from "./stdioServer";
 
 /**
- * Miteiru's headless language server: the MCP tools over stdin and stdout, run in Node with the app's own
+ * Miteiru's headless language server: the MCP tools over stdin and stdout, run in Bun with the app's own
  * code (main/) and the app's own Rust tokenizers and tables (the miteiru-node addon), reading the
  * learner's installed language packs, settings and saved words. It never opens a window. Started by
  * scripts/miteiru-mcp.mjs; docs/LOCAL_API.md has the command line.
@@ -139,7 +139,7 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
   const language = createLanguageDeps({
     appDataDirectory: cache,
     learnerLanguage: learnerCode,
-    notInstalledHint: "Or prepare this checkout's own language data: download it with npm run script:initrepo, then run node scripts/miteiru-mcp.mjs --build."
+    notInstalledHint: "Or prepare this checkout's own language data: download it with bun run script:initrepo, then run bun scripts/miteiru-mcp.mjs --build."
   });
   /** Where a language's data is read from, for get_status: an installed pack, this checkout, or --assets. */
   const dataSource = (root: string | null) => {

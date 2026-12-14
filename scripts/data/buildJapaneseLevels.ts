@@ -3,7 +3,7 @@
  * renderer/public/study-data/japanese-levels/words.json, with the CC BY-SA 4.0 licence and wordfreq's
  * notice beside it. The README there names the sources.
  *
- *   npx tsx scripts/data/buildJapaneseLevels.ts
+ *   bun scripts/data/buildJapaneseLevels.ts
  *
  * Both sources are pinned to a commit and their licence text is checked before anything is written.
  */

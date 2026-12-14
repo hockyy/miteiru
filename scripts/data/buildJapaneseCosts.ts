@@ -2,7 +2,7 @@
  * Builds native/rust/crates/miteiru-tokenizer/data/ipadic-costs.tsv: word costs for IPADIC entries
  * taken from the pyopenjtalk-plus dictionary, which the Japanese tokenizer applies when it loads.
  *
- *   npx tsx scripts/data/buildJapaneseCosts.ts --plus <sys.dic> [--ipadic <dir>] [--out <file>]
+ *   bun scripts/data/buildJapaneseCosts.ts --plus <sys.dic> [--ipadic <dir>] [--out <file>]
  *
  * <sys.dic> is pyopenjtalk/dictionary/sys.dic from the pyopenjtalk-plus 0.4.1.post10 wheel
  * (`pip download pyopenjtalk-plus==0.4.1.post10 --no-deps`, then unzip that one file). <dir> holds
@@ -203,7 +203,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
   const option = (name: string, fallback?: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
   const root = path.resolve(__dirname, "..", "..");
   const plusFile = option("--plus");
-  if (!plusFile) throw new Error("Usage: npx tsx scripts/data/buildJapaneseCosts.ts --plus <pyopenjtalk-plus sys.dic> [--ipadic <dir>] [--out <file>]");
+  if (!plusFile) throw new Error("Usage: bun scripts/data/buildJapaneseCosts.ts --plus <pyopenjtalk-plus sys.dic> [--ipadic <dir>] [--out <file>]");
   const ipadicDir = option("--ipadic", path.join(root, "renderer/public/language-assets/japanese/dict"))!;
   const out = option("--out", path.join(root, "native/rust/crates/miteiru-tokenizer/data/ipadic-costs.tsv"))!;
   const {shift, costs} = buildCosts(readIpadic(ipadicDir), readMecab(plusFile));

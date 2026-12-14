@@ -27,6 +27,6 @@ test("docs/LOCAL_API.md documents every MCP tool, the language codes and the hea
     assert.match(docs, new RegExp(`### \`${name}\``), `${name} has its own section`);
   }
   for (const language of ["ja", "zh-Hans", "zh-Hant", "yue", "vi"]) assert.match(docs, new RegExp(`\\| \`${language}\` \\|`));
-  assert.match(docs, /node <repo>\/scripts\/miteiru-mcp\.mjs/);
+  assert.match(docs, /bun <repo>\/scripts\/miteiru-mcp\.mjs/);
   assert.ok(fs.existsSync(path.join(__dirname, "..", "scripts", "miteiru-mcp.mjs")), "the documented command exists");
 });

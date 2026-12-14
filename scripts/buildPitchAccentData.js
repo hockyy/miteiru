@@ -4,7 +4,7 @@
  * licensed CC BY-SA 4.0. The attribution is embedded in the output meta.
  *
  * Usage:
- *   node scripts/buildPitchAccentData.js [path-to-kanjidb.sqlite]
+ *   bun scripts/buildPitchAccentData.js [path-to-kanjidb.sqlite]
  *
  * When no path is given, the database is downloaded once into
  * scripts/.cache/kanjidb.sqlite and reused on later runs.

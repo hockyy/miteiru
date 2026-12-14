@@ -100,7 +100,7 @@ Miteiru 8.0 doesn't update itself yet: new versions appear on the [releases page
 | Cantonese | 8.1 MB, plus the same hanzi stroke data |
 | Vietnamese | 0.6 MB |
 
-**Offline install:** download the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your Miteiru version (a pack from another version is refused, and says which one it is), then pick each one with **Install it from a file…** on the home page (or **Settings & tools → Languages → Install from a file…**). Or build with `npm run tauri:build:full` to get an installer that carries every language.
+**Offline install:** download the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your Miteiru version (a pack from another version is refused, and says which one it is), then pick each one with **Install it from a file…** on the home page (or **Settings & tools → Languages → Install from a file…**). Or build with `bun run tauri:build:full` to get an installer that carries every language.
 
 More detail in [README_LANGUAGES.md](README_LANGUAGES.md).
 
@@ -149,28 +149,31 @@ If Miteiru helps you learn, **[give it a ⭐](https://github.com/hockyy/miteiru/
 
 Miteiru uses [Tauri](https://tauri.app), a Next.js interface in the system webview, a Rust shell (`src-tauri/`) and [libmpv](https://mpv.io) for video.
 
-Use **Node.js 26 LTS**, stable **Rust** and [Tauri's system dependencies](https://tauri.app/start/prerequisites/) (on Linux also `libmpv-dev`). CI, desktop checks and releases read the Node.js version from [`.nvmrc`](.nvmrc). The minimum supported version remains Node.js 22.15.
+Install [Bun](https://bun.com/docs/installation), stable **Rust** and [Tauri's system dependencies](https://tauri.app/start/prerequisites/) (on Linux also `libmpv-dev`). Use the Bun version pinned by `packageManager` in [package.json](package.json). CI and release builds read the same pin. Building and running Miteiru needs no separate Node.js installation.
 
 `script:initrepo` downloads language assets from the [assets release](https://github.com/hockyy/miteiru/releases/tag/assets) into `renderer/public/language-assets`. Windows and macOS builds fetch a pinned LGPL libmpv on their own.
 
 ```bash
-npm install
-npm run script:initrepo
-npm run dev              # the app with hot reload
-npm run build            # installers for this OS (NSIS, DMG, or deb and AppImage)
-npm run build:live-captions   # Windows and macOS: the Live Captions helper, before `npm run build`
+bun install --frozen-lockfile
+bun run script:initrepo
+bun run dev              # the app with hot reload
+bun run build            # installers for this OS (NSIS, DMG, or deb and AppImage)
+bun run lint
+bun run test             # builds the Rust addon before running the tests
 ```
+
+`bun run build` includes the Live Captions helper on Windows and macOS. To build just the helper, run `bun run build:live-captions`. For dependency updates, `bun run update:safe` considers versions published at least seven days ago.
 
 Language assets:
 
 ```bash
-npm run script:download-language-assets
-npm run script:pack-language-assets
-npm run script:unpack-language-assets
-npm run script:download-language-assets -- mandarin han-character-core
+bun run script:download-language-assets
+bun run script:pack-language-assets
+bun run script:unpack-language-assets
+bun run script:download-language-assets mandarin han-character-core
 ```
 
-`npm run tauri:build` leaves the language data out of the installer and bundles a manifest of language packs instead (built by `npm run build:language-packs`, into `dist/language-packs/`); `npm run tauri:build:full` bundles the data too, for an offline build. `MITEIRU_FORCE_ASSET_DOWNLOAD=1` redownloads existing zips. Releases and in-app updates: [docs/RELEASING.md](docs/RELEASING.md). How the language data ships, and how to add a dataset: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), [docs/ADDING_DATA.md](docs/ADDING_DATA.md). More notes are in [`docs/`](docs), and contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+`bun run tauri:build` leaves the language data out of the installer and bundles a manifest of language packs instead (built by `bun run build:language-packs`, into `dist/language-packs/`); `bun run tauri:build:full` bundles the data too, for an offline build. `MITEIRU_FORCE_ASSET_DOWNLOAD=1` redownloads existing zips. Releases and in-app updates: [docs/RELEASING.md](docs/RELEASING.md). How the language data ships, and how to add a dataset: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), [docs/ADDING_DATA.md](docs/ADDING_DATA.md). More notes are in [`docs/`](docs), and contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits and license
 

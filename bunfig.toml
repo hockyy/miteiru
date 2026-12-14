@@ -1,0 +1,3 @@
+# Run package binaries such as Next, ESLint and Tauri with Bun even when Node is installed.
+[run]
+bun = true

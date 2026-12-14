@@ -25,7 +25,7 @@ native/live-captions/bin/
 native/live-captions/obj/
 native/live-captions/mac/MiteiruLiveCaptionsBridge
 scripts/__pycache__/
-# Live captions bridge output (npm run build:live-captions); keep directory via .gitkeep
+# Live captions bridge output (bun run build:live-captions); keep directory via .gitkeep
 resources/live-captions/MiteiruLiveCaptionsBridge*
 *.tsbuildinfo
 # libmpv fetched by scripts/fetchLibmpv.mjs

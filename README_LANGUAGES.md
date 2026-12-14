@@ -40,13 +40,13 @@ Each language's tokens, as the subtitles and the local API's `/analyze` receive 
 
 ## For other programs
 
-[docs/LOCAL_API.md](docs/LOCAL_API.md): the AI assistant tools over MCP (`miteiru --mcp`), the local HTTP API, and the headless server that answers the same tools with Miteiru closed (`node scripts/miteiru-mcp.mjs`). Every text tool takes a language (`ja`, `zh-Hans`, `zh-Hant`, `yue`, `vi`), and `analyze_text` with `detail: "full"` gives every token's surface, dictionary form, part of speech, machine-stable reading, ruby, dictionary gloss with its entry id, JLPT, HSK and frequency levels, pitch accent, tones, conjugation and saved level.
+[docs/LOCAL_API.md](docs/LOCAL_API.md): the AI assistant tools over MCP (`miteiru --mcp`), the local HTTP API, and the headless server that answers the same tools with Miteiru closed (`bun scripts/miteiru-mcp.mjs`). Every text tool takes a language (`ja`, `zh-Hans`, `zh-Hant`, `yue`, `vi`), and `analyze_text` with `detail: "full"` gives every token's surface, dictionary form, part of speech, machine-stable reading, ruby, dictionary gloss with its entry id, JLPT, HSK and frequency levels, pitch accent, tones, conjugation and saved level.
 
 ## Technical implementation
 
 - **Backend:** the language handlers in `main/` run in a Web Worker beside the page; the Rust shell (`src-tauri/`) provides files, processes, storage and the tokenizers. The page calls the backend through `window.backend.invoke(channel, ...args)`.
-- **Tokenizers:** `native/rust/crates/miteiru-tokenizer` (Japanese, Mandarin and Cantonese), with the dictionary tables and their stores in `native/rust/crates/miteiru-langdata`. The app uses them through Tauri commands, and the headless server through a Node addon (`native/rust/crates/miteiru-node`), so both split text the same way.
-- **Data:** language packs (`.mtrpack`) installed from the Home screen, holding each language's `language-assets`; small study data (pitch accents, HSK, JLPT and frequency lists) ships with the app in `renderer/public`. For development, `npm run script:initrepo` downloads the data.
+- **Tokenizers:** `native/rust/crates/miteiru-tokenizer` (Japanese, Mandarin and Cantonese), with the dictionary tables and their stores in `native/rust/crates/miteiru-langdata`. The app uses them through Tauri commands, and the headless server through a Node-API addon (`native/rust/crates/miteiru-node`), so both split text the same way.
+- **Data:** language packs (`.mtrpack`) installed from the Home screen, holding each language's `language-assets`; small study data (pitch accents, HSK, JLPT and frequency lists) ships with the app in `renderer/public`. For development, `bun run script:initrepo` downloads the data.
 - **Interface:** UI components and subtitle rendering in `renderer/`.
 
 ## Adding new languages

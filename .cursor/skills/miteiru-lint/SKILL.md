@@ -4,9 +4,9 @@ description: Run Miteiru smell checks and tests after code changes. Use when fin
 ---
 # Miteiru local review
 
-1. Run `npm run lint:smells`.
-2. Run `npm test` if behavior changed.
-3. Optionally run `npm run lint:eslint` (not yet CI-green).
+1. Run `bun run lint:smells`.
+2. Run `bun run test` if behavior changed.
+3. Run `bun run lint:eslint`.
 4. If the user asked for Bugbot, also launch the Cursor `bugbot` subagent on uncommitted or branch changes.
 
 Fix smell findings before declaring the task done.

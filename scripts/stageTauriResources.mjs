@@ -1,4 +1,4 @@
-// Release builds (`npm run tauri:build`, through src-tauri/tauri.release.conf.json): stages what ships
+// Release builds (`bun run tauri:build`, through src-tauri/tauri.release.conf.json): stages what ships
 // beside the executable in src-tauri/resources/:
 //   language-packs.json  what the app reads to offer each language's data as a download. The packs
 //                     themselves (Miteiru-language-<id>.mtrpack) are release assets, built by
@@ -8,9 +8,9 @@
 //   language-assets/  the same data as data tables (docs/DATA_FORMAT.md: one file per dictionary, one
 //                     pack per stroke set instead of 21,000 files) and the other large files
 //                     compressed (main/helpers/assetFiles.ts reads either form). Not bundled by
-//                     tauri.release.conf.json; `npm run tauri:build:full` adds it back for an offline build
+//                     tauri.release.conf.json; `bun run tauri:build:full` adds it back for an offline build
 //   libmpv/           this platform's libmpv and its licence (Linux uses the system libmpv)
-//   live-captions/    the live captions helper, when npm run build:live-captions built one
+//   live-captions/    the live captions helper, when bun run build:live-captions built one
 import {copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -45,10 +45,10 @@ if (packsDirectory) {
   compressLanguageAssets(stage);
   const packsOutput = path.join(root, 'dist', 'language-packs');
   rmSync(packsOutput, {recursive: true, force: true});
-  // Through tsx, from the repo root so the imports resolve; builds from the staged, compressed copy.
+  // Build the packs from the staged, compressed copy.
   execFileSync(
     process.execPath,
-    ['--import', 'tsx', path.join(root, 'scripts', 'data', 'buildLanguagePacks.ts'), path.join(stage, 'language-assets'), packsOutput],
+    [path.join(root, 'scripts', 'data', 'buildLanguagePacks.ts'), path.join(stage, 'language-assets'), packsOutput],
     {cwd: root, stdio: 'inherit'}
   );
   copyFileSync(path.join(packsOutput, 'language-packs.json'), manifestStage);
@@ -77,7 +77,7 @@ if (process.platform === 'win32' || process.platform === 'darwin') {
     'Miteiru plays video with the system libmpv on Linux (package libmpv2, or libmpv1 on older releases).\n');
 }
 
-// ---- live captions helper (built by npm run build:live-captions on Windows and macOS) ----
+// ---- live captions helper (built by bun run build:live-captions on Windows and macOS) ----
 const captionsSource = path.join(root, 'resources', 'live-captions');
 const captionsStage = path.join(stage, 'live-captions');
 mkdirSync(captionsStage, {recursive: true});

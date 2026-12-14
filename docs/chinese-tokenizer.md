@@ -38,7 +38,7 @@ Mandarin uses CC-CEDICT; Cantonese uses CantoDict. Cross-language CEDICT augment
 
 ## Reproduce
 
-`npx tsx scripts/compareChineseTokenizer.ts <existing language-assets> <scratch output>` builds an optimized comparison binary under the required shared target directory. It reports base load time, retained/peak requested heap bytes (a counting allocator, not RSS), warm throughput, dictionary token share, Han character coverage, changed-line share, and JSONL predictions. The base and app-headword modes each run in a fresh process with the same allocator instrumentation and corpus. Prediction generation occurs outside the timed throughput loop. Repeat measurements on an idle machine before comparing small differences.
+`bun scripts/compareChineseTokenizer.ts <existing language-assets> <scratch output>` builds an optimized comparison binary under the required shared target directory. It reports base load time, retained/peak requested heap bytes (a counting allocator, not RSS), warm throughput, dictionary token share, Han character coverage, changed-line share, and JSONL predictions. The base and app-headword modes each run in a fresh process with the same allocator instrumentation and corpus. Prediction generation occurs outside the timed throughput loop. Repeat measurements on an idle machine before comparing small differences.
 
 There are **500 distinct authored Mandarin sentences and 500 Cantonese sentences**, covering casual dialogue, names, numbers, computing, travel, food, punctuation and mixed Latin/emoji. Traditional Mandarin is converted with the repo's existing OpenCC dependency; Cantonese naturally rewrites many of the same scenarios. These are not 1,500 independent annotations. Fourteen existing test/fixture snippets are added to each variant, including intentionally cross-language snippets. Gold fixtures are explicitly excluded from the collector. These sentences are stress/comparison material, not a gold accuracy benchmark.
 
@@ -50,9 +50,9 @@ Standalone predictions, after preparing headwords with the comparison script (us
 $env:CARGO_TARGET_DIR='C:/Users/miki/miteiru/src-tauri/target'
 $assets='C:/Users/miki/miteiru/renderer/public/language-assets' # Existing local assets.
 $output=Join-Path $env:TEMP 'miteiru-chinese-review'
-npx.cmd tsx scripts/compareChineseTokenizer.ts $assets $output
+bun scripts/compareChineseTokenizer.ts $assets $output
 cargo run --release --manifest-path native/rust/Cargo.toml -p miteiru-tokenizer --example chinese_eval -- native zh "$assets/mandarin/chinese/zh.jieba.txt" "$output/zh-Hans.headwords.txt" tests/fixtures/tokenizer-eval/zh-Hans.dev.jsonl "$output/zh-Hans.native.dev.jsonl" true
-npx.cmd tsx scripts/evalTokenizers.ts --predictions "$output/zh-Hans.native.dev.jsonl" --variant zh-Hans --split dev
+bun scripts/evalTokenizers.ts --predictions "$output/zh-Hans.native.dev.jsonl" --variant zh-Hans --split dev
 ```
 
 The example accepts `{id,text}` JSONL, ignores additional fields, writes `{id,tokens}` JSONL and asserts exact reconstruction. Set the headwords argument to `-` to use the base word list. The final flag enables or disables typed and name handling for out-of-vocabulary words. JS pinyin and jyutping generation preserves the resulting token surfaces.

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "build": {
-    "beforeDevCommand": "node scripts/fetchLibmpv.mjs --if-needed && npm run dev:renderer"
+    "beforeDevCommand": "bun scripts/fetchLibmpv.mjs --if-needed && bun run dev:renderer"
   },
   "bundle": {
     "windows": {

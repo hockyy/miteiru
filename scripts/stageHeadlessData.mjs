@@ -1,13 +1,13 @@
 // Stages this checkout's downloaded language data (renderer/public/language-assets, which
-// `npm run script:initrepo` downloads) for the headless server, in the form an installed language pack
+// `bun run script:initrepo` downloads) for the headless server, in the form an installed language pack
 // holds it: dist/headless/language-assets/<plugin>/…. A development checkout keeps its dictionaries as
 // JSON, which only the app imports, so each becomes its data table (scripts/data/buildDictionaryTables.ts,
 // the release's own builder). Every other file is a hard link to the checkout's (a copy where a link
 // can't be made), so the stage costs almost no disk. The headless server reads it after the installed
 // language packs: a language the learner's Miteiru has no pack for is read from this checkout.
 //
-//   node scripts/stageHeadlessData.mjs      stage when the checkout's data changed since the last run
-//   node scripts/stageHeadlessData.mjs -f   stage anyway
+//   bun scripts/stageHeadlessData.mjs      stage when the checkout's data changed since the last run
+//   bun scripts/stageHeadlessData.mjs -f   stage anyway
 //
 // Progress goes to stderr; stdout stays free (scripts/miteiru-mcp.mjs runs this before serving MCP on it).
 import {spawnSync} from 'node:child_process';
@@ -172,7 +172,7 @@ export const stageHeadlessData = ({force = false} = {}) => {
     // Nothing downloaded (any more): the stage would only hide that.
     fs.rmSync(HEADLESS_DATA, {recursive: true, force: true});
     fs.rmSync(STAMP, {force: true});
-    log(`no language data in ${path.relative(root, SOURCE)}; run npm run script:initrepo to download it`);
+    log(`no language data in ${path.relative(root, SOURCE)}; run bun run script:initrepo to download it`);
     return [];
   }
   const staging = `${HEADLESS_DATA}.staging-${process.pid}`;
@@ -190,8 +190,8 @@ export const stageHeadlessData = ({force = false} = {}) => {
   const dictionaries = DICTIONARY_JSON.filter((json) => staged.has(json));
   if (dictionaries.length > 0) {
     log(`building ${dictionaries.length} dictionary tables (${dictionaries.map((json) => path.basename(json)).join(', ')})…`);
-    // The builder holds a whole dictionary in memory, as the release build runs it (compressLanguageAssets.js).
-    const result = spawnSync(process.execPath, ['--max-old-space-size=8192', '--import', 'tsx', path.join(root, 'scripts', 'data', 'buildDictionaryTables.ts'), staging], {
+    // Existing MCP clients may still launch the server with Node. The TypeScript builder needs Bun.
+    const result = spawnSync(process.versions.bun ? process.execPath : 'bun', [path.join(root, 'scripts', 'data', 'buildDictionaryTables.ts'), staging], {
       cwd: root,
       stdio: ['ignore', 'pipe', 'inherit'],
       maxBuffer: 1 << 20

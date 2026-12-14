@@ -1,8 +1,8 @@
 /**
  * Segment Mandarin with Miteiru's Rust addon and annotate each word with numbered pinyin.
  *
- *   node scripts/miteiru-mcp.mjs --build
- *   node scripts/tokenize_mandarin.js input.json output.json
+ *   bun scripts/miteiru-mcp.mjs --build
+ *   bun scripts/tokenize_mandarin.js input.json output.json
  */
 const fs = require("fs");
 const path = require("path");
@@ -17,7 +17,7 @@ async function main() {
   const inputPath = process.argv[2];
   const outputPath = process.argv[3];
   if (!inputPath || !outputPath) {
-    throw new Error("Usage: node tokenize_mandarin.js input.json output.json");
+    throw new Error("Usage: bun tokenize_mandarin.js input.json output.json");
   }
   const parsed = JSON.parse(fs.readFileSync(inputPath, "utf8"));
   const texts = Array.isArray(parsed) ? parsed : parsed.texts;

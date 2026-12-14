@@ -32,7 +32,7 @@ type Forward = Arc<dyn Fn(&Value) -> Option<Value> + Send + Sync>;
 pub fn run() -> i32 {
   if std::env::args_os().skip(1).any(|arg| arg == "--headless") {
     // stderr only: stdout is the MCP channel.
-    eprintln!("miteiru --mcp: --headless is not part of the app. With Miteiru closed, run the headless server from a checkout: node <repo>/scripts/miteiru-mcp.mjs (docs/LOCAL_API.md). This server answers while Miteiru is open.");
+    eprintln!("miteiru --mcp: --headless is not part of the app. With Miteiru closed, run the headless server from a checkout: bun <repo>/scripts/miteiru-mcp.mjs (docs/LOCAL_API.md). This server answers while Miteiru is open.");
   }
   let definitions: Value = serde_json::from_str(DEFINITIONS).expect("main/mcp/definitions.json is valid JSON");
   let out: Out = Arc::new(Mutex::new(Box::new(std::io::stdout())));

@@ -29,8 +29,6 @@ function chunksOf(text: string, size: number) {
   return out;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 test("throttle emits at most once per interval and always the final text", () => {
   let clock = 0;
   const seen: string[] = [];
@@ -75,8 +73,7 @@ test("streamed analysis grows into the complete result", async () => {
   let text = "";
   for (const chunk of chunksOf(fenced, 7)) {
     text += chunk;
-    handler(text);
-    await flush();
+    await handler(text);
   }
   assert.ok(partials.length > 3);
   // nothing before the summary starts
@@ -104,13 +101,10 @@ test("stale or out-of-order parses are dropped", async () => {
     () => stale,
     slowFirst,
   );
-  handler('{"s":1}');
-  handler('{"summary": "longer text"}');
-  await new Promise((resolve) => setTimeout(resolve, 40));
+  await Promise.all([handler('{"s":1}'), handler('{"summary": "longer text"}')]);
   assert.deepEqual(seen, ['{"summary": "longer text"}']);
   stale = true;
-  handler('{"summary": "after abort"}');
-  await new Promise((resolve) => setTimeout(resolve, 40));
+  await handler('{"summary": "after abort"}');
   assert.equal(seen.length, 1);
 });
 
@@ -171,8 +165,7 @@ test("streamed translation shows sentences once they have a translation line", a
   let text = "";
   for (const chunk of chunksOf(translationJson, 11)) {
     text += chunk;
-    handler(text);
-    await flush();
+    await handler(text);
   }
   assert.ok(partials.length > 2);
   assert.equal(partials[0], 1);

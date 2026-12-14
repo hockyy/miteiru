@@ -1,6 +1,6 @@
 // Builds the release's latest.json for tauri-plugin-updater from the signed update artifacts the
 // release workflow uploaded, and uploads it (.github/workflows/release.yml, job updater-manifest):
-//   node scripts/makeUpdaterManifest.mjs <tag> [--dry-run]
+//   bun scripts/makeUpdaterManifest.mjs <tag> [--dry-run]
 // The app reads https://github.com/<repo>/releases/latest/download/latest.json
 // (plugins.updater.endpoints in src-tauri/tauri.conf.json).
 import {execFileSync} from 'node:child_process';
@@ -39,7 +39,7 @@ const gh = (...args) => execFileSync('gh', args, {encoding: 'utf8', stdio: ['ign
 
 const main = () => {
   const [tag, ...flags] = process.argv.slice(2);
-  if (!tag) throw new Error('usage: node scripts/makeUpdaterManifest.mjs <tag> [--dry-run]');
+  if (!tag) throw new Error('usage: bun scripts/makeUpdaterManifest.mjs <tag> [--dry-run]');
   const repo = process.env.GITHUB_REPOSITORY || 'hockyy/miteiru';
   const version = tag.replace(/^v/, '');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'miteiru-updater-'));

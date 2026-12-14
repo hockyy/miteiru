@@ -39,11 +39,11 @@ changes require explicit re-audit, not silently regenerated gold.
 
 ## Tool-agnostic scoring
 
-Requires the repository's installed Node dependencies (Node 22.15+).
+Install the repository dependencies with `bun install --frozen-lockfile`.
 
-    npx tsx scripts/evalTokenizers.ts --predictions my-dev.jsonl --split dev --json dev-scores.json --markdown dev-scores.md
-    npx tsx scripts/evalTokenizers.ts --predictions my-ja-dev.jsonl --variant ja --split dev
-    npx tsx scripts/evalTokenizers.ts --predictions final-test.jsonl --split test
+    bun scripts/evalTokenizers.ts --predictions my-dev.jsonl --split dev --json dev-scores.json --markdown dev-scores.md
+    bun scripts/evalTokenizers.ts --predictions my-ja-dev.jsonl --variant ja --split dev
+    bun scripts/evalTokenizers.ts --predictions final-test.jsonl --split test
 
 Prediction JSONL is exactly one object per selected ID:
 
@@ -71,23 +71,20 @@ source revision and input hashes are in [the baseline manifest](baseline/manifes
 
 Re-score the committed predictions across both splits with the current scorer.
 
-    npx tsx scripts/evalTokenizers.ts --predictions tests/fixtures/tokenizer-eval/baseline/predictions.jsonl --split all
+    bun scripts/evalTokenizers.ts --predictions tests/fixtures/tokenizer-eval/baseline/predictions.jsonl --split all
 
 ## Reproduce data checks
 
-    npx tsx scripts/checkTokenizerEvalDictionary.ts --assets LOCAL_LANGUAGE_ASSETS --report coverage.json
-    npx tsx scripts/tokenizerAgreement.ts --json agreement.json --markdown agreement.md
-    npm run lint:smells
-    npm test
-    npx tsc --noEmit
+    bun scripts/checkTokenizerEvalDictionary.ts --assets LOCAL_LANGUAGE_ASSETS --report coverage.json
+    bun scripts/tokenizerAgreement.ts --json agreement.json --markdown agreement.md
+    bun run lint:smells
+    bun run test
+    bun run tsc --noEmit
 
 Dictionary checking reads existing JMdict, CC-CEDICT and CantoDict JSONs,
 including a local compressed copy where supported. It checks **exact surfaces**,
 not tokenizer vocabulary. It fails on any unflagged multi-character lexical
 unit, stale flag, unknown line/token or duplicate flag. No dictionaries are
-vendored. The small npm tests validate reconstruction, unique IDs, split/category
+vendored. The small tests validate reconstruction, unique IDs, split/category
 coverage, double annotation/adjudication coverage, frozen input hashes and scorer failure cases;
 they do not need the large language packs.
-
-On Windows PowerShell with scripts disabled, use npm.cmd/npx.cmd; these execute
-the same package scripts without changing the machine's execution policy.

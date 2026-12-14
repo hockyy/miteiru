@@ -1,4 +1,4 @@
-// node scripts/data/buildJyutpingData.mjs <to-jyutping 3.1.1 checkout>/src/trie.txt
+// bun scripts/data/buildJyutpingData.mjs <to-jyutping 3.1.1 checkout>/src/trie.txt
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {constants, zstdCompressSync} from 'node:zlib';

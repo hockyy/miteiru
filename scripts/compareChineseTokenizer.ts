@@ -117,6 +117,6 @@ export function compareChineseTokenizers(assets: string, output: string, extraCo
 
 if (require.main === module) {
   const [assets, output, devGold] = process.argv.slice(2);
-  if (!assets || !output) throw new Error("usage: tsx scripts/compareChineseTokenizer.ts <language-assets> <output directory> [gold dev directory]");
+  if (!assets || !output) throw new Error("usage: bun scripts/compareChineseTokenizer.ts <language-assets> <output directory> [gold dev directory]");
   compareChineseTokenizers(path.resolve(assets), path.resolve(output), devGold && path.resolve(devGold));
 }

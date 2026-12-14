@@ -1,6 +1,6 @@
 import type {MiteiruAddon} from "./nativeAddon";
 
-/** The same batch responses as the Tauri commands, also used by the standalone Node tools. */
+/** The same batch responses as the Tauri commands, also used by the standalone tools. */
 export const readingCommands = (addon: MiteiruAddon) => ({
   jyutping_batch: (args: Record<string, unknown>) => addon.jyutpingBatch(args.texts as string[]),
   pinyin_batch: (args: Record<string, unknown>) => JSON.parse(addon.pinyinBatch(args.texts as string[], args.simplify === true)),

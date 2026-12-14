@@ -1,5 +1,5 @@
 // Build miteiru-node in release mode, then run:
-// node scripts/data/recordOpencc.mjs <unpacked opencc-js 1.4.1> <miteiru_node.dll|libmiteiru_node.{so,dylib}>
+// bun scripts/data/recordOpencc.mjs <unpacked opencc-js 1.4.1> <miteiru_node.dll|libmiteiru_node.{so,dylib}>
 // The reference is needed only to rebuild this fixture or repeat the full differential.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

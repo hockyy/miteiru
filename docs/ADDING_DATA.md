@@ -4,15 +4,15 @@ How to ship a new read-only dataset (stroke data, a word list, example sentences
 
 ## 1. Put the source in the language assets
 
-Sources live in `renderer/public/language-assets/<plugin>/…`, next to the plugin's `asset-manifest.json`. They are not committed: `npm run script:download-language-assets` fetches them from the assets release into that folder, so a new dataset means uploading its files to that release (and listing them in the plugin's `asset-manifest.json`). In development the app can read the loose files; packaged builds read a table built from them.
+Sources live in `renderer/public/language-assets/<plugin>/…`, next to the plugin's `asset-manifest.json`. They are not committed: `bun run script:download-language-assets` fetches them from the assets release into that folder, so a new dataset means uploading its files to that release (and listing them in the plugin's `asset-manifest.json`). In development the app can read the loose files; packaged builds read a table built from them.
 
 ### New files must go into a pack
 
-Language data reaches users as language packs ([DATA_FORMAT.md](DATA_FORMAT.md), "Language packs"), built from the staged assets by `scripts/data/buildLanguagePacks.ts`. A new file under `language-assets/` that no pack lists fails `npm run build:language-packs` (and so a release), and the error names the file. Add its path, or its folder with a trailing `/`, to the `include` list of the pack whose language needs it, or to `EXCLUDED` if the page fetches it from its own export. A new plugin folder needs a pack too, or an addition to an existing pack's `plugins`. Read the file through `resolveAsset` in `main/handler/languages/registry.ts`, which looks in every installed pack, and not through `__dirname`.
+Language data reaches users as language packs ([DATA_FORMAT.md](DATA_FORMAT.md), "Language packs"), built from the staged assets by `scripts/data/buildLanguagePacks.ts`. A new file under `language-assets/` that no pack lists fails `bun run build:language-packs` (and so a release), and the error names the file. Add its path, or its folder with a trailing `/`, to the `include` list of the pack whose language needs it, or to `EXCLUDED` if the page fetches it from its own export. A new plugin folder needs a pack too, or an addition to an existing pack's `plugins`. Read the file through `resolveAsset` in `main/handler/languages/registry.ts`, which looks in every installed pack, and not through `__dirname`.
 
 ## 2. Add a build entry
 
-Staging (`node scripts/stageTauriResources.mjs`, part of `npm run tauri:build`) copies the language assets and calls `compressLanguageAssets` (`scripts/compressLanguageAssets.js`), which runs `scripts/data/buildStrokePacks.ts` through `tsx`. A dataset needs an entry like the ones in `STROKE_SETS` in that file:
+Staging (`bun scripts/stageTauriResources.mjs`, part of `bun run tauri:build`) copies the language assets and calls `compressLanguageAssets` (`scripts/compressLanguageAssets.js`), which runs `scripts/data/buildStrokePacks.ts` with Bun. A dataset needs an entry like the ones in `STROKE_SETS` in that file:
 
 ```ts
 {
@@ -38,7 +38,7 @@ The build writes the table with `writeTable` (`scripts/data/writeTable.ts`) and 
 
 ## 3. Read it at runtime
 
-Reading is plain Node API code in `main/`, so it also runs in tests:
+Tests exercise the same reader in `main/` using Bun's built-in Node.js APIs.
 
 ```ts
 import {codecFor} from "./dataCodecs";
@@ -54,10 +54,10 @@ const text = value ? codecFor((await openTable(table)).header.codec).decode(valu
 ## 4. Verify it
 
 - **Round trip.** The build decodes every value it encodes and compares it with the source file, and fails when they differ. Report how many files used a codec's fallback (the stroke build prints it per table); aim for 0.
-- **Byte-identical reads.** After `node scripts/stageTauriResources.mjs`, read every source file back through the reader and compare it with the loose file. `tests/strokeSvg.test.ts` does it for a few files; for a whole dataset, write a one-off script that loops over the source folder.
-- **Tests.** Add the codec's tests next to `tests/dataCodecs.test.ts` (real small files as fixtures in `tests/fixtures/`, the fallback path, unknown values), and a test for the reader function like the ones in `tests/strokeSvg.test.ts` (table preferred, loose files as the fallback, bad names refused). `npm test` runs them.
+- **Byte-identical reads.** After `bun scripts/stageTauriResources.mjs`, read every source file back through the reader and compare it with the loose file. `tests/strokeSvg.test.ts` does it for a few files; for a whole dataset, write a one-off script that loops over the source folder.
+- **Tests.** Add the codec's tests next to `tests/dataCodecs.test.ts` (real small files as fixtures in `tests/fixtures/`, the fallback path, unknown values), and a test for the reader function like the ones in `tests/strokeSvg.test.ts` (table preferred, loose files as the fallback, bad names refused). `bun run test` runs them.
 - **Smoke test.** `renderer/platform/smokeTest.ts` runs in the packaged app (`MITEIRU_SMOKE_TEST`) and already reads stroke data from both tables, which exercises the Rust zstd command end to end. Add a read of your dataset there so CI covers it on macOS and Linux.
-- **Look at it.** `npx tsx scripts/data/inspectTable.ts <file.pack> [key]` prints the header and one decoded value.
+- **Look at it.** `bun scripts/data/inspectTable.ts <file.pack> [key]` prints the header and one decoded value.
 
 ## 5. Licence and attribution
 

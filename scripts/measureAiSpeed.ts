@@ -5,10 +5,10 @@
  * "Let the model think before answering"). It prints the median time to the first text, which is
  * when the answer starts to show, and to the whole answer.
  *
- *   PowerShell:  $env:OPENROUTER_API_KEY = "sk-or-..."; npm run measure:ai
- *   bash:        OPENROUTER_API_KEY=sk-or-... npm run measure:ai
+ *   PowerShell:  $env:OPENROUTER_API_KEY = "sk-or-..."; bun run measure:ai
+ *   bash:        OPENROUTER_API_KEY=sk-or-... bun run measure:ai
  *
- * Options, after `--`:
+ * Options for `bun run measure:ai`
  *   --model <id>        default: the app's default model
  *   --lang ja|zh-CN|yue default: ja
  *   --runs <n>          runs of each of the four kinds of request, default 3

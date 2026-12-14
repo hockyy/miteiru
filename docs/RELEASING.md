@@ -36,7 +36,7 @@ Until this is done, release builds don't check for updates (the public key in `t
 
 1. Make the key pair. Keep the private key and its password somewhere safe, such as a password manager. **If they are lost, installed copies can never be updated again**; users would have to reinstall by hand.
    ```bash
-   npx tauri signer generate -w ~/.tauri/miteiru.key
+   bun run tauri signer generate -w ~/.tauri/miteiru.key
    ```
 2. Give the Release workflow the private key and its password:
    ```bash
@@ -61,8 +61,8 @@ The workflow stops with an error if the private key is set but `pubkey` is still
 Sign a dummy file with a throwaway key, serve a `latest.json` from localhost, and build the app pointed at it. The override is only for the test build: an `http` endpoint needs `dangerousInsecureTransportProtocol`.
 
 ```bash
-npx tauri signer generate -w /tmp/test.key -p test --ci
-npx tauri signer sign -f /tmp/test.key -p test --app-version 8.0.1 Miteiru_8.0.1_x64-setup.exe
+bun run tauri signer generate -w /tmp/test.key -p test --ci
+bun run tauri signer sign -f /tmp/test.key -p test --app-version 8.0.1 Miteiru_8.0.1_x64-setup.exe
 ```
 
 Then build with `TAURI_CONFIG` setting `plugins.updater.pubkey` to `/tmp/test.key.pub`, the endpoint to the local server, and `dangerousInsecureTransportProtocol: true`.

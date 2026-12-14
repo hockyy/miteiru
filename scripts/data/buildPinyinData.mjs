@@ -1,4 +1,4 @@
-// node scripts/data/buildPinyinData.mjs <pinyin-pro repository at tag 3.29.3>
+// bun scripts/data/buildPinyinData.mjs <pinyin-pro repository at tag 3.29.3>
 // Read the TypeScript literals as data. The upstream build and its modules are never executed.
 import fs from 'node:fs';
 import path from 'node:path';

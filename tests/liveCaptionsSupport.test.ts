@@ -113,7 +113,7 @@ describe("getLiveCaptionsBridgeCandidates", () => {
     )));
   });
 
-  it("looks in the repo resources folder for npm run dev", () => {
+  it("looks in the repo resources folder for bun run dev", () => {
     const candidates = getLiveCaptionsBridgeCandidates({
       platform: "darwin",
       resourcesPath: "/Electron.app/Contents/Resources",

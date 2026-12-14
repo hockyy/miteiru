@@ -4,7 +4,7 @@
  * spoken kana, written apart from Miteiru's gold sets. Its lines were used while designing the
  * readings layer (to find error classes and regressions), so it is a development set now, not a blind test.
  *
- *   npx tsx scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv> [--dict <IPADIC dir>] [--save <out.json>]
+ *   bun scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv> [--dict <IPADIC dir>] [--save <out.json>]
  *
  * The CSV (CC BY-SA 4.0) is not in this repository: get jvs_nonpara_kana.csv from
  * https://github.com/CyberAgentAILab/jvs_nonpara_kana (measured at commit 3c7f1cd). Each sentence goes
@@ -129,7 +129,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
   const args = process.argv.slice(2);
   const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   const csv = args.find((arg, index) => !arg.startsWith("--") && !["--dict", "--save"].includes(args[index - 1]));
-  if (!csv) throw new Error("Usage: npx tsx scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv> [--dict <IPADIC dir>] [--save <out.json>]");
+  if (!csv) throw new Error("Usage: bun scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv> [--dict <IPADIC dir>] [--save <out.json>]");
   const root = path.resolve(__dirname, "..", "..");
   const dict = option("--dict") ?? path.join(root, "renderer/public/language-assets/japanese/dict");
   const run = async () => {

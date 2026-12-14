@@ -3,7 +3,7 @@
  * reading matches, sorted by queryJapanese's original comparator) and as it is now (searchJapanese),
  * marking the words where they differ.
  *
- *   npx tsx scripts/evaluateJmdictRanking.ts <jmdict-db directory> [--holdout]
+ *   bun scripts/evaluateJmdictRanking.ts <jmdict-db directory> [--holdout]
  *
  * Point it at a jmdict-db the app built, copied out of a profile while the app is closed (LevelDB
  * allows one process at a time, and opening a database can rewrite its log). --holdout runs words
@@ -65,7 +65,7 @@ const main = async () => {
   const [dbPath, ...flags] = process.argv.slice(2);
   // Opening a directory that is not a LevelDB database would create one there.
   if (!dbPath || !fs.existsSync(path.join(dbPath, "CURRENT"))) {
-    console.error("Usage: npx tsx scripts/evaluateJmdictRanking.ts <jmdict-db directory> [--holdout]");
+    console.error("Usage: bun scripts/evaluateJmdictRanking.ts <jmdict-db directory> [--holdout]");
     process.exit(1);
   }
   const {db} = await setupJmdict(dbPath);

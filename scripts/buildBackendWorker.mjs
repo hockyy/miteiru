@@ -1,8 +1,8 @@
 // Bundles the Tauri backend worker (renderer/platform/backend/worker.ts, which runs main/'s
 // handlers) into renderer/public/backend-worker.js.
 //
-//   node scripts/buildBackendWorker.mjs            one build
-//   node scripts/buildBackendWorker.mjs --watch    rebuild on change
+//   bun scripts/buildBackendWorker.mjs            one build
+//   bun scripts/buildBackendWorker.mjs --watch    rebuild on change
 import {build, context} from 'esbuild';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';

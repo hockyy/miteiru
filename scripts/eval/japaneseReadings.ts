@@ -2,7 +2,7 @@
  * Scores Japanese readings and word boundaries against the gold set in
  * tests/fixtures/japanese-readings/gold.jsonl (its README says how it was made).
  *
- *   npx tsx scripts/eval/japaneseReadings.ts <predictions.json> [--gold <gold.jsonl>] [--errors]
+ *   bun scripts/eval/japaneseReadings.ts <predictions.json> [--gold <gold.jsonl>] [--errors]
  *
  * predictions.json: {"<analyzer>": {"<line id>": [{"s": surface, "r": reading}]}}; readings in kana.
  *

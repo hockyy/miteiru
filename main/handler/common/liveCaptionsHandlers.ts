@@ -85,7 +85,7 @@ const getBridgePath = async () => {
 
   if (!bridgePath) {
     addDebugMessage(`Helper not found. Checked: ${candidates.join(" | ")}`);
-    throw new Error("Live Captions helper is not built. Run npm run build:live-captions first.");
+    throw new Error("Live Captions helper is not built. Run bun run build:live-captions first.");
   }
 
   addDebugMessage(`Using helper at ${bridgePath}`);

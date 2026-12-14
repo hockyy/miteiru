@@ -3,7 +3,7 @@
  * (blockBytes 80, so it has several blocks). tests/dataTable.test.ts reads it with the JS reader and
  * the unit tests in src-tauri/src/sys/table.rs read it with the Rust one, so the two cannot drift
  * apart. Change the entries and both must change: regenerate the file with
- *   npx tsx <script that calls writeTable(path, FIXTURE_FIELDS, entries, {blockBytes: 80})>
+ *   bun <script that calls writeTable(path, FIXTURE_FIELDS, entries, {blockBytes: 80})>
  * and update the expected list in table.rs `reads_the_fixture_written_by_the_js_writer`.
  */
 export const FIXTURE_FIELDS = {

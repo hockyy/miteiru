@@ -1,10 +1,10 @@
 /*
  * Builds the dictionary tables of a staged app directory (scripts/compressLanguageAssets.js runs this
- * through tsx): each dictionary's JSON becomes an MTRPACK2 table beside it (`jmdict.json` becomes
+ * with Bun): each dictionary's JSON becomes an MTRPACK2 table beside it (`jmdict.json` becomes
  * `jmdict.pack`) holding the keys its import writes into the store, and the JSON (and any gzip of
  * it) is removed. Prints one JSON line with the results.
  *
- *   npx tsx scripts/data/buildDictionaryTables.ts <language-assets directory>
+ *   bun scripts/data/buildDictionaryTables.ts <language-assets directory>
  *
  * Adding a dictionary: an import definition (main/dictionary/*Db.ts) and one entry in DICTIONARIES.
  */

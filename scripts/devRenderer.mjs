@@ -1,4 +1,4 @@
-// `npm run dev:renderer` (Tauri's beforeDevCommand): the backend worker in watch mode plus the Next dev server.
+// `bun run dev:renderer` (Tauri's beforeDevCommand): the backend worker in watch mode plus the Next dev server.
 import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';

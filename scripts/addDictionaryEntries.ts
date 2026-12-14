@@ -7,7 +7,7 @@ async function main() {
     write: {type: "boolean"}, enable: {type: "boolean"}, profile: {type: "string"}, help: {type: "boolean"}
   }});
   if (values.help) {
-    console.log("npm run dictionary:add -- [--profile DIR] [--enable] [--write] < entries.json");
+    console.log("bun run dictionary:add [--profile DIR] [--enable] [--write] < entries.json");
     console.log("Reads a JSON array of {language, surface, reading, meaning} from stdin. Previews by default.");
     return;
   }

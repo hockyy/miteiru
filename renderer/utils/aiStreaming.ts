@@ -89,11 +89,11 @@ export function createPartialHandler<T>(
   onPartial: (value: T) => void,
   isStale: () => boolean,
   parse?: (jsonText: string) => Promise<{ value: unknown }>,
-): (text: string) => void {
+): (text: string) => Promise<void> {
   let sequence = 0;
   return (text) => {
     const mine = ++sequence;
-    void parsePartialObject(text, parse).then((value) => {
+    return parsePartialObject(text, parse).then((value) => {
       if (mine !== sequence || isStale() || value === undefined) {
         return;
       }

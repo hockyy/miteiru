@@ -2,8 +2,8 @@
  * Compare every corpus input with the published package, then save all the edge
  * cases and a deterministic sample of the corpus. To rebuild after uninstall:
  *
- *   npm install --prefix <scratch-directory> --no-save --package-lock=false wanakana@5.3.1
- *   npx tsx scripts/data/buildWanakanaFixture.ts <scratch-directory>
+ *   bun add --cwd <scratch-directory> --no-save --ignore-scripts wanakana@5.3.1
+ *   bun scripts/data/buildWanakanaFixture.ts <scratch-directory>
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";

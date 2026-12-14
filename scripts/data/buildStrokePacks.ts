@@ -1,9 +1,9 @@
 /*
  * Builds the stroke-order tables of a staged app directory (scripts/compressLanguageAssets.js runs
- * this through tsx): han-character-core/kanji.pack and hanzi.pack, in MTRPACK2, and removes the
+ * this with Bun): han-character-core/kanji.pack and hanzi.pack, in MTRPACK2, and removes the
  * folders they replace. Prints one JSON line with the results.
  *
- *   npx tsx scripts/data/buildStrokePacks.ts <language-assets directory>
+ *   bun scripts/data/buildStrokePacks.ts <language-assets directory>
  */
 import fs from "node:fs";
 import path from "node:path";

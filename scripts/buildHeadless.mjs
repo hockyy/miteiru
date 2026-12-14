@@ -1,9 +1,9 @@
-// Bundles Miteiru's headless language server (main/headless/main.ts) for Node into
+// Bundles Miteiru's headless language server (main/headless/main.ts) for Bun into
 // dist/headless/miteiru-headless.cjs. The app's code runs as it does in the backend worker, with the
 // tokenizer calls answered by the addon (main/headless/nodeSys.ts). The native bridges and level use their worker implementations.
 //
-//   node scripts/buildHeadless.mjs     build when a source changed since the last build
-//   node scripts/buildHeadless.mjs -f  build anyway
+//   bun scripts/buildHeadless.mjs     build when a source changed since the last build
+//   bun scripts/buildHeadless.mjs -f  build anyway
 import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';

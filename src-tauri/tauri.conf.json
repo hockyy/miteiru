@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../app",
     "devUrl": "http://localhost:8888",
-    "beforeDevCommand": "npm run dev:renderer",
-    "beforeBuildCommand": "npm run build:renderer"
+    "beforeDevCommand": "bun run dev:renderer",
+    "beforeBuildCommand": "bun run build:renderer"
   },
   "app": {
     "windows": [

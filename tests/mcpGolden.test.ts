@@ -10,7 +10,7 @@ import {test} from "node:test";
  * and Hanzi, Cantonese). It needs a profile with those packs, so it runs only when
  * MITEIRU_GOLDEN_PROFILE names one (a scratch profile, never the learner's own):
  *
- *   MITEIRU_GOLDEN_PROFILE=<profile> npx tsx --test tests/mcpGolden.test.ts
+ *   MITEIRU_GOLDEN_PROFILE=<profile> bun test tests/mcpGolden.test.ts
  *   MITEIRU_GOLDEN_UPDATE=1 ... rewrites tests/fixtures/mcp-golden/ after a dictionary update.
  *
  * `saved` is left out of the comparison: it is the profile's own saved words.

@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Miteiru smell checks
 
-After code changes, run `npm run lint:smells` (and `npm test` when behavior changed). Do not finish with a known smell.
+After code changes, run `bun run lint:smells` (and `bun run test` when behavior changed). Do not finish with a known smell.
 
 ## Subtitle temp files
 

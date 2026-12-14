@@ -6,9 +6,9 @@ import path from "node:path";
 import {after, test} from "node:test";
 
 /**
- * The headless server from a plain checkout: `node scripts/miteiru-mcp.mjs --build`, then the server with
+ * The headless server from a plain checkout: `bun scripts/miteiru-mcp.mjs --build`, then the server with
  * a profile that has no language packs at all, so every language must come from this checkout's own data
- * (renderer/public/language-assets, which npm run script:initrepo downloads, staged by --build into
+ * (renderer/public/language-assets, which bun run script:initrepo downloads, staged by --build into
  * dist/headless/language-assets). Mandarin used to fail here with ENOENT on dist/headless/chinese/zh.jieba.txt:
  * the server only read installed packs, and fell back to a path beside the bundle.
  *
@@ -21,7 +21,7 @@ const has = (...relative: string[]) => relative.some((file) => fs.existsSync(pat
 const downloaded = has("japanese/dict/base.dat", "japanese/dict/base.dat.gz")
   && has("mandarin/chinese/zh.jieba.txt", "mandarin/chinese/zh.jieba.txt.gz")
   && has("cantonese/cantonese/yue.jieba.txt", "cantonese/cantonese/yue.jieba.txt.gz");
-const skip = downloaded ? false : "this checkout has no downloaded language data (npm run script:initrepo)";
+const skip = downloaded ? false : "this checkout has no downloaded language data (bun run script:initrepo)";
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "miteiru-checkout-test-"));
 after(() => fs.rmSync(profile, {recursive: true, force: true}));

@@ -1,5 +1,5 @@
-// At the repo root: npx tsx scripts/data/checkPinyinPro.ts [path/to/reference/node_modules/pinyin-pro]
-// To rebuild after removal, npm install --prefix <temp> --ignore-scripts pinyin-pro@3.29.3 opencc-js@1.4.1
+// At the repo root: bun scripts/data/checkPinyinPro.ts [path/to/reference/node_modules/pinyin-pro]
+// To rebuild after removal, bun add --cwd <temp> --no-save --ignore-scripts pinyin-pro@3.29.3 opencc-js@1.4.1
 // and pass <temp>/node_modules/pinyin-pro. The reference also supplies the original OpenCC input.
 import assert from "node:assert/strict";
 import fs from "node:fs";

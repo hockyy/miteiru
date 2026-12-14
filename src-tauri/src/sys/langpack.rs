@@ -1392,7 +1392,7 @@ mod tests {
     assert!(message.starts_with("EHTTP 404"), "{message}");
   }
 
-  /// Installs the five real packs from a folder (the output of `npm run build:language-packs`) into a
+  /// Installs the five real packs from a folder (the output of `bun run build:language-packs`) into a
   /// temp root and leaves the installs in place for a byte comparison. Run it with:
   ///   MITEIRU_REAL_PACKS=<dir with the .mtrpack files and language-packs.json> MITEIRU_REAL_PACKS_OUT=<empty dir>
   ///   cargo test --lib langpack::tests::installs_the_real_packs -- --ignored --nocapture

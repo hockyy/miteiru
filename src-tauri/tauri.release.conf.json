@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "build": {
-    "beforeBuildCommand": "npm run build:renderer && node scripts/stageTauriResources.mjs"
+    "beforeBuildCommand": "bun run build:renderer && bun scripts/stageTauriResources.mjs"
   },
   "bundle": {
     "resources": {

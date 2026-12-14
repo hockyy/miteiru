@@ -41,7 +41,7 @@ where a reading is lexical. Readings follow the line's meaning: 行った in 卒
 ## Scoring
 
 ```
-npx tsx scripts/eval/japaneseReadings.ts <predictions.json> [--errors]
+bun scripts/eval/japaneseReadings.ts <predictions.json> [--errors]
 ```
 
 `<predictions.json>` maps `{"<analyzer>": {"<id>": [{"s": surface, "r": reading}]}}` (kana).
