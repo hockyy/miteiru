@@ -1,18 +1,39 @@
 # Releasing Miteiru
 
-Installers are built by the manual **Release** workflow (`.github/workflows/release.yml`):
+Tag the release commit on `main` after updating `package.json` and `docs/whats-new/<version>.md`. Push the commit and tag. Start the **Release** workflow from `main` so the protected macOS signing job can run. Published builds use the exact commit that the tag points to.
 
 ```bash
-gh workflow run release.yml -f tag=v8.0.1 -f platform=all -f publish=true
+gh workflow run release.yml --ref main -f tag=vX.Y.Z -f platform=all -f publish=true -f draft=true
 ```
 
 - It builds NSIS (Windows), DMG (macOS) and deb plus AppImage (Linux).
-- It smoke-tests the packaged macOS and Linux apps.
-- It uploads everything to the release named by `tag`, creating the release if it's missing. The release notes come from `docs/whats-new/<version>.md`.
-- `-f publish=false` keeps the installers as workflow artifacts instead.
+- It tests the Windows installer, the Linux AppImage and the macOS DMG. Windows also tests uninstalling.
+- The command above creates or updates a draft. Check the installers, five language packs and smoke reports, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
+- `-f publish=false` keeps test builds as workflow artifacts and skips Developer ID signing.
 - `-f platform=windows` (or `macos`, `linux`) rebuilds one platform.
 
-The version comes from `package.json`, so bump it before tagging.
+## Developer ID and notarization
+
+The `macos-signing` GitHub Actions environment allows deployments only from the `main` branch. Keep the following secrets in that environment.
+
+| Secret | Contents |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Single-line base64 of a password-protected PKCS#12 export containing the Developer ID Application certificate and matching private key |
+| `APPLE_CERTIFICATE_PASSWORD` | Password for the export |
+| `APPLE_TEAM_ID` | Team ID on the certificate |
+| `APPLE_ID` | Apple Account email used for notarization |
+| `APPLE_PASSWORD` | Dedicated app-specific password from [Apple Account](https://account.apple.com/) |
+
+The [signing workflow](../.github/workflows/sign-macos.yml) signs each libmpv library, the Live Captions helper, the app and its disk image. It uses hardened runtime and secure timestamps, deletes the temporary keychain, submits the DMG to Apple and staples the accepted ticket. A fresh runner checks Gatekeeper and the signatures and runs the app's smoke test before uploading the DMG.
+
+For a draft that already contains a reviewed ad hoc DMG, calculate its SHA-256 locally. These commands replace only the macOS files after verification and leave the draft unpublished. Substitute the release version for `X.Y.Z`.
+
+```bash
+digest=$(shasum -a 256 Miteiru_X.Y.Z_aarch64.dmg | awk '{print $1}')
+gh workflow run sign-macos.yml --ref main -f tag=vX.Y.Z -f source_sha256="$digest"
+```
+
+Protect the private key and keep an encrypted backup outside the checkout. A downloaded `.cer` contains the public certificate only. Renew the Developer ID Application identity before it expires and rotate the two PKCS#12 secrets together. The separate updater keys below have a different purpose.
 
 ## In-app updates
 
@@ -47,7 +68,7 @@ Until this is done, release builds don't check for updates (the public key in `t
 
 From the next release on, the workflow signs the update files and publishes `latest.json`. Copies built from that point on update themselves.
 
-The workflow stops with an error if the private key is set but `pubkey` is still empty. If the private key isn't set, it warns and builds the release without update files.
+If both keys are absent, the workflow reports manual installation once in the job summary. If only one key is configured, the workflow stops before packaging.
 
 ### Which installs update
 

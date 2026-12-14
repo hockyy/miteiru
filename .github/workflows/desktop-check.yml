@@ -89,8 +89,9 @@ jobs:
           asset=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$file\")")
           if [ -z "$asset" ]; then echo "$TAG has no $file"; exit 1; fi
           export MITEIRU_REAL_DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$file"
-          export MITEIRU_REAL_DOWNLOAD_BYTES=$(jq -r .size <<<"$asset")
-          export MITEIRU_REAL_DOWNLOAD_SHA256=$(jq -r '.digest | sub("^sha256:"; "")' <<<"$asset")
+          MITEIRU_REAL_DOWNLOAD_BYTES=$(jq -er .size <<<"$asset")
+          MITEIRU_REAL_DOWNLOAD_SHA256=$(jq -er '.digest | sub("^sha256:"; "")' <<<"$asset")
+          export MITEIRU_REAL_DOWNLOAD_BYTES MITEIRU_REAL_DOWNLOAD_SHA256
           cargo test --lib langpack::tests::downloads_a_real_release_asset -- --ignored --nocapture
 
       - name: Smoke test
@@ -115,8 +116,8 @@ jobs:
         shell: bash
         run: |
           sudo apt-get install -y weston
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg"
-          mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+          XDG_RUNTIME_DIR=$(mktemp -d "$RUNNER_TEMP/xdg.XXXXXXXX")
+          export XDG_RUNTIME_DIR
           weston --backend=headless-backend.so --socket=wayland-smoke --width=1280 --height=800 --idle-time=0 > "$RUNNER_TEMP/weston.log" 2>&1 &
           weston_pid=$!
           for _ in $(seq 1 50); do [ -S "$XDG_RUNTIME_DIR/wayland-smoke" ] && break; sleep 0.2; done
@@ -132,7 +133,7 @@ jobs:
 
       - name: Upload smoke test results
         if: always() && matrix.key != 'windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-${{ matrix.key }}
           path: |
@@ -183,7 +184,7 @@ jobs:
           '
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deb-${{ strategy.job-index }}
           path: out/

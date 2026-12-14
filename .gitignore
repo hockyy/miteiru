@@ -3,6 +3,11 @@
 node_modules
 *.log
 *.traineddata
+# Apple signing identities, App Store Connect keys and temporary keychains
+*.p12
+*.pfx
+*.p8
+*.keychain-db
 .next
 app
 dist
