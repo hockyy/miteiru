@@ -83,6 +83,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - name: Install dependencies
@@ -156,6 +157,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          check-latest: true
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -381,6 +383,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          check-latest: true
       - name: Publish latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
