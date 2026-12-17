@@ -1,0 +1,82 @@
+name: Test WinGet package
+
+# Use the same public URLs WinGet will use. No token with repository write
+# access and no local-manifest settings changes on a maintainer's own machine.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/winget
+      - name: Check the published installer and its GitHub provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected vX.Y.Z' }
+          $file = "Miteiru_$($env:TAG.Substring(1))_x64-setup.exe"
+          gh release download $env:TAG --repo hockyy/miteiru --pattern $file
+          if ($LASTEXITCODE) { throw 'Release download failed' }
+          gh attestation verify $file --repo hockyy/miteiru --signer-workflow hockyy/miteiru/.github/workflows/release.yml --source-ref refs/heads/main
+          if ($LASTEXITCODE) { throw 'Unexpected build provenance' }
+          "CHECKED_HASH=$((Get-FileHash $file).Hash)" >> $env:GITHUB_ENV
+
+      - name: Set up WinGet on the temporary runner
+        run: |
+          if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+            Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
+            Repair-WinGetPackageManager -AllUsers
+            "$env:LOCALAPPDATA\Microsoft\WindowsApps" >> $env:GITHUB_PATH
+          }
+
+      - name: Generate and validate manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/winget/prepare.mjs $env:TAG
+          if ($LASTEXITCODE) { throw 'Manifest validation failed' }
+          $dir = "dist/winget-submission/manifests/h/Hocky/Miteiru/$($env:TAG.Substring(1))"
+          if (!(Select-String -LiteralPath "$dir/Hocky.Miteiru.installer.yaml" -SimpleMatch $env:CHECKED_HASH -Quiet)) {
+            throw 'The manifest hash must match the attested installer'
+          }
+          "MANIFEST_DIR=$dir" >> $env:GITHUB_ENV
+
+      - name: Install through WinGet and check the registered application
+        run: |
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE) { throw 'Could not enable local manifests on the runner' }
+          winget install --manifest $env:MANIFEST_DIR --silent --disable-interactivity
+          if ($LASTEXITCODE) { throw 'WinGet install failed' }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Miteiru'
+          $entry = Get-ItemProperty -LiteralPath $key
+          $app = Join-Path $env:LOCALAPPDATA 'Miteiru'
+          if ($entry.Publisher -cne 'hocky' -or $entry.DisplayVersion -ne $env:TAG.Substring(1) -or
+              $entry.DisplayName -cne 'Miteiru' -or !(Test-Path "$app/miteiru.exe")) {
+            throw 'The Windows registration differs from the manifest'
+          }
+          $uninstall = Start-Process "$app/uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+          if ($uninstall.ExitCode -or (Test-Path "$app/miteiru.exe") -or (Test-Path $key)) {
+            throw 'Miteiru did not uninstall cleanly'
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-${{ inputs.tag }}
+          path: dist/winget-submission/
+          if-no-files-found: error
+          retention-days: 7

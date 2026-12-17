@@ -32,7 +32,7 @@ function run(script: string, env: Record<string, string>, bytes = "tested") {
     const result = spawnSync(bash, ["--noprofile", "--norc", "-c", mock + script], {
       cwd, encoding: "utf8", windowsHide: true, timeout: 10000,
       env: {
-        JS: process.execPath, SystemRoot: process.env.SystemRoot, TAG: tag, INSTALLER: installer,
+        NODE_ENV: "test", JS: process.execPath, SystemRoot: process.env.SystemRoot, TAG: tag, INSTALLER: installer,
         ATTESTATION: attestation, SHA256: sha256, GITHUB_REPOSITORY: "test/repo",
         GITHUB_OUTPUT: "outputs", GITHUB_REF: "refs/heads/main", GITHUB_SHA: "a".repeat(40), ...env
       }

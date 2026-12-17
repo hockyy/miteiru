@@ -6,8 +6,8 @@
 
 **Learn Japanese, Mandarin, Cantonese and Vietnamese from what you watch.**
 
-A free video player that turns every subtitle word into something you can click,<br/>
-with the reading on top, the meaning underneath and a full dictionary entry one click away.
+A free desktop video player with interactive subtitles for Windows, macOS and Linux.<br/>
+Click a word to look it up, replay the line and save a sentence to Anki.
 
 [![Latest release](https://img.shields.io/github/v/release/hockyy/miteiru?color=7c3aed&label=release)](https://github.com/hockyy/miteiru/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/hockyy/miteiru/total?color=2563eb)](https://github.com/hockyy/miteiru/releases)
@@ -15,15 +15,22 @@ with the reading on top, the meaning underneath and a full dictionary entry one 
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9)](#download)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-64748b)](LICENSE.md)
 
-**[⬇️ Download](https://github.com/hockyy/miteiru/releases/latest)** · **[🌐 Website](https://miteiru.hocky.id)** · **[▶️ Watch the 36-second trailer](https://youtu.be/-yslFBRBM2c)**
+**[Download Miteiru](https://miteiru.hocky.id/#download)** · **[Try a subtitle](https://miteiru.hocky.id/)** · **[Watch the 36-second tour](https://youtu.be/-yslFBRBM2c)**
 </div>
 
 ## Why Miteiru?
 
-- **Every word is clickable.** Miteiru's Rust tokenizers split Japanese and Chinese subtitles into words. Each word has furigana, pinyin or jyutping on top and a short meaning underneath. Click a word for its full dictionary entry, pitch accent, conjugations and kanji breakdown.
+- **Stay with the scene.** When you see 天気 in a Japanese subtitle, click it to read てんき and see “weather”. Press **R** to hear the whole line again. You can open 気 to see how to write it, then watch for it in another word like 元気.
 - **Your videos, your subtitles.** Drop in local files (MKV, MP4, HEVC, AV1, multiple audio tracks: anything [mpv](https://mpv.io) plays, with no converting) with `.srt`, `.ass`, `.vtt` or `.lrc` subtitles, or paste a YouTube link and pick one of its caption tracks.
 - **Dictionaries stay on your computer.** JMdict, KANJIDIC, CC-CEDICT, CantoDict and VNEDict work offline once a language is downloaded. No account, no subscription, no server.
-- **Made for immersion.** Your target language on top and English underneath, a key to repeat the current line, karaoke lyrics, colours for the words you know, flashcards and one-click Anki cards.
+- **Learn with two subtitle tracks.** Keep a translation underneath the dialogue. Mark words you recognize, review them with flashcards or [send a sentence to Anki](https://miteiru.hocky.id/sentence-mining).
+
+| Try a lesson | What to listen for |
+| --- | --- |
+| [Japanese with furigana](https://miteiru.hocky.id/learn-japanese-with-anime) | How 見た leads back to 見る in the dictionary |
+| [Mandarin with pinyin](https://miteiru.hocky.id/learn-mandarin) | Why 不 changes tone in 不贵 and 不远 |
+| [Cantonese with Jyutping](https://miteiru.hocky.id/learn-cantonese) | How spoken Cantonese differs from written Chinese subtitles |
+| [Vietnamese with VNEDict](https://miteiru.hocky.id/learn-vietnamese) | When two syllables belong together, as in đi bộ |
 
 ## Features
 
@@ -52,17 +59,17 @@ with the reading on top, the meaning underneath and a full dictionary entry one 
 <a href="https://github.com/hockyy/miteiru/releases/latest"><img width="7%" src="https://github.com/user-attachments/assets/644a8c51-06d8-4895-9940-d2f66156e622" alt="pomegranate"/></a>
 </div>
 
-Get the newest version from **[Releases](https://github.com/hockyy/miteiru/releases/latest)**:
+Choose your platform on the **[official download page](https://miteiru.hocky.id/#download)** or go straight to **[GitHub Releases](https://github.com/hockyy/miteiru/releases/latest)**.
 
 | Platform | File | Note |
 | --- | --- | --- |
-| Windows 10/11 | `Miteiru_<version>_x64-setup.exe` | The installer isn't code-signed, so SmartScreen may warn: **More info → Run anyway**. |
+| Windows 10/11 x64 | `Miteiru_<version>_x64-setup.exe` | [Check the file against GitHub](https://miteiru.hocky.id/#check-windows) before opening it. [Windows setup and SmartScreen help](https://miteiru.hocky.id/install-windows). |
 | macOS (Apple silicon) | `Miteiru_<version>_aarch64.dmg` | Check the release notes for signing and notarization status. [Apple's guidance for older builds](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). |
 | Linux | `Miteiru_<version>_amd64.deb` or `.AppImage` | Built on Ubuntu 22.04. Video plays through the system's libmpv: the `.deb` installs it; for the AppImage, install `libmpv2` (or `libmpv1` on Ubuntu 22.04). |
 
 Upgrading from 7.x keeps your words, notes and settings: Miteiru 8 reads the same data folder.
 
-Miteiru 8.0 doesn't update itself yet: new versions appear on the [releases page](https://github.com/hockyy/miteiru/releases), and you install them the same way.
+For manual updates, save your work, close Miteiru and install the new version. Keep your app data if prompted.
 
 <details>
 <summary>macOS: what the warning looks like</summary>
@@ -116,7 +123,7 @@ Yes: no account, no ads, no subscription. Miteiru is licensed under [CC BY-NC-SA
 <details>
 <summary><b>Does it need the internet?</b></summary>
 
-Only for YouTube and the optional AI translation. Local videos, subtitles and dictionary lookups work offline.
+After you install a language pack, local videos, subtitles and dictionary lookups work offline. Downloads, YouTube, online translation, lyrics search and optional sync use the internet.
 
 </details>
 

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Hocky.Miteiru
+PackageVersion: @VERSION@
+InstallerLocale: en-US
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /P
+  Upgrade: /UPDATE
+UpgradeBehavior: install
+AppsAndFeaturesEntries:
+- DisplayName: Miteiru
+  Publisher: hocky
+  ProductCode: Miteiru
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/hockyy/miteiru/releases/download/v@VERSION@/Miteiru_@VERSION@_x64-setup.exe
+  InstallerSha256: '@SHA256@'
+ManifestType: installer
+ManifestVersion: 1.28.0

@@ -43,6 +43,10 @@ This builds the Live Captions helper and NSIS installer locally. The script chec
 
 Once enabled, a missing setting, failed signature, wrong publisher or missing timestamp stops publication. Tauri signs the Windows binaries while bundling, before creating any updater signature. The verification runner checks the installed app, uninstaller and Live Captions executable and DLL. It never receives Azure credentials. Do not alter the installer after signing, as that would invalidate its digest and updater signature.
 
+### Other Windows distribution channels
+
+After publishing the GitHub installer, [prepare and test the WinGet package](../scripts/winget/README.md) on a temporary runner. For distribution through the Microsoft Store, use the separate [MSIX packaging guide](WINDOWS_STORE.md) with the reserved Partner Center identity.
+
 ## Developer ID and notarization
 
 Restrict both GitHub Actions environments to the `main` branch. Configure `macos-notary-delay` with a [10-minute wait timer](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#wait-timer) and no secrets. Keep the five Apple secrets in `macos-signing`. The [release workflow](../.github/workflows/release.yml) passes their names to the [signing workflow](../.github/workflows/sign-macos.yml). Only the `sign` and `notarize` jobs use this protected environment.
