@@ -18,10 +18,33 @@ interface TextBlock {
 
 type ViewLevel = 'paragraph' | 'sentence';
 
+// Keep the key out of request URLs. Never forward provider errors or transport details to the UI.
+export const requestImageText = async (image: string, key: string, language: string) => {
+  try {
+    const response = await fetch('https://vision.googleapis.com/v1/images:annotate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': key.trim()},
+      body: JSON.stringify({
+        requests: [{
+          image: {content: image},
+          features: [{type: 'TEXT_DETECTION', maxResults: 1}],
+          imageContext: {languageHints: [language]},
+        }],
+      }),
+    });
+    if (!response.ok) return null;
+    const result = (await response.json())?.responses?.[0];
+    return result && !result.error ? result : null;
+  } catch {
+    return null;
+  }
+};
+
 export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLanguage = 'ja' }) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [ocrResult, setOcrResult] = useState<string>('');
+  const [ocrStatus, setOcrStatus] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [paragraphs, setParagraphs] = useState<TextBlock[]>([]);
@@ -40,25 +63,20 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
   const imageContainerRef = useRef<HTMLDivElement>(null);
   const [googleApiKey] = useStoreData('google.vision.apiKey', '');
 
-  // Debug: Log when API key changes
-  React.useEffect(() => {
-    console.log('Google Vision API Key updated:', googleApiKey ? `${googleApiKey.substring(0, 10)}...` : 'NOT SET');
-  }, [googleApiKey]);
-
-  const handleImageSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    // Create preview
+  const selectImage = useCallback((file?: File) => {
+    if (!file || isProcessing) return;
     const reader = new FileReader();
     reader.onload = (e) => {
       setPreviewUrl(e.target?.result as string);
     };
     reader.readAsDataURL(file);
-    console.log('File selected:', file.name);
     setSelectedFile(file);
-    setOcrResult(''); // Clear previous result
-  }, []);
+    setOcrResult('');
+    setOcrStatus('');
+    setParagraphs([]);
+    setSentences([]);
+    setSelectedBlockIndex(null);
+  }, [isProcessing]);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -83,20 +101,8 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
     setIsDragging(false);
 
     const files = Array.from(e.dataTransfer.files);
-    const imageFile = files.find(file => file.type.startsWith('image/'));
-    
-    if (imageFile) {
-      // Create preview
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPreviewUrl(e.target?.result as string);
-      };
-      reader.readAsDataURL(imageFile);
-      console.log('File dropped:', imageFile.name);
-      setSelectedFile(imageFile);
-      setOcrResult(''); // Clear previous result
-    }
-  }, []);
+    selectImage(files.find(file => file.type.startsWith('image/')));
+  }, [selectImage]);
 
   const processImage = useCallback(async (file?: File | Blob) => {
     const fileToProcess = file || selectedFile;
@@ -106,70 +112,37 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
       return;
     }
 
-    console.log('Processing image with API key:', googleApiKey ? `${googleApiKey.substring(0, 10)}...` : 'NOT SET');
-    if (!googleApiKey) {
+    if (!googleApiKey.trim()) {
       alert('Please set your Google Cloud Vision API key in settings');
       return;
     }
 
     setIsProcessing(true);
-    setOcrResult('Processing image...');
+    setOcrResult('');
+    setParagraphs([]);
+    setSentences([]);
+    setSelectedBlockIndex(null);
+    setOcrStatus('Processing image...');
 
     try {
       // Convert image to base64
       const base64Image = await fileToBase64(fileToProcess);
       
-      // Call Google Cloud Vision API
-      const response = await fetch(
-        `https://vision.googleapis.com/v1/images:annotate?key=${googleApiKey}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            requests: [
-              {
-                image: {
-                  content: base64Image,
-                },
-                features: [
-                  {
-                    type: 'TEXT_DETECTION',
-                    maxResults: 1,
-                  },
-                ],
-                imageContext: {
-                  languageHints: [targetLanguage],
-                },
-              },
-            ],
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
+      const result = await requestImageText(base64Image, googleApiKey, targetLanguage);
+      if (!result) {
+        setOcrStatus('Google Vision could not process this image. Check your connection and API key, then try again.');
+        return;
       }
-
-      const data = await response.json();
-      
-      if (data.responses?.[0]?.error) {
-        throw new Error(data.responses[0].error.message);
-      }
-
-      const detectedText = data.responses?.[0]?.textAnnotations?.[0]?.description || '';
-      
+      const detectedText = result.textAnnotations?.[0]?.description || '';
       if (!detectedText) {
-        setOcrResult('No text detected in image');
-        setParagraphs([]);
+        setOcrStatus('No text detected in image');
         return;
       }
 
       // Extract paragraph-level and sentence-level bounding boxes
       const extractedParagraphs: TextBlock[] = [];
       const extractedSentences: TextBlock[] = [];
-      const pages = data.responses?.[0]?.fullTextAnnotation?.pages || [];
+      const pages = result.fullTextAnnotation?.pages || [];
       
       pages.forEach(page => {
         page.blocks?.forEach(block => {
@@ -227,17 +200,14 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
         });
       });
 
-      console.log('Extracted paragraphs:', extractedParagraphs.length);
-      console.log('Extracted sentences:', extractedSentences.length);
       setParagraphs(extractedParagraphs);
       setSentences(extractedSentences);
+      setOcrStatus('');
       setOcrResult(detectedText);
       onTextExtracted(detectedText);
 
-    } catch (error) {
-      console.error('OCR failed:', error);
-      setOcrResult(`OCR failed: ${error.message}`);
-      alert(`OCR failed: ${error.message}\n\nMake sure your Google Cloud Vision API key is valid.`);
+    } catch {
+      setOcrStatus('Could not read this image. Try another image or file format.');
     } finally {
       setIsProcessing(false);
     }
@@ -291,6 +261,7 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
   const handleClear = useCallback(() => {
     setPreviewUrl(null);
     setOcrResult('');
+    setOcrStatus('');
     setSelectedFile(null);
     setParagraphs([]);
     setSentences([]);
@@ -313,8 +284,7 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
     }
     setSelectedBlockIndex(index);
     onTextExtracted(text);
-    console.log(`Selected ${viewLevel} ${index + 1}:`, text);
-  }, [viewLevel, onTextExtracted]);
+  }, [onTextExtracted]);
 
   const handleImageLoad = useCallback(() => {
     if (imageRef.current) {
@@ -349,7 +319,6 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
       if (e.ctrlKey && ocrResult) {
         onTextExtracted(ocrResult);
         setSelectedBlockIndex(null);
-        console.log('Full text extracted via Ctrl+Click');
         return;
       }
       
@@ -471,7 +440,7 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            onChange={handleImageSelect}
+            onChange={event => selectImage(event.target.files?.[0])}
             className="hidden"
           />
           <Button
@@ -482,6 +451,9 @@ export const ImageOCR: React.FC<ImageOCRProps> = ({ onTextExtracted, targetLangu
             📁 Browse Files
           </Button>
         </div>
+
+        {previewUrl && <p className="text-center text-sm text-purple-900">Processing sends this image to Google Cloud Vision.</p>}
+        {ocrStatus && <p role="status" className="text-center text-sm text-purple-900">{ocrStatus}</p>}
 
         {/* Action Buttons */}
         {previewUrl && (

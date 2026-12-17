@@ -6,6 +6,7 @@ import { useStoreData } from '../../hooks/useStoreData';
 import { useUpdateState } from '../../hooks/useUpdateState';
 import { checkForUpdate, installUpdate, UPDATE_SETTING_KEY, updatesSupported, type UpdateState } from '../../platform/updates';
 import { APP_FONT_OPTIONS } from '../../utils/fonts';
+import { MITEIRU_PRIVACY_URL } from '../../utils/constants';
 import type { LanguagePacksState } from '../../hooks/useLanguagePacks';
 import { openFolder } from '../../platform/languagePacks';
 import { formatSize, packStateLabel, type LanguagePack } from '../../utils/languagePacks';
@@ -231,12 +232,16 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
     </summary>
 
     <div className={`${HOME_BODY} bg-blue-100 pt-4`}>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {liveCaptionsSupported && <StatusPill symbol="✅" message="Live captions available" variant="green" />}
         <StatusPill symbol={checkSymbol[checked && !toolsCheckInProgress ? 1 : toolsCheckOk]} message={toolsPillMessage} variant="blue" />
         {showCacheStatus && (
           <StatusPill symbol={checkSymbol[cacheCheckOk]} message={cacheCheckMessage} variant="slate" />
         )}
+        <a href={MITEIRU_PRIVACY_URL} target="_blank" rel="noreferrer"
+           className="ml-auto text-sm font-semibold text-blue-800 underline underline-offset-2 hover:text-blue-950">
+          Privacy policy
+        </a>
       </div>
 
       <AppearancePanel/>

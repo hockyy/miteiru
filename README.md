@@ -18,6 +18,8 @@ Click a word to look it up, replay the line and save a sentence to Anki.
 **[Download Miteiru](https://miteiru.hocky.id/#download)** · **[Try a subtitle](https://miteiru.hocky.id/)** · **[Watch the 36-second tour](https://youtu.be/-yslFBRBM2c)**
 </div>
 
+**Need a first video?** [The Seaside Train](https://miteiru.hocky.id/seaside-train) is an 18-second reading exercise. Drop the free MKV into Miteiru, choose Japanese, Mandarin, Cantonese or Vietnamese and set English as the second track. Try clicking the word for “train” as it crosses the bridge.
+
 ## Why Miteiru?
 
 - **Stay with the scene.** When you see 天気 in a Japanese subtitle, click it to read てんき and see “weather”. Press **R** to hear the whole line again. You can open 気 to see how to write it, then watch for it in another word like 元気.
@@ -70,6 +72,8 @@ Choose your platform on the **[official download page](https://miteiru.hocky.id/
 Upgrading from 7.x keeps your words, notes and settings: Miteiru 8 reads the same data folder.
 
 For manual updates, save your work, close Miteiru and install the new version. Keep your app data if prompted.
+
+[Privacy and optional online services](https://miteiru.hocky.id/privacy) · [Report an AI response](https://miteiru.hocky.id/privacy#report) · [Press kit](https://miteiru.hocky.id/about#press)
 
 <details>
 <summary>macOS: what the warning looks like</summary>

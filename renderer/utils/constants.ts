@@ -11,6 +11,7 @@ export const NORMALIZED_SUBTITLE_PREFIX = "miteiru_normalized_";
 
 // The project's GitHub page (home header "Star on GitHub" link, OpenRouter HTTP-Referer).
 export const MITEIRU_REPO_URL = "https://github.com/hockyy/miteiru";
+export const MITEIRU_PRIVACY_URL = "https://miteiru.hocky.id/privacy";
 
 export const videoConstants = {
   // Everything libmpv plays: containers, and audio files (a song plays with its lyrics as a video does).

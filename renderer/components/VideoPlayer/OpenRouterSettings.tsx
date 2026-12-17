@@ -7,6 +7,7 @@
 import React, {useCallback, useEffect, useId, useState} from "react";
 import {Button} from "../Utils/Button";
 import {useStoreData} from "../../hooks/useStoreData";
+import {MITEIRU_PRIVACY_URL} from "../../utils/constants";
 import {SidebarSection, SidebarSettingRow, SIDEBAR_FIELD_INPUT} from "./SidebarShell";
 import Toggle from "./Toggle";
 import {
@@ -55,10 +56,18 @@ export const OpenRouterSettings = () => {
         </Button>
       </div>
       <div className="text-xs text-white/60">
-        For AI notes, translations and sentence analysis. Get a key at{" "}
+        AI tools send text or audio to OpenRouter and the model provider. Get a key at{" "}
         <a href={OPENROUTER_KEYS_URL} target="_blank" rel="noreferrer" className="underline hover:text-white">
           openrouter.ai/keys
         </a>.
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/85">
+        <a href={MITEIRU_PRIVACY_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+          Privacy policy
+        </a>
+        <a href={`${MITEIRU_PRIVACY_URL}#report`} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-white">
+          Report inappropriate AI output
+        </a>
       </div>
     </div>
     <div className="flex flex-col gap-2">

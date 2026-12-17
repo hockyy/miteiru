@@ -23,7 +23,6 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
 
     setIsLoading(true);
     try {
-      console.log('Saving learning state to Gist...');
       const val = await window.backend.invoke('loadLearningState', lang);
       const filename = `learning_state_${lang}.json`;
       const description = `Learning state for ${lang}`;
@@ -31,16 +30,14 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
       const isPublic = false;
       const result = await window.backend.invoke('createGitHubGist', filename, JSON.stringify(val), description, isPublic, githubToken);
 
-      if (result.success) {
-        console.log('Gist created successfully!');
-        alert(`Gist created successfully! URL: ${result.gistUrl}`);
-        await window.miteiru.openExternal(result.gistUrl);
-      } else {
-        throw new Error(result.error);
+      if (!result.success) {
+        alert('Could not save to GitHub. Check your connection and the token’s gist permission.');
+        return;
       }
-    } catch (error) {
-      console.error('Error saving learning state:', error);
-      alert(`Error saving learning state: ${error.message}`);
+      alert('Learning state saved to a secret Gist. Anyone with its link can read it.');
+      await window.miteiru.openExternal(result.gistUrl);
+    } catch {
+      alert('Could not finish saving. Check your GitHub Gists before trying again.');
     } finally {
       setIsLoading(false);
     }
@@ -59,11 +56,11 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
 
     setIsLoading(true);
     try {
-      console.log('Loading learning state from Gist...');
       const result = await window.backend.invoke('loadGitHubGists', githubUsername, githubToken);
 
       if (!result.success) {
-        throw new Error(result.error);
+        alert('Could not list your Gists. Check your connection and the token’s gist permission.');
+        return;
       }
 
       const learningStateGist = result.gists.find((gist: any) =>
@@ -71,14 +68,15 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
       );
 
       if (!learningStateGist) {
-        throw new Error('No matching learning state Gist found');
+        alert('No matching learning state Gist found.');
+        return;
       }
       await window.miteiru.openExternal(learningStateGist.html_url);
 
       const gistContent = await window.backend.invoke('getGitHubGistContent', learningStateGist.id, githubToken);
-      console.log(gistContent)
       if (!gistContent.success) {
-        throw new Error(gistContent.error);
+        alert('Could not read this Gist. Check your connection and try again.');
+        return;
       }
 
       const content = gistContent.gist.files[0].content;
@@ -86,11 +84,9 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
       await window.backend.invoke("updateContentBatch", parsed, lang);
       announceLearningStateChanged(lang);
 
-      console.log('Learning state loaded successfully!');
       alert('Learning state loaded successfully!');
-    } catch (error) {
-      console.error('Failed to load learning state:', error);
-      alert(`Failed to load learning state: ${error.message}`);
+    } catch {
+      alert('Could not restore your learning state. Check that the Gist contains a valid Miteiru backup.');
     } finally {
       setIsLoading(false);
     }
@@ -115,6 +111,8 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
           <input
               type={showToken ? "text" : "password"}
               placeholder="GitHub Token"
+              autoComplete="off"
+              spellCheck={false}
               value={githubToken}
               onChange={(e) => setGithubToken(e.target.value)}
               className={SIDEBAR_FIELD_INPUT}
@@ -129,8 +127,8 @@ export const GistManager: React.FC<GistManagerProps> = ({lang}) => {
           </Button>
         </div>
         <div className="text-sm text-amber-200 mb-2">
-          <strong>Warning: The token ONLY requires &apos;gist&apos; scope permissions.</strong>
-          <p>Do not share your token with others.</p>
+          <strong>Your GitHub token only needs the gist permission.</strong>
+          <p>Saving uploads your learning state to a secret Gist. Anyone with the link can read it.</p>
           <a
               href="#"
               onClick={openTokenCreationPage}

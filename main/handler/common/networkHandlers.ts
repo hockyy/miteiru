@@ -112,27 +112,24 @@ export function registerNetworkHandlers() {
   ipcMain.handle("createGitHubGist", async (event, filename: string, content: string, description: string, isPublic: boolean, token: string) => {
     try {
       return {success: true, ...await createGist(filename, content, description, isPublic, token)};
-    } catch (error) {
-      console.error("Error creating GitHub Gist:", error);
-      return {success: false, error: error.message};
+    } catch {
+      return {success: false, error: "Could not create a GitHub Gist."};
     }
   });
 
   ipcMain.handle("loadGitHubGists", async (event, username: string, token: string, perPage: number = 30, page: number = 1) => {
     try {
       return {success: true, gists: await listGists(username, token, perPage, page)};
-    } catch (error) {
-      console.error("Error loading GitHub Gists:", error);
-      return {success: false, error: error.message};
+    } catch {
+      return {success: false, error: "Could not list GitHub Gists."};
     }
   });
 
   ipcMain.handle("getGitHubGistContent", async (event, gistId: string, token: string) => {
     try {
       return {success: true, gist: await getGist(gistId, token)};
-    } catch (error) {
-      console.error("Error getting GitHub Gist content:", error);
-      return {success: false, error: error.message};
+    } catch {
+      return {success: false, error: "Could not load this GitHub Gist."};
     }
   });
 }

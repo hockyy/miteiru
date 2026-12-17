@@ -4,6 +4,8 @@ The [local packaging command](../scripts/makeWindowsStore.mjs) turns an existing
 
 ## Get the Store identity
 
+Start at [Microsoft Store developer enrollment](https://developer.microsoft.com/en-us/microsoft-store/register). Sign in if already registered. Choose the correct account type for your publishing activity, complete Microsoft's identity check and review the agreements. [First publication requires Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview).
+
 In Partner Center, create an **MSIX** app, reserve its name and open **Product management → Product identity**. Copy the [identity values](https://learn.microsoft.com/windows/apps/publish/view-app-identity-details) exactly, including case, spaces and the publisher's `CN=` prefix.
 
 | Command option | Value |
@@ -33,6 +35,8 @@ The result is `dist/windows-store/<identity>_<version>.0_x64.msix`. The Store re
 
 ## Check before submission
 
+- Include the [desktop privacy policy](https://miteiru.hocky.id/privacy), [support contact](https://miteiru.hocky.id/privacy#report) and an accurate disclosure of optional OpenRouter features. Review [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) including consent, generative content safeguards and the reporting process. Confirm the support mailbox receives reports.
+- Use [The Seaside Train](https://miteiru.hocky.id/seaside-train) for a repeatable playback check. Open the downloaded MKV, select Japanese with English underneath and click 電車 as the train arrives. Switch study languages and verify that the other three tracks and dictionaries work.
 - The Store [signs certified MSIX packages for free](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options). The local output is unsigned and cannot be installed normally. The NSIS installer distributed through GitHub still needs its own Authenticode identity.
 - Use the matching published GitHub language packs. Verify all five filenames, sizes and SHA-256 digests against the staged manifest. Store builds must use Store app updates. The script refuses a configured Tauri updater public key. Use a fresh executable built from the same configuration.
 - The package targets x64 Windows 10 version 2004 and later. It relies on WebView2 already being present. Live Captions uses the .NET 8 Desktop Runtime and requires a compatible Windows version. Check the availability and setup instructions for optional yt-dlp and FFmpeg tools.
