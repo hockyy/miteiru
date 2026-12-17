@@ -69,15 +69,23 @@ jobs:
         run: |
           winget settings --enable LocalManifestFiles --disable-interactivity
           if ($LASTEXITCODE) { throw 'Could not enable local manifests on the runner' }
-          # Download directly on Server images without relying on Delivery Optimization.
-          $settings = (winget settings export | ConvertFrom-Json).userSettingsFile
-          if (!$settings) { throw 'WinGet has no settings path' }
-          '{"network":{"downloader":"wininet"}}' | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
       - name: Download and install with WinGet
         timeout-minutes: 3
         run: |
-          winget install --manifest $env:MANIFEST_DIR --silent --disable-interactivity --verbose-logs
-          if ($LASTEXITCODE) { throw 'WinGet install failed' }
+          $install = Start-Process winget.exe -PassThru -WindowStyle Hidden -ArgumentList @(
+            'install', '--manifest', $env:MANIFEST_DIR, '--silent', '--disable-interactivity', '--verbose-logs'
+          )
+          $finished = $install.WaitForExit(120000)
+          if (!$finished -or $install.ExitCode) {
+            Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -match 'Miteiru|WinGet|SmartScreen|WebView2Setup' } |
+              Select-Object Name, Id, MainWindowTitle | Format-Table
+            $logDir = Join-Path (Split-Path (winget settings export | ConvertFrom-Json).userSettingsFile) 'DiagOutputDir'
+            Get-ChildItem $logDir -Filter 'WinGet-*.log' | Sort-Object LastWriteTime -Descending |
+              Select-Object -First 3 | ForEach-Object {
+                Get-Content $_.FullName -Tail 50 | Where-Object { $_ -notmatch 'https?://|token|authorization' }
+              }
+            throw "WinGet install failed (finished: $finished, exit: $($install.ExitCode))"
+          }
       - name: Check Windows registration and silent removal
         timeout-minutes: 2
         run: |
