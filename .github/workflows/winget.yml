@@ -9,6 +9,10 @@ on:
         description: Published release (vX.Y.Z)
         required: true
         type: string
+      local_install:
+        description: Also require an unattended winget install from a local manifest
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,7 +73,29 @@ jobs:
         run: |
           winget settings --enable LocalManifestFiles --disable-interactivity
           if ($LASTEXITCODE) { throw 'Could not enable local manifests on the runner' }
-      - name: Download and install with WinGet
+      - name: Download through WinGet and compare the bytes with the attested release
+        timeout-minutes: 3
+        run: |
+          winget download --manifest $env:MANIFEST_DIR --download-directory "$env:RUNNER_TEMP/package" --disable-interactivity
+          if ($LASTEXITCODE) { throw 'WinGet download failed' }
+          $files = @(Get-ChildItem "$env:RUNNER_TEMP/package" -Filter '*.exe' -Recurse -File)
+          if ($files.Count -ne 1 -or (Get-FileHash $files[0].FullName).Hash -ne $env:CHECKED_HASH) {
+            throw 'The WinGet download differs from the attested installer'
+          }
+
+      - name: Test the attested release separately with the manifest's silent switch
+        if: ${{ !inputs.local_install }}
+        timeout-minutes: 3
+        run: |
+          $file = Get-Item -LiteralPath "Miteiru_$($env:TAG.Substring(1))_x64-setup.exe"
+          $switch = Select-String -LiteralPath "$env:MANIFEST_DIR/Hocky.Miteiru.installer.yaml" -Pattern '^  Silent: (/S)$' -CaseSensitive
+          if (!$switch -or (Get-FileHash $file.FullName).Hash -ne $env:CHECKED_HASH) { throw 'Unexpected switch or file' }
+          $install = Start-Process $file.FullName -ArgumentList $switch.Matches[0].Groups[1].Value -Wait -PassThru
+          if ($install.ExitCode) { throw "NSIS failed with exit code $($install.ExitCode)" }
+          'Tested WinGet download and a separate NSIS installation. The combined winget install was not run.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Test the combined local-manifest install
+        if: inputs.local_install
         timeout-minutes: 3
         run: |
           $install = Start-Process winget.exe -PassThru -WindowStyle Hidden -ArgumentList @(
