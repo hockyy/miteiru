@@ -1,5 +1,32 @@
 ; Hooks for Tauri's NSIS installer (bundle.windows.nsis.installerHooks in tauri.windows.conf.json).
 
+; Keep Tauri's upgrade, WebView2 and uninstall logic. MUI reads these settings
+; when it creates the native pages, before any of the install hooks run.
+SetFont "Segoe UI" 9
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_TEXTCOLOR "172C46"
+!define MUI_WELCOMEPAGE_TITLE "Welcome to Miteiru"
+!define MUI_WELCOMEPAGE_TEXT "Click a word in the subtitles to look it up. Replay the line to hear it again.$\r$\n$\r$\nMiteiru installs for your Windows account. Choose your languages when you open the app.$\r$\n$\r$\nUpdating? Save your work and close Miteiru first."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose Next to install Miteiru here, or Browse to pick a different folder."
+!define MUI_DIRECTORYPAGE_TEXT_DESTINATION "Miteiru folder"
+!define MUI_FINISHPAGE_TITLE "Miteiru is ready"
+!define MUI_FINISHPAGE_TEXT "Choose a language, then drop a video onto the home screen or paste a YouTube link. Click a subtitle word to look it up."
+!define MUI_FINISHPAGE_RUN_TEXT "Open Miteiru"
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+!define MUI_FINISHPAGE_LINK "See how to get started"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://miteiru.hocky.id/#how-to"
+!define MUI_FINISHPAGE_LINK_COLOR "1258A8"
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes Miteiru from your Windows account. Leave the box below unchecked to keep your app data."
+
+; Go straight from a successful installation to the launch options. Errors
+; still stay on the details page. Passive and silent updates keep their own flow.
+!macro NSIS_HOOK_POSTINSTALL
+  ${If} $PassiveMode = 0
+  ${AndIfNot} ${Silent}
+    SetAutoClose true
+  ${EndIf}
+!macroend
+
 ; The first 8.0.0 build (published 2026-11-07) installed its language data here: 21,301 files
 ; (141 MiB) in language-assets. Later builds download languages instead, but an install over it does not
 ; always remove them: reinstalling the same version and silent installs (/S) skip the uninstall of the

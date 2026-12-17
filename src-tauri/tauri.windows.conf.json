@@ -4,8 +4,19 @@
     "beforeDevCommand": "bun scripts/fetchLibmpv.mjs --if-needed && bun run dev:renderer"
   },
   "bundle": {
+    "homepage": "https://miteiru.hocky.id",
+    "copyright": "© Hocky Yudhiono and Miteiru contributors",
     "windows": {
       "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "../resources/icon.ico",
+        "uninstallerIcon": "../resources/icon.ico",
+        "sidebarImage": "windows/window-seat.bmp",
+        "headerImage": "windows/companions.bmp",
+        "languages": ["English"],
+        "customLanguageFiles": {
+          "English": "windows/English.nsh"
+        },
         "installerHooks": "windows/installer-hooks.nsh"
       }
     }

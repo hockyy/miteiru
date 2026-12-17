@@ -9,8 +9,39 @@ gh workflow run release.yml --ref main -f tag=vX.Y.Z -f platform=all -f publish=
 - It builds NSIS (Windows), DMG (macOS) and deb plus AppImage (Linux).
 - It tests the Windows installer, the Linux AppImage and the macOS DMG. Windows also tests uninstalling.
 - The command above creates or updates a draft. Check the installers, five language packs and smoke reports, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
-- `-f publish=false` keeps test builds as workflow artifacts and skips Developer ID signing.
+- `-f publish=false` keeps test builds as workflow artifacts and skips Developer ID, Authenticode and GitHub attestations.
 - `-f platform=windows` (or `macos`, `linux`) rebuilds one platform.
+
+## Windows signing and verification
+
+For Windows releases, including drafts, run **Release** from `main`. A clean runner installs, tests and uninstalls the app. An isolated job checks the installer hash against the tested bytes, records [GitHub build provenance](https://github.com/hockyy/miteiru/attestations) and uploads the installer and `windows-verification.json`. To check a download with the GitHub CLI, substitute its version for `X.Y.Z`.
+
+```powershell
+gh attestation verify Miteiru_X.Y.Z_x64-setup.exe --repo hockyy/miteiru --signer-workflow hockyy/miteiru/.github/workflows/release.yml --source-ref refs/heads/main
+Get-AuthenticodeSignature .\Miteiru_X.Y.Z_x64-setup.exe
+```
+
+The first check establishes which workflow published those bytes. The second shows the publisher that Windows can verify. Without a Windows signing identity, the installer remains unsigned and the verification file reports `authenticode: false` with a null publisher. Even a signed download can initially trigger [SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation).
+
+### Signing on a Windows workstation
+
+Install the Windows SDK and the issuer's hardware or cloud signing client. Use a publicly trusted code-signing certificate with its key available in the current user's Personal store. Select its thumbprint from the first command and pass it to the second.
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject, Thumbprint, NotAfter
+.\scripts\signWindowsRelease.ps1 -CertificateThumbprint YOUR_40_HEX_DIGIT_THUMBPRINT
+```
+
+This builds the Live Captions helper and NSIS installer locally. The script checks the timestamped installer and staged helper signatures. Tauri restores the unsigned Cargo executable after packaging, so inspect the installed `miteiru.exe` to check the app signature. A local certificate does not grant GitHub runners access to that key.
+
+### Signing automatically with Azure Artifact Signing
+
+1. Check [Public Trust eligibility](https://learn.microsoft.com/azure/artifact-signing/quickstart) and complete identity validation. Assign the signing principal the **Artifact Signing Certificate Profile Signer** role at the certificate profile scope.
+2. Protect a GitHub environment named `windows-signing` by allowing deployments from `main` only. Configure [Azure OIDC federation](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect) for the subject `repo:hockyy/miteiru:environment:windows-signing`. No private key or client secret goes into GitHub.
+3. Set environment variables in that GitHub environment for `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `WINDOWS_SIGNING_ENDPOINT` (for example `https://eus.codesigning.azure.net`), `WINDOWS_SIGNING_ACCOUNT` and `WINDOWS_SIGNING_PROFILE`.
+4. Set two **repository variables** together. Use `azure` for `WINDOWS_SIGNING` and the certificate's exact Windows simple display name for `WINDOWS_PUBLISHER`. Make the first run a draft and verify the download before publication.
+
+Once enabled, a missing setting, failed signature, wrong publisher or missing timestamp stops publication. Tauri signs the Windows binaries while bundling, before creating any updater signature. The verification runner checks the installed app, uninstaller and Live Captions executable and DLL. It never receives Azure credentials. Do not alter the installer after signing, as that would invalidate its digest and updater signature.
 
 ## Developer ID and notarization
 
