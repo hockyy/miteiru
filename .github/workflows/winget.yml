@@ -39,9 +39,15 @@ jobs:
 
       - name: Set up WinGet on the temporary runner
         run: |
-          if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+          # Older clients compare 1.28 schema headers with their newest bundled schema.
+          $version = [version]'0.0'
+          if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
+            $version = [version]((winget --version).TrimStart('v'))
+            Write-Host "Preinstalled WinGet $version"
+          }
+          if ($version -lt [version]'1.28.0') {
             Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
-            Repair-WinGetPackageManager -AllUsers
+            Repair-WinGetPackageManager -Latest -Force
             "$env:LOCALAPPDATA\Microsoft\WindowsApps" >> $env:GITHUB_PATH
           }
 
@@ -49,6 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          winget --version
           node scripts/winget/prepare.mjs $env:TAG
           if ($LASTEXITCODE) { throw 'Manifest validation failed' }
           $dir = "dist/winget-submission/manifests/h/Hocky/Miteiru/$($env:TAG.Substring(1))"
