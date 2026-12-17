@@ -132,6 +132,10 @@ fn rules() -> &'static [Rule] {
             add(&format!("{negative}ない"), ending, NAI, conditions);
             add(&format!("{negative}れる"), ending, V1, conditions);
             add(&format!("{negative}せる"), ending, V1, conditions);
+            // Short causative-passive, e.g. 買わされる. サ行 takes させられる.
+            if ending != "す" {
+                add(&format!("{negative}される"), ending, V1, conditions);
+            }
             add(&format!("{potential}る"), ending, V1, conditions);
             add(&format!("{potential}ば"), ending, ANY, conditions);
             add(&format!("{volitional}う"), ending, ANY, conditions);
@@ -262,6 +266,53 @@ fn rules_for(form: &str) -> impl Iterator<Item = &'static Rule> {
         .map(|index| &rules()[*index])
 }
 
+// IPADIC sometimes lists a derived verb that JMdict doesn't have. A stem
+// such as 勝て|ない lacks the final る, so work from the IPADIC lemma.
+fn derived_verb_base(
+    token: &Token,
+    next: Option<&Token>,
+    lemmas: &HashMap<Box<str>, u16>,
+) -> Option<String> {
+    if token.pos != "動詞" {
+        return None;
+    }
+    let valid = |base: String, allowed| {
+        lemmas
+            .get(base.as_str())
+            .is_some_and(|bits| bits & allowed != 0)
+            .then_some(base)
+    };
+    let godan = |stem: &str, potential: bool| {
+        GODAN.iter().find_map(|(ending, _, a, e, ..)| {
+            let root = stem.strip_suffix(if potential { *e } else { *a })?;
+            if root.is_empty() {
+                return None;
+            }
+            valid(
+                format!("{root}{ending}"),
+                if *ending == "く" { V5 | V5KS } else { V5 },
+            )
+        })
+    };
+    if token.conjugated_type == "一段" {
+        let stem = token.basic_form.strip_suffix('る')?;
+        return godan(stem, true).or_else(|| godan(stem.strip_suffix('せ')?, false));
+    }
+    if token.conjugated_type == "五段・サ行" {
+        // 接す and 接する share 接し. Only use the long form for a suru verb.
+        if token.surface_form.ends_with('し') {
+            return valid(format!("{}る", token.basic_form), VS);
+        }
+        // 買わさ|れる: don't strip す from an unrelated standalone verb.
+        if token.surface_form.ends_with('さ')
+            && next.is_some_and(|t| t.word_id >= 0 && t.basic_form == "れる")
+        {
+            return godan(token.basic_form.strip_suffix('す')?, false);
+        }
+    }
+    None
+}
+
 pub(super) fn join(
     tokens: Vec<Token>,
     lemmas: &HashMap<Box<str>, u16>,
@@ -274,7 +325,7 @@ pub(super) fn join(
     let tokens = honorific::compose(tokens, lemmas, &mut tokenize);
     let mut result = Vec::with_capacity(tokens.len());
     let mut remaining = tokens.into_iter();
-    while let Some(original) = remaining.as_mut_slice().first_mut() {
+    while let Some((original, tail)) = remaining.as_mut_slice().split_first_mut() {
         if original.word_id >= 0
             && !lemmas.contains_key(original.basic_form.as_str())
             && matches!(original.pos.as_str(), "動詞" | "形容詞")
@@ -284,7 +335,9 @@ pub(super) fn join(
             } else {
                 V1 | V5 | V5KS | VS | VK
             };
-            if let Some((base, _)) =
+            if let Some(base) = derived_verb_base(original, tail.first(), lemmas) {
+                original.basic_form = base;
+            } else if let Some((base, _)) =
                 deinflect(&original.surface_form)
                     .into_iter()
                     .find(|(form, conditions)| {
@@ -323,8 +376,26 @@ pub(super) fn join(
         }
         let mut lookup_base = std::borrow::Cow::Borrowed(first.basic_form.as_str());
         let mut lemma = lemmas.get(first.basic_form.as_str()).copied();
+        let adjective = repair::katakana_adjective(tokens, lemmas);
+        let katakana_stem = adjective.is_some();
+        if let Some(base) = adjective {
+            lookup_base = std::borrow::Cow::Owned(base);
+            lemma = Some(ADJI);
+        }
+        let mut continued = false;
+        if lemma.is_none() {
+            if let Some(base) = tokens
+                .get(1)
+                .and_then(|next| repair::continued_verb(first, next, lemmas))
+            {
+                lemma = lemmas.get(base.as_str()).copied();
+                lookup_base = std::borrow::Cow::Owned(base);
+                continued = true;
+            }
+        }
         let uncertain = first.pos == "助動詞" && first.conjugated_form == "体言接続";
         let recover = uncertain
+            || katakana_stem
             || (lemma.is_none()
                 && first.word_type == "UNKNOWN"
                 && first.surface_form.chars().count() >= 2
@@ -375,7 +446,7 @@ pub(super) fn join(
                         break;
                     }
                     if token.surface_form == "そう"
-                        && (first.surface_form == first.basic_form
+                        && ((!katakana_stem && first.surface_form == first.basic_form)
                             || tokens[end - 1].conjugated_type == "特殊・タ")
                     {
                         break;
@@ -390,6 +461,21 @@ pub(super) fn join(
                     surface.push_str(&token.surface_form);
                     if surface.chars().count() > 48 {
                         break;
+                    }
+                    if katakana_stem
+                        && end == 1
+                        && matches!(token.surface_form.as_str(), "く" | "すぎ")
+                    {
+                        best = end;
+                        continue;
+                    }
+                    if continued
+                        && (surface == lookup_base
+                            || (token.conjugated_form == "連用形"
+                                && lookup_base.strip_suffix('る') == Some(surface.as_str())))
+                    {
+                        best = end;
+                        continue;
                     }
                     let candidates = deinflect(&surface);
                     if let Some(bits) = lemma {
@@ -472,7 +558,26 @@ pub(super) fn join(
             }
             joined.reading = chain_reading(chain, false);
             joined.pronunciation = chain_reading(chain, true);
+            if continued && first.conjugated_form == "体言接続特殊２" {
+                // Both first readings already contain the repeated kana.
+                for (text, prefix) in [
+                    (&mut joined.reading, &first.reading),
+                    (&mut joined.pronunciation, &first.pronunciation),
+                ] {
+                    if let (Some(text), Some((index, _))) = (
+                        text,
+                        prefix.as_ref().and_then(|s| s.char_indices().next_back()),
+                    ) {
+                        text.remove(index);
+                    }
+                }
+            }
             joined.conjugated_form = tokens[best].conjugated_form.clone();
+            if katakana_stem && joined.pos == "形容詞" {
+                // Discard details from the original noun (e.g. 固有名詞-一般).
+                joined.pos_detail_2 = "*".into();
+                joined.pos_detail_3 = "*".into();
+            }
             result.push(joined);
             remaining.nth(best);
         }

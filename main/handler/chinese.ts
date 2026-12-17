@@ -9,9 +9,10 @@ import {formatJyutpingReading, formatPinyinReading} from "./pinyinTones";
 import {readStrokeSvg} from "../helpers/strokeSvg";
 import {enabledUserDictionaryEntries, lookupUserDictionaryEntry, userChineseDictionaryResult, userDictionaryBySurface, userDictionaryToken, UserDictionaryEntry} from "../helpers/userDictionary";
 import type {DictionaryDb} from "../dictionary/levelDictionary";
+import {joinCantoneseSpoken} from "../helpers/spokenTokens";
 
 
-interface JyutpingResult {
+export interface JyutpingResult {
   origin: string;
   jyutping: string;
   part?: string;
@@ -154,7 +155,7 @@ export class ChineseEngine {
         });
       }
 
-      return result;
+      return this.languageCode === "yue" ? joinCantoneseSpoken(result, toneType) : result;
     });
   }
 }
@@ -247,8 +248,10 @@ class Chinese {
   static registerHandlers() {
     ipcMain.handle('queryChinese', async (event, query, limit) => {
       try {
-        const custom = await lookupUserDictionaryEntry(this.languageCode, query);
-        const defaults = Chinese.Dict.db ? await queryChineseDictionary(Chinese.Dict.db, query, limit) : [];
+        const db = Chinese.Dict.db;
+        const languageCode = this.languageCode;
+        const custom = await lookupUserDictionaryEntry(languageCode, query);
+        const defaults = db ? await queryChineseDictionary(db, query, limit, languageCode) : [];
         return custom ? [userChineseDictionaryResult(custom), ...defaults] : defaults;
       } catch (e) {
         console.error(e)

@@ -617,6 +617,53 @@ impl Tokenizer {
         self.cut_layers(text, oov, true)
     }
 
+    // A frequent dictionary word can straddle a grammatical boundary. The
+    // route to the right is already known, so distinguish 你好 + punctuation
+    // from 你 / 好 / 叻 without splitting an address like 你好，靚女.
+    fn crosses_cantonese_boundary(
+        &self,
+        word: &str,
+        before: &str,
+        next: &str,
+        after: &str,
+    ) -> bool {
+        match word {
+            "你好" | "都好" | "就好" => {
+                matches!(next, "鍾意" | "想" | "驚" | "正" | "勁" | "叻")
+                    || (next.len() <= 12
+                        && !next.is_empty()
+                        && !next.contains('\0')
+                        && self.part(next) == b'a')
+            }
+            // 會試 is an imperial examination, 要點 a main point. Both can
+            // instead start spoken verb phrases (會 / 試 / 下, 要 / 點 / 做).
+            "會試" => {
+                matches!(next, "吓" | "住" | "著" | "多")
+                    || (next == "下"
+                        && ![
+                            "下星期",
+                            "下個星期",
+                            "下禮拜",
+                            "下個禮拜",
+                            "下週",
+                            "下月",
+                            "下個月",
+                            "下年",
+                        ]
+                        .iter()
+                        .any(|time| after.starts_with(time)))
+            }
+            "要點" => matches!(
+                next,
+                "做" | "玩" | "搞" | "用" | "行" | "揀" | "答" | "講" | "去" | "算"
+            ),
+            // 就快 "soon" and 啲打 "suona" both compete with 快 / 啲 "hurry".
+            "就快" => after.starts_with('啲'),
+            "啲打" => before.ends_with(['快', '慢', '早', '遲']),
+            _ => false,
+        }
+    }
+
     fn cut_layers<'a>(&self, text: &'a str, oov: bool, overlays: bool) -> Vec<&'a str> {
         if text.is_empty() {
             return Vec::new();
@@ -697,6 +744,18 @@ impl Tokenizer {
                 for (index, offset) in lexicon.prefixes(suffix) {
                     let end = start + offset + 1;
                     if atoms.get(end) == Some(&INSIDE_ATOM) {
+                        continue;
+                    }
+                    if self.language == Language::Cantonese
+                        && offset + 1 > letter.len_utf8()
+                        && !std::ptr::eq(lexicon, &self.user)
+                        && self.crosses_cantonese_boundary(
+                            &text[start..end],
+                            &text[..start],
+                            &text[end..route[end].1],
+                            &text[end..],
+                        )
+                    {
                         continue;
                     }
                     if std::ptr::eq(lexicon, self.app.as_ref())
@@ -1144,6 +1203,39 @@ mod tests {
         )
         .unwrap();
         assert_eq!(tokenizer.cut("為咗唔見", true), ["為咗", "唔見"]);
+    }
+
+    #[test]
+    fn cantonese_compounds_yield_to_spoken_grammar_only_in_context() {
+        let words = "你 50 r\n好 50 l\n都 50 d\n就 50 d\n你好 500 l\n都好 500 a\n就好 500 d\n\
+                     叻 50 a\n鍾意 50 v\n開心 50 a\n點 50 x\n要 50 v\n要點 500 n\n做 50 v\n\
+                     會 50 v\n試 50 v\n會試 500 n\n下 50 k\n個 50 k\n星期 100 n\n快 50 a\n啲 50 q\n\
+                     就快 500 d\n啲打 500 n\n打 50 v\n";
+        let mut yue = Tokenizer::with_dict(&mut Cursor::new(words), Language::Cantonese).unwrap();
+        for (text, expected) in [
+            ("你好叻！", "你 好 叻 ！"),
+            ("你好鍾意", "你 好 鍾意"),
+            ("都好開心", "都 好 開心"),
+            ("要點做？", "要 點 做 ？"),
+            ("會試下", "會 試 下"),
+            ("就快啲打", "就 快 啲 打"),
+            ("你好，", "你好 ，"),
+            ("都好。", "都好 。"),
+            ("要點", "要點"),
+            ("會試下星期", "會試 下 星期"),
+            ("會試下個星期", "會試 下 個 星期"),
+            ("啲打", "啲打"),
+        ] {
+            assert_eq!(yue.cut(text, true).join(" "), expected, "{text}");
+        }
+        yue.replace_user_words(&[ExtraWord {
+            surface: "你好".into(),
+            source: WordSource::UserManual,
+        }])
+        .unwrap();
+        assert_eq!(yue.cut("你好叻", true), ["你好", "叻"]);
+        let mandarin = Tokenizer::with_dict(&mut Cursor::new(words), Language::Mandarin).unwrap();
+        assert_eq!(mandarin.cut("你好叻", true), ["你好", "叻"]);
     }
 
     #[test]

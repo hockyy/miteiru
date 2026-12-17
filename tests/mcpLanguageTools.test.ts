@@ -74,7 +74,9 @@ const dictionaries = (async () => ({
     words: [
       {id: "15178", content: "飲茶", simplified: "饮茶", jyutping: ["jam2", "caa4"], meaning: ["to drink tea | to go yumcha, to have dim sum"]},
       {id: "17558", content: "佢哋", jyutping: ["keoi5", "dei6"], meaning: ["they, them"]},
-      {id: "2372", content: "咗", jyutping: ["zo2"], meaning: ["used after a verb as a perfective aspect marker"]}
+      {id: "2372", content: "咗", jyutping: ["zo2"], meaning: ["used after a verb as a perfective aspect marker"]},
+      {id: "9101", content: "蚊", jyutping: ["man1"], meaning: ["mosquito"]},
+      {id: "9102", content: "蚊", jyutping: ["man1"], meaning: ["dollar"]}
     ],
     characters: []
   } as never)
@@ -124,7 +126,7 @@ const chineseTokens = (field: "pinyin" | "jyutping", lexicon: Record<string, str
 const mandarinTokens = chineseTokens("pinyin", {
   没想到: "mei2 xiang3 dao4", 龙王: "long2 wang2", 命令: "ming4 ling4", 我们: "wo3 men5", 我們: "wo3 men5", 行: "xing2", 你好: "ni3 hao3"
 });
-const cantoneseTokens = chineseTokens("jyutping", {佢哋: "keoi5 dei6", 今日: "gam1 jat6", 去: "heoi3", 咗: "zo2", 飲茶: "jam2 caa4"});
+const cantoneseTokens = chineseTokens("jyutping", {佢哋: "keoi5 dei6", 今日: "gam1 jat6", 去: "heoi3", 咗: "zo2", 飲茶: "jam2 caa4", 蚊: "man1"});
 
 /** Vietnamese tokens list their raw chunks, punctuation attached, as the Vietnamese analyzer does. */
 const vietnameseTokens = (text: string) => {
@@ -389,6 +391,14 @@ test("analyze_text detail full in Mandarin and Cantonese: readings in both forms
   assert.equal(tea.forms, undefined);
   assert.equal(word(cantonese, "咗").gloss.en[0], "used after a verb as a perfective aspect marker");
   assert.equal(tea.levels.hsk, undefined);
+});
+
+test("full Cantonese analysis can select two senses with the same reading in one line", async () => {
+  const {call} = await toolsWith();
+  const answer = await call("analyze_text", {language: "yue", detail: "full", text: "十蚊一隻蚊"});
+  const words = answer.tokens.filter((t: any) => t.s === "蚊");
+  assert.deepEqual(words.map((t: any) => t.gloss.en[0]), ["dollar", "mosquito"]);
+  assert.deepEqual(words.map((t: any) => t.gloss.alternatives[0].en[0]), ["mosquito", "dollar"]);
 });
 
 test("analyze_text with a language and no detail keeps the old word shape", async () => {

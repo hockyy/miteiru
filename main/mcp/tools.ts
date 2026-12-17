@@ -80,6 +80,7 @@ export const DATA_SOURCES = [
   {name: "WanaKana", use: "Japanese kana and romaji conversion (in-house port of wanakana 5.3.1)", license: "MIT", url: "https://github.com/WaniKani/WanaKana", credit: "WaniKani Community Github"},
   {name: "CC-CEDICT", use: "Mandarin words, pinyin and glosses", license: "CC BY-SA 4.0", url: "https://www.mdbg.net/chinese/dictionary?page=cedict"},
   {name: "CantoDict", use: "Cantonese words, jyutping and glosses", license: "see its site", url: "https://www.cantonese.sheik.co.uk/"},
+  {name: "Miteiru", use: "Supplementary Japanese and Cantonese expressions, readings and examples", license: "CC BY-NC-SA 4.0", url: "https://github.com/hockyy/miteiru"},
   {name: "Make Me a Hanzi", use: "Hanzi stroke order and decomposition", license: "Arphic Public License and LGPL", url: "https://github.com/skishore/makemeahanzi"},
   {name: "complete-hsk-vocabulary", use: "Mandarin HSK 3.0 levels", license: "MIT", url: "https://github.com/drkameleon/complete-hsk-vocabulary"},
   {name: "pinyin-pro", use: "Mandarin pinyin (in-house Rust port of pinyin-pro 3.29.3)", license: "MIT", url: "https://github.com/zh-lx/pinyin-pro"},

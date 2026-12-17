@@ -38,6 +38,10 @@ export const TagPill = ({ children }: { children: React.ReactNode }) => (
   <div className={MEANING_TAG}>{children}</div>
 );
 
+export const UsageExample = ({lang, text}: {lang: 'ja' | 'yue'; text: string}) => (
+  <span lang={lang} className="mt-1 block font-normal text-blue-900">{text}</span>
+);
+
 type GlossLineProps = {
   index: number;
   children: React.ReactNode;

@@ -55,6 +55,9 @@ const addonIsStale = () => {
   if (process.env.MITEIRU_NODE_ADDON) return false;
   if (!fs.existsSync(addonPath)) return true;
   const built = fs.statSync(addonPath).mtimeMs;
+  // miteiru-langdata embeds the supplement's Japanese conjugation tags.
+  const spoken = path.join(root, 'main', 'dictionary', 'spoken', 'ja.json');
+  if (fs.existsSync(spoken) && fs.statSync(spoken).mtimeMs > built) return true;
   return rustSources.some((directory) => fs.existsSync(directory) && newestMtime(directory) > built);
 };
 

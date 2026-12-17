@@ -348,4 +348,124 @@ fn ipadic_contract_context_unicode_suffixes_and_live_extra_words() {
         .tokenize("あの新造固有語を見ている")
         .iter()
         .any(|token| token.surface_form == "新造固有語"));
+
+    // The inflected stem may have an IPADIC lemma that JMdict doesn't list.
+    tokenizer.set_dictionary_words(
+        [
+            ("勝つ", suffix::V5),
+            ("会う", suffix::V5),
+            ("読む", suffix::V5),
+            ("書く", suffix::V5),
+            ("走る", suffix::V5),
+            ("行く", suffix::V5KS),
+            ("切れる", suffix::V1),
+            ("切る", suffix::V5),
+            ("食ぶ", suffix::NOUN),
+            ("停まる", suffix::V5),
+            ("混ぜ合わせる", suffix::V1),
+            ("接する", suffix::VS),
+            ("買う", suffix::V5),
+            ("鳴く", suffix::V5),
+            ("ラグい", suffix::ADJI),
+            ("キモい", suffix::ADJI),
+            ("キモ", suffix::NOUN),
+            ("ヤバい", suffix::ADJI),
+            ("エモい", suffix::ADJI),
+            ("メロい", suffix::NOUN),
+        ]
+        .into_iter()
+        .map(|(surface, conditions)| DictionaryWord {
+            surface: surface.into(),
+            reading: String::new(),
+            conditions,
+            noun: false,
+        }),
+    );
+    for (surface, base, reading) in [
+        ("勝てない", "勝つ", "カテナイ"),
+        ("会えた", "会う", "アエタ"),
+        ("読めなかった", "読む", "ヨメナカッタ"),
+        ("書けます", "書く", "カケマス"),
+        ("走れたら", "走る", "ハシレタラ"),
+        ("行けない", "行く", "イケナイ"),
+        ("切れた", "切れる", "キレタ"),
+        ("停まった", "停まる", "トマッタ"),
+        ("停まってる", "停まる", "トマッテル"),
+        ("停まらない", "停まる", "トマラナイ"),
+        ("混ぜ合わせた", "混ぜ合わせる", "マゼアワセタ"),
+        ("混ぜ合わせる", "混ぜ合わせる", "マゼアワセル"),
+        ("接した", "接する", "セッシタ"),
+        ("鳴かせてみる", "鳴く", "ナカセテミル"),
+        ("買わされる", "買う", "カワサレル"),
+        ("読まされてる", "読む", "ヨマサレテル"),
+    ] {
+        let tokens = tokenizer.tokenize_with_suffixes(surface);
+        assert_eq!(tokens.len(), 1, "{surface}: {tokens:?}");
+        assert_eq!(tokens[0].surface_form, surface);
+        assert_eq!(tokens[0].basic_form, base, "{surface}");
+        assert_eq!(tokens[0].reading.as_deref(), Some(reading));
+    }
+    assert_eq!(
+        tokenizer.tokenize_with_suffixes("食べて")[0].basic_form,
+        "食べる"
+    );
+    for (line, surface, base, reading, tail) in [
+        ("ラグいね！", "ラグい", "ラグい", "ラグイ", "ね"),
+        ("ヤバいよね。", "ヤバい", "ヤバい", "ヤバイ", "よ"),
+        ("エモいわ。", "エモい", "エモい", "エモイ", "わ"),
+        ("ラグいと思う", "ラグい", "ラグい", "ラグイ", "と"),
+        ("ラグいって言った", "ラグい", "ラグい", "ラグイ", "って"),
+        ("ヤバいかも", "ヤバい", "ヤバい", "ヤバイ", "かも"),
+        ("キモくない", "キモくない", "キモい", "キモクナイ", ""),
+        (
+            "ラグくなかった",
+            "ラグくなかった",
+            "ラグい",
+            "ラグクナカッタ",
+            "",
+        ),
+        ("ラグすぎる", "ラグすぎる", "ラグい", "ラグスギル", ""),
+    ] {
+        let tokens = tokenizer.tokenize_with_suffixes(line);
+        let word = &tokens[0];
+        assert_eq!(word.surface_form, surface, "{line}: {tokens:?}");
+        assert_eq!(word.basic_form, base);
+        assert_eq!(word.pos, "形容詞");
+        assert_eq!(word.pos_detail_1, "自立");
+        assert_eq!(word.pos_detail_2, "*");
+        assert_eq!(word.reading.as_deref(), Some(reading));
+        if !tail.is_empty() {
+            assert_eq!(tokens[1].surface_form, tail);
+            assert_eq!(tokens[1].word_position, surface.chars().count() + 1);
+            assert_eq!(tokens[1].pos, "助詞");
+            if tail == "と" {
+                assert_eq!(tokens[1].pos_detail_2, "引用");
+            }
+        }
+    }
+    let person = tokenizer.tokenize_with_suffixes("ヤバい人");
+    assert_eq!(person[1].reading.as_deref(), Some("ヒト"));
+    // The pack's part of speech takes precedence over an app supplement.
+    tokenizer.add_missing_lemma("メロい", suffix::ADJI);
+    for (line, stem) in [
+        ("キモを冷やす", "キモ"),
+        ("ラグいわない", "ラグ"),
+        ("ラグいいね", "ラグ"),
+        ("ラグいらない", "ラグ"),
+        ("キモいとこ", "キモ"),
+        ("メロいね", "メロ"),
+    ] {
+        assert_eq!(
+            tokenizer.tokenize_with_suffixes(line)[0].surface_form,
+            stem,
+            "{line}"
+        );
+    }
+    tokenizer.set_user_words(&[ExtraWord {
+        surface: "ラグ".into(),
+        source: WordSource::UserManual,
+    }]);
+    let custom = tokenizer.tokenize_with_suffixes("ラグいね");
+    assert_eq!(custom[0].surface_form, "ラグ");
+    assert!(custom[0].word_id < 0);
 }

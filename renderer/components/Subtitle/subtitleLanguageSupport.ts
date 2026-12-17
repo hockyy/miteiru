@@ -1,4 +1,5 @@
 import {isHiragana, isKatakana} from "../../../main/language/wanakana";
+import {cantoneseUsage} from "../../../main/language/cantoneseUsage";
 import {languageCodes} from "../../languages/manifest";
 import {escapeHtml} from "../../utils/html";
 import type {Line, SubtitleContainer} from "./DataStructures";
@@ -10,6 +11,7 @@ interface LearningLookup {
   target: string;
   reading?: string;
   pos?: string;
+  usage?: string;
 }
 
 interface SubtitleLanguageSupport {
@@ -18,7 +20,7 @@ interface SubtitleLanguageSupport {
   // The word a token counts as in the subtitle's frequency table.
   frequencyKey: (token: any) => string;
   // What to look up for a token, or null for words that get no gloss.
-  lookup: (token: any) => LearningLookup | null;
+  lookup: (token: any, tokens?: readonly {origin: string; part?: string}[], index?: number) => LearningLookup | null;
 }
 
 // Languages whose words are counted and looked up by their surface form.
@@ -35,14 +37,26 @@ const subtitleLanguageSupportByLang: Record<string, SubtitleLanguageSupport> = {
     lookup: (token) => {
       const target = token.basicForm;
       if (!target || target === "*") return null;
-      // Short kana words are particles and auxiliaries: no gloss.
-      if (target.length <= 3 && (isHiragana(target) || isKatakana(target))) return null;
+      // Keep particles, suffixes and auxiliaries quiet. Short words also include
+      // ゲーム, まじで and レイド, which have useful dictionary definitions.
+      if (target.length <= 3 && (isHiragana(target) || isKatakana(target))) {
+        // A clipped syllable such as ほ can be analyzed as ほる "to dig".
+        if (token.origin?.length === 1 && (isHiragana(token.origin) || isKatakana(token.origin))) return null;
+        if (target.length < 2 || !/^(その他|感動詞|副詞|名詞-(一般|サ変接続|形容動詞語幹|代名詞)|形容詞-自立|動詞-自立)(-|$)/.test(token.pos ?? "")) return null;
+      }
       // The part of speech picks the entry and sense that fit the line's use of the word.
       return {target, reading: token.hiragana ?? "", ...(typeof token.pos === "string" && token.pos ? {pos: token.pos} : {})};
     }
   },
   [languageCodes.mandarin]: surfaceFormSupport("learningGlossesChinese"),
-  [languageCodes.cantonese]: surfaceFormSupport("learningGlossesChinese"),
+  [languageCodes.cantonese]: {
+    ...surfaceFormSupport("learningGlossesChinese"),
+    lookup: ({origin}, tokens, index = 0) => {
+      if (!origin) return null;
+      const usage = tokens && cantoneseUsage(tokens, index);
+      return usage ? {target: origin, usage} : {target: origin};
+    }
+  },
   [languageCodes.vietnamese]: surfaceFormSupport("learningGlossesVietnamese")
 };
 
@@ -53,9 +67,11 @@ export const isLearningSubtitleLanguage = (language: string) => Boolean(getSubti
 // Glosses already fetched during one subtitle's processing, by target and reading.
 type GlossCache = Map<string, string>;
 
-// Each cache serves one language. Only Japanese lookups have a reading and part of speech.
-const glossKey = ({target, reading, pos = ""}: LearningLookup) =>
-  reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
+// Cache a word's uses separately (好正 "awesome" vs. 正喺度 "currently").
+const glossKey = ({target, reading, pos = "", usage}: LearningLookup) => {
+  if (usage) return `${target}\u0000${usage}`;
+  return reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
+};
 
 // A dictionary refresh invalidates older work before its replacement is ready. All learning paths
 // share this guard, including an initial subtitle analysis that is still running in the background.
@@ -208,13 +224,13 @@ const fillLearningContent = async (
     if (!Array.isArray(line.content)) continue;
     const meaning = Array(line.content.length).fill("");
     line.meaning = meaning;
-    line.content.forEach((token, index) => {
+    line.content.forEach((token, index, tokens) => {
       const supplied = suppliedMeaning(token);
       if (supplied !== undefined) {
         meaning[index] = supplied;
         return;
       }
-      const lookup = support.lookup(token);
+      const lookup = support.lookup(token, tokens, index);
       if (!lookup) return;
       const key = glossKey(lookup);
       const known = cache.get(key);

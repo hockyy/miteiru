@@ -1,4 +1,5 @@
 import {convertPinyinBatch} from "./pinyin";
+import {spokenJyutping} from "./jyutpingReading";
 import {toPinyinToneMarks} from "../handler/pinyinTones";
 
 /**
@@ -74,7 +75,7 @@ export const comparablePinyin = (text: string): string => text
   .join(" ");
 
 /** Jyutping compared: lower case, single spaces. */
-export const comparableJyutping = (text: string): string => text.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+export const comparableJyutping = (text: string): string => spokenJyutping(text).toLowerCase().split(/\s+/).filter(Boolean).join(" ");
 
 const VIETNAMESE_TONES: Array<[RegExp, string]> = [
   [/[\u0300]/u, "huyền"],

@@ -26,12 +26,14 @@ export const MeaningContent = ({ meaningContent, lang, tags }: MeaningContentPro
 
   if (meaningContent.sense?.length) {
     return <><UserDictionaryEntryNotice entry={meaningContent} lang={lang}/>{meaningContent.sense.map((sense, idx) => (
-      <WordSenseEntry key={idx} sense={sense} index={idx} tags={tags} />
+      <WordSenseEntry key={idx} sense={sense} index={idx} tags={tags}
+        example={meaningContent.id?.startsWith('miteiru:ja:') ? sense.info?.[0] : undefined} />
     ))}</>;
   }
 
   if (lang === videoConstants.cantoneseLang || lang === videoConstants.chineseLang) {
-    return <><UserDictionaryEntryNotice entry={meaningContent} lang={lang}/><ChineseEntry meaningContent={meaningContent} /></>;
+    return <><UserDictionaryEntryNotice entry={meaningContent} lang={lang}/>
+      <ChineseEntry meaningContent={meaningContent} cantonese={lang === videoConstants.cantoneseLang} /></>;
   }
 
   if (lang === videoConstants.vietnameseLang) {

@@ -1,14 +1,13 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
-import {ChineseSentence, JapaneseSentence, PlainSentence} from "./Sentence";
+import {PlainSentence} from "./Sentence";
 import {CJKStyling} from "../../utils/CJKStyling";
 import {getLyricsWindow, Line, NO_MEANING, SubtitleContainer} from "./DataStructures";
-import {buildRubyCopyHtml, getSubtitleTokenPresentation, wordSeparator} from "./subtitleLanguageSupport";
+import {buildRubyCopyHtml} from "./subtitleLanguageSupport";
+import {subtitleWords} from "./SubtitleWords";
 import {adjustTimeWithShift} from "../../utils/utils";
 import type {PlaybackClock} from "../../utils/playbackClock";
-import {mandarinSpokenTones} from "../../utils/mandarinTones";
-import {videoConstants} from "../../utils/constants";
 import {useMandarinHsk} from "../../hooks/useMandarinHsk";
-import {lookupHsk, type HskWords} from "../../utils/mandarinHsk";
+import type {HskWords} from "../../utils/mandarinHsk";
 
 interface LyricsLine {
   content: any[] | string;
@@ -249,34 +248,11 @@ const LyricsLine = ({
     );
   }
 
-  // Handle separated content
-  const tones = lang === videoConstants.chineseLang && subtitleStyling.mandarinToneColors
-    ? mandarinSpokenTones(line.content) : [];
   return (
     <div style={lineStyle}>
-      {line.content.map((val, index) => {
-        const validBasicForm = val.basicForm != '' && val.basicForm != '*';
-        // Japanese tokens with an empty reading (Latin words, unknown words) stay Japanese.
-        const SentenceComponent = getSubtitleTokenPresentation(val).sentenceKind === "chinese" ? ChineseSentence : JapaneseSentence;
-
-        return (
-          <React.Fragment key={index}>
-            <SentenceComponent
-              origin={val.origin}
-              spokenTones={tones[index]}
-              hskLevel={lookupHsk(hskWords, val.origin)}
-              separation={val.separation}
-              setMeaning={setMeaning}
-              extraClass="lyrics-word"
-              subtitleStyling={subtitleStyling}
-              basicForm={validBasicForm ? val.basicForm : ''}
-              wordMeaning={line.meaning[index] || ''}
-              getLearningStateClass={getLearningStateClass}
-              changeLearningState={changeLearningState}
-            />
-            {wordSeparator(val, Boolean(subtitleStyling.showSpace))}
-          </React.Fragment>
-        );
+      {subtitleWords({
+        tokens: line.content, lang, hskWords, meanings: line.meaning, setMeaning, extraClass: "lyrics-word",
+        subtitleStyling, getLearningStateClass, changeLearningState
       })}
     </div>
   );

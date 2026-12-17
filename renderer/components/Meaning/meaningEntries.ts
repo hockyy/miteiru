@@ -1,6 +1,7 @@
 import {videoConstants} from "../../utils/constants";
 import {escapeHtml} from "../../utils/html";
 import {isKana, toHiragana} from "../../../main/language/wanakana";
+import {matchesCantoneseUsage} from "../../../main/language/cantoneseUsage";
 import {splitOkuriganaCompact} from "../../utils/japaneseOkurigana";
 
 const normalizeStringArray = (value) => {
@@ -54,7 +55,7 @@ export const getJapaneseHeadwordTokens = async (item, tokenizeMiteiru) => (
   item.reading ? [buildJapaneseHeadwordToken(item.text, item.reading)] : tokenizeMiteiru(item.text)
 );
 
-export const getMeaningEntries = async (term, lang) => {
+export const getMeaningEntries = async (term, lang, usage?: string) => {
   let entries = [];
   if (lang === videoConstants.japaneseLang) {
     entries = await window.backend.invoke('queryJapanese', term, 5);
@@ -63,6 +64,11 @@ export const getMeaningEntries = async (term, lang) => {
     });
   } else if (lang === videoConstants.cantoneseLang || lang === videoConstants.chineseLang) {
     entries = await window.backend.invoke('queryChinese', term, 5);
+    if (lang === videoConstants.cantoneseLang && usage && !entries.some(entry => entry.userDictionary)) {
+      const best = entries.findIndex(entry => entry.content === term &&
+        matchesCantoneseUsage(term, usage, normalizeStringArray(entry.meaning)));
+      if (best > 0) entries = [entries[best], ...entries.slice(0, best), ...entries.slice(best + 1)];
+    }
     entries.forEach(entry => {
       entry.single = entry.content.split('，').map((text, index) => ({key: index, text}));
     });

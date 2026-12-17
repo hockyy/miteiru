@@ -119,7 +119,20 @@ test("a mixed-script separation keeps the existing per-character flags", () => {
   }]);
 });
 
-test("processKuromojinToSeparations leaves unknown words without a reading", () => {
+test("plain katakana can be looked up even if IPADIC doesn't know the word", () => {
+  const unknown = (s: string) => ({...kuromojiToken(s, undefined, undefined), basic_form: "*"});
+  const [shot, game, ...other] = processKuromojinToSeparations(
+    ["スクショ", "ゲーマー", "ー", "・・", "山", "田中ソフト", "123", "player"].map(unknown));
+  assert.equal(shot.basicForm, "スクショ");
+  assert.equal(shot.hiragana, "すくしょ");
+  assert.equal(game.hiragana, "げーまー");
+  for (const token of other) {
+    assert.equal(token.basicForm, "*");
+    assert.equal(token.hiragana, "");
+  }
+});
+
+test("processKuromojinToSeparations leaves unknown kanji without a reading", () => {
   const [token] = processKuromojinToSeparations([kuromojiToken("拉", undefined, undefined)]);
 
   assert.equal(token.hiragana, "");

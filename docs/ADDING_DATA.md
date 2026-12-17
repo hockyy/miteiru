@@ -1,5 +1,7 @@
 # Adding a dataset
 
+To add a spoken Japanese or Cantonese expression to the existing built-in supplement, see [Spoken dictionary](SPOKEN_DICTIONARY.md).
+
 How to ship a new read-only dataset (stroke data, a word list, example sentences) in Miteiru. The container is described in [DATA_FORMAT.md](DATA_FORMAT.md); read that first for what a table is.
 
 ## 1. Put the source in the language assets

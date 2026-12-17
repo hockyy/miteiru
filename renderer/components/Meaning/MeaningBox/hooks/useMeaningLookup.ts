@@ -15,7 +15,7 @@ import type {
  * Loads dictionary + single-character data whenever `meaning` or `lang` changes.
  * Resets state when the box is closed (`meaning === ''`).
  */
-export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boolean) => {
+export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boolean, usage?: string) => {
   const [meaningContent, setMeaningContent] =
     useState<MeaningContentState>(INITIAL_MEANING_CONTENT);
   const [meaningCharacter, setMeaningCharacter] =
@@ -68,7 +68,7 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
     };
 
     const fetchMeaningData = async () => {
-      const entries = (await getMeaningEntries(meaning, lang)) as MeaningContentState[];
+      const entries = (await getMeaningEntries(meaning, lang, usage)) as MeaningContentState[];
       const nextTags = lang === videoConstants.japaneseLang
         ? await window.backend.invoke('japaneseTags')
         : null;
@@ -103,7 +103,7 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
     return () => {
       cancelled = true;
     };
-  }, [lang, meaning, showMeaning, dictionaryRevision]);
+  }, [lang, meaning, showMeaning, dictionaryRevision, usage]);
 
   const goToPreviousMeaning = () => {
     if (meaningIndex <= 0) {

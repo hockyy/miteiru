@@ -1,16 +1,15 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import {findLineIndexAt, NO_MEANING, SubtitleContainer} from "./DataStructures";
-import {ChineseSentence, JapaneseSentence, PlainSentence} from "./Sentence";
+import {JapaneseSentence, PlainSentence} from "./Sentence";
 import {CJKStyling, defaultSecondarySubtitleStyling} from "../../utils/CJKStyling";
 import {adjustTimeWithShift} from "../../utils/utils";
 import useSubtitleContainerStyle from "../../hooks/useSubtitleContainerStyle";
 import {getSubtitleOutlineStyle} from "../../utils/subtitleStroke";
-import {buildRubyCopyHtml, getSubtitleTokenPresentation, wordSeparator} from "./subtitleLanguageSupport";
+import {buildRubyCopyHtml} from "./subtitleLanguageSupport";
+import {subtitleWords} from "./SubtitleWords";
 import type {PlaybackClock} from "../../utils/playbackClock";
-import {mandarinSpokenTones} from "../../utils/mandarinTones";
-import {videoConstants} from "../../utils/constants";
 import {useMandarinHsk} from "../../hooks/useMandarinHsk";
-import {lookupHsk, type HskWords} from "../../utils/mandarinHsk";
+import type {HskWords} from "../../utils/mandarinHsk";
 
 interface CurrentSubtitleLine {
   content: any[] | string;
@@ -107,44 +106,9 @@ const buildPrimaryCaption = ({
     }
 
     const rubyCopyContent = buildRubyCopyHtml(content, Boolean(subtitleStyling?.showSpace));
-    const tones = lang === videoConstants.chineseLang && subtitleStyling?.mandarinToneColors
-      ? mandarinSpokenTones(content) : [];
-    const caption = content.map((val, index) => {
-      const validBasicForm = val.basicForm != '' && val.basicForm != '*';
-      const presentation = getSubtitleTokenPresentation(val);
-
-      return (
-          <React.Fragment key={index}>
-            {presentation.sentenceKind === "chinese" ? (
-                <ChineseSentence
-                    origin={val.origin}
-                    spokenTones={tones[index]}
-                    hskLevel={lookupHsk(hskWords, val.origin)}
-                    separation={val.separation}
-                    setMeaning={setMeaning}
-                    extraClass={"subtitle"}
-                    subtitleStyling={subtitleStyling}
-                    basicForm={validBasicForm ? val.basicForm : ''}
-                    wordMeaning={wordMeaning[index]}
-                    getLearningStateClass={getLearningStateClass}
-                    changeLearningState={changeLearningState}
-                />
-            ) : (
-                <JapaneseSentence
-                    origin={val.origin}
-                    separation={val.separation}
-                    setMeaning={setMeaning}
-                    extraClass={"subtitle"}
-                    subtitleStyling={subtitleStyling}
-                    basicForm={validBasicForm ? val.basicForm : ''}
-                    wordMeaning={wordMeaning[index]}
-                    getLearningStateClass={getLearningStateClass}
-                    changeLearningState={changeLearningState}
-                />
-            )}
-            {wordSeparator(val, Boolean(subtitleStyling?.showSpace))}
-          </React.Fragment>
-      );
+    const caption = subtitleWords({
+      tokens: content, lang, hskWords, meanings: wordMeaning, setMeaning, extraClass: "subtitle",
+      subtitleStyling, getLearningStateClass, changeLearningState
     });
 
     return {

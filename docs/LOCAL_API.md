@@ -180,6 +180,8 @@ Every text tool takes `language`:
 | `yue` | Cantonese | Miteiru's tokenizer, CantoDict, Make Me a Hanzi |
 | `vi` | Vietnamese | Miteiru's Vietnamese word splitter, VNEDict |
 
+Japanese and Cantonese also use the [spoken dictionary](SPOKEN_DICTIONARY.md). Its entries have source `Miteiru` and IDs such as `miteiru:ja:空リプ` and `miteiru:yue:大癲`.
+
 Without `language`, a tool uses the language the learner chose in Miteiru. Each language's engine and dictionaries load on their own, the first time a call needs them, and stay loaded; loading one never changes the language the player shows. A language whose pack isn't installed answers `409` (for MCP, a tool error) saying so.
 
 ### Limits
@@ -205,7 +207,7 @@ Without `language`, a tool uses the language the learner chose in Miteiru. Each 
 | `base` | words | The dictionary form (書いた → 書く); the word itself in Chinese and Vietnamese. |
 | `reading` | words that have one | Japanese `{kana, romaji}` (hiragana, Hepburn); Mandarin `{pinyin, pinyin_num}` (`méi xiǎng dào`, `mei2 xiang3 dao4`, the neutral tone `5`); Cantonese `{jyutping}` (`jam2 caa4`). Never changed by the learner's tone display setting. Vietnamese has none: it is written as it is read. |
 | `ruby` | Japanese, Mandarin and Cantonese words | `[{base, ruby}]` whose `base`s join to `s`. Japanese: each kanji run with its part of the reading, okurigana and kana bare (送り仮名 → `送`/おく, `り`, `仮名`/がな). Chinese: one per character. |
-| `gloss` | words, or `null` | `{en, source, entry_id}`: the dictionary's senses, best fit first (Japanese senses are ranked by the token's part of speech and place in the sentence, so さん after a name is "Mr.; Mrs.", not 酸 "acid"), from `JMdict`, `CC-CEDICT`, `CantoDict`, `VNEDict` or `Your dictionary`, with the entry's stable id. Also `alternatives` (other entries that fit, `{entry_id, en}`), and for Chinese `measure_words`, `references` and `standard_chinese` (CantoDict) when the entry has them. |
+| `gloss` | words, or `null` | `{en, source, entry_id}`: the dictionary's senses, best fit first (Japanese senses are ranked by the token's part of speech and place in the sentence, so さん after a name is "Mr.; Mrs.", not 酸 "acid"), from `JMdict`, `CC-CEDICT`, `CantoDict`, `VNEDict`, `Miteiru` or `Your dictionary`, with the entry's stable id. Also `alternatives` (other entries that fit, `{entry_id, en}`), and for Chinese `measure_words`, `references` and `standard_chinese` (CantoDict) when the entry has them. |
 | `levels` | words | `jlpt` (`N5`…`N1`), `freq_rank` and `freq_zipf` for Japanese; `hsk` (1–6, 7 for the 7–9 band) for Mandarin. Each only when the word is listed. |
 | `pitch` | Japanese words Kanjium lists | `{reading, accents, patterns, morae}`: the downstep positions (0 is heiban) and their names. |
 | `tones` | Mandarin and Cantonese words | Each syllable's tone: Mandarin as spoken, after tone sandhi (不 before a fourth tone is 2; 一 is 2 before a fourth tone and 4 before the others, except as a number or an ordinal; a third tone before a third tone in the same word is 2), neutral 5; Cantonese from jyutping (1–6). `tones_dictionary` gives Mandarin's tones before sandhi. |
@@ -214,6 +216,8 @@ Without `language`, a tool uses the language the learner chose in Miteiru. Each 
 | `saved` | words | `new`, `learning` or `known`, from the learner's saved words. |
 | `reading_check` | words | `dictionary` when the tokenizer's reading is one the dictionary gives the word, `mismatch` when it isn't (then `dictionary_readings` lists the dictionary's), `unknown` when the dictionary doesn't have the word. |
 | `gloss.via` | resolved Mandarin and Cantonese references | `{word, entry_id, relation}` identifies the headword whose senses appear in `gloss.en`. |
+
+For Cantonese, the tools interpret a CantoDict changed tone such as `dou3*2` as `dou2`. When a spoken reading still differs from the pack, `reading_check` reports `mismatch` and `dictionary_readings` preserves the pack's reading.
 
 `format` changes only when a field changes meaning or shape; new fields can be added to format 2.
 

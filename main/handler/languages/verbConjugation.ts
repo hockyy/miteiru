@@ -225,6 +225,54 @@ const inflect = (form: Form): Form[] => {
   }
 };
 
+/** Recognize only forms whose meaning can be conveyed by a short verb hint.
+ * Compare the actual reading with the dictionary stem. In particular, a final
+ * れない alone cannot distinguish an ichidan passive from a potential. */
+export function learnerVerbForm(base: string, reading: string, godan: boolean) {
+  if (!base || reading === base) return;
+  if (godan && GODAN_ENDINGS.includes(base.slice(-1))) {
+    const stem = base.slice(0, -1) + E_ROW[base.slice(-1)];
+    if (reading.startsWith(stem)) {
+      const ending = reading.slice(stem.length);
+      if (ending === "る" || ending === "ます") return "potential";
+      if (ending === "た" || ending === "ました") return "potentialPast";
+      if (/^(ない|なく|なくて|ないで|ません|ん)$/.test(ending)) return "potentialNegative";
+      if (ending === "なかった" || ending === "ませんでした") return "potentialPastNegative";
+    }
+    // Colloquial 知らん and the ra-row contraction in わかんない.
+    if (reading === base.slice(0, -1) + A_ROW[base.slice(-1)] + "ん") return "negative";
+  }
+  const ending = reading.match(/(ない|なく|なくて|ないで|なかった|ません|ませんでした|たい|たかった)$/)?.[0];
+  if (!ending) return;
+  const stem = reading.slice(0, -ending.length);
+  const polite = ending.startsWith("ま");
+  const past = ending === "なかった" || ending === "ませんでした";
+  if (godan && !polite && base.endsWith("る") && stem === base.slice(0, -1) + "ん") {
+    return past ? "pastNegative" : "negative";
+  }
+  for (const type of classesOf(base)) {
+    if ((type === "godan") !== godan) continue;
+    for (const form of inflect(verb(base, type))) {
+      if (ending === "たい" || ending === "たかった") {
+        if (form.kind === "adjective" && form.text === stem + "たい") {
+          return ending === "たい" ? "desire" : "pastDesire";
+        }
+        continue;
+      }
+      if (polite ? form.kind === "masu" && form.text === stem + "ます"
+        : form.kind === "adjective" && form.text === stem + "ない") {
+        return past ? "pastNegative" : "negative";
+      }
+      if (form.kind === "te" && (stem === form.text + "い" || stem === form.text)) {
+        return past ? "pastContinuousNegative" : "continuousNegative";
+      }
+      if (!polite && form.kind === "adjective" && form.text.endsWith("たい") && form.text.slice(0, -1) + "く" === stem) {
+        return past ? "pastDesireNegative" : "desireNegative";
+      }
+    }
+  }
+}
+
 /**
  * Endings jp-verbs also counted as part of a plain verb form (食べるね, 食べたよ, 食べるだろう), kept so
  * the analyzer groups words as before. They are particles and auxiliaries, not inflections.

@@ -163,6 +163,7 @@ const checkLanguages = async () => {
   }
   const loaded: Record<string, number> = {};
   const lookups: Record<string, number> = {};
+  const spoken: Record<string, string[]> = {};
   for (const {plugin, channel, query, word} of SMOKE_LANGUAGES) {
     const t0 = Date.now();
     const result = await window.backend.invoke(channel) as { ok?: number; message?: string } | undefined;
@@ -173,6 +174,24 @@ const checkLanguages = async () => {
     const entries = await window.backend.invoke(query, word, 5);
     if (!Array.isArray(entries) || entries.length === 0) throw new Error(`${query}(${word}) returned no entries`);
     lookups[plugin] = entries.length;
+    // Exercise both the packaged Rust tokenizer and the spoken dictionary
+    // bundled into the worker, using the packs the installer just loaded.
+    if (plugin === 'japanese' || plugin === 'cantonese') {
+      const ja = plugin === 'japanese';
+      const slang = ja ? 'メロい' : '世一';
+      const matches = await window.backend.invoke(query, slang, 5);
+      if (!Array.isArray(matches) || matches[0]?.id !== (ja ? 'miteiru:ja:' : 'miteiru:yue:') + slang) {
+        throw new Error(`Missing spoken entry for ${slang}`);
+      }
+      const text = ja ? '勝てない' : '你好叻';
+      const tokens = await window.backend.invoke('analyzeText', text, 'num');
+      if (!Array.isArray(tokens) || tokens.map(t => t.origin).join('') !== text) {
+        throw new Error(`Failed to reconstruct ${text}`);
+      }
+      const words = tokens.map(t => ja ? t.basicForm : t.origin);
+      if (words.join('/') !== (ja ? '勝つ' : '你/好/叻')) throw new Error(`Unexpected analysis of ${text}: ${words}`);
+      spoken[plugin] = [slang, ...words];
+    }
   }
   // Stroke data lives in data tables when packaged (docs/DATA_FORMAT.md): read 日 from both sets.
   const strokes: Record<string, number> = {};
@@ -181,7 +200,7 @@ const checkLanguages = async () => {
     if (typeof svg !== 'string' || !svg.includes('<svg')) throw new Error(`stroke data: ${channel}(${file}) returned no SVG`);
     strokes[set] = svg.length;
   }
-  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, strokes};
+  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, strokes};
 };
 
 /** YouTube refusing the video itself, not the embedder, as it does for CI's datacenter addresses. */

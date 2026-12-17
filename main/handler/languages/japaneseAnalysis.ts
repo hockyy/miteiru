@@ -37,8 +37,12 @@ export interface JapaneseToken {
 }
 
 
-// Unknown words have no reading; keep the old empty-reading behavior for them.
-const kuromojiReading = (item: JapaneseToken): string => item.reading ?? item.pronunciation ?? "";
+// Modern loanwords like スクショ can be in JMdict even when IPADIC returns "*".
+// Only plain katakana is its own reading. Don't guess kanji or names in Latin script.
+const unknownKatakana = (item: JapaneseToken) => item.basic_form === "*" && item.pos === "名詞"
+  && /^[ァ-ヶ][ァ-ヶー]+$/.test(item.surface_form);
+const kuromojiReading = (item: JapaneseToken): string =>
+  item.reading ?? item.pronunciation ?? (unknownKatakana(item) ? item.surface_form : "");
 
 /**
  * IPADIC's `pronunciation` is the spoken form (ハ → ワ, オオキイ → オーキイ).
@@ -59,7 +63,7 @@ const toFuriganaHiragana = cacheTokenReading(kana => toHiragana(kana, {convertLo
 export const kuromojinToJapaneseWords = (texts: JapaneseToken[]): MiteiruJapaneseWord[] => texts.map((item) => ({
   origin: item.surface_form,
   hiragana: toFuriganaHiragana(kuromojiReading(item)),
-  basicForm: item.basic_form,
+  basicForm: unknownKatakana(item) ? item.surface_form : item.basic_form,
   ...(item.counter_reading ? {counterReading: item.counter_reading} : {}),
   pos: item.pos
     + (item.pos_detail_1 !== "*" ? `-${item.pos_detail_1}` : "")

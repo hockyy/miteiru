@@ -1,4 +1,6 @@
 import {comparableJyutping, comparablePinyin, pinyinToNumbers} from "./readings";
+import {jyutpingReadings} from "./jyutpingReading";
+import {matchesCantoneseUsage} from "./cantoneseUsage";
 
 /**
  * CC-CEDICT (Mandarin) and CantoDict (Cantonese) entries as the language tools give them. The app's
@@ -94,7 +96,7 @@ const referenceTarget = (line: string, nested: boolean): ReferenceTarget | undef
   let jyutping: string | undefined;
   if (tail && nested) {
     // CantoDict's word list puts an optional Jyutping reading in its own row, sometimes unspaced.
-    const pronunciation = tail.match(/^\(?([a-z]+[1-6](?:\s*[a-z]+[1-6])*)\)?$/i);
+    const pronunciation = tail.match(/^\(?([a-z]+[1-6](?:\s*[a-z]+[1-6])*)\)?[、，。]?$/i);
     if (!pronunciation) return;
     jyutping = pronunciation[1].replace(/([1-6])(?=[a-z])/gi, "$1 ");
   } else if (tail && !target[3] && !/^[,，(（.。]/u.test(tail)) return;
@@ -110,7 +112,13 @@ const targetsOf = (lines: string[], nested: boolean): ReferenceTarget[] | undefi
     else if (nested && definitions.length) definitions[definitions.length - 1] += " " + line;
     else return;
   }
-  const targets = definitions.map((line) => referenceTarget(line, nested));
+  const targets = definitions.flatMap((line) => {
+    // CantoDict can put several targets under one "see" (做咩 points to
+    // 做乜 and 做乜嘢). Keep their readings paired with their own spellings.
+    const prefix = relationAtStart(line);
+    if (!nested || !prefix || !line.includes("、")) return [referenceTarget(line, nested)];
+    return line.split("、").map((part, i) => referenceTarget(i ? prefix + " " + part.trim() : part, true));
+  });
   // A nested continuation can be a definition in its own right. Only consume it if it parsed.
   if (nested && targets.includes(undefined)) return;
   return targets.filter((target): target is ReferenceTarget => target !== undefined);
@@ -168,7 +176,7 @@ export const normalizeChineseEntry = (raw: any): ChineseEntryView | null => {
     return list.length > 1 && list.length === length && list.every((syllable) => !/\s/.test(syllable)) ? [list.join(" ")] : list;
   };
   const pinyin = readings(raw.pinyin);
-  const jyutping = readings(raw.jyutping);
+  const jyutping = jyutpingReadings(asStrings(raw.jyutping).filter(Boolean), length);
   const allSenses = [...senses, ...references];
   const referenceTargets = targetsOf(nested ? senses : definitions, nested);
   return {
@@ -198,6 +206,7 @@ export interface ChineseMatch {
   /** The tokenizer's reading: numbered pinyin (zh) or jyutping (yue), syllables separated by spaces. */
   reading?: string;
   cantonese?: boolean;
+  usage?: string;
 }
 
 const headwordFits = (entry: ChineseEntryView, {word, script}: ChineseMatch) => (
@@ -214,6 +223,24 @@ export const entryHasReading = (entry: ChineseEntryView, reading: string, canton
   return entry.pinyin.some((candidate) => comparablePinyin(candidate) === comparablePinyin(reading));
 };
 
+// For these frequent spoken forms the longest CantoDict entry often starts
+// with a rarer meaning (幫 "gang", 點 "to count"). Match a sense, not a pack
+// row number. Unrecognized definitions keep their normal order.
+const spokenSenses = new Map<string, RegExp>([
+  ["幫", /^to help\b/i], ["等", /^to wait\b/i], ["點", /^how\b/i], ["聽", /^to listen\b/i],
+  ["唔知", /^do not know\b/i], ["唔錯", /^not bad\b/i], ["唔緊要", /\bnever mind\b/i],
+  ["唔好", /\bnegative command\b/i], ["嘅", /\bpossession\b/i],
+  ["未", /^not yet\b/i], ["小", /^small\b/i], ["子", /^son\b/i], ["將", /^about to\b/i],
+  ["傾", /^to talk\b/i], ["定係", /^or\b/i]
+]);
+
+export function cantoneseSensePriority(entry: ChineseEntryView | null, usage?: string) {
+  if (!entry) return 0;
+  if (entry.referenceTargets?.length) return -1;
+  if (matchesCantoneseUsage(entry.traditional, usage, entry.senses)) return 2;
+  return spokenSenses.get(entry.traditional)?.test(entry.senses[0] ?? "") ? 1 : 0;
+}
+
 /**
  * Entries that are the word, the likeliest meaning first: a headword in the text's script (else in
  * either script), read as the tokenizer read it, then not only a surname, a name or a pointer to
@@ -224,6 +251,7 @@ export const rankChineseEntries = (entries: ChineseEntryView[], match: ChineseMa
   const score = (entry: ChineseEntryView): number[] => [
     headwordFits(entry, match) ? 1 : 0,
     match.reading && entryHasReading(entry, match.reading, Boolean(match.cantonese)) ? 1 : 0,
+    match.cantonese ? cantoneseSensePriority(entry, match.usage) : 0,
     entry.surname ? 0 : 1,
     entry.senses.length > 0 ? 1 : 0,
     entry.properNoun ? 0 : 1,

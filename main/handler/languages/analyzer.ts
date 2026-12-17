@@ -6,6 +6,7 @@ import {MiteiruJapaneseWordWithSeparations} from "./japaneseAnalysis";
 import {analyzeWithUserDictionary, enabledUserDictionaryEntries, userDictionaryBySurface} from "../../helpers/userDictionary";
 import {japaneseTokenizerEntries, japaneseUserDictionaryToken} from '../../helpers/japaneseTokenizerWords';
 import {hasExactJapaneseDefault} from '../../helpers/japaneseDictionaryPriority';
+import {joinJapaneseSpoken} from "../../helpers/spokenTokens";
 
 export type AnalyzeTextOptions = {
   tokenizerMode: string;
@@ -100,7 +101,7 @@ export const analyzeText = async (
         if (entry) separated[i] = japaneseUserDictionaryToken(entry, toneType);
       }
     }
-    return parseJapaneseVerbs(separated, {learnerUnits: true});
+    return parseJapaneseVerbs(joinJapaneseSpoken(separated), {learnerUnits: true});
   }
 
   const language = {kuromoji: "ja", cantonese: "yue", jieba: "zh-CN", vietnamese: "vi"}[tokenizerMode];

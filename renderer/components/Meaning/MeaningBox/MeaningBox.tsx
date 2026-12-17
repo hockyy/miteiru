@@ -9,6 +9,7 @@ import { UserNotesSection } from '../UserNotesSection';
 import { CharacterContent } from './components/entries/CharacterContent';
 import { MeaningContent } from './components/entries/MeaningContent';
 import { DictionarySection } from './components/DictionarySection';
+import { ConversationSection } from './components/ConversationSection';
 import { InflectionSection } from './components/InflectionSection';
 import { MeaningBoxHeader } from './components/MeaningBoxHeader';
 import { MeaningBoxShell } from './components/MeaningBoxShell';
@@ -29,6 +30,7 @@ import {useMandarinHsk} from '../../../hooks/useMandarinHsk';
 import {lookupHsk} from '../../../utils/mandarinHsk';
 import type { InflectionRow } from '../../../../main/handler/languages/inflectionTypes';
 import type { MeaningBoxProps } from './types';
+import {lineUsage} from '../../../../main/language/cantoneseUsage';
 
 /**
  * Modal dictionary + notes panel for a single term.
@@ -43,6 +45,7 @@ import type { MeaningBoxProps } from './types';
  */
 const MeaningBox = ({
   meaning,
+  contextTokens,
   setMeaning,
   tokenizeMiteiru,
   subtitleStyling = defaultMeaningBoxStyling,
@@ -61,6 +64,7 @@ const MeaningBox = ({
   const [selectedVoice] = useStoreData('tts.option.voice', '');
   const [openRouterApiKey] = useStoreData('openrouter.apiKey', '');
   const [openRouterModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
+  const usage = lang === videoConstants.cantoneseLang ? lineUsage(contextTokens, meaning) : undefined;
 
   const {
     meaningContent,
@@ -71,7 +75,7 @@ const MeaningBox = ({
     goToPreviousMeaning,
     goToNextMeaning,
     isOpen,
-  } = useMeaningLookup(meaning, lang, showMeaning);
+  } = useMeaningLookup(meaning, lang, showMeaning, usage);
   const hskWords = useMandarinHsk(lang, hskEnabled && isOpen);
   const hskLevel = lookupHsk(hskWords, meaning);
 
@@ -224,6 +228,10 @@ const MeaningBox = ({
           characterContent={characterPanel}
           meaningContent={meaningPanel}
         />
+
+        {showMeaning && meaningIndex === 0 && !meaningContent.userDictionary && !meaningContent.notFound && (
+          <ConversationSection lang={lang} term={meaning} tokens={contextTokens} onNavigate={handleNavigateToTerm} />
+        )}
 
         <QuickActionsSection
           meaning={meaning}

@@ -15,8 +15,8 @@ import useReadyPlayerCallback from "../hooks/useReadyPlayerCallback";
 import useMiteiruToast from "../hooks/useMiteiruToast";
 import useMeaning from "../hooks/useMeaning";
 import Head from "next/head";
-import {getMiteiruAppName, getMiteiruVideoTitle, isLocalPath, isYoutube} from "../utils/utils";
-import {setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
+import {adjustTimeWithShift, getMiteiruAppName, getMiteiruVideoTitle, isLocalPath, isYoutube} from "../utils/utils";
+import {findLineIndexAt, setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
 import {useStoreData} from "../hooks/useStoreData";
 import {lookupPauseStep} from "../utils/lookupPause";
 import {rightClickSaveMessage} from "../utils/vocabSaveLevels";
@@ -378,6 +378,9 @@ function Video() {
   // Looking up a word pauses the video, and closing the popup resumes it, but only if Miteiru paused it.
   const lookupState = useRef({wasOpen: false, pausedByUs: false});
   const lookupOpen = meaning !== '';
+  const lookupLine = lookupOpen && showPrimarySubtitle
+    ? primarySub.lines[findLineIndexAt(primarySub.lines, adjustTimeWithShift(clock.get(), primaryShift))]?.content
+    : undefined;
   useEffect(() => {
     const step = lookupPauseStep({
       open: lookupOpen,
@@ -505,6 +508,7 @@ function Video() {
           <BoxTipsOverlay key={videoSrc.path} tips={forecast.tips} clock={clock} enabled={forecast.tipsEnabled} shiftMs={primaryShift}
                           placement={primaryStyling.positionFromTop ? "middle" : "top"}/>
           <MeaningBox meaning={meaning} setMeaning={setMeaning} tokenizeMiteiru={tokenizeMiteiru}
+                      contextTokens={Array.isArray(lookupLine) ? lookupLine : undefined}
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} setLearningLevel={setLearningLevel}
                       getLearningState={getLearningState}

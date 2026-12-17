@@ -48,6 +48,7 @@ pub struct CounterReading {
 enum Kind {
     Known,
     Unknown,
+    KanaAdjective,
     App,
     User,
 }
@@ -88,6 +89,7 @@ pub struct Tokenizer {
     pub(crate) lemmas: HashMap<Box<str>, u16>,
     app_readings: Vec<Box<str>>,
     noun_context: (u16, u16),
+    adjective_template: Option<u32>,
 }
 
 impl Tokenizer {
@@ -112,6 +114,22 @@ impl Tokenizer {
                 }
             }
         });
+        // Use the IPADIC connection costs of a regular i-adjective. This
+        // lets the lattice read って as a quotation in ラグいって言った.
+        let mut adjective_template = None;
+        dictionary.prefixes("すごい", |length, key| {
+            if length == "すごい".len() {
+                for id in dictionary.known.targets(key) {
+                    if dictionary
+                        .known
+                        .feature(*id)
+                        .starts_with("すごい,形容詞,自立,")
+                    {
+                        adjective_template = Some(*id);
+                    }
+                }
+            }
+        });
         Ok(Self {
             dictionary,
             app: ExtraLexicon::default(),
@@ -119,6 +137,7 @@ impl Tokenizer {
             lemmas: HashMap::new(),
             app_readings: Vec::new(),
             noun_context,
+            adjective_template,
         })
     }
 
@@ -201,6 +220,14 @@ impl Tokenizer {
         self.app.words.len()
     }
 
+    /// Supplement the lemma table without overriding a spelling (including
+    /// a non-inflecting one) that the pack already knows.
+    pub fn add_missing_lemma(&mut self, surface: &str, conditions: u16) {
+        if conditions != 0 {
+            self.lemmas.entry(surface.into()).or_insert(conditions);
+        }
+    }
+
     pub fn memory_bytes(&self) -> usize {
         self.dictionary.memory_bytes()
             + self.app.memory_bytes()
@@ -267,6 +294,12 @@ impl Tokenizer {
                 }
             });
             let known = !candidates.is_empty();
+            if matches!(character, 'ァ'..='ヶ') {
+                if let Some(word) = self.kana_adjective(text, start, group_ends[start], &candidates)
+                {
+                    candidates.push(word);
+                }
+            }
             if needs_normalization(character) {
                 let (normalized, offsets) = normalized_prefix(tail);
                 self.dictionary.prefixes(&normalized, |length, key| {
@@ -395,6 +428,31 @@ impl Tokenizer {
             .collect()
     }
 
+    // A katakana stem can also be a noun on its own (e.g. キモ). Only
+    // offer the adjective for exact dictionary forms absent from IPADIC.
+    fn kana_adjective(
+        &self,
+        text: &str,
+        start: usize,
+        stem_end: usize,
+        known: &[Candidate],
+    ) -> Option<Candidate> {
+        let template = self.adjective_template?;
+        let rest = text[stem_end..].strip_prefix('い')?;
+        let end = text.len() - rest.len();
+        // Bound the work per start position, even in a long run of katakana.
+        let stem = &text[start..stem_end];
+        if !(2..=16).contains(&(stem.len() / 'ア'.len_utf8()))
+            || known.iter().any(|candidate| candidate.end == end)
+            || self.lemmas.get(&text[start..end])? & suffix::ADJI == 0
+            || !stem.chars().all(|c| matches!(c, 'ァ'..='ヶ' | 'ー'))
+            || !adjective_continuation(rest)
+        {
+            return None;
+        }
+        Some(self.candidate(template, Kind::KanaAdjective, end, 0))
+    }
+
     fn candidate(&self, id: u32, kind: Kind, end: usize, penalty: i32) -> Candidate {
         let entries = if matches!(kind, Kind::Unknown) {
             &self.dictionary.unknown
@@ -431,8 +489,15 @@ impl Tokenizer {
         let pos_detail_3 = field();
         let conjugated_type = field();
         let conjugated_form = field();
-        let basic_form = if extra { surface.into() } else { field() };
-        let reading = if matches!(node.kind, Kind::App) {
+        let adjective = matches!(node.kind, Kind::KanaAdjective);
+        let basic_form = if extra || adjective {
+            surface.into()
+        } else {
+            field()
+        };
+        let reading = if adjective {
+            Some(format!("{}イ", surface.strip_suffix('い').unwrap()))
+        } else if matches!(node.kind, Kind::App) {
             Some(self.app_readings[node.id as usize].to_string())
         } else if unknown || extra {
             None
@@ -445,7 +510,12 @@ impl Tokenizer {
             } else {
                 node.id as i64
             },
-            word_type: if unknown { "UNKNOWN" } else { "KNOWN" }.into(),
+            word_type: if unknown || adjective {
+                "UNKNOWN"
+            } else {
+                "KNOWN"
+            }
+            .into(),
             word_position: position,
             surface_form: surface.into(),
             pos,
@@ -457,7 +527,7 @@ impl Tokenizer {
             basic_form,
             pronunciation: if unknown || matches!(node.kind, Kind::User) {
                 None
-            } else if extra {
+            } else if extra || adjective {
                 reading.clone()
             } else {
                 fields.next().map(str::to_string)
@@ -472,6 +542,49 @@ impl Tokenizer {
             self.tokenize(tail)
         })
     }
+}
+
+// If the next character is hiragana, the い can instead start another
+// word (ラグ / いらない). Accept ordinary endings and quote particles,
+// but don't cut through an independent verb such as いわない.
+fn adjective_continuation(rest: &str) -> bool {
+    let run = rest
+        .split(|c| !matches!(c, 'ぁ'..='ゖ'))
+        .next()
+        .unwrap_or("");
+    run.is_empty()
+        || run
+            .chars()
+            .all(|c| "ねよなわぞぜさかしとぁあっ".contains(c))
+        || [
+            "です",
+            "だ",
+            "じゃ",
+            "でしょ",
+            "っていう",
+            "ってば",
+            "ってこと",
+            "という",
+            "から",
+            "こと",
+            "かも",
+            "けど",
+            "けれど",
+            "の",
+            "ん",
+            "まま",
+            "とき",
+            "ところ",
+            "わけ",
+            "そう",
+            "みたい",
+            "くらい",
+            "ぐらい",
+            "すぎ",
+        ]
+        .iter()
+        .any(|p| run.starts_with(p))
+        || matches!(run, "って" | "ってさ" | "ってよ" | "ってね" | "っていった")
 }
 
 fn is_kanji(character: char) -> bool {

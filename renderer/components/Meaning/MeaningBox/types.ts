@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { defaultMeaningBoxStyling } from '../../../utils/CJKStyling';
 import type {UserDictionaryProvenance} from '../userDictionaryProvenance';
+import type {ConversationToken} from '../relatedPhrases';
 
 /** Horizontal inset when sidebars are open (keeps the modal visible between panels). */
 export type SidebarInsets = {
@@ -12,6 +13,8 @@ export type SidebarInsets = {
 
 export type MeaningBoxProps = {
   meaning: string;
+  /** Words in the current subtitle, used locally for phrase links and sense selection. */
+  contextTokens?: readonly ConversationToken[];
   setMeaning: (value: string) => void;
   tokenizeMiteiru: (text: string) => Promise<unknown>;
   subtitleStyling?: typeof defaultMeaningBoxStyling;
@@ -49,7 +52,9 @@ export type MeaningContentState = {
 
 export type SenseEntry = {
   partOfSpeech: string[];
+  misc?: string[];
   gloss: { text: string }[];
+  info?: string[];
 };
 
 export type CharacterContentState = {

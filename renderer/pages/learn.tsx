@@ -312,6 +312,7 @@ function Learn() {
     }
   }, [sentences]);
 
+  const lookupLine = primarySub.lines[0];
   return (
       <React.Fragment>
         {ankiExportModal}
@@ -324,6 +325,7 @@ function Learn() {
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} 
                       meaning={meaning} 
+                      contextTokens={lookupLine?.text === directInput && Array.isArray(lookupLine.content) ? lookupLine.content : undefined}
                       setMeaning={setMeaning}
                       tokenizeMiteiru={tokenizeMiteiru}
                       setLearningLevel={setLearningLevel}

@@ -2,7 +2,7 @@
 //! addon (crates/miteiru-node) use it: one loaded dictionary, keyed by its folder, with the learner's
 //! own words layered on top.
 
-use miteiru_tokenizer::japanese::{parse_jmdict_words, Token, Tokenizer};
+use miteiru_tokenizer::japanese::{parse_jmdict_words, suffix, Token, Tokenizer};
 use miteiru_tokenizer::lexicon::{ExtraWord, WordSource};
 use serde::Deserialize;
 use std::path::Path;
@@ -23,6 +23,20 @@ pub struct JapaneseStore(Arc<RwLock<Option<Loaded>>>);
 pub struct UserWord {
   pub surface: String,
   pub source: String,
+}
+
+// Use the same spelling and class as the lookup code. Entries without a
+// conjugation tag stay in the app's exact-match layer.
+#[derive(Deserialize)]
+struct SpokenWord<'a> {
+  surface: &'a str,
+  #[serde(default, rename = "partOfSpeech")]
+  tags: Vec<&'a str>,
+}
+
+fn spoken_lemmas() -> Result<Vec<SpokenWord<'static>>, String> {
+  serde_json::from_str(include_str!("../../../../../main/dictionary/spoken/ja.json"))
+    .map_err(|error| format!("Invalid spoken Japanese dictionary: {error}"))
 }
 
 impl JapaneseStore {
@@ -55,6 +69,9 @@ impl JapaneseStore {
       });
       tables.close(handle);
       scanned?;
+      for word in spoken_lemmas()? {
+        tokenizer.add_missing_lemma(word.surface, suffix::pos_bits(word.tags));
+      }
     }
     *state = Some(Loaded {
       path: path.into(),
@@ -126,6 +143,15 @@ impl JapaneseStore {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn reads_spoken_inflection_tags() {
+    let words = spoken_lemmas().unwrap();
+    for (surface, class) in [("メロい", suffix::ADJI), ("呼び続ける", suffix::V1)] {
+      let word = words.iter().find(|word| word.surface == surface).unwrap();
+      assert_eq!(suffix::pos_bits(&word.tags), class);
+    }
+  }
 
   #[test]
   fn refuses_unloaded_paths_and_missing_dictionary() {

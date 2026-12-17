@@ -8,6 +8,7 @@ import type {UserDictionaryEntry} from "../helpers/userDictionary";
 import {mapLimit} from "../helpers/mapLimit";
 import {rankChineseEntries, entryHasReading, resolveChineseReference, shortSense, type ChineseEntryView, type ResolvedChineseReference} from "../language/chineseEntries";
 import {lookupHsk, type HskWords} from "../language/hsk";
+import {cantoneseUsage} from "../language/cantoneseUsage";
 import {japaneseRuby, chineseRuby, type RubySegment} from "../language/japaneseRuby";
 import {japaneseLevelFields, type JapaneseLevels} from "../language/japaneseLevels";
 import {kanaOf, rankJapaneseEntries, rankSenses, senseFitsPos, senseLine, type SenseContext} from "../language/japaneseSenses";
@@ -204,7 +205,13 @@ const composedCounterReadings = async (db: DictionaryDb, word: string, tokens: M
   ]}]};
 };
 
-const chineseEntries = (db: DictionaryDb, word: string): Promise<ChineseEntryView[]> => cached(db, `zh\u0000${word}`, () => exactChineseViews(db, word));
+const chineseEntries = (db: DictionaryDb, word: string, cantonese: boolean): Promise<ChineseEntryView[]> => {
+  const code = cantonese ? "yue" : "zh-CN";
+  return cached(db, `${code}\u0000${word}`, () => exactChineseViews(db, word, code));
+};
+
+const dictionarySource = (entry: {id: string} | undefined, fallback: string) =>
+  entry?.id.startsWith("miteiru:") ? "Miteiru" : fallback;
 
 // ---- Building blocks ---------------------------------------------------------------------------------
 
@@ -229,7 +236,7 @@ const jmdictGloss = (entry: JmdictWord, context: SenseContext, alternatives: Jmd
   const senses = rankSenses(entry, context).map(senseLine).filter(Boolean);
   return {
     en: senses.slice(0, MAX_SENSES),
-    source: "JMdict",
+    source: dictionarySource(entry, "JMdict"),
     entry_id: entry.id,
     ...(alternatives.length > 0 ? {
       alternatives: alternatives.slice(0, MAX_ALTERNATIVES).map((other) => ({entry_id: other.id, en: rankSenses(other, context).map(senseLine).filter(Boolean).slice(0, 2)}))
@@ -239,7 +246,7 @@ const jmdictGloss = (entry: JmdictWord, context: SenseContext, alternatives: Jmd
 
 const chineseGloss = (entry: ChineseEntryView, source: string, alternatives: ChineseEntryView[], resolved?: ResolvedChineseReference) => ({
   en: (resolved?.senses ?? (entry.senses.length ? entry.senses : entry.references)).slice(0, MAX_SENSES),
-  source,
+  source: dictionarySource(entry, source),
   entry_id: entry.id,
   ...(resolved ? {via: {word: resolved.word, entry_id: resolved.entry_id, relation: resolved.relation}} : {}),
   ...(entry.measureWords.length > 0 ? {measure_words: entry.measureWords} : {}),
@@ -386,7 +393,8 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     // The tokenizer's reading against JMdict's: for an inflected word, its stem must be in the reading.
     let readingCheck: "dictionary" | "mismatch" | "unknown" = "unknown";
     let dictionaryReadings: string[] | undefined;
-    const spelled = entries.filter((word) => isKana(base) ? word.kana.some((reading) => reading.text === base) : word.kanji.some((kanji) => kanji.text === base));
+    const spelled = entries.filter((word) => word.kanji.some((form) => form.text === base)
+      || (isKana(base) && word.kana.some((reading) => reading.text === base)));
     if (spelled.length > 0 && kana) {
       const readings = [...new Set(spelled.flatMap((word) => word.kana.map((reading) => toHiragana(reading.text, {convertLongVowelMark: false}))))];
       const hira = toHiragana(kana, {convertLongVowelMark: false});
@@ -420,7 +428,8 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     piece: Piece<any>,
     context: LanguageCallContext,
     data: StudyData,
-    spoken: Map<any, Array<number | null>>
+    spoken: Map<any, Array<number | null>>,
+    usage?: string
   ) => {
     const token = piece.token;
     const {info} = context;
@@ -438,13 +447,13 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
 
     let ranked: ChineseEntryView[] = [];
     let all: ChineseEntryView[] = [];
-    const match = {word: piece.s, script: info.script ?? "traditional", reading: readingText, cantonese} as const;
+    const match = {word: piece.s, script: info.script ?? "traditional", reading: readingText, cantonese, usage} as const;
     if (db && !user) {
-      all = await chineseEntries(db, piece.s);
+      all = await chineseEntries(db, piece.s, cantonese);
       ranked = rankChineseEntries(all, match);
     }
     const entry = ranked[0];
-    const resolved = entry?.referenceTargets && db ? await resolveChineseReference(entry, match, (word) => chineseEntries(db, word)) : undefined;
+    const resolved = entry?.referenceTargets && db ? await resolveChineseReference(entry, match, (word) => chineseEntries(db, word, cantonese)) : undefined;
     let readingCheck: "dictionary" | "mismatch" | "unknown" = "unknown";
     let dictionaryReadings: string[] | undefined;
     if (all.length > 0 && readingText) {
@@ -524,6 +533,13 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const tokens = await deps.analyze(info.id, text);
     const pieces = alignLanguage(info.id, text, tokens);
     const spoken = new Map<any, Array<number | null>>();
+    const usages = new Map<any, string>();
+    if (info.code === "yue") {
+      tokens.forEach((token, index) => {
+        const usage = cantoneseUsage(tokens, index);
+        if (usage) usages.set(token, usage);
+      });
+    }
     if (info.code === "zh-CN") {
       const tones = mandarinSpokenTones(tokens);
       tokens.forEach((token, index) => spoken.set(token, tones[index]));
@@ -541,7 +557,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       }
       if (info.id === "ja") result.push(await japaneseToken(piece, pieces, index, context, data));
       else if (info.id === "vi") result.push(vietnameseToken(piece, context));
-      else result.push(await chineseToken(piece, context, data, spoken));
+      else result.push(await chineseToken(piece, context, data, spoken, usages.get(piece.token)));
     }
     return result;
   };
@@ -616,7 +632,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const pitch = entry.kana.map((kana) => pitchOf(data.pitch, spelling, kana.text)).filter(Boolean);
     return {
       entry_id: entry.id,
-      source: "JMdict",
+      source: dictionarySource(entry, "JMdict"),
       common: [...entry.kanji, ...entry.kana].some((element) => element.common),
       spellings: entry.kanji.map((kanji) => ({text: kanji.text, common: kanji.common, tags: kanji.tags})),
       readings: entry.kana.map((kana) => ({
@@ -643,7 +659,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
 
   const chineseEntryView = (entry: ChineseEntryView, source: string, hsk: HskWords | null, cantonese: boolean, resolved?: ResolvedChineseReference) => ({
     entry_id: entry.id,
-    source,
+    source: dictionarySource(entry, source),
     traditional: entry.traditional,
     simplified: entry.simplified,
     ...(entry.traditionalForms.length > 1 || entry.simplifiedForms.length > 1 ? {forms: {traditional: entry.traditionalForms, simplified: entry.simplifiedForms}} : {}),
@@ -726,13 +742,13 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const cantonese = info.code === "yue";
     const db = deps.chineseDictionary(cantonese ? "yue" : "zh-CN");
     if (!db) throw new ToolError(`${info.name} isn't loaded: its dictionary is not open.`, 409);
-    let entries = await chineseEntries(db, word);
+    let entries = await chineseEntries(db, word, cantonese);
     if (reading) entries = entries.filter((entry) => entryHasReading(entry, reading, cantonese));
     const match = {word, script: info.script ?? "traditional", reading: reading || undefined, cantonese} as const;
     const ranked = rankChineseEntries(entries, match);
     const hsk = cantonese ? null : await deps.hskWords();
     const views = await Promise.all(ranked.slice(0, limit).map(async (entry) => {
-      const resolved = await resolveChineseReference(entry, match, (target) => chineseEntries(db, target));
+      const resolved = await resolveChineseReference(entry, match, (target) => chineseEntries(db, target, cantonese));
       return chineseEntryView(entry, cantonese ? "CantoDict" : "CC-CEDICT", hsk, cantonese, resolved);
     }));
     return {
@@ -862,7 +878,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
           found.push({reading, romaji: toRomaji(reading), common: kana.common, entry_ids: [entry.id], ...(pitch ? {pitch: {accents: pitch.accents, patterns: pitch.patterns}} : {})});
         }
       }
-      return {...head, source: "JMdict", tokenizer_reading: kanaOf(tokenized), readings: found,
+      return {...head, source: dictionarySource(entries[0], "JMdict"), tokenizer_reading: kanaOf(tokenized), readings: found,
         ...await composedCounterReadings(db, word, tokens, entries)};
     }
     if (info.id === "vi") throw new ToolError("readings is for Japanese, Mandarin and Cantonese: Vietnamese is written as it is read.");
@@ -870,7 +886,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const cantonese = info.code === "yue";
     const db = deps.chineseDictionary(cantonese ? "yue" : "zh-CN");
     if (!db) throw new ToolError(`${info.name} isn't loaded: its dictionary is not open.`, 409);
-    const entries = rankChineseEntries(await chineseEntries(db, word), {word, script: info.script ?? "traditional", cantonese});
+    const entries = rankChineseEntries(await chineseEntries(db, word, cantonese), {word, script: info.script ?? "traditional", cantonese});
     // One item per distinct reading, in the ranked entries' order (a Map keeps insertion order).
     const found = new Map<string, Record<string, unknown> & {entry_ids: string[]}>();
     for (const entry of entries) {
@@ -892,7 +908,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const tokenizerReading = cantonese ? tokenized : tokenized.split(/\s+/).map(pinyinNumbered).join(" ");
     return {
       ...head,
-      source: cantonese ? "CantoDict" : "CC-CEDICT",
+      source: dictionarySource(entries[0], cantonese ? "CantoDict" : "CC-CEDICT"),
       tokenizer_reading: cantonese ? tokenizerReading : {pinyin_num: tokenizerReading, pinyin: tokenizerReading.split(" ").map(pinyinMarked).join(" ")},
       readings: [...found.values()]
     };

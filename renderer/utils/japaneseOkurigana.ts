@@ -44,6 +44,12 @@ export const splitOkuriganaCompact = (text: string, reading?: string, spokenRead
   }
   const spoken = spokenReading?.length === hiragana.length ? spokenReading : hiragana;
 
+  // Latin letters can stand for several kana (FF外, 空N). Counting them as
+  // one kana each shifts the reading onto the wrong part of the headword.
+  if (/[a-z]/i.test(text) && containsKanji(text) && containsKana(hiragana)) {
+    return [createStoredObject(text, hiragana, spoken)];
+  }
+
   const stored: MiteiruJapaneseSeparation[] = [];
   let firstKanji = 0;
   while (firstKanji < text.length && !isKanji(text[firstKanji])) firstKanji++;

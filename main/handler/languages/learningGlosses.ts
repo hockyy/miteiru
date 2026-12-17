@@ -1,9 +1,12 @@
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
 import {chineseSearchCandidates} from "../../dictionary/chineseDictionaryDb";
+import {spokenHint, withCantoneseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
+import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint} from "../../dictionary/learningHints";
 import {getJsonRecords, valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
-import {normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
+import {cantoneseSensePriority, normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
 import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
+import {inflectedVerbHint} from "./inflectedVerbHint";
 
 /** One word to gloss under a learning-mode subtitle: its dictionary form and (Japanese) reading. */
 export interface LearningGlossRequest {
@@ -11,6 +14,8 @@ export interface LearningGlossRequest {
   reading?: string;
   /** Japanese: the token's part of speech (IPADIC, 名詞-接尾-人名), so the gloss fits its use. */
   pos?: string;
+  /** Cantonese: a bounded cue such as "praise" for 正 after 好. */
+  usage?: string;
 }
 
 // Token readings keep ー (こーひー) while JMdict may not, so compare both spelled out (こうひい).
@@ -83,15 +88,17 @@ export const rankJapaneseMatches = (matches: JmdictWord[], query: string): Jmdic
  * matches the exact text only; a plain prefix read is capped and can miss them (いい has eight
  * archaic entries before the common one).
  */
-export const exactJapaneseMatches = async (db: DictionaryDb, query: string) =>
-  (await Promise.all([readingBeginning(db, `${query}-`), kanjiBeginning(db, `${query}-`)])).flat();
+export const exactJapaneseMatches = async (db: DictionaryDb, query: string) => {
+  const entries = (await Promise.all([readingBeginning(db, `${query}-`), kanjiBeginning(db, `${query}-`)])).flat();
+  return withJapaneseSpoken(entries, query);
+};
 
 /**
  * Dictionary search results for `query`, best first: every word read exactly `query`, `limit` more
  * whose reading starts with it (all when negative), and every word whose spelling starts with it.
  */
 export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1) =>
-  rankJapaneseMatches(await japaneseSearchCandidates(db, query, limit), query);
+  rankJapaneseMatches(withJapaneseSpoken(await japaneseSearchCandidates(db, query, limit), query), query);
 
 /**
  * The entry a learning word refers to: preferably one spelled `target` and read `reading` (数 read
@@ -100,13 +107,20 @@ export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1
 export const findJapaneseEntry = (entries: JmdictWord[], target: string, reading: string) => {
   const spelled = (word: JmdictWord) => word.kanji.some((kanji) => kanji.text === target);
   const read = (word: JmdictWord) => word.kana.some((kana) => sameKanaReading(kana.text, reading));
-  return entries.find((word) => spelled(word) && read(word)) ?? entries.find((word) => spelled(word) || read(word));
+  // In a kana inflection やって the surface reading differs from the dictionary
+  // form やる. Match the exact kana lemma too, even if it has no kanji spelling.
+  return entries.find((word) => spelled(word) && read(word))
+    ?? entries.find((word) => spelled(word) || read(word) || word.kana.some(form => form.text === target));
 };
 
 /** The first gloss of `entry`'s best sense for `pos` and the word (its first sense without them), without parenthesised notes. */
 const firstGloss = (entry: JmdictWord | undefined, pos = "", surface = "") => {
-  const sense = entry ? (pos ? rankSenses(entry, {pos, surface})[0] : entry.sense[0]) : undefined;
-  return (sense?.gloss[0]?.text ?? "").replace(/\((.*?)\)/g, "").trim();
+  if (!entry) return "";
+  const hint = spokenHint(entry.id);
+  if (hint) return hint;
+  const sense = pos ? rankSenses(entry, {pos, surface})[0] : entry.sense[0];
+  // Some notes contain a nested pair of parentheses (e.g. 犬's taxonomy).
+  return (sense?.gloss[0]?.text ?? "").replace(/\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\s+/g, " ").trim();
 };
 
 export const pickJapaneseGloss = (entries: JmdictWord[], target: string, reading: string): string =>
@@ -130,7 +144,14 @@ export const japaneseLearningGloss = async (
   // With the token's part of speech the entry that fits its use wins: さん the name suffix, not 酸 "acid".
   const ranked = pos ? rankJapaneseEntries(exact, {base: target, reading, context: {pos}}) : rankJapaneseMatches(exact, target);
   const entry = findJapaneseEntry(ranked, target, reading);
-  if (entry) return firstGloss(entry, pos, target);
+  if (entry) {
+    if (pos.startsWith("形容詞-自立")) {
+      const inflected = adjectiveHint(entry, target, reading);
+      if (inflected) return inflected;
+    }
+    const hint = spokenHint(entry.id) ?? japaneseSubtitleHint(target, reading, pos) ?? firstGloss(entry, pos, target);
+    return pos === "動詞-自立" ? inflectedVerbHint(entry, target, reading, hint) ?? hint : hint;
+  }
   // Spellings start with kanji; a kana word (a name, slang) missing from JMdict has nothing to find.
   if (![...target].some((character) => isKanji(character))) return "";
   const prefixed = await kanjiBeginning(db, target, SPELLING_PREFIX_FALLBACK);
@@ -138,33 +159,43 @@ export const japaneseLearningGloss = async (
 };
 
 /** Orders `queryChinese` results: duplicates removed, shortest headword first, then most meanings. */
-export const rankChineseMatches = (matches: any[]) => {
+export const rankChineseMatches = (matches: any[], cantoneseQuery?: string) => {
   // Distinct storage keys can still carry the same original dictionary ID.
   const seen = new Set();
+  const priority = new Map<string, number>();
   const unique = [];
   for (let i = matches.length - 1; i >= 0; i--) {
     const entry = matches[i];
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
     unique.push(entry);
+    if (cantoneseQuery && entry.content === cantoneseQuery) {
+      priority.set(entry.id, cantoneseSensePriority(normalizeChineseEntry(entry)));
+    }
   }
   return unique.reverse().sort((a, b) => {
     if (a.content.length !== b.content.length) return a.content.length - b.content.length;
+    const bySense = (priority.get(b.id) ?? 0) - (priority.get(a.id) ?? 0);
+    if (bySense) return bySense;
     if (a.meaning.length !== b.meaning.length) return b.meaning.length - a.meaning.length;
     return a.content < b.content ? -1 : 1;
   });
 };
 
 /** Chinese dictionary matches for `query`, as the meaning panel searches them. */
-export const queryChineseDictionary = async (db: DictionaryDb, query: string, limit: number) =>
-  rankChineseMatches(await chineseSearchCandidates(db, query, limit));
+export const queryChineseDictionary = async (db: DictionaryDb, query: string, limit: number, languageCode = "zh-CN") =>
+  rankChineseMatches(withCantoneseSpoken(await chineseSearchCandidates(db, query, limit), query, languageCode),
+    languageCode === "yue" ? query : undefined);
 
 /** The longest hint a subtitle word gets; a longer first meaning is cut at a word, with "…". */
 export const CHINESE_HINT_LENGTH = 24;
 
 /** A hint from an entry's senses: the first part of a sense that fits, else the first one cut short. */
-export const chineseHint = (entry: Pick<ChineseEntryView, "senses">): string => {
-  const parts = entry.senses.map(shortSense).filter(Boolean);
+export const chineseHint = (entry: Pick<ChineseEntryView, "senses">, cantonese = false): string => {
+  // Nested CantoDict rows can contain a bare cross-reference (e.g. 天干地支)
+  // or its Jyutping. Don't select that fragment just because it is short.
+  const parts = entry.senses.map(shortSense).filter(part => part && (!cantonese ||
+    (/[a-z]/i.test(part) && !/^(?:see(?: also)?|[a-z]+[1-6](?:\s*[a-z]+[1-6])*)[.、]?$/i.test(part))));
   const fitting = parts.find((part) => part.length <= CHINESE_HINT_LENGTH);
   if (fitting) return fitting;
   const first = parts[0] ?? "";
@@ -183,29 +214,35 @@ const chineseViews = (entries: any[]) => entries.map(normalizeChineseEntry).filt
  */
 export const pickChineseGloss = (entries: any[], target: string, {cantonese = false}: {cantonese?: boolean} = {}): string => {
   for (const entry of rankChineseEntries(chineseViews(entries), {word: target, script: cantonese ? "traditional" : undefined, cantonese})) {
-    const hint = chineseHint(entry);
+    const hint = spokenHint(entry.id) ?? chineseHint(entry, cantonese);
     if (hint) return hint;
   }
   return "";
 };
 
 /** Every entry whose headword (either form) is exactly `word`: index keys are `indexes/<form>-<id>`. */
-export const exactChineseEntries = async (db: DictionaryDb, word: string): Promise<any[]> => {
+export const exactChineseEntries = async (db: DictionaryDb, word: string, languageCode = "zh-CN"): Promise<any[]> => {
   if (!word) return [];
   const ids = await valuesWithPrefix(db, `indexes/${word}-`);
-  return getJsonRecords<any>(db, [...new Set(ids)].map((id) => `raw/words/${id}`));
+  const entries = await getJsonRecords<any>(db, [...new Set(ids)].map((id) => `raw/words/${id}`));
+  return withCantoneseSpoken(entries, word, languageCode);
 };
 
-export const exactChineseViews = async (db: DictionaryDb, word: string) => chineseViews(await exactChineseEntries(db, word));
+export const exactChineseViews = async (db: DictionaryDb, word: string, languageCode = "zh-CN") =>
+  chineseViews(await exactChineseEntries(db, word, languageCode));
 
-export const chineseLearningGloss = async (db: DictionaryDb, {target}: LearningGlossRequest, languageCode = "zh-CN"): Promise<string> => {
+export const chineseLearningGloss = async (db: DictionaryDb, {target, usage}: LearningGlossRequest, languageCode = "zh-CN"): Promise<string> => {
   if (!target) return "";
   const cantonese = languageCode === "yue";
-  const match: ChineseMatch = {word: target, script: cantonese ? "traditional" : undefined, cantonese};
-  const lookup = (word: string) => exactChineseViews(db, word);
+  const match: ChineseMatch = {word: target, script: cantonese ? "traditional" : undefined, cantonese, usage};
+  const lookup = (word: string) => exactChineseViews(db, word, languageCode);
   for (const entry of rankChineseEntries(await lookup(target), match)) {
+    if (cantonese) {
+      const hint = cantoneseSubtitleHint(target, usage, spokenHint(entry.id));
+      if (hint) return hint;
+    }
     const resolved = await resolveChineseReference(entry, match, lookup);
-    const hint = chineseHint(resolved ?? entry);
+    const hint = spokenHint(resolved?.entry_id ?? entry.id) ?? chineseHint(resolved ?? entry, cantonese);
     if (hint) return hint;
   }
   return "";

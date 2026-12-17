@@ -29,16 +29,16 @@ const reservedRow = (classes: string, rowOn?: boolean) => rowOn ? `${classes} ru
 const meaningRubyClass = (positionMeaningTop?: boolean) =>
   positionMeaningTop ? "ruby-over-reading" : "ruby-under-reading";
 
-const StyledSentence = styled.button<{ subtitleStyling: CJKStyling }>`
+const StyledSentence = styled.button<{ $subtitleStyling: CJKStyling }>`
   ${disableWebkitStroke}
-  text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.color)};
+  text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.color)};
 
   ruby, rt {
     ${disableWebkitStroke}
   }
 
   ruby {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.text.color};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.text.color};
     ruby-align: center;
   }
 
@@ -79,26 +79,26 @@ const StyledSentence = styled.button<{ subtitleStyling: CJKStyling }>`
   }
 
   &:hover, &:hover ruby {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.text.hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.text.hoverColor};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
   &:hover rt.internalMeaning {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.textMeaning?.hoverColor ?? props.subtitleStyling.text.hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.textMeaning?.hoverColor ?? props.$subtitleStyling.text.hoverColor};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 `
 
-const StyledChineseSentence = styled.button<{ subtitleStyling: CJKStyling }>`
+const StyledChineseSentence = styled.button<{ $subtitleStyling: CJKStyling }>`
   ${disableWebkitStroke}
-  text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.color)};
+  text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.color)};
 
   ruby, rt {
     ${disableWebkitStroke}
   }
 
   ruby {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.text.color};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.text.color};
     ruby-align: center;
   }
 
@@ -139,28 +139,28 @@ const StyledChineseSentence = styled.button<{ subtitleStyling: CJKStyling }>`
   }
 
   &:hover ruby, &:hover rt {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.text.hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.text.hoverColor};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
   &:hover .state0 {
     -webkit-text-fill-color: ${() => defaultLearningColorStyling.learningColor[0].hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
   &:hover .state1 {
     -webkit-text-fill-color: ${() => defaultLearningColorStyling.learningColor[1].hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
   &:hover .state2 {
     -webkit-text-fill-color: ${() => defaultLearningColorStyling.learningColor[2].hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
   &:hover rt.internalMeaning {
-    -webkit-text-fill-color: ${props => props.subtitleStyling.textMeaning?.hoverColor ?? props.subtitleStyling.text.hoverColor};
-    text-shadow: ${props => strokeShadow(props.subtitleStyling.stroke.width, props.subtitleStyling.stroke.hoverColor)};
+    -webkit-text-fill-color: ${props => props.$subtitleStyling.textMeaning?.hoverColor ?? props.$subtitleStyling.text.hoverColor};
+    text-shadow: ${props => strokeShadow(props.$subtitleStyling.stroke.width, props.$subtitleStyling.stroke.hoverColor)};
   }
 
 `
@@ -172,6 +172,8 @@ interface SentenceParam {
   extraClass: string,
   subtitleStyling: CJKStyling,
   wordMeaning?: string,
+  /** A phrase spanning multiple buttons supplies the single meaning row. */
+  sharedMeaning?: boolean,
   basicForm?: string,
   getLearningStateClass?: any,
   changeLearningState?: any,
@@ -189,6 +191,7 @@ export const JapaneseSentence = ({
   subtitleStyling,
   basicForm = '',
   wordMeaning = '',
+  sharedMeaning = false,
   changeLearningState = () => '',
   getLearningStateClass = () => ''
 }: SentenceParam) => {
@@ -247,11 +250,11 @@ export const JapaneseSentence = ({
 
 
   return <StyledSentence
-    subtitleStyling={subtitleStyling}
+    $subtitleStyling={subtitleStyling}
     className={extraClass}
     onClick={handleClick}
     onContextMenu={handleRightClick}>
-    <ruby className={meaningRubyClass(subtitleStyling.positionMeaningTop)} style={{
+    {sharedMeaning ? separationContent : <ruby className={meaningRubyClass(subtitleStyling.positionMeaningTop)} style={{
       rubyPosition: subtitleStyling.positionMeaningTop ? "over" : "under",
       WebkitTextFillColor: wordMeaning ? subtitleStyling.textMeaning.color : '',
     }}>
@@ -263,7 +266,7 @@ export const JapaneseSentence = ({
           && wordMeaning.length <= subtitleStyling.maximalMeaningLengthPerCharacter * origin.length
           && wordMeaning}</rt>
 
-    </ruby>
+    </ruby>}
   </StyledSentence>
 }
 
@@ -293,7 +296,7 @@ export const KanjiSentence = ({
           {Array.from(val.main).map((char, idx) => {
             return <StyledSentence
               key={idx}
-              subtitleStyling={subtitleStyling}
+              $subtitleStyling={subtitleStyling}
               className={extraClass}
               onClick={() => {
                 handleChange(char)
@@ -323,7 +326,7 @@ export const HanziSentence = ({
     {Array.from(origin).map((val, index) => {
       return <StyledChineseSentence
         key={index}
-        subtitleStyling={subtitleStyling}
+        $subtitleStyling={subtitleStyling}
         className={extraClass}
         onClick={() => {
           handleChange(val)
@@ -348,6 +351,7 @@ export const ChineseSentence = ({
   spokenTones,
   hskLevel,
   wordMeaning = '',
+  sharedMeaning = false,
   changeLearningState = () => '',
   getLearningStateClass = () => ''
 }: SentenceParam) => {
@@ -418,12 +422,12 @@ export const ChineseSentence = ({
   }, [separation, subtitleStyling, learningClassName, spokenTones, hskLevel])
 
   return <StyledChineseSentence
-    subtitleStyling={subtitleStyling}
+    $subtitleStyling={subtitleStyling}
     data-hsk-level={subtitleStyling.mandarinHsk && hskLevel !== undefined ? hskLevel ?? 'unlisted' : undefined}
     className={extraClass}
     onClick={handleClick}
     onContextMenu={handleRightClick}>
-    <ruby className={meaningRubyClass(subtitleStyling.positionMeaningTop)} style={{
+    {sharedMeaning ? separationContent : <ruby className={meaningRubyClass(subtitleStyling.positionMeaningTop)} style={{
       rubyPosition: subtitleStyling.positionMeaningTop ? "over" : "under",
       WebkitTextFillColor: wordMeaning ? subtitleStyling.textMeaning.color : '',
     }}>
@@ -435,7 +439,7 @@ export const ChineseSentence = ({
           && wordMeaning.length <= subtitleStyling.maximalMeaningLengthPerCharacter * origin.length
           && wordMeaning}</rt>
 
-    </ruby>
+    </ruby>}
   </StyledChineseSentence>
 }
 
@@ -456,7 +460,7 @@ export const TokenLikeSentence = ({
     {separation.map((val, index) => {
       return <StyledChineseSentence
         key={index}
-        subtitleStyling={subtitleStyling}
+        $subtitleStyling={subtitleStyling}
         className={extraClass}
         style={{ marginRight: index === separation.length - 1 ? 0 : '0.3em' }}
         onClick={() => {
