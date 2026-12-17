@@ -64,12 +64,23 @@ jobs:
           }
           "MANIFEST_DIR=$dir" >> $env:GITHUB_ENV
 
-      - name: Install through WinGet and check the registered application
+      - name: Configure the disposable runner for a local manifest
+        timeout-minutes: 1
         run: |
-          winget settings --enable LocalManifestFiles
+          winget settings --enable LocalManifestFiles --disable-interactivity
           if ($LASTEXITCODE) { throw 'Could not enable local manifests on the runner' }
-          winget install --manifest $env:MANIFEST_DIR --silent --disable-interactivity
+          # Download directly on Server images without relying on Delivery Optimization.
+          $settings = (winget settings export | ConvertFrom-Json).userSettingsFile
+          if (!$settings) { throw 'WinGet has no settings path' }
+          '{"network":{"downloader":"wininet"}}' | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
+      - name: Download and install with WinGet
+        timeout-minutes: 3
+        run: |
+          winget install --manifest $env:MANIFEST_DIR --silent --disable-interactivity --verbose-logs
           if ($LASTEXITCODE) { throw 'WinGet install failed' }
+      - name: Check Windows registration and silent removal
+        timeout-minutes: 2
+        run: |
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Miteiru'
           $entry = Get-ItemProperty -LiteralPath $key
           $app = Join-Path $env:LOCALAPPDATA 'Miteiru'
@@ -78,6 +89,10 @@ jobs:
             throw 'The Windows registration differs from the manifest'
           }
           $uninstall = Start-Process "$app/uninstall.exe" -ArgumentList '/S' -PassThru -Wait
+          # NSIS can return while its temporary copy is still removing the files.
+          for ($i = 0; $i -lt 60 -and ((Test-Path "$app/miteiru.exe") -or (Test-Path $key)); $i++) {
+            Start-Sleep -Seconds 1
+          }
           if ($uninstall.ExitCode -or (Test-Path "$app/miteiru.exe") -or (Test-Path $key)) {
             throw 'Miteiru did not uninstall cleanly'
           }
