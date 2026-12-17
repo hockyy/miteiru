@@ -161,6 +161,23 @@ If both keys are absent, the workflow reports manual installation once in the jo
 - Development and debug builds never check.
 - The smoke test (`MITEIRU_SMOKE_TEST`) doesn't check either.
 
+## Update the Homebrew cask
+
+Once Apple has accepted the release and the signed image is public, update the version and SHA-256 in [the publisher’s cask](https://github.com/hockyy/homebrew-tap/blob/main/Casks/miteiru.rb). Use the final stapled disk image. The checksum changes when the ticket is added.
+
+On a Mac, download the published asset to an empty folder and compare its digest with GitHub’s.
+
+```sh
+version=8.6.1
+file="Miteiru_${version}_aarch64.dmg"
+gh release download "v$version" --repo hockyy/miteiru --pattern "$file"
+shasum -a 256 "$file"
+gh release view "v$version" --repo hockyy/miteiru --json assets --jq '.assets[] | select(.name | endswith(".dmg")) | .digest'
+xcrun stapler validate "$file"
+```
+
+After pushing the cask, check [the Mac installation test](https://github.com/hockyy/homebrew-tap/actions/workflows/check.yml). It installs from Homebrew, verifies Gatekeeper and the version, runs the player with the published language packs and uninstalls it.
+
 ## Testing an update locally
 
 Sign a dummy file with a throwaway key, serve a `latest.json` from localhost, and build the app pointed at it. The override is only for the test build: an `http` endpoint needs `dangerousInsecureTransportProtocol`.

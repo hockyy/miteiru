@@ -47,7 +47,7 @@ Click a word to look it up, replay the line and save a sentence to Anki.
 - Optional AI translations (formal, neutral or casual, with grammar notes), using your own OpenRouter key.
 - Notes on words, a vocabulary sidebar, and syncing your progress through a GitHub Gist.
 - Bundled subtitle fonts (Noto Sans JP, SC and TC), or any font installed on your computer.
-- **CC Live** subtitles a video that has none, using the system's live captions (Windows, and recent macOS on Apple silicon).
+- **CC Live** subtitles a video that has none, using the system's live captions on supported Windows PCs and Apple silicon Macs with macOS 26 or later.
 
 </details>
 
@@ -64,7 +64,7 @@ Choose your platform on the **[official download page](https://miteiru.hocky.id/
 | Platform | File | Note |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Miteiru_<version>_x64-setup.exe` | [Check the file against GitHub](https://miteiru.hocky.id/#check-windows) before opening it. [Windows setup and SmartScreen help](https://miteiru.hocky.id/install-windows). |
-| macOS (Apple silicon) | `Miteiru_<version>_aarch64.dmg` | Check the release notes for signing and notarization status. [Apple's guidance for older builds](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac). |
+| macOS (Apple silicon) | `Miteiru_<version>_aarch64.dmg` | Open the disk image and drag Miteiru into Applications. With [Miteiru’s Homebrew tap](https://github.com/hockyy/homebrew-tap), run `brew install --cask hockyy/tap/miteiru`. |
 | Linux | `Miteiru_<version>_amd64.deb` or `.AppImage` | Built on Ubuntu 22.04. Video plays through the system's libmpv: the `.deb` installs it; for the AppImage, install `libmpv2` (or `libmpv1` on Ubuntu 22.04). |
 
 Upgrading from 7.x keeps your words, notes and settings: Miteiru 8 reads the same data folder.
