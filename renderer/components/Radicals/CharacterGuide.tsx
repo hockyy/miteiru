@@ -66,7 +66,9 @@ export function CharacterGuide({data, analysis, region, onExplore, onLookup}: Gu
         {meaningPart.radical && ' · ' + meaningPart.radical.meaning}</p>}
       {soundPart && <p className="mt-sound-clue"><strong>Sound clue</strong> <b className="mt-glyph">{soundPart.glyph}</b>
         {soundReading && ' · ' + soundReading}</p>}
-      {soundPart && <p className="mt-caption">Sound clues can vary by language, tone and time period.</p>}
+      {soundPart && <p className="mt-caption">{soundReading
+        ? 'The reading beside ' + soundPart.glyph + ' belongs to the component. The whole character can sound different.'
+        : 'Sound clues can vary by language, tone and time period.'}</p>}
     </div>}
 
     {radical && <div className="mt-dictionary-key">

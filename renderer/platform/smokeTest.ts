@@ -262,7 +262,26 @@ const checkLanguages = async () => {
   if (structure !== '⿰氵青' || !historyRow(tree, '清') || !tree.rare?.index.characters['𠀀']) {
     throw new Error('Incomplete character diagrams, rare data or historical references');
   }
-  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, grammar, strokes, structure};
+  // Exercise the installed fonts and webview, not just the IDS record.
+  // The pointer map is also the mask used to color each component.
+  const {characterTree} = await import('../utils/radicals/tree');
+  const {paintCharacter} = await import('../components/Radicals/CharacterInk');
+  const heart: Record<string, number | string> = {};
+  for (const region of ['zh', 'zhHant', 'yue', 'ja'] as const) {
+    const shape = characterTree(tree, '情', region);
+    if (shape.children.map(child => child.target).join('') !== '心青') throw new Error('Missing 情 components');
+    const layers = await paintCharacter(shape, region);
+    heart[region] = layers?.weight ?? 'monochrome';
+    if (!layers) continue;
+    const size = Math.sqrt(layers.owner.length);
+    const target = (x: number, y: number) =>
+      shape.children[layers.owner[Math.floor(size * y) * size + Math.floor(size * x)]]?.target;
+    if (target(0.14, 0.37) !== '心' || target(0.24, 0.5) !== '心' || target(0.32, 0.3) !== '心' ||
+        target(0.61, 0.17) !== '青' || target(0.61, 0.63) !== '青') {
+      throw new Error('Incorrect 情 stroke targets in ' + region);
+    }
+  }
+  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, grammar, strokes, structure, heart};
 };
 
 /** YouTube refusing the video itself, not the embedder, as it does for CI's datacenter addresses. */

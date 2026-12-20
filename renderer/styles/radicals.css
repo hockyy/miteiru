@@ -151,9 +151,9 @@
   position: absolute;
   inset: 0;
   background-size: contain;
-  transition: transform .24s cubic-bezier(.2, 1.6, .4, 1), opacity .2s;
+  /* Keep the ink over its pointer targets while inspecting a component. */
+  transition: opacity .2s;
 }
-.mtree .mt-ink [data-lit=on] { transform: translateY(-3px) scale(1.035); }
 .mtree .mt-ink [data-lit=off] { opacity: .24; }
 .mtree .mt-reading { color: var(--mt-mid); font-size: 15px; font-weight: 750; }
 

@@ -18,7 +18,9 @@ change the spelling explicitly, especially for one-to-many conversions.
 1. In **Tree**, open 清. Follow 氵 to 水 and then use **Back**. Select 青
    and look for other characters with the same sound clue.
 2. In **Compare**, enter 清情. The sound clue stays the same and the
-   meaning clue changes. Compare qīng and qíng, or cing1 and cing4.
+   meaning clue changes. In 情 both dots and the vertical stroke on
+   the left belong to 忄. Select that group to open 心. Compare
+   qīng and qíng, or cing1 and cing4.
    Try 陽都 next. Left 阝 stands for 阜 and right 阝 for 邑.
 3. Use **Find** to look for a character by its visible parts. Choose
    **Practice** to answer questions about components and see the
@@ -35,10 +37,14 @@ with the word highlighted and a translation when available. Select
 the tree. Try switching to Traditional Chinese, Cantonese or Japanese
 to explore different words that use the same character.
 
-The tree can show up to three words, drawing from the bundled spoken
-dictionary and [optional study notes](STUDY_PACKS.md). It can show a
-spoken example even without a notes download. When neither source has
-a suitable example the section stays hidden.
+The tree can show up to three words. The [opening pair](../renderer/utils/radicals/guideWords.ts)
+has a short example for each reading profile. For 情, compare Mandarin
+[心情](https://dict.revised.moe.edu.tw/dictView.jsp?ID=108828) (xīnqíng),
+Cantonese [心情](https://words.hk/zidin/心情) (sam1 cing4) and Japanese
+[感情](https://www.kanjipedia.jp/kanji/0003510400) (かんじょう).
+Other examples come from the bundled spoken dictionary and
+[optional study notes](STUDY_PACKS.md). When no source has a suitable
+example the section stays hidden.
 
 The [local index](../src-tauri/src/sys/langpack/study/examples.rs)
 maps each character to short headwords in the selected region. It reads
@@ -93,6 +99,14 @@ West's regional glyph data supplies the diagram ⿰氵青. The received text of
 the [Shuowen entry for 清](https://www.shuowen.org/view/7165) says
 「从水青聲。」, identifying water as the meaning component and 青 as the
 sound component. Modern readings can differ by language and by word.
+
+The [entry for 情](https://www.shuowen.org/view/6672) says 「从心青聲。」.
+In the modern spelling 忄 is the left form of 心, radical 61, and 青
+is the sound component. The tree uses one map for color and pointer
+targets. For 忄 it checks the upright and both side strokes. If the
+font joins the right dot to the next part it tries lighter weights.
+When the strokes still cannot be separated, the character stays
+monochrome and the labeled buttons remain available.
 
 These distinct fields allow a shape to remain useful when an older analysis
 would be misleading. The Japanese form 読 visibly contains 売. The cited

@@ -4,6 +4,7 @@ import {
 } from '../../../main/dictionary/studyPacks';
 import {langpackCharacterWords, type CharacterWord} from '../../platform/languagePacks';
 import {fontLanguages, type RadicalData, type Region} from '../../utils/radicals/data';
+import {guideWord, type GuideWord} from '../../utils/radicals/guideWords';
 
 const sources = {
   ja: [japanesePhrases, japaneseSpoken],
@@ -33,11 +34,11 @@ export function spokenWords(data: RadicalData, region: Region, glyph: string): C
     || Array.from(a.term).length - Array.from(b.term).length).slice(0, 3);
 }
 
-export function combineWords(notes: CharacterWord[], spoken: CharacterWord[], selected: string) {
+export function combineWords(notes: CharacterWord[], spoken: CharacterWord[], selected: string, guide?: GuideWord) {
   const unique = new Map<string, CharacterWord>();
   // Keep one colloquial expression alongside everyday compounds. A click
   // during a slow disk read must not silently select a different example.
-  const choices = [notes[0], spoken[0], ...notes, ...spoken];
+  const choices = [guide, notes[0], spoken[0], ...notes, ...spoken];
   for (const word of choices) {
     if (word && !unique.has(word.term)) unique.set(word.term, word);
   }
@@ -60,7 +61,8 @@ export function CharacterWords({data, region, glyph, onLookup}: {
     }).catch(() => { /* The bundled spoken examples remain available. */ });
     return () => { active = false; };
   }, [region, glyph]);
-  const rows = combineWords(notes, spokenWords(data, region, glyph), selected);
+  const guide = guideWord(glyph, region);
+  const rows = combineWords(notes, spokenWords(data, region, glyph), selected, guide);
   const word = rows.find(row => row.term === selected) ?? rows[0];
   if (!word) return null;
   const {sentence, term} = word;
@@ -77,7 +79,10 @@ export function CharacterWords({data, region, glyph, onLookup}: {
         onClick={() => onLookup(term)}>Look up ↗</button>}
     </div>
     <div aria-live="polite">
-      <p lang="en" className="mt-caption">{word.definition}</p>
+      <p lang="en" className="mt-caption">
+        {word === guide && <><span lang={region === 'ja' ? 'ja' : region === 'yue' ? 'yue-Latn' : 'zh-Latn'}>{guide.reading}</span> · </>}
+        {word.definition}
+      </p>
       <p lang={lang}>{sentence.slice(0, start)}<mark>{term}</mark>{sentence.slice(start + term.length)}</p>
       {word.meaning && <p lang="en">{word.meaning}</p>}
     </div>

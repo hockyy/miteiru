@@ -378,7 +378,7 @@ export const radicalInsights: Readonly<Record<string, RadicalInsight>> = {
   // Sound families with cross-language phonetic variation
   '青': insight(
     'sound',
-    'Try saying 清 qīng, 情 qíng and 請 qǐng. The tone changes while the rest stays close. In Japanese, compare セイ in 清潔 and 晴天.',
+    'In Mandarin, listen for the changing tone in 清 qīng, 情 qíng and 請 qǐng. In Japanese, 清 is read せい in 清潔 (せいけつ, cleanliness) and 情 is read じょう in 感情 (かんじょう, emotion).',
     '清情請精',
     'https://humanum.arts.cuhk.edu.hk/Lexis/lexi-mf/search.php?word=%E9%9D%92',
   ),

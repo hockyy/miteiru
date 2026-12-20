@@ -20,31 +20,44 @@ export function partColor(part: Branch, index: number) {
 interface Layers {
   owner: Uint8Array;
   images: string[];
+  weight: number;
   tree: Branch;
   region: Region;
 }
 
 /** Keep a single authentic glyph. Color disjoint ink layers from its local
  * font rather than stretching standalone characters to fit the parent. */
-async function paint(tree: Branch, region: Region): Promise<Layers | null> {
+export async function paintCharacter(tree: Branch, region: Region): Promise<Layers | null> {
   if (!tree.layout || !['⿰', '⿱', '⿲', '⿳', '⿴'].includes(tree.layout) || !document.fonts) return null;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const context = canvas.getContext('2d', {willReadFrequently: true});
   if (!context) return null;
-  const font = '620 224px ' + fonts[region];
-  await document.fonts.load(font, tree.glyph);
-  context.font = font;
-  context.textAlign = 'center';
-  const metrics = context.measureText(tree.glyph);
-  const baseline = (size + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
-  context.fillText(tree.glyph, size / 2, Math.round(baseline));
+  const parts = tree.children.map(child => child.glyph);
+  // The right dot of 忄 can touch the next component in heavier weights.
+  // Try the same regional typeface with more space between its strokes.
+  const uprightHeart = (tree.layout === '⿰' || tree.layout === '⿲') && parts[0] === '忄';
+  const weights = uprightHeart ? [620, 400, 340, 280] : [620];
   const alpha = new Uint8Array(size * size);
-  const source = context.getImageData(0, 0, size, size);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = source.data[i * 4 + 3];
-  const owner = splitInk(alpha, size, tree.layout, tree.children.map(child => child.glyph));
-  if (!owner) return null;
-  const images = tree.children.map((part, index) => {
+  for (const weight of weights) {
+    const font = weight + ' 224px ' + fonts[region];
+    await document.fonts.load(font, tree.glyph);
+    context.clearRect(0, 0, size, size);
+    context.font = font;
+    context.textAlign = 'center';
+    const metrics = context.measureText(tree.glyph);
+    const baseline = (size + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+    context.fillText(tree.glyph, size / 2, Math.round(baseline));
+    const source = context.getImageData(0, 0, size, size);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = source.data[i * 4 + 3];
+    const owner = splitInk(alpha, size, tree.layout, parts);
+    if (owner) return {owner, images: colorLayers(context, tree, source, alpha, owner), weight, tree, region};
+  }
+  return null;
+}
+
+function colorLayers(context: CanvasRenderingContext2D, tree: Branch, source: ImageData, alpha: Uint8Array, owner: Uint8Array) {
+  return tree.children.map((part, index) => {
     const color = parseInt(partColor(part, index).slice(1), 16);
     for (let i = 0; i < alpha.length; i++) {
       const p = i * 4;
@@ -54,9 +67,8 @@ async function paint(tree: Branch, region: Region): Promise<Layers | null> {
       source.data[p + 3] = owner[i] === index ? alpha[i] : 0;
     }
     context.putImageData(source, 0, 0);
-    return canvas.toDataURL('image/png');
+    return context.canvas.toDataURL('image/png');
   });
-  return {owner, images, tree, region};
 }
 
 interface InkProps {
@@ -71,7 +83,7 @@ export function CharacterInk({tree, region, highlight, onHighlight, onChoose}: I
   const [painted, setPainted] = useState<Layers | null>(null);
   useEffect(() => {
     let live = true;
-    paint(tree, region).then(value => {
+    paintCharacter(tree, region).then(value => {
       if (live) setPainted(value);
     }).catch(() => {
       if (live) setPainted(null);
@@ -84,6 +96,7 @@ export function CharacterInk({tree, region, highlight, onHighlight, onChoose}: I
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.floor((event.clientX - rect.left) * size / rect.width);
     const y = Math.floor((event.clientY - rect.top) * size / rect.height);
+    if (x < 0 || x >= size || y < 0 || y >= size) return null;
     return layers.owner[y * size + x] ?? null;
   };
 

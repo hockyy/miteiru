@@ -12,6 +12,7 @@ import {analyzeCharacter, characterTree, matchesRadical, radicalByNumber} from '
 import {findByParts, findRadicals, characterFamilies, parsePartQuery} from '../renderer/utils/radicals/families';
 import {componentNames, namedParts, partNames} from '../renderer/utils/radicals/partNames';
 import {splitInk} from '../renderer/utils/radicals/silhouette';
+import {guideWord} from '../renderer/utils/radicals/guideWords';
 import {practiceSet} from '../renderer/utils/radicals/practice';
 import {TreeDiagram} from '../renderer/components/Radicals/TreeDiagram';
 import {CharacterGuide, shortReading} from '../renderer/components/Radicals/CharacterGuide';
@@ -55,12 +56,43 @@ test('a slow notes read can enrich a selected word without displacing it', () =>
   assert.equal(combineWords([spoken[1]], spoken, '')[0], spoken[1]);
 });
 
+test('the opening pair illustrates the intended senses with and without optional lessons', () => {
+  for (const [region, feeling, reading, clear, otherReading] of [
+    ['zh', '心情', 'xīnqíng', '清楚', 'qīngchu'],
+    ['zhHant', '心情', 'xīnqíng', '清楚', 'qīngchǔ'],
+    ['yue', '心情', 'sam1 cing4', '清楚', 'cing1 co2'],
+    ['ja', '感情', 'かんじょう', '清潔', 'せいけつ'],
+  ] as const) {
+    for (const [glyph, term, sound] of [['情', feeling, reading], ['清', clear, otherReading]]) {
+      const guide = guideWord(glyph, region)!;
+      const html = renderToStaticMarkup(React.createElement(CharacterWords, {data, region, glyph, onLookup() {}}));
+      assert.ok(html.includes('<mark>' + term + '</mark>') && html.includes(sound));
+      assert.ok(html.includes('Look up ' + term) && html.includes(guide.meaning!));
+      const other = {term: glyph === '清' ? '清水' : '事情', sentence: '', definition: ''};
+      const words = combineWords([other, {...guide}], spokenWords(data, region, glyph), '', guide);
+      assert.equal(words[0], guide);
+      assert.ok(words.includes(other));
+      assert.equal(words.filter(item => item.term === term).length, 1);
+    }
+    const info = analyzeCharacter(data, '情', region);
+    assert.deepEqual(info.parts.map(part => [part.glyph, part.target, part.role]),
+      [['忄', '心', 'meaning'], ['青', '青', 'sound']]);
+    assert.equal(info.radical.number, 61);
+    assert.equal(info.historical[2], '从心青聲。');
+    assert.equal(info.row[1], 11);
+  }
+  assert.equal(guideWord('語', 'ja'), undefined);
+});
+
 test('side by side comparisons separate sound, graphic resemblance and related spellings', () => {
   const pair = compareCharacters(data, 'zh', '清', '情');
   assert.equal(pair.sharedSound, '青');
   assert.match(pair.soundTip!, /different tones.*qīng.*qíng/);
   assert.match(compareCharacters(data, 'yue', '清', '情').soundTip!, /cing1.*cing4/);
-  assert.match(compareCharacters(data, 'ja', '清', '情').soundTip!, /on-reading.*セイ/);
+  const japanese = compareCharacters(data, 'ja', '清', '情');
+  assert.equal(japanese.soundTip, 'Compare on-readings · セイ / ジョウ');
+  assert.match(japanese.detail!, /清潔.*せいけつ.*感情.*かんじょう/);
+  assert.equal(contrastReadings('ja', ['セイ', 'ショウ'], ['セイ']), 'Shared on-reading · セイ');
   assert.match(compareCharacters(data, 'zhHant', '晴', '情').soundTip!, /Same reading.*qíng/);
   assert.equal(contrastReadings('zh', ['lù'], ['lǜ']), undefined);
   assert.equal(contrastReadings('ja', ['ひと'], ['ひと']), undefined);
@@ -301,6 +333,51 @@ test('stroke grouping separates disjoint ink only and declines unsupported layou
   assert.equal(frame[6 * size + 14], 0);
   assert.equal(frame[32 * size + 33], 1);
   assert.equal(splitInk(new Uint8Array(size * size), size, '⿱', ['木', '林']), null);
+});
+
+test('情 keeps both dots and the upright in the 心 target or declines the entire split', () => {
+  // Simplified masks of the regular and heavy font cases. A detached
+  // left dot alone is large enough to pass a minimum-ink-area check.
+  const size = 100;
+  const ink = new Uint8Array(size * size);
+  const fill = (x: number, y: number, w: number, h: number, value = 255) => {
+    for (let row = y; row < y + h; row++) ink.fill(value, row * size + x, row * size + x + w);
+  };
+  const parts = analyzeCharacter(data, '情', 'zhHant').tree.children;
+  const split = () => splitInk(ink, size, '⿰', parts.map(part => part.glyph));
+  fill(9, 27, 9, 24); // left dot
+  fill(22, 10, 6, 80); // upright
+  fill(31, 23, 5, 9); // right dot, with a more tempting gap on its left
+  fill(34, 29, 6, 8);
+  fill(42, 15, 47, 6);
+  fill(42, 27, 47, 6);
+  fill(40, 40, 52, 5);
+  fill(62, 10, 6, 35);
+  fill(44, 50, 6, 40);
+  fill(80, 50, 6, 40);
+  fill(44, 50, 42, 5);
+  const check = () => {
+    const map = split();
+    assert.ok(map);
+    for (let i = 0; i < ink.length; i++) {
+      if (ink[i]) assert.equal(parts[map[i]].target, i % size < 40 ? '心' : '青');
+    }
+  };
+  check();
+  fill(28, 24, 3, 5); // tick touching the upright is still part of 忄
+  check();
+  fill(40, 29, 2, 4); // touching 青 leaves only a misleading internal gap
+  assert.equal(split(), null);
+  fill(28, 24, 3, 5, 0); // the tick alone is now fused to 青
+  assert.equal(split(), null);
+  fill(31, 23, 11, 14, 0); // missing right dot
+  assert.equal(split(), null);
+  fill(31, 23, 5, 9);
+  fill(9, 27, 9, 24, 0); // missing left dot
+  assert.equal(split(), null);
+  fill(9, 27, 9, 24);
+  fill(22, 10, 6, 80, 0); // missing upright
+  assert.equal(split(), null);
 });
 
 test('renders accessible controls without legacy radicals, API keys or word lookups', () => {

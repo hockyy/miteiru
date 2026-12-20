@@ -8,8 +8,13 @@ import {analyzeCharacter, type Branch, type CharacterAnalysis} from './tree';
 export function contrastReadings(region: Region, left: string[], right: string[]) {
   if (!left[0] || !right[0]) return;
   if (region === 'ja') {
-    const shared = left.filter(value => /^[ァ-ヴー]+$/u.test(value) && right.includes(value));
-    if (shared.length) return 'Shared on-reading' + (shared.length > 1 ? 's' : '') + ' · ' + shared.join(' · ');
+    // The full index includes rare readings. Compare the on-readings on
+    // the two cards, so a secondary match cannot contradict the examples.
+    const on = (value: string) => /^[ァ-ヴー]+$/u.test(value);
+    const a = left.find(on);
+    const b = right.find(on);
+    if (a && b && a === b) return 'Shared on-reading · ' + a;
+    if (a && b && left.some(value => on(value) && right.includes(value))) return 'Compare on-readings · ' + a + ' / ' + b;
     return;
   }
   const [a, b] = [left[0], right[0]];
