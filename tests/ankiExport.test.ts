@@ -56,6 +56,17 @@ describe('ankiExport', () => {
     assert.equal(decks.hardDeckName, 'Miteiru::Japanese::Notes');
   });
 
+  it('includes the grammar field only on an explicitly saved note and escapes its markup', async () => {
+    const saved = {...userNote, definition: '', grammar: '朝ご飯を食べる <a>'};
+    assert.equal(hasAnkiNoteContent(saved), true);
+    const cards = await createAnkiCardsForTerm({
+      term: '食べる', lang: 'ja', tokenizeMiteiru: async () => [], userNote: saved, meaningContent, romajiedData,
+    });
+    assert.equal(cards.length, 1);
+    assert.match(cards[0].back, /Grammar and patterns/);
+    assert.match(cards[0].back, /朝ご飯を食べる &lt;a&gt;/);
+  });
+
   it('exports one Notes card with ruby front instead of reading and hard variants', async () => {
     const cards = await createAnkiCardsForTerm({
       term: '食べる',
@@ -143,4 +154,3 @@ describe('ankiExport', () => {
     assert.match(preview.cards[0].backHtml, /to eat/);
   });
 });
- 

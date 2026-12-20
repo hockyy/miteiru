@@ -12,6 +12,7 @@ struct Loaded {
   path: String,
   jmdict_path: Option<String>,
   app_words: bool,
+  spoken: String,
   tokenizer: Tokenizer,
   revision: String,
 }
@@ -25,22 +26,32 @@ pub struct UserWord {
   pub source: String,
 }
 
-// Use the same spelling and class as the lookup code. Entries without a
-// conjugation tag stay in the app's exact-match layer.
+// Only explicit readings are candidates in the native lattice. Inflection
+// tags alone add a lemma without changing unrelated segmentation.
 #[derive(Deserialize)]
-struct SpokenWord<'a> {
-  surface: &'a str,
+struct SpokenWord {
+  surface: String,
+  reading: Option<String>,
   #[serde(default, rename = "partOfSpeech")]
-  tags: Vec<&'a str>,
+  tags: Vec<String>,
 }
 
-fn spoken_lemmas() -> Result<Vec<SpokenWord<'static>>, String> {
-  serde_json::from_str(include_str!("../../../../../main/dictionary/spoken/ja.json"))
-    .map_err(|error| format!("Invalid spoken Japanese dictionary: {error}"))
+fn spoken_lemmas(json: &str) -> Result<Vec<SpokenWord>, String> {
+  if json.len() > 2 * 1024 * 1024 {
+    return Err("Japanese lemma list is too large".into());
+  }
+  let words: Vec<SpokenWord> = serde_json::from_str(json)
+    .map_err(|error| format!("Invalid spoken Japanese dictionary: {error}"))?;
+  if words.iter().any(|w| w.surface.is_empty() || w.surface.chars().count() > 100 ||
+    w.reading.as_deref().is_some_and(|r| w.surface.chars().count() < 2 || r.is_empty() || r.chars().count() > 100
+      || !r.chars().all(|c| matches!(c, 'ぁ'..='ゖ' | 'ー')))) {
+    return Err("Invalid Japanese headword".into());
+  }
+  Ok(words)
 }
 
 impl JapaneseStore {
-  pub fn load(&self, path: &str, jmdict_path: Option<&str>, app_words: bool) -> Result<(), String> {
+  pub fn load(&self, path: &str, jmdict_path: Option<&str>, app_words: bool, spoken: &str) -> Result<(), String> {
     let mut state = self
       .0
       .write()
@@ -49,6 +60,7 @@ impl JapaneseStore {
       loaded.path == path
         && loaded.jmdict_path.as_deref() == jmdict_path
         && loaded.app_words == app_words
+        && loaded.spoken == spoken
     }) {
       return Ok(());
     }
@@ -69,14 +81,20 @@ impl JapaneseStore {
       });
       tables.close(handle);
       scanned?;
-      for word in spoken_lemmas()? {
-        tokenizer.add_missing_lemma(word.surface, suffix::pos_bits(word.tags));
+    }
+    let mut candidates = Vec::new();
+    for word in spoken_lemmas(spoken)? {
+      tokenizer.add_missing_lemma(&word.surface, suffix::pos_bits(word.tags));
+      if let Some(reading) = word.reading {
+        candidates.push((word.surface, reading));
       }
     }
+    tokenizer.add_spoken_words(candidates);
     *state = Some(Loaded {
       path: path.into(),
       jmdict_path: jmdict_path.map(str::to_string),
       app_words,
+      spoken: spoken.into(),
       tokenizer,
       revision: String::new(),
     });
@@ -146,7 +164,12 @@ mod tests {
 
   #[test]
   fn reads_spoken_inflection_tags() {
-    let words = spoken_lemmas().unwrap();
+    let words = spoken_lemmas(r#"[{"surface":"メロい","partOfSpeech":["adj-i"]},{"surface":"呼び続ける","partOfSpeech":["v1"]}]"#).unwrap();
+    assert!(spoken_lemmas("[]").unwrap().is_empty());
+    assert!(spoken_lemmas(r#"[{"surface":""}]"#).is_err());
+    assert!(spoken_lemmas("not JSON").is_err());
+    assert!(spoken_lemmas(r#"[{"surface":"おつ","reading":"おつ"}]"#).is_ok());
+    assert!(spoken_lemmas(r#"[{"surface":"おつ","reading":"otsu"}]"#).is_err());
     for (surface, class) in [("メロい", suffix::ADJI), ("呼び続ける", suffix::V1)] {
       let word = words.iter().find(|word| word.surface == surface).unwrap();
       assert_eq!(suffix::pos_bits(&word.tags), class);
@@ -158,6 +181,6 @@ mod tests {
     let store = JapaneseStore::default();
     assert!(store.tokenize("missing", "日本語").is_err());
     assert!(store.update("missing", "1", Vec::new()).is_err());
-    assert!(store.load("missing", None, false).is_err());
+    assert!(store.load("missing", None, false, "[]").is_err());
   }
 }

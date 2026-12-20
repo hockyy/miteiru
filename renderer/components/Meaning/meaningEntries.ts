@@ -1,8 +1,35 @@
 import {videoConstants} from "../../utils/constants";
 import {escapeHtml} from "../../utils/html";
 import {isKana, toHiragana} from "../../../main/language/wanakana";
+import {japaneseBaseReading, japaneseUsage} from "../../../main/language/japaneseUsage";
 import {matchesCantoneseUsage} from "../../../main/language/cantoneseUsage";
 import {splitOkuriganaCompact} from "../../utils/japaneseOkurigana";
+import type {ConversationToken} from "./relatedPhrases";
+
+// The click identifies a spelling, not an offset. Promote a tag or reading only
+// when all occurrences agree and none has a custom analysis.
+export function japaneseLineTag(tokens: readonly ConversationToken[] | undefined, term: string) {
+  if (!tokens || !term) return;
+  const kana = isKana(term);
+  let result: string | undefined;
+  for (const [index, token] of tokens.entries()) {
+    if (token.origin !== term && token.basicForm !== term) continue;
+    if (token.userDictionaryId || token.userDictionarySource || token.userDictionaryMeaning !== undefined || token.contextMeaning !== undefined || token.aiRetokenized) return;
+    const pos = token.pos ?? "";
+    // The core dictionary distinguishes アカ (an account) and あか
+    // (grime) by script. Both have the same hiragana pronunciation.
+    const account = term === "垢" && japaneseUsage(tokens, index, term) === "account";
+    const reading = account ? "アカ" : !kana && japaneseBaseReading(token, term);
+    // The animal also has the kana spelling りす. The technical
+    // homonym "fracture" has just リス, so prefer the shared spelling.
+    const tag = term === "リス" ? "alias=りす" : reading ? "reading=" + reading : !kana ? undefined
+      : pos.startsWith("助詞") ? "prt" : pos.startsWith("名詞-代名詞") ? "pn"
+      : pos.startsWith("名詞-接尾-助数詞") ? "ctr" : pos.startsWith("名詞-接尾-人名") ? "suf" : undefined;
+    if (!tag || (result && tag !== result)) return;
+    result = tag;
+  }
+  return result;
+}
 
 const normalizeStringArray = (value) => {
   if (Array.isArray(value)) return value.flatMap(normalizeStringArray);
@@ -17,12 +44,14 @@ const uniqueNonEmpty = (values) => Array.from(new Set(
 ));
 
 /** The first kana reading of a JMdict entry that applies to this kanji spelling. */
-export const pickJapaneseReading = (entry, spelling) => {
+export const pickJapaneseReading = (entry, spelling, preferred?: string) => {
   const kana = Array.isArray(entry?.kana) ? entry.kana : [];
-  return kana.find((item) => {
+  const applicable = (item) => {
     const applies = item?.appliesToKanji;
     return !applies?.length || applies.includes('*') || applies.includes(spelling);
-  })?.text;
+  };
+  if (preferred && kana.some(item => item.text === preferred && applicable(item))) return preferred;
+  return kana.find(applicable)?.text;
 };
 
 /**
@@ -30,7 +59,7 @@ export const pickJapaneseReading = (entry, spelling) => {
  * kanji at all, show the kana form the learner clicked; others show each kanji spelling with
  * the kana JMdict pairs with it. `reading` is left out when the entry has none to offer.
  */
-export const getJapaneseHeadwords = (entry, term) => {
+export const getJapaneseHeadwords = (entry, term, preferred?: string) => {
   const kana = Array.isArray(entry?.kana) ? entry.kana : [];
   const kanji = Array.isArray(entry?.kanji) ? entry.kanji : [];
   const usuallyKana = (entry?.sense || []).some((sense) => sense?.misc?.includes('uk'));
@@ -39,7 +68,7 @@ export const getJapaneseHeadwords = (entry, term) => {
     return [{...form, key: 0, reading: form.text}];
   }
   if (kanji.length) {
-    return kanji.map((item, index) => ({...item, key: item.key ?? index, reading: pickJapaneseReading(entry, item.text)}));
+    return kanji.map((item, index) => ({...item, key: item.key ?? index, reading: pickJapaneseReading(entry, item.text, item.text === term ? preferred : undefined)}));
   }
   return [{text: term, key: 0}];
 };
@@ -59,8 +88,19 @@ export const getMeaningEntries = async (term, lang, usage?: string) => {
   let entries = [];
   if (lang === videoConstants.japaneseLang) {
     entries = await window.backend.invoke('queryJapanese', term, 5);
+    const contextual = usage && !entries.some(entry => entry.userDictionary || String(entry.id).startsWith("miteiru:"));
+    const reading = contextual && usage.startsWith("reading=") ? usage.slice("reading=".length) : undefined;
+    const alias = contextual && usage.startsWith("alias=") ? usage.slice("alias=".length) : undefined;
+    if (contextual) {
+      const best = entries.findIndex(entry => reading
+        ? entry.kanji?.some(form => form.text === term) && pickJapaneseReading(entry, term, reading) === reading
+        : entry.kana?.some(form => form.text === term) && (alias
+          ? entry.kana.some(form => form.text === alias)
+          : entry.sense?.some(sense => sense.partOfSpeech?.includes(usage))));
+      if (best > 0) entries = [entries[best], ...entries.slice(0, best), ...entries.slice(best + 1)];
+    }
     entries.forEach(entry => {
-      entry.single = getJapaneseHeadwords(entry, term);
+      entry.single = getJapaneseHeadwords(entry, term, reading);
     });
   } else if (lang === videoConstants.cantoneseLang || lang === videoConstants.chineseLang) {
     entries = await window.backend.invoke('queryChinese', term, 5);

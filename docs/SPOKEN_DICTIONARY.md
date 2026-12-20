@@ -1,30 +1,46 @@
-# Spoken Japanese and Cantonese
+# Spoken Japanese, Cantonese and Mandarin
 
-The player and headless language tools load a small set of original entries from
-[`ja.json`](../main/dictionary/spoken/ja.json) and [`yue.json`](../main/dictionary/spoken/yue.json).
-These cover casual speech, internet slang, games and livestreams. They ship with
-the application and use the normal language packs. No learner profile is modified.
+The player and headless language tools supplement the ordinary dictionaries
+with casual speech, internet slang, games and livestreams. The app includes
+an offline `spoken` pack built from [these sources](../main/dictionary/spoken/).
+It can be updated independently of the app. The optional [study notes](STUDY_PACKS.md)
+provide longer explanations, grammar and translated examples.
 
 ## How a phrase gets a definition
 
-The native tokenizer runs first. Miteiru takes the longest matching spelling
+The native tokenizer receives reviewed vocabulary, including Japanese
+inflection tags, when the language loads. After analysis Miteiru can
+correct reviewed Chinese boundaries and take the longest eligible spelling
 starting at each token boundary, so 風呂キャンセル界隈 stays together even though
 風呂キャン also has an entry. A match cannot split a longer token, span a space
 or punctuation mark, or consume a learner's custom token. That also means a
 phrase can be missed when the tokenizer groups its last character with the next word.
-Matching uses the written form, including case. A shared pronunciation alone is insufficient.
+Matching uses the written form. Selected aliases cover spelling differences
+such as Tシャツ and Ｔシャツ, and capitalization in mixed Hong Kong loans
+such as cap圖 and CAP圖. The original subtitle text stays intact.
 
-The supplement supplies a definition only when the word index has no exact
-spelling. Character information, such as strokes for 畀, stays available separately.
+For Japanese, the optional `spellings` array on a word or phrase lists
+reviewed alternatives that share its reading and lesson. For example,
+強ぇー and つえぇ both open つえー. Search and Shift-click try the exact
+spelling first. Keep separate entries for forms with a different reading
+or meaning. The pack check tokenizes each alternative alone and in the
+entry's example, then checks the reading, hint and lookup target.
+
+The supplement normally supplies a definition when the word index lacks
+the exact spelling. A reviewed Chinese entry can also supply a missing
+everyday sense of an existing reading, or an additional Cantonese reading.
+The regular entries remain available. Character information, such as
+strokes for 畀, stays available separately.
 The word popup shows a reading, definition and example. Subtitles use a compact
 English hint. The language tools label these results `Miteiru`.
 
 ## Words the packs already contain
 
 [`jaPhrases.json`](../main/dictionary/spoken/jaPhrases.json) and
-[`yuePhrases.json`](../main/dictionary/spoken/yuePhrases.json) give existing
+[`yuePhrases.json`](../main/dictionary/spoken/yuePhrases.json), along with
+[`zhPhrases.json`](../main/dictionary/spoken/zhPhrases.json), give existing
 headwords a conversational example, an English translation and a short hint.
-JMdict and CantoDict still supply the definitions and keep their original IDs.
+JMdict, CantoDict and CC-CEDICT keep their definitions and original IDs.
 
 - A lexical compound such as コメント欄 or 唔好意思 can be opened with one click
   even when the native tokenizer returns several words.
@@ -64,6 +80,19 @@ particle って, and ヤバい人 reads 人 as ひと. A small set of adjective 
 also follows inflection. 悪くない shows “not bad” and ラグくなかった shows
 “wasn't laggy”. The headwords remain 悪い and ラグい.
 
+Mixed Japanese numerals retain their original spelling and can have a
+composed reading and numeric value. For example, 100万 is read ひゃくまん
+and means 1,000,000. A following counter can also change the reading.
+
+Mandarin supports Simplified and Traditional spellings. 点 can mean
+“order” in 点了两杯咖啡, “some” in 喝点咖啡 or “tap” in 点播放.
+吃鸡 can refer to a battle royale game, while 吃鸡肉 refers to food.
+The matcher uses nearby words and keeps the spelling used in the line.
+Pronunciation also depends on context. In 这次得抓住机会,
+得 is děi (“must”). In 得了冠军 it is dé (“win”).
+The [Mandarin usage rules](../main/language/mandarinColloquial.ts)
+distinguish these cases. Ambiguous uses can still need a manual lookup.
+
 The native Cantonese tokenizer checks the next word before choosing a compound.
 你好 stays together in a greeting, while 你好叻 becomes 你 / 好 / 叻. 會試
 can mean an imperial examination, but 我會試下 becomes 我 / 會 / 試 / 下.
@@ -74,6 +103,10 @@ Neighbouring tokens help distinguish 正 in 好正 (zeng3, “awesome”) and
 正喺度 (zing3, “now”). In 呢條片, 片 is a video (pin2). 畀 can mean
 “give” in 畀我啲時間, “let” in 畀我試 or mark a passive in 我畀隻蚊咬咗.
 Each usage has its own cache key. Manual definitions still take priority.
+In 仲爭少少 (“still a bit short”), 爭 has the spoken reading zaang1.
+In 競爭, the same character keeps the reading zang1. The hints for 殘局
+distinguish a chess endgame, the last fight in a round and the aftermath
+in 執殘局.
 
 The subtitle hints for 十蚊 and 隻蚊 distinguish money and an insect.
 The dictionary panel keeps the full senses, including “mosquito”. It
@@ -92,7 +125,7 @@ disagreement through `reading_check`.
 
 ## Adding a word
 
-1. Check both packs' relevant word forms, including kana or alternative Chinese
+1. Check the core dictionary and spoken pack, including kana or alternative Chinese
    spellings. Check the expression in context. A name, an inflection or an odd
    translation can look like a missing word.
 2. For a missing word, add a unique `surface`, `reading`, `meaning`, `hint`
@@ -101,27 +134,37 @@ disagreement through `reading_check`.
    including whether a term is vulgar or insulting. For an inflecting Japanese
    verb or adjective, add only the base form with IPADIC `pos` and JMdict
    `partOfSpeech`. Use `misc: []` for a neutral register. See 呼び続ける and
-   メロい for examples. The native language engine embeds these tags from
-   `ja.json` at compile time. Rebuild the addon after editing this file.
+   メロい for examples. These tags load from the spoken pack at runtime.
+   A change to the Rust algorithm requires a new native build.
    For a pack phrase use the phrase file instead, with a `translation` of
    the example and, where needed, `parts` that concatenate to the surface.
    The popup uses each actual token's spelling and dictionary form, so clicking
    しないで can open する and still suggest 気にしないで. Partial words do not match.
 3. Use hiragana for Japanese, retaining ー. Use one lowercase numbered
-   Jyutping syllable per character for Cantonese. Single characters keep the
+   Jyutping syllable per character for Cantonese, allowing a Latin run
+   to stand for a single syllable in mixed spellings like cap圖.
+   For Mandarin, use numbered Pinyin, with 5 for neutral tone. Add
+   `traditional` and `traditionalExample` when appropriate. Single characters keep the
    tokenizer reading by default. List other accepted pronunciations in
    `otherReadings`. Only set `preferReading` if the default reading does not fit
    the standalone word, as with the greeting 嗨.
-4. Run the checks below. The native check requires the Rust addon and staged
-   Japanese and Cantonese assets. Run `bun run build:headless` once to stage
-   downloaded assets. If a pack gains the same headword, review the new entry
-   and retire the duplicate.
+4. Review [the builder input](../scripts/data/spokenSource.ts) for optional
+   spelling, reading and boundary tables. A proposed split should preserve
+   the original text, survive both scripts and leave personal entries intact.
+   Add a test for a similar sentence where the split would be wrong.
+5. Run the checks below. The native check needs the Rust addon and staged
+   Japanese, Cantonese and Mandarin assets. Run `bun run build:headless`
+   once to stage downloaded assets. If a core dictionary gains the same
+   headword, review the new entry and retire the duplicate. Follow the
+   [revision process](STUDY_PACKS.md#prepare-a-data-only-update) before distribution.
 
 ```sh
 bun test tests/spokenTokens.test.ts tests/spokenLookup.test.ts tests/spokenCoverage.test.ts tests/learnerPhrases.test.ts tests/learningGlosses.test.ts
 cargo test --release --manifest-path native/rust/Cargo.toml -p miteiru-tokenizer -p miteiru-langdata
 cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node
 bun scripts/eval/spokenCoverage.ts --examples
+bun run build:study-packs
+bun run check:study-packs dist/study-packs
 ```
 
 The native check verifies text reconstruction, token boundaries, readings and
@@ -132,16 +175,20 @@ of parts, shared hint and whole phrase's dictionary entry.
 ## Reviewing translated dialogue
 
 Put one UTF-8 JSON object per line in a local file. Each row needs a string
-`id` and at least one of `ja` and `yue`. Use the same IDs and translations
+`id` and at least one of `ja`, `yue` or `zh`. Use the same IDs and translations
 for every run. For example, a row might look like this.
 
 ```json
-{"id":"demo","ja":"今のジャスガ、見た？","yue":"頭先嗰下完美防禦，你睇唔睇到？"}
+{"id":"demo","ja":"今のジャスガ、見た？","yue":"頭先嗰下完美防禦，你睇唔睇到？","zh":"刚才那个完美防御，你看见没？"}
 ```
 
 ```sh
 bun scripts/eval/spokenCoverage.ts dist/translations.jsonl dist/coverage
 ```
+
+Set `MITEIRU_SPOKEN_PACK` to the built spoken file to test the packed bytes.
+By default this scanner uses the authoring data. The headless app uses its
+own seed and the newest verified compatible revision in the selected profile.
 
 The scanner uses the app's analyzer and exact lookups with a read-only pack
 and an empty profile. Each language gets a token file keyed by ID and a

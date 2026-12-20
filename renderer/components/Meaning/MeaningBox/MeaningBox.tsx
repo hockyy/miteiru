@@ -6,9 +6,11 @@ import { DEFAULT_OPENROUTER_MODEL } from '../../../utils/openRouterConstants';
 import { useUserNotes } from '../../../hooks/useUserNotes';
 import { getDictionaryDefinitions } from '../meaningEntries';
 import { UserNotesSection } from '../UserNotesSection';
+import { CharacterSection } from '../../Radicals/CharacterSection';
 import { CharacterContent } from './components/entries/CharacterContent';
 import { MeaningContent } from './components/entries/MeaningContent';
 import { DictionarySection } from './components/DictionarySection';
+import { GrammarInLine } from '../../Learn/GrammarInLine';
 import { ConversationSection } from './components/ConversationSection';
 import { InflectionSection } from './components/InflectionSection';
 import { MeaningBoxHeader } from './components/MeaningBoxHeader';
@@ -31,6 +33,8 @@ import {lookupHsk} from '../../../utils/mandarinHsk';
 import type { InflectionRow } from '../../../../main/handler/languages/inflectionTypes';
 import type { MeaningBoxProps } from './types';
 import {lineUsage} from '../../../../main/language/cantoneseUsage';
+import {japaneseLineTag} from '../meaningEntries';
+import {exampleLanguage} from '../../../utils/mandarinScript';
 
 /**
  * Modal dictionary + notes panel for a single term.
@@ -46,6 +50,8 @@ import {lineUsage} from '../../../../main/language/cantoneseUsage';
 const MeaningBox = ({
   meaning,
   contextTokens,
+  contextTranslation,
+  onOpenGrammar,
   setMeaning,
   tokenizeMiteiru,
   subtitleStyling = defaultMeaningBoxStyling,
@@ -64,7 +70,9 @@ const MeaningBox = ({
   const [selectedVoice] = useStoreData('tts.option.voice', '');
   const [openRouterApiKey] = useStoreData('openrouter.apiKey', '');
   const [openRouterModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
-  const usage = lang === videoConstants.cantoneseLang ? lineUsage(contextTokens, meaning) : undefined;
+  const usage = lang === videoConstants.cantoneseLang ? lineUsage(contextTokens, meaning)
+    : lang === videoConstants.japaneseLang ? japaneseLineTag(contextTokens, meaning) : undefined;
+  const displayLang = exampleLanguage(lang, meaning, contextTokens);
 
   const {
     meaningContent,
@@ -160,27 +168,25 @@ const MeaningBox = ({
   );
 
   const characterPanel = useMemo(() => {
-    if (!showMeaning) {
+    if (!showMeaning || meaningCharacter.literal !== meaning) {
       return null;
     }
     return (
       <CharacterContent
         lang={lang}
         meaningCharacter={meaningCharacter}
-        setMeaning={setMeaning}
-        subtitleStyling={subtitleStyling}
       />
     );
-  }, [lang, meaningCharacter, setMeaning, showMeaning, subtitleStyling]);
+  }, [lang, meaning, meaningCharacter, showMeaning]);
 
   const meaningPanel = useMemo(() => {
     if (!showMeaning) {
       return null;
     }
     return (
-      <MeaningContent meaningContent={meaningContent} lang={lang} tags={tags} />
+      <MeaningContent meaningContent={meaningContent} lang={lang} tags={tags} displayLang={displayLang} />
     );
-  }, [lang, meaningContent, showMeaning, tags]);
+  }, [lang, displayLang, meaningContent, showMeaning, tags]);
 
   // A flashcard's front (showMeaning false) shows the word only: its reading, pitch, notes and
   // conjugations would give the answer away.
@@ -229,8 +235,17 @@ const MeaningBox = ({
           meaningContent={meaningPanel}
         />
 
+        {showMeaning && meaningIndex === 0 && !meaningContent.userDictionary &&
+          lang === videoConstants.japaneseLang && contextTokens?.length > 0 && (
+            <GrammarInLine tokens={contextTokens} term={meaning} translation={contextTranslation} onOpen={onOpenGrammar} />
+        )}
+
         {showMeaning && meaningIndex === 0 && !meaningContent.userDictionary && !meaningContent.notFound && (
-          <ConversationSection lang={lang} term={meaning} tokens={contextTokens} onNavigate={handleNavigateToTerm} />
+          <ConversationSection lang={displayLang} term={meaning} tokens={contextTokens} onNavigate={handleNavigateToTerm} />
+        )}
+
+        {showMeaning && meaningIndex === 0 && (
+          <CharacterSection key={lang + '/' + meaning} lang={displayLang} text={meaning} onLookup={handleNavigateToTerm} />
         )}
 
         <QuickActionsSection
@@ -244,8 +259,12 @@ const MeaningBox = ({
         {showMeaning && <PitchAccentSection romajiedData={romajiedData} lang={lang} />}
 
         {showMeaning && <UserNotesSection
+          key={noteKey}
+          isLoading={notesApi.isLoading}
+          readFailed={notesApi.readFailed}
           term={meaning}
           lang={lang}
+          displayLang={displayLang}
           tokenizeMiteiru={tokenizeMiteiru}
           userNote={userNote}
           onSave={saveNote}

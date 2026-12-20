@@ -1,5 +1,8 @@
 import {isHiragana, isKatakana} from "../../../main/language/wanakana";
 import {cantoneseUsage} from "../../../main/language/cantoneseUsage";
+import {cantoneseLoanContext} from "../../../main/language/jyutpingReading";
+import {japaneseBaseReading, japaneseUsage} from "../../../main/language/japaneseUsage";
+import {mandarinUsage} from "../../../main/language/mandarinUsage";
 import {languageCodes} from "../../languages/manifest";
 import {escapeHtml} from "../../utils/html";
 import type {Line, SubtitleContainer} from "./DataStructures";
@@ -10,6 +13,7 @@ export type TokenizeMiteiru = (text: string) => Promise<any[]>;
 interface LearningLookup {
   target: string;
   reading?: string;
+  baseReading?: string;
   pos?: string;
   usage?: string;
 }
@@ -34,25 +38,56 @@ const subtitleLanguageSupportByLang: Record<string, SubtitleLanguageSupport> = {
   [languageCodes.japanese]: {
     glossChannel: "learningGlossesJapanese",
     frequencyKey: (token) => token.basicForm,
-    lookup: (token) => {
+    lookup: (token, tokens, index = 0) => {
       const target = token.basicForm;
       if (!target || target === "*") return null;
+      // This short form of かもしれない can carry the whole predicate.
+      if (target === "かも" && token.pos?.startsWith("助詞")) {
+        return {target, reading: token.hiragana ?? target, pos: token.pos};
+      }
+      // The clipped ちょっと in ちょ、待って is a reaction, unlike
+      // the suffix in 見せてちょ or a syllable in a longer word.
+      if (target === "ちょ" && token.origin === target && tokens &&
+          (!index || /^[、。！？…]$/.test(tokens[index - 1].origin)) &&
+          /^(?:[、。！？…]|待|まって)/.test(tokens[index + 1]?.origin ?? "")) {
+        return {target, reading: target, pos: "感動詞", usage: "wait"};
+      }
       // Keep particles, suffixes and auxiliaries quiet. Short words also include
       // ゲーム, まじで and レイド, which have useful dictionary definitions.
       if (target.length <= 3 && (isHiragana(target) || isKatakana(target))) {
         // A clipped syllable such as ほ can be analyzed as ほる "to dig".
         if (token.origin?.length === 1 && (isHiragana(token.origin) || isKatakana(token.origin))) return null;
-        if (target.length < 2 || !/^(その他|感動詞|副詞|名詞-(一般|サ変接続|形容動詞語幹|代名詞)|形容詞-自立|動詞-自立)(-|$)/.test(token.pos ?? "")) return null;
+        const connector = token.pos === "接続詞" && (target === "てか" || target === "つまり");
+        if (!connector && (target.length < 2 || !/^(その他|感動詞|副詞|名詞-(一般|サ変接続|形容動詞語幹|代名詞)|形容詞-自立|動詞-自立)(-|$)/.test(token.pos ?? ""))) return null;
       }
       // The part of speech picks the entry and sense that fit the line's use of the word.
-      return {target, reading: token.hiragana ?? "", ...(typeof token.pos === "string" && token.pos ? {pos: token.pos} : {})};
+      const sense = tokens && japaneseUsage(tokens, index, target);
+      // Cache one and several separately, including contextual counters
+      // such as 一枚 of bread (slice) and 二枚 of tickets (tickets).
+      const usage = token.pos === "名詞-接尾-助数詞" && /^[一1１]$/.test(tokens?.[index - 1]?.origin ?? "")
+        ? (sense ? sense + "One" : "one") : sense;
+      const baseReading = target !== token.origin && japaneseBaseReading(token, target);
+      return {
+        target, reading: token.hiragana ?? "",
+        ...(baseReading ? {baseReading} : {}),
+        ...(typeof token.pos === "string" && token.pos ? {pos: token.pos} : {}),
+        ...(usage ? {usage} : {})
+      };
     }
   },
-  [languageCodes.mandarin]: surfaceFormSupport("learningGlossesChinese"),
+  [languageCodes.mandarin]: {
+    ...surfaceFormSupport("learningGlossesChinese"),
+    lookup: ({origin}, tokens, index = 0) => {
+      if (!origin) return null;
+      const usage = tokens && mandarinUsage(tokens, index);
+      return usage ? {target: origin, usage} : {target: origin};
+    }
+  },
   [languageCodes.cantonese]: {
     ...surfaceFormSupport("learningGlossesChinese"),
     lookup: ({origin}, tokens, index = 0) => {
       if (!origin) return null;
+      if (tokens?.[index] && /^[A-Za-z]+$/.test(origin) && !cantoneseLoanContext(tokens, index)) return null;
       const usage = tokens && cantoneseUsage(tokens, index);
       return usage ? {target: origin, usage} : {target: origin};
     }
@@ -68,9 +103,10 @@ export const isLearningSubtitleLanguage = (language: string) => Boolean(getSubti
 type GlossCache = Map<string, string>;
 
 // Cache a word's uses separately (好正 "awesome" vs. 正喺度 "currently").
-const glossKey = ({target, reading, pos = "", usage}: LearningLookup) => {
-  if (usage) return `${target}\u0000${usage}`;
-  return reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
+const glossKey = ({target, reading, baseReading, pos = "", usage}: LearningLookup) => {
+  let key = reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
+  if (baseReading) key += `\u0000base=${baseReading}`;
+  return usage ? `${key}\u0000${usage}` : key;
 };
 
 // A dictionary refresh invalidates older work before its replacement is ready. All learning paths

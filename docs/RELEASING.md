@@ -8,9 +8,15 @@ gh workflow run release.yml --ref main -f tag=vX.Y.Z -f platform=all -f publish=
 
 - It builds NSIS (Windows), DMG (macOS) and deb plus AppImage (Linux).
 - It tests the Windows installer, the Linux AppImage and the macOS DMG. Windows also tests uninstalling.
-- The command above creates or updates a draft. Check the installers, five language packs and smoke reports, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
+- The command above creates or updates a draft. Check the installers, five core packs, spoken dictionary, three notes packs and smoke reports, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
 - `-f publish=false` keeps test builds as workflow artifacts and skips Developer ID, Authenticode and GitHub attestations.
 - `-f platform=windows` (or `macos`, `linux`) rebuilds one platform.
+
+Keep a copy of the complete `language-packs.json` from the build artifacts.
+For compatible vocabulary or lesson changes, use the
+[study pack revision process](STUDY_PACKS.md#prepare-a-data-only-update).
+Review changed revisions against the latest published manifest before
+tagging an app release, including any standalone study pack updates.
 
 ## Windows signing and verification
 

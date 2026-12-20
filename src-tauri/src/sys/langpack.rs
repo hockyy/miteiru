@@ -27,6 +27,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
+pub mod study;
+
 const MANIFEST_FILE: &str = "language-packs.json";
 const PACK_JSON: &str = "pack.json";
 const ASSETS_DIR: &str = "language-assets";
@@ -66,6 +68,10 @@ pub struct LanguagePack {
   pub state: PackState,
   pub dir: Option<String>,
   pub installed_sha256: Option<String>,
+  pub revision: Option<u32>,
+  pub installed_revision: Option<u32>,
+  pub terms: Option<u64>,
+  pub can_rollback: bool,
 }
 
 #[derive(Serialize, Debug)]
@@ -109,6 +115,8 @@ struct ManifestPack {
   sha256: String,
   plugins: Vec<String>,
   languages: Vec<String>,
+  revision: Option<u32>,
+  terms: Option<u64>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -223,7 +231,31 @@ fn is_bundled(env: &Env, pack: &ManifestPack) -> bool {
 }
 
 fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
-  let (state, dir, installed_sha256) = if is_bundled(env, pack) {
+  let mut installed_revision = None;
+  let mut can_rollback = false;
+  let mut terms = pack.terms;
+  let mut bytes = pack.bytes;
+  let (state, dir, installed_sha256) = if study::known(&pack.id) {
+    let sources = study::sources(env, &pack.id);
+    can_rollback = sources.len() > 1;
+    if let Some(active) = sources.first() {
+      installed_revision = Some(active.revision);
+      let state = if pack.revision > installed_revision {
+        PackState::Outdated
+      } else if active.dir.is_none() {
+        PackState::Bundled
+      } else {
+        PackState::Installed
+      };
+      if state != PackState::Outdated {
+        terms = Some(active.terms);
+        bytes = active.bytes;
+      }
+      (state, active.dir.as_ref().map(|p| p.to_string_lossy().into_owned()), Some(active.sha256.clone()))
+    } else {
+      (PackState::Missing, None, None)
+    }
+  } else if is_bundled(env, pack) {
     (PackState::Bundled, None, None)
   } else if let Some(found) = newest_install(&env.root, &pack.id) {
     let state = if found.info.sha256 == pack.sha256 { PackState::Installed } else { PackState::Outdated };
@@ -235,13 +267,17 @@ fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
     id: pack.id.clone(),
     title: pack.title.clone(),
     file: pack.file.clone(),
-    bytes: pack.bytes,
+    bytes,
     sha256: pack.sha256.clone(),
     plugins: pack.plugins.clone(),
     languages: pack.languages.clone(),
     state,
     dir,
     installed_sha256,
+    revision: pack.revision,
+    installed_revision,
+    terms,
+    can_rollback,
   }
 }
 
@@ -301,7 +337,7 @@ struct Job {
 
 /// The ids being installed. Cloning shares the list, so a blocking thread can hold its own handle.
 #[derive(Default, Clone)]
-pub struct Installs(Arc<Mutex<HashMap<String, Arc<Job>>>>);
+pub struct Installs(Arc<Mutex<HashMap<String, Arc<Job>>>>, study::Catalog);
 
 /// Holds an id's slot while it installs; dropping it frees the slot.
 struct Slot {
@@ -341,10 +377,6 @@ impl Installs {
       .collect();
     list.sort_by(|a, b| a.id.cmp(&b.id));
     list
-  }
-
-  fn is_running(&self, id: &str) -> bool {
-    self.0.lock().unwrap().contains_key(id)
   }
 }
 
@@ -551,8 +583,15 @@ fn install_blocking(
   let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
   let partial = root.join(format!("{PARTIAL_PREFIX}{}-{nanos}", pack.id));
   let outcome = (|| {
-    let version = extract(file, &pack.id, &partial, cancel, reporter)?;
+    let version = if study::known(&pack.id) {
+      study::stage(file, pack, &partial, cancel, reporter)?
+    } else {
+      extract(file, &pack.id, &partial, cancel, reporter)?
+    };
     let mut installed_at = unix_secs();
+    if let Some(previous) = newest_install(root, &pack.id) {
+      installed_at = installed_at.max(previous.info.installed_at.saturating_add(1));
+    }
     let mut dir = root.join(format!("{}-{}-{installed_at}", pack.id, sha_prefix(&pack.sha256)));
     while dir.exists() {
       installed_at += 1;
@@ -562,6 +601,9 @@ fn install_blocking(
     let json = serde_json::to_vec_pretty(&info).map_err(|e| err("EIO", e))?;
     let info_path = partial.join(PACK_JSON);
     fs::write(&info_path, json).map_err(|e| io_err(&e, "write", &info_path))?;
+    if cancel.load(Ordering::SeqCst) {
+      return Err(err("ECANCELED", "the install was cancelled"));
+    }
     fs::rename(&partial, &dir).map_err(|e| io_err(&e, "rename", &partial))?;
     Ok(dir)
   })();
@@ -633,6 +675,9 @@ fn install_file_blocking(
     return Err(explain_foreign_file(path, &manifest.app_version));
   };
   let slot = installs.begin(&pack.id)?;
+  if study::already_current(env, pack)? {
+    return Ok(view(env, pack));
+  }
   install_blocking(&env.root, pack, path, &slot.job.cancel, reporter)?;
   Ok(view(env, pack))
 }
@@ -742,7 +787,7 @@ fn remove_pack(root: &Path, id: &str) {
   }
 }
 
-/// Deletes what an interrupted install left, and every install but the newest of each pack.
+/// Keep the previous verified study revision as well, for offline rollback.
 /// Returns what it removed, for the log.
 pub fn collect_garbage(root: &Path) -> Vec<String> {
   let mut removed = Vec::new();
@@ -764,17 +809,26 @@ pub fn collect_garbage(root: &Path) -> Vec<String> {
       }
     }
   }
-  // The same order newest_install uses: the latest installedAt, then the folder name.
-  let rank = |item: &(PathBuf, PackInfo)| (item.1.installed_at, item.0.file_name().map(|n| n.to_os_string()));
-  let mut keep: HashMap<&str, &(PathBuf, PackInfo)> = HashMap::new();
-  for item in &whole {
-    if keep.get(item.1.id.as_str()).is_none_or(|best| rank(best) < rank(item)) {
-      keep.insert(item.1.id.as_str(), item);
-    }
-  }
-  for item in &whole {
-    if keep.get(item.1.id.as_str()).is_some_and(|best| best.0 != item.0) {
-      remove(&item.0);
+  // Keep the same two revisions that study::sources would select even if the
+  // system clock changed. Core packs still follow newest_install's time order.
+  let rank = |(path, info): &(PathBuf, PackInfo)| {
+    let rev = if study::known(&info.id) { study::revision(&info.version) } else { None };
+    (rev, info.installed_at, path.file_name().map(|n| n.to_os_string()))
+  };
+  whole.sort_by_key(|item| std::cmp::Reverse(rank(item)));
+  let mut kept = HashSet::new();
+  let mut revisions: HashMap<&str, HashSet<u32>> = HashMap::new();
+  for (path, info) in &whole {
+    if study::known(&info.id) {
+      let seen = revisions.entry(&info.id).or_default();
+      if let Some(source) = study::installed(path, info) {
+        if seen.len() < 2 && seen.insert(source.revision) {
+          continue;
+        }
+      }
+      remove(path);
+    } else if !kept.insert(&info.id) {
+      remove(path);
     }
   }
   removed
@@ -795,6 +849,7 @@ pub async fn langpack_probe(paths: Vec<String>) -> Result<Vec<bool>, String> {
 pub async fn langpack_status(app: tauri::AppHandle, installs: State<'_, Installs>) -> Result<LanguagePackStatus, String> {
   let env = env_of(&app)?;
   let mut status = status_of(&env, &app.package_info().version.to_string());
+  installs.1.update_status(&env, &mut status);
   status.running = installs.running();
   Ok(status)
 }
@@ -809,17 +864,20 @@ pub async fn langpack_install(
   // Take the slot first, so a cancel that arrives while the manifest is read still finds the job.
   let slot = installs.begin(&id)?;
   let env = env_of(&app)?;
-  let manifest = require_manifest(&env)?;
+  let manifest = installs.1.offers(require_manifest(&env)?);
   let pack = manifest
     .packs
     .iter()
     .find(|p| p.id == id)
     .cloned()
     .ok_or_else(|| err("EUNKNOWN", format!("no language pack named {id:?}")))?;
+  if study::already_current(&env, &pack)? {
+    return Ok(view(&env, &pack));
+  }
   if slot.job.cancel.load(Ordering::SeqCst) {
     return Err(err("ECANCELED", "the install was cancelled"));
   }
-  let url = format!("{}{}", base_url(Some(&manifest)), pack.file);
+  let url = study::download_url(&pack).unwrap_or_else(|| format!("{}{}", base_url(Some(&manifest)), pack.file));
   let task = tauri::async_runtime::spawn(download_and_install(
     env.clone(),
     pack.clone(),
@@ -858,7 +916,7 @@ pub async fn langpack_install_file(
   on_progress: Channel<LanguagePackProgress>,
 ) -> Result<LanguagePack, String> {
   let env = env_of(&app)?;
-  let manifest = require_manifest(&env)?;
+  let manifest = installs.1.offers(require_manifest(&env)?);
   let reporter = Reporter::channel(on_progress);
   let installs = installs.inner().clone();
   let path = PathBuf::from(path);
@@ -876,9 +934,7 @@ pub async fn langpack_cancel(installs: State<'_, Installs>, id: String) -> Resul
 #[tauri::command]
 pub async fn langpack_remove(app: tauri::AppHandle, installs: State<'_, Installs>, id: String) -> Result<(), String> {
   let env = env_of(&app)?;
-  if installs.is_running(&id) {
-    return Err(err("EBUSY", format!("the {id} pack is being installed")));
-  }
+  let _slot = installs.begin(&id)?;
   remove_pack(&env.root, &id);
   Ok(())
 }
@@ -911,6 +967,10 @@ mod tests {
 
   /// A minimal MTRPACK2 writer: one block per `per_block` entries, in the order given (not sorted).
   fn pack_bytes(dataset: &str, codec: &str, entries: &[(&str, &[u8])], per_block: usize) -> Vec<u8> {
+    versioned_bytes(dataset, codec, entries, per_block, "abc123abc123")
+  }
+
+  fn versioned_bytes(dataset: &str, codec: &str, entries: &[(&str, &[u8])], per_block: usize, version: &str) -> Vec<u8> {
     let mut data = Vec::new();
     let mut blocks = Vec::new();
     for chunk in entries.chunks(per_block.max(1)) {
@@ -926,7 +986,7 @@ mod tests {
       data.extend(frame);
     }
     let header = serde_json::json!({
-      "format": 2, "dataset": dataset, "version": "abc123abc123", "codec": codec, "compression": "zstd",
+      "format": 2, "dataset": dataset, "version": version, "codec": codec, "compression": "zstd",
       "source": {"name": "t", "url": "https://example.test/", "license": "CC0"},
       "entries": entries.len(), "blocks": blocks,
     });
@@ -951,6 +1011,8 @@ mod tests {
       sha256: sha(bytes),
       plugins: vec![id.into()],
       languages: vec![format!("{id}-lang")],
+      revision: None,
+      terms: None,
     }
   }
 
@@ -1047,7 +1109,7 @@ mod tests {
       "format": 1, "appVersion": manifest.app_version, "baseUrl": manifest.base_url,
       "packs": manifest.packs.iter().map(|p| serde_json::json!({
         "id": p.id, "title": p.title, "file": p.file, "bytes": p.bytes, "sha256": p.sha256,
-        "plugins": p.plugins, "languages": p.languages,
+        "plugins": p.plugins, "languages": p.languages, "revision": p.revision, "terms": p.terms,
       })).collect::<Vec<_>>(),
     });
     fs::write(resources.join(MANIFEST_FILE), serde_json::to_vec(&json).unwrap()).unwrap();
@@ -1130,6 +1192,301 @@ mod tests {
     let message = install_file_blocking(&env, &manifest, &file, &Installs::default(), &quiet()).unwrap_err();
     assert!(message.starts_with("EVERSION"), "{message}");
     assert!(newest_install(&env.root, "vietnamese").is_none());
+  }
+
+  fn study_pack(id: &str, revision: u32, key: &str, data: &[u8]) -> (ManifestPack, Vec<u8>) {
+    let codec = if id == "spoken" { "file" } else { "text" };
+    let bytes = versioned_bytes(&format!("language-pack/{id}"), codec, &[(key, data)], 1, &format!("v1-r{revision}"));
+    let pack = ManifestPack {
+      revision: Some(revision), languages: vec![], plugins: vec![], ..manifest_pack(id, &bytes)
+    };
+    (pack, bytes)
+  }
+
+  fn sample_note(rev: u32) -> (ManifestPack, Vec<u8>) {
+    let note = serde_json::json!({
+      "definition": format!("learn {rev}"), "usageNote": "Talk about a skill.", "grammar": "学习汉语",
+      "examples": [{"sentence":"我想学习。","meaning":"I want to learn."},{"sentence":"他在学习。","meaning":"He is studying."}],
+      "relatedTerms":["复习"]
+    });
+    study_pack("notes-zh", rev, "学习", &serde_json::to_vec(&note).unwrap())
+  }
+
+  fn study_install(env: &Env, item: &(ManifestPack, Vec<u8>)) -> Result<LanguagePack, String> {
+    let (pack, bytes) = item;
+    let path = env.resources.join("from-disk.mtrpack");
+    fs::write(&path, bytes).unwrap();
+    let mut manifest = require_manifest(env)?;
+    manifest.packs = vec![pack.clone()];
+    install_file_blocking(env, &manifest, &path, &Installs::default(), &quiet())
+  }
+
+  /// Exercise the production validator against the actual files built by
+  /// build:study-packs (also supports the --spoken-only build).
+  #[test]
+  #[ignore = "requires MITEIRU_STUDY_PACKS pointing to a local build"]
+  fn real_study_packs_install_and_load_offline() {
+    let source = PathBuf::from(std::env::var("MITEIRU_STUDY_PACKS").expect("MITEIRU_STUDY_PACKS"));
+    let catalog: serde_json::Value = serde_json::from_slice(&fs::read(source.join("study-packs.json")).unwrap()).unwrap();
+    let packs: Vec<ManifestPack> = serde_json::from_value(catalog["packs"].clone()).unwrap();
+    let temp = Temp::new("study-build");
+    let (env, manifest) = env_in(&temp, &packs);
+    let installs = Installs::default();
+    assert!(packs.iter().any(|p| p.id == "spoken"));
+    assert!(matches!(packs.len(), 1 | 4));
+    for pack in &packs {
+      assert!(study::known(&pack.id));
+      assert_eq!(pack.file, format!("Miteiru-language-{}.mtrpack", pack.id));
+      let file = source.join(&pack.file);
+      let result = install_file_blocking(&env, &manifest, &file, &installs, &quiet()).unwrap();
+      assert_eq!(result.state, PackState::Installed);
+      assert_eq!(result.installed_revision, pack.revision);
+      assert_eq!(result.terms, pack.terms);
+      assert_eq!(view(&env, pack).installed_sha256.as_ref(), Some(&pack.sha256));
+      println!("{}: {:?} ({} bytes)", pack.id, result.terms, pack.bytes);
+      if pack.id == "spoken" {
+        let raw = study::read(&env, &pack.id, "spoken/data.json").unwrap().unwrap();
+        remove_pack(&env.root, &pack.id);
+        fs::copy(&file, env.resources.join(&pack.file)).unwrap();
+        assert_eq!(view(&env, pack).state, PackState::Bundled);
+        assert_eq!(study::read(&env, &pack.id, "spoken/data.json").unwrap().unwrap(), raw);
+      } else {
+        let (lang, term) = match pack.id.as_str() {
+          "notes-ja" => ("ja", "ありがとう"),
+          "notes-zh" => ("zh-Hant", "學習"),
+          "notes-yue" => ("yue", "唔該"),
+          _ => unreachable!(),
+        };
+        let note = study::note(&env, lang, term).unwrap().unwrap();
+        assert!(note["examples"].as_array().unwrap().len() >= 2);
+        assert!(result.terms.unwrap() >= 6000);
+        if pack.id == "notes-zh" {
+          for (query, key) in [("試著", "试着"), ("別著急", "别着急"), ("暱稱", "昵称"), ("想像", "想象"),
+            ("學習", "学习"), ("白幹", "白干"), ("白乾", "白乾"), ("著", "著"), ("點讚", "點讚")] {
+            let lesson = study::note(&env, lang, query).unwrap().unwrap_or_else(|| panic!("Missing {query}"));
+            assert_eq!(lesson["matchedTerm"], key, "{query}");
+            if key != query { assert_eq!(lesson["traditional"]["term"], query); }
+          }
+          let phrases = study::examples::character_words(&env, "zhHant", "暱").unwrap();
+          let name = phrases.iter().find(|row| row.term == "暱稱").unwrap();
+          assert!(name.sentence.contains("暱稱"));
+        }
+        let (region, glyph) = match lang {
+          "ja" => ("ja", "読"), "yue" => ("yue", "睇"), _ => ("zhHant", "學"),
+        };
+        let words = study::examples::character_words(&env, region, glyph).unwrap();
+        assert!((1..=3).contains(&words.len()));
+        for word in words {
+          assert!(word.term.contains(glyph) && word.sentence.contains(&word.term));
+          let note = study::note(&env, lang, &word.term).unwrap().unwrap();
+          let form = note.get("traditional").filter(|_| region == "zhHant");
+          assert_eq!(form.and_then(|v| v.get("definition")).unwrap_or(&note["definition"]), &word.definition);
+          if let Some(v) = form {
+            assert_eq!(v["term"], word.term);
+            assert!(v["sentences"].as_array().unwrap().iter().any(|s| s == &word.sentence));
+          }
+        }
+      }
+    }
+  }
+
+  #[test]
+  fn traditional_study_fields_are_aligned_checked_and_reversible() {
+    use study::examples::character_words;
+    let temp = Temp::new("study-variants");
+    let first = sample_note(1);
+    let (env, _) = env_in(&temp, &[first.0.clone()]);
+    study_install(&env, &first).unwrap();
+    let next = serde_json::json!({
+      "definition":"enclosing square as in 国", "usageNote":"Close it last.", "grammar":"国字框里面",
+      "examples":[{"sentence":"国字框里面写个玉，就是国。","meaning":"Put 玉 inside 囗 to write 国."},
+        {"sentence":"国字框里是什么？","meaning":"What's inside?"}],
+      "relatedTerms":["笔顺"],
+      "traditional":{
+        "term":"國字框", "grammar":"國字框裡面", "definition":"enclosing square as in 國",
+        "sentences":["國字框裡面寫個或，就是國。","國字框裡是什麼？"],
+        "meanings":["Put 或 inside 囗 to write 國.","What's inside?"], "relatedTerms":["筆順"]
+      }
+    });
+    let build = |row: &serde_json::Value| study_pack("notes-zh", 2, "国字框", &serde_json::to_vec(row).unwrap());
+    for (field, bad) in [
+      ("term", serde_json::json!("constructor")), ("term", serde_json::json!("無關")),
+      ("relatedTerms", serde_json::json!(["國字框"])), ("relatedTerms", serde_json::json!([])),
+      ("sentences", serde_json::json!(["國字框"])), ("sentences", serde_json::json!(["國字框","國字框"])),
+      ("meanings", serde_json::json!(["one",""])), ("definition", serde_json::json!(" "))
+    ] {
+      let mut row = next.clone();
+      row["traditional"][field] = bad;
+      assert!(study_install(&env, &build(&row)).unwrap_err().starts_with("EBADPACK"));
+    }
+    study_install(&env, &build(&next)).unwrap();
+    let word = character_words(&env, "zhHant", "國").unwrap().pop().unwrap();
+    assert_eq!(word.term, "國字框");
+    assert_eq!(word.sentence, "國字框裡面寫個或，就是國。");
+    assert_eq!(word.meaning, "Put 或 inside 囗 to write 國.");
+    assert_eq!(word.definition, "enclosing square as in 國");
+    assert_eq!(character_words(&env, "zh", "国").unwrap()[0].meaning, "Put 玉 inside 囗 to write 国.");
+    study::rollback(&env, "notes-zh").unwrap();
+    assert!(character_words(&env, "zhHant", "國").unwrap().is_empty());
+    assert_eq!(character_words(&env, "zhHant", "學").unwrap()[0].term, "學習");
+  }
+
+  #[test]
+  fn character_words_use_only_the_current_pack_and_selected_script() {
+    use study::examples::character_words;
+    let temp = Temp::new("study-characters");
+    let first = sample_note(1);
+    let (env, _) = env_in(&temp, &[first.0.clone()]);
+    assert!(character_words(&env, "zh", "学").unwrap().is_empty());
+    study_install(&env, &first).unwrap();
+    for (region, glyph) in [("ja", "学"), ("yue", "學"), ("zhHant", "学"), ("zh", "學"),
+                            ("zh", ""), ("zh", "学习"), ("zh", "X"), ("../notes-zh", "学")] {
+      assert!(character_words(&env, region, glyph).unwrap().is_empty());
+    }
+    let word = character_words(&env, "zhHant", "習").unwrap().pop().unwrap();
+    assert_eq!(word.term, "學習");
+    assert_eq!(word.sentence, "我想學習。");
+    assert_eq!(word.meaning, "I want to learn.");
+    assert_eq!(character_words(&env, "zh", "学").unwrap()[0].term, "学习");
+    let next = serde_json::json!({
+      "definition": "school", "usageNote": "A place of study.", "grammar": "去学校",
+      "examples": [{"sentence":"去学校。","meaning":"Go to school."},{"sentence":"这是学校。","meaning":"This is a school."}],
+      "relatedTerms": ["学习"]
+    });
+    let second = study_pack("notes-zh", 2, "学校", &serde_json::to_vec(&next).unwrap());
+    study_install(&env, &second).unwrap();
+    assert!(character_words(&env, "zhHant", "習").unwrap().is_empty());
+    assert_eq!(character_words(&env, "zh", "学").unwrap()[0].term, "学校");
+    study::rollback(&env, "notes-zh").unwrap();
+    assert_eq!(character_words(&env, "zhHant", "學").unwrap()[0].term, "學習");
+    remove_pack(&env.root, "notes-zh");
+    assert!(character_words(&env, "zhHant", "習").unwrap().is_empty());
+  }
+
+  #[test]
+  fn optional_notes_follow_revisions_across_restarts_and_roll_back_offline() {
+    let temp = Temp::new("notes-upgrade");
+    let first = sample_note(1);
+    let (env, _) = env_in(&temp, &[first.0.clone()]);
+    let user = temp.path().join("user.notes");
+    fs::write(&user, b"my own notes").unwrap();
+    assert_eq!(view(&env, &first.0).state, PackState::Missing);
+    assert!(study::note(&env, "zh-CN", "学习").unwrap().is_none());
+    assert!(!study_install(&env, &first).unwrap().can_rollback);
+    let second = sample_note(2);
+    assert_eq!(view(&env, &second.0).state, PackState::Outdated);
+    let upgraded = study_install(&env, &second).unwrap();
+    assert_eq!(upgraded.installed_revision, Some(2));
+    assert!(upgraded.can_rollback);
+    assert_eq!(study_install(&env, &second).unwrap().dir, upgraded.dir);
+    assert_eq!(installs(&env.root).len(), 2);
+    assert!(study_install(&env, &first).unwrap_err().starts_with("EVERSION"));
+    assert_eq!(status_of(&env, "test").packs[0].state, PackState::Installed);
+    assert_eq!(study::note(&env, "zh-CN", "學習").unwrap().unwrap()["definition"], "learn 2");
+    assert_eq!(study::note(&env, "zh-CN", "學習").unwrap().unwrap()["matchedTerm"], "学习");
+    for lang in ["ja", "yue", "vi", "../notes-zh"] {
+      assert!(study::note(&env, lang, "学习").unwrap().is_none());
+    }
+    assert!(study::note(&env, "zh-CN", "学").unwrap().is_none());
+    let third = sample_note(3);
+    study_install(&env, &third).unwrap();
+    // A clock correction or a restored backup can leave older revisions with
+    // newer install dates. Startup must preserve the active and fallback data.
+    for mut installed in installs(&env.root) {
+      installed.info.installed_at = match installed.info.version.as_str() {
+        "v1-r1" => 300, "v1-r2" => 200, _ => 100,
+      };
+      fs::write(installed.dir.join(PACK_JSON), serde_json::to_vec(&installed.info).unwrap()).unwrap();
+    }
+    collect_garbage(&env.root);
+    assert_eq!(installs(&env.root).len(), 2);
+    assert_eq!(study::note(&env, "zh", "学习").unwrap().unwrap()["definition"], "learn 3");
+    study::rollback(&env, "notes-zh").unwrap();
+    assert_eq!(study::note(&env, "zh-Hant", "學習").unwrap().unwrap()["definition"], "learn 2");
+    assert!(study::rollback(&env, "notes-zh").is_err());
+    assert!(study::rollback(&env, "japanese").is_err());
+    remove_pack(&env.root, "notes-zh");
+    assert!(study::note(&env, "zh", "学习").unwrap().is_none());
+    assert_eq!(fs::read(user).unwrap(), b"my own notes");
+  }
+
+  #[test]
+  fn malformed_cancelled_and_damaged_notes_leave_the_last_good_data_active() {
+    let temp = Temp::new("notes-damaged");
+    let first = sample_note(1);
+    let (env, _) = env_in(&temp, &[first.0.clone()]);
+    study_install(&env, &first).unwrap();
+    let second = sample_note(2);
+    let path = env.resources.join("part");
+    fs::write(&path, &second.1).unwrap();
+    let attempt = |pack: &ManifestPack, cancel| {
+      install_blocking(&env.root, pack, &path, &AtomicBool::new(cancel), &quiet()).unwrap_err()
+    };
+    assert!(attempt(&second.0, true).starts_with("ECANCELED"));
+    assert!(attempt(&ManifestPack {revision: Some(3), ..second.0.clone()}, false).starts_with("EBADPACK"));
+    assert!(attempt(&ManifestPack {id: "notes-ja".into(), ..second.0.clone()}, false).starts_with("EBADPACK"));
+    assert!(attempt(&ManifestPack {sha256: "0".repeat(64), ..second.0.clone()}, false).starts_with("ECHECKSUM"));
+    assert!(study_install(&env, &study_pack("notes-zh", 2, "学习", b"{}")).unwrap_err().starts_with("EBADPACK"));
+    let misplaced = serde_json::json!({
+      "definition": "learn", "usageNote": "A skill.", "grammar": "学习汉语", "relatedTerms": ["复习"],
+      "examples": [{"sentence":"他在学习。","meaning":"He is studying."},{"sentence":"我想学习。","meaning":"I want to learn."}]
+    });
+    let wrong_key = study_pack("notes-zh", 2, "吃饭", &serde_json::to_vec(&misplaced).unwrap());
+    assert!(study_install(&env, &wrong_key).unwrap_err().starts_with("EBADPACK"));
+    assert_eq!(installs(&env.root).len(), 1);
+    let dir = PathBuf::from(study_install(&env, &second).unwrap().dir.unwrap());
+    fs::write(dir.join("language-assets/notes-zh/data.mtrpack"), b"truncated").unwrap();
+    assert_eq!(view(&env, &second.0).installed_revision, Some(1));
+    assert_eq!(study::note(&env, "zh", "学习").unwrap().unwrap()["definition"], "learn 1");
+    collect_garbage(&env.root);
+    assert_eq!(installs(&env.root).len(), 1);
+  }
+
+  #[test]
+  fn spoken_defaults_are_available_offline_and_can_be_restored() {
+    let temp = Temp::new("spoken-seed");
+    let make = |rev| {
+      let language = serde_json::json!({
+        "entries":[{"surface":"好","reading":"hou2","meaning":"good","hint":"good","example":"好呀"}],
+        "phrases":[], "links":{}, "hints":{}, "counters":{}, "adjectives":{}
+      });
+      let mut obj = serde_json::json!({"id":"spoken","format":1,"revision":rev,"ja":language,"yue":language});
+      if rev > 1 {
+        obj["zh"] = serde_json::json!({"entries":[{
+          "surface":"取件码","traditional":"取件碼","reading":if rev == 2 { "qu3 jian4 ma3" } else { "qu3 jian4 ma6" },
+          "meaning":"a code for collecting a parcel","hint":"pickup code","example":"取件码发了吗？"
+        }]});
+      }
+      study_pack("spoken", rev, "spoken/data.json", &serde_json::to_vec(&obj).unwrap())
+    };
+    let first = make(1);
+    let (env, _) = env_in(&temp, &[first.0.clone()]);
+    fs::write(env.resources.join(&first.0.file), &first.1).unwrap();
+    assert_eq!(view(&env, &first.0).state, PackState::Bundled);
+    let second = make(2);
+    assert_eq!(view(&env, &second.0).state, PackState::Outdated);
+    assert!(study_install(&env, &second).unwrap().can_rollback);
+    assert!(study_install(&env, &make(3)).unwrap_err().starts_with("EBADPACK"));
+    let active = || {
+      let raw = study::read(&env, "spoken", "spoken/data.json").unwrap().unwrap();
+      serde_json::from_str::<serde_json::Value>(&raw).unwrap()["revision"].as_u64()
+    };
+    assert_eq!(active(), Some(2));
+    let bad = serde_json::json!({
+      "id": "spoken", "format": 1, "revision": 3,
+      "ja": {"entries":[{"surface":"好","reading":"こう","meaning":"good","hint":"good","example":"好","misc":false}],
+        "phrases":[], "links":{}, "hints":{}, "counters":{}, "adjectives":{}},
+      "yue": {"entries":[{"surface":"好","reading":"hou2","meaning":"good","hint":"good","example":"好呀"}],
+        "phrases":[], "links":{}, "hints":{}}
+    });
+    let malformed = study_pack("spoken", 3, "spoken/data.json", &serde_json::to_vec(&bad).unwrap());
+    assert!(study_install(&env, &malformed).unwrap_err().starts_with("EBADPACK"));
+    assert!(study_install(&env, &study_pack("spoken", 3, "japanese/file", b"bad")).is_err());
+    assert_eq!(active(), Some(2));
+    study::rollback(&env, "spoken").unwrap();
+    assert_eq!(active(), Some(1));
+    assert_eq!(view(&env, &first.0).state, PackState::Bundled);
+    assert!(study::rollback(&env, "spoken").is_err());
   }
 
   fn fake_install(root: &Path, name: &str, id: &str, sha: &str, at: u64, whole: bool) -> PathBuf {
@@ -1369,6 +1726,8 @@ mod tests {
       sha256: sha256.to_lowercase(),
       plugins: Vec::new(),
       languages: Vec::new(),
+      revision: None,
+      terms: None,
     };
     let reports = Arc::new(Mutex::new(Vec::<(String, u64)>::new()));
     let seen = reports.clone();

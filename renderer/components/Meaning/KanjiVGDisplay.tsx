@@ -1,109 +1,49 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Button} from "../Utils/Button";
+import {Button} from '../Utils/Button';
 
-const KanjiVGDisplay = ({filename}) => {
-  const [svgData, setSvgData] = useState("");
-  const [animationKey, setAnimationKey] = useState(0);
-  const svgRef = useRef(null);
-  const timeoutIds = useRef([]);
+/** Stroke order is independent of the tree's meaning and sound colors. */
+const KanjiVGDisplay = ({filename}: {filename: string}) => {
+  const [file, setFile] = useState<{name: string; markup: string} | null>(null);
+  const [replay, setReplay] = useState(0);
+  const svgRef = useRef<HTMLDivElement>(null);
+  const markup = file?.name === filename ? file.markup : '';
 
   useEffect(() => {
-    if (filename) {
-      window.backend.invoke("readKanjiSVG", filename).then(val => {
-        setSvgData(val);
-      });
-    }
+    if (!filename || !window.backend?.invoke) return;
+    let active = true;
+    window.backend.invoke('readKanjiSVG', filename).then((value: string) => {
+      if (active) setFile(value?.includes('<svg') ? {name: filename, markup: value} : null);
+    }).catch(() => {
+      if (active) setFile(null);
+    });
+    return () => { active = false; };
   }, [filename]);
 
   useEffect(() => {
-    if (svgData) {
-      // Before setting up new animations, clear all previous ones
-      timeoutIds.current.forEach(id => clearTimeout(id));
-      timeoutIds.current = [];
-      const svgContainer = svgRef.current;
+    const svg = svgRef.current?.querySelector('svg');
+    if (!svg || !markup) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const paths = Array.from(svg.querySelectorAll('path[id^="kvg"]'));
+    const numbers = svg.querySelectorAll('text');
+    const animations: Animation[] = [];
+    paths.forEach((path: SVGPathElement, index) => {
+      path.style.stroke = '#1e4780';
+      if (reduce || !path.animate || !path.getTotalLength) return;
+      const length = path.getTotalLength();
+      path.style.strokeDasharray = String(length) + ' ' + length;
+      const timing = {duration: 630, delay: index * 650, fill: 'backwards' as const, easing: 'ease-in-out'};
+      animations.push(path.animate([{strokeDashoffset: length}, {strokeDashoffset: 0}], timing));
+      const label = numbers[index];
+      if (label) animations.push(label.animate([{opacity: 0}, {opacity: 1}], timing));
+    });
+    return () => animations.forEach(animation => animation.cancel());
+  }, [markup, replay]);
 
-      // Assuming that svgContainer now refers to the parent g element
-      const elementContainer = (svgContainer.children[0].children[0].children[0]);
-
-      const groups: SVGPathElement[] = elementContainer.getAttribute('kvg:radical') ? [elementContainer] : Array.from(elementContainer.children);
-      const texts = svgContainer.querySelectorAll('text');
-      let strokeIndex = 0;
-      const draw = (path, index, color) => {
-        const length = path.getTotalLength();
-        path.style.transition = "none";
-        path.style.strokeDasharray = length + ' ' + length;
-        path.style.strokeDashoffset = String(length);
-        path.style.strokeWidth = '5';
-        path.style.stroke = color;
-        path.getBoundingClientRect();
-        path.style.transition = "stroke-dashoffset 1s ease-in-out";
-        const timeoutId = setTimeout(() => {
-          path.style.strokeDashoffset = "0";
-        }, strokeIndex * 1000);
-
-        // Store the timeout ID so you can clear it later if needed
-        timeoutIds.current.push(timeoutId);
-        strokeIndex++;
-      }
-      groups.forEach(group => {
-        const color = getRandomColor();
-        let paths: SVGPathElement[] = Array.from(group.querySelectorAll('path[id^="kvg"]'));
-        if (paths.length === 0) {
-          paths = [group];
-        }
-        paths.forEach((path, index) => {
-          draw(path, index, color)
-        });
-      });
-
-      texts.forEach((text, index) => {
-        text.style.transition = "none";
-        text.style.opacity = "0";
-        text.getBoundingClientRect();
-        text.style.transition = "opacity 1s ease-in-out";
-        const timeoutId = setTimeout(() => {
-          text.style.opacity = "1";
-        }, index * 1000);
-
-        // Store the timeout ID so you can clear it later if needed
-        timeoutIds.current.push(timeoutId);
-      });
-    }
-  }, [svgData, animationKey]);
-
-  useEffect(() => {
-    if (svgData) {
-      const svgContainer = svgRef.current;
-
-      const svgElement = svgContainer.children[0]
-      const width = svgElement.getAttribute('width');
-      const height = svgElement.getAttribute('height');
-      const scaleFactor = 1.5;  // Replace with your scale factor
-
-      if (width && height) {
-        svgElement.setAttribute('width', parseInt(width) * scaleFactor);
-        svgElement.setAttribute('height', parseInt(height) * scaleFactor);
-      }
-    }
-  }, [svgData])
-
-  const handleButtonClick = () => {
-    setAnimationKey(prevKey => prevKey + 1);
-  }
-
-  const getRandomColor = () => {
-    const letters = '0123456789ABCDEF';
-    let color = '#';
-    for (let i = 0; i < 6; i++) {
-      color += letters[Math.floor(Math.random() * 16)];
-    }
-    return color;
-  }
-
+  if (!markup) return null;
   return (
-    <div className={'flex flex-col w-auto p-4 gap-4 items-center'}>
-      <Button type={'primary'} onPress={handleButtonClick}>Repeat Animation</Button>
-      <div className="svg-container" ref={svgRef} dangerouslySetInnerHTML={{__html: svgData}}/>
+    <div className="flex w-auto flex-col items-center gap-4 p-4">
+      <Button type="primary" onPress={() => setReplay(count => count + 1)}>Repeat Animation</Button>
+      <div className="svg-container [&>svg]:h-40 [&>svg]:w-40" ref={svgRef} dangerouslySetInnerHTML={{__html: markup}} />
     </div>
   );
 };

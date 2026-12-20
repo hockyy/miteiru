@@ -20,7 +20,7 @@ export const getVocabNotePreview = (entry: MiteiruUserEntry | null | undefined):
   }
 
   const definition = entry.definition?.trim() || '';
-  const usageNote = entry.usageNote?.trim() || '';
+  const usageNote = entry.usageNote?.trim() || entry.grammar?.trim() || '';
   const funFact = entry.funFact?.trim() || '';
   const exampleCount = entry.examples?.length ?? 0;
 

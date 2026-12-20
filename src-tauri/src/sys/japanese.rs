@@ -11,6 +11,7 @@ pub async fn japanese_load(
   dict_path: String,
   jmdict_path: Option<String>,
   app_words: Option<bool>,
+  spoken: Option<String>,
 ) -> Result<(), String> {
   let store = store.inner().clone();
   tauri::async_runtime::spawn_blocking(move || {
@@ -18,6 +19,7 @@ pub async fn japanese_load(
       &dict_path,
       jmdict_path.as_deref(),
       app_words.unwrap_or(false),
+      spoken.as_deref().unwrap_or("[]"),
     )
   })
   .await

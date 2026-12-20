@@ -11,7 +11,7 @@ import {toPinyinToneMarks} from "../handler/pinyinTones";
 /** A pinyin syllable with its tone as a number, neutral 5: pinyin-pro's ma0 becomes ma5. Empty stays empty. */
 export const pinyinNumbered = (syllable: string): string => {
   const text = syllable.trim();
-  if (!text) return "";
+  if (!text || /^[A-Z]$/.test(text)) return text;
   if (/[0-5]$/.test(text)) return text.replace(/0$/, "5");
   // pinyin-pro leaves a syllable it has no reading for as the character itself.
   return /^[a-züv:ê]+$/i.test(text) ? `${text}5` : text;

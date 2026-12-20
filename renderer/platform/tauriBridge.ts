@@ -9,6 +9,7 @@ import {listen} from '@tauri-apps/api/event';
 import {getCurrentWebview} from '@tauri-apps/api/webview';
 import {getCurrentWindow} from '@tauri-apps/api/window';
 import {isMacPlatform} from '../utils/platform';
+import {loadSpokenPack} from '../../main/dictionary/studyPacks';
 import type {AnalyzerRequestEvent, WorkerInbound, WorkerOutbound} from './backend/protocol';
 import {SYS_KV_BATCH, SYS_WRITE_BYTES, SYS_ZSTD_DECOMPRESS} from './backend/protocol';
 import {
@@ -123,6 +124,7 @@ class BackendHost {
         console.error('[backend] failed to start:', message.error);
         return;
       case 'ready':
+        if (message.spoken) loadSpokenPack(message.spoken);
         return;
     }
   }

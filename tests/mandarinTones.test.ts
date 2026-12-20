@@ -28,6 +28,15 @@ test('不 and 一 see the next syllable across words in the same line', () => {
   assert.deepEqual(mandarinSpokenTones([word('不', 'bù')]), [[4]]);
 });
 
+test('spoken compounds keep their dictionary readings and colour the spoken tones', () => {
+  const tokens = [word('不对劲', 'bu4 dui4 jin4'), word('吓一跳', 'xia4 yi1 tiao4'), word('再来一局', 'zai4 lai2 yi1 ju2')];
+  assert.deepEqual(mandarinSpokenTones(tokens), [[2, 4, 4], [4, 2, 4], [4, 2, 4, 2]]);
+  assert.equal(tokens[1].separation[1].pinyin, 'yi1');
+  assert.deepEqual(mandarinSpokenTones([word('再来一个', 'zai4 lai2 yi1 ge5')]), [[4, 2, 2, 5]]);
+  assert.deepEqual(mandarinSpokenTones([word('一', 'yī'), word('個', 'ge')]), [[2], [5]]);
+  assert.deepEqual(mandarinSpokenTones([word('听不见', 'ting1 bu5 jian4')]), [[1, 5, 4]]);
+});
+
 test('一 keeps yī as an ordinal or at the end of a longer word', () => {
   assert.deepEqual(mandarinSpokenTones([word('第一', 'di4 yi1'), word('次', 'ci4')]), [[4, 1], [4]]);
   assert.deepEqual(mandarinSpokenTones([word('第', 'di4'), word('一', 'yi1'), word('次', 'ci4')]), [[4], [1], [4]]);

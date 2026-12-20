@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isKanji } from '../../../../../main/language/wanakana';
+import { isIdeograph } from '../../../../utils/radicals/ids';
 import { videoConstants } from '../../../../utils/constants';
 import { getMeaningEntries } from '../../meaningEntries';
 import {
@@ -39,27 +39,25 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
     let cancelled = false;
 
     const fetchCharacterData = async () => {
-      if (meaning.length !== 1) {
+      // Some commonly transcribed Cantonese particles, such as 𠺝, use a surrogate pair.
+      if (!showMeaning || !isIdeograph(meaning)) {
         setMeaningCharacter(INITIAL_CHARACTER_CONTENT);
         return;
       }
 
-      if (lang === videoConstants.japaneseLang && isKanji(meaning)) {
+      if (lang === videoConstants.japaneseLang) {
         const result = await window.backend.invoke('queryKanji', meaning);
-        const waniResult = await window.backend.invoke('getWaniKanji', meaning);
         if (cancelled) return;
-        setMeaningCharacter({ ...result, wanikani: waniResult });
+        setMeaningCharacter(result?.literal ? result : INITIAL_CHARACTER_CONTENT);
         return;
       }
 
       if (lang === videoConstants.cantoneseLang || lang === videoConstants.chineseLang) {
         const result = await window.backend.invoke('queryHanzi', meaning);
-        const waniResult = await window.backend.invoke('getWaniKanji', meaning);
         if (cancelled) return;
         setMeaningCharacter({
           ...result,
-          literal: meaning[0],
-          wanikani: waniResult,
+          literal: meaning,
         });
         return;
       }

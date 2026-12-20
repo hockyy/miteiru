@@ -11,5 +11,7 @@ test("pinyinToNumbers numbers dictionary pinyin written with tone marks or numbe
   assert.equal(pinyinToNumbers("Ēn"), "En1");
   assert.equal(pinyinToNumbers("de"), "de5");
   assert.equal(pinyinToNumbers("ma0"), "ma5");
+  assert.equal(pinyinToNumbers("héng B"), "heng2 B");
+  assert.equal(pinyinToNumbers("kōng N"), "kong1 N");
   assert.equal(pinyinToNumbers("  "), "");
 });

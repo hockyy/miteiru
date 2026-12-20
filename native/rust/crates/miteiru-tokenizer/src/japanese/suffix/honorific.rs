@@ -39,7 +39,7 @@ fn stem_base(stem: &str, lemmas: &Lemmas) -> Option<String> {
     None
 }
 
-fn honorific_base(surface: &str, lemmas: &Lemmas) -> Option<String> {
+fn honorific_base(surface: &str, lemmas: &Lemmas, stem: Option<&Token>) -> Option<String> {
     let body = surface.strip_prefix('お')?;
     for (offset, _) in body.char_indices().skip(1) {
         let helper = &body[offset..];
@@ -48,9 +48,14 @@ fn honorific_base(surface: &str, lemmas: &Lemmas) -> Option<String> {
         }
         // A lexical suru noun (おかわり + する) remains nominal rather than
         // becoming an honorific of a homophonous verb (かわる).
-        if lemmas
-            .get(&surface[..'お'.len_utf8() + offset])
-            .is_some_and(|bits| bits & (NOUN | VS) == (NOUN | VS))
+        // An explicit request after an independently recognised verb stem
+        // (お / 座り / ください) can also have a nominal spelling in JMdict.
+        let verb_request = matches!(helper, "ください" | "下さい")
+            && stem.is_some_and(|word| word.pos == "動詞" && word.surface_form == body[..offset]);
+        if !verb_request
+            && lemmas
+                .get(&surface[..'お'.len_utf8() + offset])
+                .is_some_and(|bits| bits & (NOUN | VS) == (NOUN | VS))
         {
             continue;
         }
@@ -78,6 +83,20 @@ fn honorific_base(surface: &str, lemmas: &Lemmas) -> Option<String> {
 }
 
 fn copula_base(surface: &str, lemmas: &Lemmas) -> Option<String> {
+    // JMdict labels ござる as classical (v4r). Its common polite forms
+    // survive in modern speech. Keep まし / た out of the noun 真下.
+    if matches!(
+        surface,
+        "ございます"
+            | "ございました"
+            | "ございません"
+            | "ございませんでした"
+            | "ございまして"
+            | "ございましょう"
+    ) && lemmas.contains_key("ござる")
+    {
+        return Some("ござる".into());
+    }
     let base = match surface {
         "だった" | "だったら" | "だったり" => "だ",
         "でした" | "でしたら" | "でして" => "です",
@@ -180,7 +199,7 @@ pub(super) fn compose(
                     break;
                 }
                 let base = if honorific {
-                    honorific_base(&surface, lemmas)
+                    honorific_base(&surface, lemmas, tokens.get(1))
                 } else {
                     copula_base(&surface, lemmas)
                 };

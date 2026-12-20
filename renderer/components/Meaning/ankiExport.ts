@@ -60,6 +60,7 @@ export const hasAnkiNoteContent = (userNote) => {
   return Boolean(
     userNote.definition?.trim()
     || userNote.usageNote?.trim()
+    || userNote.grammar?.trim()
     || userNote.funFact?.trim()
     || userNote.examples?.length
     || userNote.relatedTerms?.length
@@ -125,6 +126,7 @@ const buildAnkiCardsForTerm = ({
   const studySections = [
     definitionsSection,
     buildHtmlSection('Usage Tip', usageNote),
+    buildHtmlSection('Grammar and patterns', escapeHtml(userNote?.grammar?.trim() || '')),
     buildHtmlSection('Fun Fact', funFact),
     buildHtmlSection('Examples', examples),
     buildHtmlSection('See Also', relatedTerms),

@@ -13,7 +13,7 @@ export interface UserWord {
 
 export interface MiteiruAddon {
   ADDON_API: number;
-  japaneseLoad(dictPath: string, jmdictPath: string | null, appWords?: boolean | null): Promise<void>;
+  japaneseLoad(dictPath: string, jmdictPath: string | null, appWords?: boolean | null, spoken?: string): Promise<void>;
   japaneseSetWords(dictPath: string, revision: string, words: UserWord[]): void;
   japaneseTokenizeBatch(dictPath: string, texts: string[]): Promise<string>;
   jiebaLoad(key: string, dictPath: string, dictionaryPath?: string | null): Promise<void>;
@@ -33,7 +33,7 @@ export interface MiteiruAddon {
 }
 
 /** The ADDON_API this code is written against; a build with another one is refused. */
-export const EXPECTED_ADDON_API = 6;
+export const EXPECTED_ADDON_API = 7;
 
 /** The file cargo builds for the crate on this system. */
 export const addonFileName = (platform: NodeJS.Platform = process.platform) => (

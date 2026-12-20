@@ -1,3 +1,4 @@
+import "./helpers/loadSpoken";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {jmdictImport, type JmdictWord} from "../main/dictionary/jmdictDb";

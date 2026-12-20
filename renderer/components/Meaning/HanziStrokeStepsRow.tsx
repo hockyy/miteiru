@@ -1,9 +1,4 @@
-import React, {useEffect, useMemo, useState} from "react";
-
-type HanziStrokeStepsRowProps = {
-  svgMarkup?: string;
-  character?: string;
-};
+import React, {useMemo} from "react";
 
 const GUIDE_LINE_OPACITY = 1;
 const STROKE_COLORS = [
@@ -130,44 +125,7 @@ function buildStepSvgs(svgMarkup: string): string[] {
   }
 }
 
-const HanziStrokeStepsRow = ({
-  svgMarkup: svgMarkupProp = "",
-  character = "",
-}: HanziStrokeStepsRowProps) => {
-  const [fetchedSvg, setFetchedSvg] = useState("");
-
-  useEffect(() => {
-    const hasInlineSvg = svgMarkupProp.includes("<svg");
-    if (hasInlineSvg) {
-      setFetchedSvg("");
-      return;
-    }
-
-    const ch = character[0];
-    if (!ch || typeof window === "undefined" || !window.backend?.invoke) {
-      setFetchedSvg("");
-      return;
-    }
-
-    let cancelled = false;
-    const filename = `${ch.charCodeAt(0)}.svg`;
-
-    window.backend.invoke("readHanziSVG", filename).then((value: string) => {
-      if (!cancelled) {
-        setFetchedSvg(typeof value === "string" ? value : "");
-      }
-    }).catch(() => {
-      if (!cancelled) {
-        setFetchedSvg("");
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [character, svgMarkupProp]);
-
-  const svgMarkup = svgMarkupProp.includes("<svg") ? svgMarkupProp : fetchedSvg;
+const HanziStrokeStepsRow = ({svgMarkup}: {svgMarkup: string}) => {
   const stepSvgs = useMemo(() => buildStepSvgs(svgMarkup), [svgMarkup]);
   const dottedGuideBackgroundImage = useMemo(
     () => buildEightDirectionDottedGuideDataUrl(GUIDE_LINE_OPACITY),

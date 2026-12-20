@@ -10,6 +10,7 @@
       "../native/rust/crates/miteiru-pinyin/LICENSE": "licenses/pinyin-pro-MIT",
       "../native/rust/crates/miteiru-tokenizer/LICENSE-APACHE-2.0": "licenses/Apache-2.0.txt",
       "resources/language-packs.json": "language-packs.json",
+      "resources/Miteiru-language-spoken.mtrpack": "Miteiru-language-spoken.mtrpack",
       "resources/libmpv/": "libmpv/",
       "resources/live-captions/": "live-captions/"
     }

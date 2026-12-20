@@ -129,11 +129,20 @@ const installLanguagePacks = async (dir: string | null | undefined) => {
   const localServer = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(before.baseUrl);
   const installMs: Record<string, number> = {};
   const via: Record<string, string> = {};
+  const skipped = new Set<string>();
+  const notes: Record<string, number> = {};
+  const characterWords: Record<string, string[]> = {};
   for (const pack of before.packs) {
     if (pack.state !== 'missing') continue;
+    // Core-only distribution checks supply five files. The release job serves all packs.
+    if (pack.id.startsWith('notes-') && !localServer &&
+        !await invoke('fs_stat', {path: [dir, pack.file].join(separator)})) {
+      skipped.add(pack.id);
+      continue;
+    }
     const onProgress = new Channel<unknown>();
     const t0 = Date.now();
-    if (pack.id === 'vietnamese' && localServer) {
+    if ((pack.id === 'vietnamese' || pack.id === 'notes-zh') && localServer) {
       await invoke('langpack_install', {id: pack.id, onProgress});
       via[pack.id] = 'download';
     } else {
@@ -143,10 +152,46 @@ const installLanguagePacks = async (dir: string | null | undefined) => {
     installMs[pack.id] = Date.now() - t0;
   }
   const after = await invoke<PackStatus>('langpack_status');
-  const notInstalled = after.packs.filter((pack) => pack.state !== 'installed' && pack.state !== 'bundled');
+  const notInstalled = after.packs.filter((pack) => !skipped.has(pack.id) && pack.state !== 'installed' && pack.state !== 'bundled');
   if (notInstalled.length > 0) throw new Error(`not installed: ${notInstalled.map((pack) => `${pack.id} (${pack.state})`).join(', ')}`);
-  return {installMs, via};
+  const {langpackCharacterWords, langpackNote} = await import('./languagePacks');
+  for (const [id, lang, term, region, glyph] of [
+    ['notes-ja', 'ja', '食べる', 'ja', '読'],
+    ['notes-yue', 'yue', '食飯', 'yue', '睇'],
+    ['notes-zh', 'zh-CN', '学习', 'zh', '学'],
+    ['notes-zh', 'zh-Hant', '學習', 'zhHant', '學'],
+  ] as const) {
+    if (skipped.has(id) || !after.packs.some(pack => pack.id === id)) continue;
+    const note = await langpackNote(lang, term);
+    if (!note?.grammar || note.examples.length < 2) throw new Error(`Missing ${lang} study examples for ${term}`);
+    notes[id] = note.examples.length;
+    const words = await langpackCharacterWords(region, glyph);
+    if (!words.length || words.some(row => !row.term.includes(glyph) || !row.sentence.includes(row.term) || !row.meaning)) {
+      throw new Error(`Invalid ${region} character examples for ${glyph}`);
+    }
+    characterWords[region] = words.map(row => row.term);
+  }
+  if (await invoke('langpack_note', {lang: 'vi', term: '食飯'})) throw new Error('Study notes leaked across languages');
+  return {installMs, via, notes, characterWords};
 };
+
+/** Exercise the exported catalog, lesson chunk and the real tokenizer together. */
+async function checkJapaneseGrammar() {
+  const [{fetchJpGrammarCatalog, searchGrammarEntries}, {matchGrammarInTokens}, {examplePractice}] =
+    await Promise.all([import('../utils/jpGrammarCatalog'), import('../utils/jpGrammarMatcher'), import('../utils/jpGrammarPractice')]);
+  const {entries} = await fetchJpGrammarCatalog();
+  const [entry] = searchGrammarEntries(entries, 'ta koto ga aru');
+  if (entry?.id !== 'N5-62') throw new Error('Offline grammar search failed');
+  const [item] = examplePractice([entry]);
+  if (!item?.line.meaning) throw new Error('Missing Japanese practice example');
+  const {sentence, start, end} = item.line;
+  const tokens = await window.backend.invoke('analyzeText', sentence, 'num');
+  if (!Array.isArray(tokens) || !matchGrammarInTokens(tokens, entries, '行く').some(match =>
+    match.entry.id === entry.id && match.start === start && match.end === end)) {
+    throw new Error('The tokenizer and grammar practice disagree on the highlighted phrase');
+  }
+  return {entries: entries.length, match: entry.id, phrase: sentence.slice(start, end)};
+}
 
 const checkLanguages = async () => {
   const {resources, smokeLanguagePacks} = await invoke<{ resources: string; smokeLanguagePacks?: string | null }>('sys_info');
@@ -164,6 +209,7 @@ const checkLanguages = async () => {
   const loaded: Record<string, number> = {};
   const lookups: Record<string, number> = {};
   const spoken: Record<string, string[]> = {};
+  let grammar: Awaited<ReturnType<typeof checkJapaneseGrammar>> | undefined;
   for (const {plugin, channel, query, word} of SMOKE_LANGUAGES) {
     const t0 = Date.now();
     const result = await window.backend.invoke(channel) as { ok?: number; message?: string } | undefined;
@@ -175,7 +221,16 @@ const checkLanguages = async () => {
     if (!Array.isArray(entries) || entries.length === 0) throw new Error(`${query}(${word}) returned no entries`);
     lookups[plugin] = entries.length;
     // Exercise both the packaged Rust tokenizer and the spoken dictionary
-    // bundled into the worker, using the packs the installer just loaded.
+    // loaded from the bundled or installed data file.
+    if (plugin === 'mandarin') {
+      const matches = await window.backend.invoke(query, '取件碼', 5);
+      const tokens = await window.backend.invoke('analyzeText', '取件码发给你了。', 'num');
+      if (!Array.isArray(matches) || matches[0]?.id !== 'miteiru:zh:取件碼' || !Array.isArray(tokens)
+          || tokens[0]?.origin !== '取件码' || tokens[0]?.pinyin !== 'qu3 jian4 ma3') {
+        throw new Error('Mandarin supplement lookup or reading failed');
+      }
+      spoken[plugin] = ['取件碼', tokens[0].origin];
+    }
     if (plugin === 'japanese' || plugin === 'cantonese') {
       const ja = plugin === 'japanese';
       const slang = ja ? 'メロい' : '世一';
@@ -191,6 +246,7 @@ const checkLanguages = async () => {
       const words = tokens.map(t => ja ? t.basicForm : t.origin);
       if (words.join('/') !== (ja ? '勝つ' : '你/好/叻')) throw new Error(`Unexpected analysis of ${text}: ${words}`);
       spoken[plugin] = [slang, ...words];
+      if (ja) grammar = await checkJapaneseGrammar();
     }
   }
   // Stroke data lives in data tables when packaged (docs/DATA_FORMAT.md): read 日 from both sets.
@@ -200,7 +256,13 @@ const checkLanguages = async () => {
     if (typeof svg !== 'string' || !svg.includes('<svg')) throw new Error(`stroke data: ${channel}(${file}) returned no SVG`);
     strokes[set] = svg.length;
   }
-  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, strokes};
+  const {loadRadicals, description, historyRow} = await import('../utils/radicals/data');
+  const tree = await loadRadicals('清', true);
+  const structure = description(tree, '清', 'zh');
+  if (structure !== '⿰氵青' || !historyRow(tree, '清') || !tree.rare?.index.characters['𠀀']) {
+    throw new Error('Incomplete character diagrams, rare data or historical references');
+  }
+  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, grammar, strokes, structure};
 };
 
 /** YouTube refusing the video itself, not the embedder, as it does for CI's datacenter addresses. */

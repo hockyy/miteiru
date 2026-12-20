@@ -173,11 +173,11 @@ To add one: read it through one of those readers (never `fs.readFile` of the pla
 
 ## Language packs
 
-The installer does not carry the language data (it was 66 MB of a 129 MB download). A release carries `language-packs.json`, and each language's data is a **pack**, an MTRPACK2 file attached to the same GitHub release that the app downloads the first time the language is used. `bun run tauri:build:full` builds an installer that carries the data itself, for an offline machine.
+The standard installer includes `language-packs.json`, the spoken dictionary and the renderer's offline study assets. The app downloads the core dictionaries from the matching GitHub release the first time each language is used. `bun run tauri:build:full` also bundles the core dictionaries. Both builds offer separate optional [study notes](STUDY_PACKS.md).
 
-### The packs
+### Core packs
 
-A pack is a table with codec `file`: the key is a file's path under `language-assets/` with `/` separators (`japanese/dict/jmdict.pack`), the value is the file's bytes. The files are already compressed, so a pack uses zstd level 3 and blocks of about 1 MB, and a file larger than a block sits alone in its own. The header's `dataset` is `language-pack/<id>`, its `source` names the pack and says each table inside carries its own licence, and its `version` is the first 12 hex digits of a sha256 over the sorted list of (key, sha256 of value). It is not the app version, so data that did not change gives a byte-identical pack in the next release, and a build run twice gives the same bytes.
+A core pack is an MTRPACK2 table with codec `file`. Each key is a file's path under `language-assets/` with `/` separators (`japanese/dict/jmdict.pack`). The value holds the file's bytes. The files are already compressed, so a pack uses zstd level 3 and blocks of about 1 MB. Larger files each occupy a separate block. The header's `dataset` is `language-pack/<id>`. Each table inside carries its own licence. The `version` is the first 12 hex digits of a SHA-256 over the sorted list of (key, SHA-256 of value). This keeps unchanged core packs byte-identical across app versions.
 
 | Pack (file `Miteiru-language-<id>.mtrpack`) | Holds | Serves | Size |
 | --- | --- | --- | --- |
@@ -190,6 +190,25 @@ A pack is a table with codec `file`: the key is a file's path under `language-as
 Japanese pitch accents and the grammar catalogue stay in the app: the page fetches them from its own export. `main/language/studyData.ts` reads the pitch accents too, for the language tools (from disk under `renderer/public` in a checkout, else from the page's own origin), with the HSK levels and the Japanese JLPT levels and word frequencies in `study-data/`. A language needs every pack that serves it: Mandarin needs `mandarin` and `hanzi`.
 
 `PACKS` and `EXCLUDED` in `scripts/data/buildLanguagePacks.ts` list what each pack takes. The build fails when a staged file is in no pack and not excluded, so new data cannot be left out without anyone noticing (`.DS_Store` is skipped). `bun run build:language-packs` stages and compresses `renderer/public/language-assets` in a temporary folder the way `stageTauriResources.mjs` does, and writes the packs and the manifest to `dist/language-packs/`. The release workflow does this in its own `language-packs` job, uploads the `.mtrpack` files to the release and hands the folder to the build jobs.
+
+### Study packs
+
+The [study builder](../scripts/data/buildStudyPacks.ts) adds four MTRPACK2
+tables to a normal language pack build. Each uses dataset
+`language-pack/<id>` and version `v1-r<N>`, where N is a positive integer
+that advances independently for each ID. The compressed file limit is
+10,000,000 bytes per pack.
+
+| ID | Codec | Keys and values |
+| --- | --- | --- |
+| `spoken` | `file` | One key `spoken/data.json` with UTF-8 JSON including format, ID, revision and the language tables |
+| `notes-ja`, `notes-yue`, `notes-zh` | `text` | A term maps directly to a UTF-8 JSON lesson. The target block size and maximum individual value size are both 32 KiB. |
+
+Study packs have empty `plugins` and `languages` arrays. The manifest
+adds `revision` and `terms`. For `spoken`, the latter counts definitions
+and phrases across the language tables. For notes it counts headwords.
+The renderer loads the [character data](RADICAL_DATA.md) and Japanese
+grammar catalogue from the app export independently of these tables.
 
 ### The manifest
 
@@ -205,7 +224,11 @@ Japanese pitch accents and the grammar catalogue stay in the app: the page fetch
 }
 ```
 
-`plugins` are the `language-assets/` folders the pack fills, `languages` the language plugin ids it serves, `bytes` and `sha256` the file's. `baseUrl` comes from `package.json`'s version (and its repository field, when it has one). A build without the file has no packs to offer: `langpack_status` says `manifestFound: false`, and every language counts as available. A pack is `bundled` when every folder in `plugins` has an `asset-manifest.json` in the resources, as in a full build.
+`plugins` are the `language-assets/` folders the pack fills, `languages` the language plugin IDs it serves, `bytes` and `sha256` the file's size and digest. `baseUrl` comes from the version and repository in `package.json`. A build without the file has no packs to offer. In this case `langpack_status` reports `manifestFound: false` and every language counts as available. A core pack is `bundled` when every folder in `plugins` has an `asset-manifest.json` in the resources. The spoken pack uses a separately verified file beside the manifest.
+
+An explicit [study update check](STUDY_PACKS.md#prepare-a-data-only-update)
+can offer a newer compatible revision and its digest for the current
+session. Ordinary dictionary requests stay on the app manifest.
 
 ### Install, verify, remove
 
@@ -218,16 +241,20 @@ Packs install under the app's local data folder (`$MITEIRU_USER_DATA_DIR/languag
 <root>/.partial-<id>-<nanos>/                             an unpacking in progress
 ```
 
-A download follows redirects (GitHub serves assets from another host), fails with `ENETWORK` if the connection cannot be made in 20 s or no data arrives for 60 s, and is hashed as it is written: more bytes than the manifest lists is `ESIZE` at once, and a different total or sha256 at the end is `ESIZE` or `ECHECKSUM`. Unpacking checks the header (format 2, codec `file`, dataset `language-pack/<id>`, as many entries as it says) and every key: non-empty, at most 512 bytes, relative, `/` separators, no backslash, no `:`, no empty, `.` or `..` segment. It writes into `.partial-…` and renames that into place, so a folder with a `pack.json` is a whole install. `langpack_install_file` does the same from a `.mtrpack` the user already has: it is hashed and matched to the manifest's pack, and a Miteiru pack of another version is `EVERSION` (the message names it), anything else `EBADPACK`.
+A download follows redirects and fails with `ENETWORK` if the connection takes over 20 seconds or no data arrives for 60 seconds. The installer hashes the download as it writes it. It rejects excess bytes immediately with `ESIZE`. A different final size or SHA-256 produces `ESIZE` or `ECHECKSUM`.
 
-The newest valid install of an id is the one used: `installed` when its sha256 is the manifest's, else `outdated` (still read, so a language keeps working until the new pack is downloaded). The backend worker reads language data from the bundled `language-assets` folder first, then from each installed or outdated pack's, asking again at every language load (`setLanguageAssetRoots` in `registry.ts`). A candidate counts when its plain, `.zst` or `.gz` form exists, or the table that replaces it (`x.json` or a folder `x` becomes `x.pack`).
+For a core pack the installer checks the header (format 2, codec `file`, dataset `language-pack/<id>` and declared entry count) before unpacking. Each key must be a nonempty relative path of at most 512 bytes with `/` separators. Backslashes, colons and empty, `.` or `..` segments are invalid. The installer writes into `.partial-…` and renames it into place only after writing `pack.json`. A local file selected through `langpack_install_file` also has to match a recognized digest. A Miteiru pack of another version produces `EVERSION` and the message identifies it. An unrecognized file produces `EBADPACK`.
 
-`langpack_remove` deletes `pack.json` first, so the pack stops counting at once, then tries to delete the folder; a table still open on Windows can block that. At every start a background thread deletes `.downloads`, `.partial-*`, folders without a valid `pack.json` and every install but the newest of each id. It logs and never fails.
+For a core pack the newest valid install is `installed` when its SHA-256 matches the manifest, else `outdated`. The language keeps working until the new pack is downloaded. The backend worker reads language data from the bundled `language-assets` folder first, then from each installed or outdated pack's, asking again at every language load (`setLanguageAssetRoots` in `registry.ts`). A candidate counts when its plain, `.zst` or `.gz` form exists, or the table that replaces it (`x.json` or a folder `x` becomes `x.pack`).
+
+Study packs stay compressed in `language-assets/<id>/data.mtrpack` in the install directory. The [native installer](../src-tauri/src/sys/langpack/study.rs) verifies the staged copy, validates the header, revision and records, and then activates it. Note keys never become file paths. The highest valid revision wins. For `spoken`, only downloaded revisions newer than the bundled copy take priority. The first read after startup or a file change checks the digest. Subsequent term lookups can read just the indexed block. The [character word index](../src-tauri/src/sys/langpack/study/examples.rs) scans the spellings lazily once per active region and digest.
+
+`langpack_remove` deletes `pack.json` first so the pack stops counting at once, then tries to delete the folder. A table still open on Windows can block that. Startup cleanup removes incomplete downloads, partial installs and folders without valid markers. It retains the newest install per core pack and up to two distinct verified downloaded revisions per study pack. Restoring a previous study revision drops the active downloaded copy.
 
 ### Environment
 
-- `MITEIRU_LANGUAGE_PACK_URL`: download packs from here instead of the manifest's `baseUrl` (a trailing `/` is added).
-- `MITEIRU_SMOKE_LANGUAGE_PACKS`: a folder of packs for the smoke test. It installs Vietnamese by download when `MITEIRU_LANGUAGE_PACK_URL` points at a local server, installs the others from these files, checks every pack is `installed`, then loads every language. Without it a build that ships packs skips the language check. The release workflow serves `dist/language-packs` on `127.0.0.1:8765` for this.
+- Set `MITEIRU_LANGUAGE_PACK_URL` to override the app manifest's `baseUrl` during testing. A trailing `/` is added. Standalone study revisions use the official data release URL.
+- Set `MITEIRU_SMOKE_LANGUAGE_PACKS` to the folder of packs for the smoke test. With a local `MITEIRU_LANGUAGE_PACK_URL`, the test downloads Vietnamese and Mandarin notes, installs the remaining missing packs from files and checks both `installed` and `bundled` states. It then exercises the languages, spoken dictionary, notes and Japanese grammar. The release workflow serves `dist/language-packs` on `127.0.0.1:8765` for this.
 
 ## Inspecting a table
 

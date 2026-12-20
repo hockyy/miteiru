@@ -1,136 +1,52 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  GrammarLevelFilter,
-  GrammarStudyEntry,
-  GrammarUserData,
-  JpGrammarEntry,
-} from '../types/jpGrammar';
-import {
-  fetchJpGrammarCatalog,
-  filterGrammarByLevel,
-  getAdjacentGrammar,
-  pickRandomGrammar,
-} from '../utils/jpGrammarCatalog';
+import { useEffect, useMemo, useState } from 'react';
+import type { GrammarLevelFilter, GrammarStudyEntry, JpGrammarEntry } from '../types/jpGrammar';
+import { filterGrammarByLevel, getAdjacentGrammar, pickRandomGrammar, searchGrammarEntries } from '../utils/jpGrammarCatalog';
+import { useGrammarCatalog } from './useGrammarCatalog';
+import { hasGrammarStudyData, useGrammarNotes } from './useGrammarNotes';
 
-interface UseGrammarStudyOptions {
-  enabled: boolean;
-  getGrammarNote: (grammarId: string) => GrammarUserData | null;
-}
+export type GrammarRequest = { entry: JpGrammarEntry | null };
 
-export function useGrammarStudy({ enabled, getGrammarNote }: UseGrammarStudyOptions) {
-  const [catalogEntries, setCatalogEntries] = useState<JpGrammarEntry[]>([]);
-  const [isCatalogLoading, setIsCatalogLoading] = useState(false);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [levelFilter, setLevelFilter] = useState<GrammarLevelFilter>('all');
-  const [currentEntry, setCurrentEntry] = useState<JpGrammarEntry | null>(null);
+export function useGrammarStudy(request: GrammarRequest) {
+  const catalog = useGrammarCatalog(true);
+  const notes = useGrammarNotes();
+  const [query, setQuery] = useState('');
+  const [level, setLevel] = useState<GrammarLevelFilter>('all');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [current, select] = useState<JpGrammarEntry | null>(request.entry);
 
   useEffect(() => {
-    if (!enabled) {
-      return;
-    }
+    setQuery('');
+    setLevel('all');
+    setSavedOnly(false);
+    select(request.entry);
+  }, [request]);
 
-    let cancelled = false;
-    setIsCatalogLoading(true);
-    setCatalogError(null);
+  const filtered = useMemo(() => {
+    const entries = filterGrammarByLevel(catalog.entries, level);
+    return searchGrammarEntries(savedOnly
+      ? entries.filter(entry => hasGrammarStudyData(notes.getGrammarNote(entry.id)))
+      : entries, query);
+  }, [catalog.entries, level, savedOnly, notes.getGrammarNote, query]);
 
-    fetchJpGrammarCatalog()
-      .then((catalog) => {
-        if (cancelled) return;
-        setCatalogEntries(catalog.entries);
-      })
-      .catch((error: Error) => {
-        if (cancelled) return;
-        console.error('Failed to load grammar catalog:', error);
-        setCatalogError(error.message || 'Failed to load grammar catalog.');
-        setCatalogEntries([]);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsCatalogLoading(false);
-        }
-      });
+  const userData = current && notes.getGrammarNote(current.id);
+  const entry: GrammarStudyEntry | null = current && {
+    ...current, userData: hasGrammarStudyData(userData) ? userData : null,
+  };
 
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled]);
-
-  const filteredEntries = useMemo(
-    () => filterGrammarByLevel(catalogEntries, levelFilter),
-    [catalogEntries, levelFilter],
-  );
-
-  const currentStudyEntry = useMemo((): GrammarStudyEntry | null => {
-    if (!currentEntry) {
-      return null;
-    }
-
-    const userData = getGrammarNote(currentEntry.id);
-    const hasUserData =
-      Boolean(userData) &&
-      (userData.examples.length > 0 ||
-        userData.usageNote.trim() ||
-        userData.funFact.trim() ||
-        userData.relatedGrammar.length > 0);
-
-    return {
-      ...currentEntry,
-      userData: hasUserData ? userData : null,
-    };
-  }, [currentEntry, getGrammarNote]);
-
-  const pickRandom = useCallback(() => {
-    const picked = pickRandomGrammar(filteredEntries);
-    if (picked) {
-      setCurrentEntry(picked);
-    }
-    return picked;
-  }, [filteredEntries]);
-
-  const goToAdjacent = useCallback(
-    (direction: -1 | 1) => {
-      if (!currentEntry) {
-        return null;
-      }
-
-      const next = getAdjacentGrammar(filteredEntries, currentEntry.id, direction);
-      if (next) {
-        setCurrentEntry(next);
-      }
-      return next;
-    },
-    [currentEntry, filteredEntries],
-  );
-
-  const clearCurrent = useCallback(() => {
-    setCurrentEntry(null);
-  }, []);
-
-  const hasGrammarResult = Boolean(currentEntry);
-  const canGoPrevious = useMemo(() => {
-    if (!currentEntry) return false;
-    const index = filteredEntries.findIndex((entry) => entry.id === currentEntry.id);
-    return index > 0;
-  }, [currentEntry, filteredEntries]);
-
-  const canGoNext = useMemo(() => {
-    if (!currentEntry) return false;
-    const index = filteredEntries.findIndex((entry) => entry.id === currentEntry.id);
-    return index >= 0 && index < filteredEntries.length - 1;
-  }, [currentEntry, filteredEntries]);
+  function searchRelated(form: string) {
+    setLevel('all');
+    setSavedOnly(false);
+    setQuery(form);
+    select(null);
+  }
 
   return {
-    levelFilter,
-    setLevelFilter,
-    filteredCount: filteredEntries.length,
-    currentStudyEntry,
-    isCatalogLoading,
-    catalogError,
-    hasGrammarResult,
-    canGoPrevious,
-    canGoNext,
-    pickRandom,
-    goToAdjacent,
-    clearCurrent,
+    catalog, notes, filtered, entry, select, searchRelated,
+    query, setQuery: (value: string) => { setQuery(value); select(null); },
+    level, setLevel: (value: GrammarLevelFilter) => { setLevel(value); select(null); },
+    savedOnly, setSavedOnly: (value: boolean) => { setSavedOnly(value); select(null); },
+    previous: current && getAdjacentGrammar(filtered, current.id, -1),
+    next: current && getAdjacentGrammar(filtered, current.id, 1),
+    pickRandom: () => select(pickRandomGrammar(filtered)),
   };
 }

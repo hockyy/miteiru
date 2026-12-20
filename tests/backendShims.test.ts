@@ -13,6 +13,7 @@ import {createHash} from "../renderer/platform/backend/shims/crypto";
 import * as shimFs from "../renderer/platform/backend/shims/fsImpl";
 import {ChildProcess, dispatchProcEvent, spawn} from "../renderer/platform/backend/shims/childProcess";
 import {setSys} from "../renderer/platform/backend/sys";
+import {Store} from "../renderer/platform/backend/shims/store";
 import {fromBase64, toBase64} from "../renderer/platform/backend/shims/bytes";
 import {appRoot, initRuntime, runtime} from "../renderer/platform/backend/shims/runtime";
 
@@ -69,6 +70,52 @@ test("fs errors carry the Node code parsed from Rust's CODE: message", async () 
   await assert.rejects(shimFs.readFile("C:/x", "utf8"), (error: NodeJS.ErrnoException) => error.code === "EACCES" && /permission denied/.test(error.message));
   await assert.rejects(shimFs.stat("C:/missing"), (error: NodeJS.ErrnoException) => error.code === "ENOENT");
   await assert.rejects(shimFs.access("C:/missing"), (error: NodeJS.ErrnoException) => error.code === "ENOENT");
+});
+
+test("explicit note saves keep the previous value on failure and serialize with debounced settings", async () => {
+  const prior = {"読む": {definition: "to read"}};
+  const updated = {...prior, "食べる": {definition: "to eat"}};
+  const store = new Store("config.json", {user: {notes: prior}});
+  let temp = "";
+  let written = "";
+  let fail = true;
+  let started: () => void;
+  const writing = new Promise<void>(resolve => { started = resolve; });
+  let resume: () => void;
+  const hold = new Promise<void>(resolve => { resume = resolve; });
+  setSys(async (cmd, args) => {
+    if (cmd === "fs_write_text") {
+      assert.equal(args.path, "config.json.tmp");
+      temp = String(args.text);
+      if (!fail) {
+        started();
+        await hold;
+      }
+    } else if (cmd === "fs_rename") {
+      assert.equal(args.to, "config.json");
+      if (fail) throw "EACCES: file locked";
+      written = temp;
+      temp = "";
+    } else if (cmd === "fs_rm") {
+      assert.equal(args.path, "config.json.tmp");
+      temp = "";
+    } else throw new Error(`unexpected ${cmd}`);
+    return null;
+  });
+  await assert.rejects(store.setAndFlush("user.notes", updated), /file locked/);
+  assert.deepEqual(store.get("user.notes"), prior);
+  assert.equal(temp, "");
+  assert.equal(written, "");
+  fail = false;
+  const saving = store.setAndFlush("user.notes", updated);
+  await writing;
+  assert.deepEqual(store.get("user.notes"), prior);
+  store.set("settings.theme", "dark");
+  const flushing = store.flush();
+  resume!();
+  await Promise.all([saving, flushing]);
+  assert.deepEqual(JSON.parse(written), {user: {notes: updated}, settings: {theme: "dark"}});
+  assert.deepEqual(store.get("user.notes"), updated);
 });
 
 test("fs.stat maps fs_stat to a Stats object", async () => {

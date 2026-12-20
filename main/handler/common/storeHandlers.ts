@@ -3,6 +3,7 @@ import {ipcMain} from "../../../renderer/platform/backend/shims/desktop";
 type PlatformStore = {
   get: (key: string, defaultValue?: unknown) => unknown;
   set: (key: string, value: unknown) => void;
+  setAndFlush?: (key: string, value: unknown) => Promise<void>;
 };
 let storePromise: Promise<PlatformStore> | undefined;
 
@@ -17,6 +18,8 @@ export const getStore = async () => {
   return storePromise;
 };
 
+const isPersonalNotesKey = (key: string) => key === "user.notes" || key === "user.grammarNotes";
+
 export function registerStoreHandlers() {
   ipcMain.handle("electron-store-get", async (event, key, defaultValue) => {
     try {
@@ -25,6 +28,7 @@ export function registerStoreHandlers() {
       return value;
     } catch (error) {
       console.error(`[Store] Failed to get ${key}:`, error);
+      if (isPersonalNotesKey(key)) throw error;
       return defaultValue;
     }
   });
@@ -32,7 +36,8 @@ export function registerStoreHandlers() {
   ipcMain.handle("electron-store-set", async (event, key, value) => {
     try {
       const store = await getStore();
-      store.set(key, value);
+      if (isPersonalNotesKey(key) && store.setAndFlush) await store.setAndFlush(key, value);
+      else store.set(key, value);
       return true;
     } catch (error) {
       console.error(`[Store] Failed to set ${key}:`, error);

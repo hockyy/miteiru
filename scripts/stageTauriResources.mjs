@@ -4,7 +4,8 @@
 //                     themselves (Miteiru-language-<id>.mtrpack) are release assets, built by
 //                     scripts/data/buildLanguagePacks.ts: here into dist/language-packs/, or, with
 //                     MITEIRU_LANGUAGE_PACKS_DIR=<folder holding language-packs.json> (CI builds them
-//                     once, in their own job), taken from that folder and not staged at all
+//                     once, in their own job), taken from that folder
+//   Miteiru-language-spoken.mtrpack  the small offline seed, including in on-demand builds
 //   language-assets/  the same data as data tables (docs/DATA_FORMAT.md: one file per dictionary, one
 //                     pack per stroke set instead of 21,000 files) and the other large files
 //                     compressed (main/helpers/assetFiles.ts reads either form). Not bundled by
@@ -13,6 +14,7 @@
 //   live-captions/    the live captions helper, when bun run build:live-captions built one
 import {copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,6 +33,8 @@ mkdirSync(stage, {recursive: true});
 const assetsSource = path.join(root, 'renderer', 'public', 'language-assets');
 const packsDirectory = process.env.MITEIRU_LANGUAGE_PACKS_DIR ? path.resolve(process.env.MITEIRU_LANGUAGE_PACKS_DIR) : '';
 const manifestStage = path.join(stage, 'language-packs.json');
+const packsOutput = packsDirectory || path.join(root, 'dist', 'language-packs');
+const spoken = 'Miteiru-language-spoken.mtrpack';
 if (packsDirectory) {
   const manifest = path.join(packsDirectory, 'language-packs.json');
   if (!existsSync(manifest)) {
@@ -43,7 +47,6 @@ if (packsDirectory) {
   // The downloaded asset archives carry macOS Finder files (.DS_Store), which have no place in an installer.
   cpSync(assetsSource, path.join(stage, 'language-assets'), {recursive: true, filter: (source) => path.basename(source) !== '.DS_Store'});
   compressLanguageAssets(stage);
-  const packsOutput = path.join(root, 'dist', 'language-packs');
   rmSync(packsOutput, {recursive: true, force: true});
   // Build the packs from the staged, compressed copy.
   execFileSync(
@@ -53,11 +56,20 @@ if (packsDirectory) {
   );
   copyFileSync(path.join(packsOutput, 'language-packs.json'), manifestStage);
 } else {
-  // No language data: the app still builds and runs, and offers no language downloads.
+  // The CI desktop check has no downloaded dictionaries. Keep the offline supplement.
   const {version} = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  writeFileSync(manifestStage, `${JSON.stringify({format: 1, appVersion: version, baseUrl: '', packs: []}, null, 2)}\n`);
+  execFileSync(process.execPath, [path.join(root, 'scripts', 'data', 'buildStudyPacks.ts'), packsOutput, '--spoken-only'],
+    {cwd: root, stdio: 'inherit'});
+  const {packs} = JSON.parse(readFileSync(path.join(packsOutput, 'study-packs.json'), 'utf8'));
+  writeFileSync(manifestStage, `${JSON.stringify({format: 1, appVersion: version, baseUrl: '', packs}, null, 2)}\n`);
   console.warn(`[stageTauriResources] No language assets in ${assetsSource}; the build offers no language packs.`);
 }
+const seed = readFileSync(path.join(packsOutput, spoken));
+const expected = JSON.parse(readFileSync(manifestStage, 'utf8')).packs.find(pack => pack.id === 'spoken');
+if (expected?.file !== spoken || expected.sha256 !== createHash('sha256').update(seed).digest('hex')) {
+  throw new Error('The spoken dictionary does not match the staged manifest.');
+}
+writeFileSync(path.join(stage, spoken), seed);
 
 // ---- libmpv ----
 const libmpvStage = path.join(stage, 'libmpv');

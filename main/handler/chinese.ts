@@ -9,7 +9,8 @@ import {formatJyutpingReading, formatPinyinReading} from "./pinyinTones";
 import {readStrokeSvg} from "../helpers/strokeSvg";
 import {enabledUserDictionaryEntries, lookupUserDictionaryEntry, userChineseDictionaryResult, userDictionaryBySurface, userDictionaryToken, UserDictionaryEntry} from "../helpers/userDictionary";
 import type {DictionaryDb} from "../dictionary/levelDictionary";
-import {joinCantoneseSpoken} from "../helpers/spokenTokens";
+import {joinCantoneseSpoken, joinMandarinSpoken} from "../helpers/spokenTokens";
+import {correctChineseBoundaries} from "../helpers/chineseBoundaries";
 
 
 export interface JyutpingResult {
@@ -83,9 +84,10 @@ export class ChineseEngine {
   async tokenizeUsingJieba(sentence: string, toneType: string) {
     const entries = await this.updateUserWords();
     const format = toneType === "symbol" ? "symbol" : "num";
-    const [tokens, inContext] = await Promise.all([
+    const [segments, inContext] = await Promise.all([
       this.jieba.cutTagged(sentence), sentencePinyin(sentence, format),
     ]);
+    const tokens = correctChineseBoundaries(segments, "zh", entries);
     const chars = tokens.flatMap(({s}) => Array.from(s));
     const missing = [...new Set(chars.filter((char, i) => inContext[i]?.origin !== char))];
     const fallbackRows = missing.length ? await pinyinReadingsBatch(missing, format) : [];
@@ -96,7 +98,7 @@ export class ChineseEngine {
     });
     let offset = 0;
 
-    return tokens.map(({s: word, tag}) => {
+    const result = tokens.map(({s: word, tag}) => {
       const characters = Array.from(word);
       const readings = formatted.slice(offset, offset + characters.length);
       offset += characters.length;
@@ -113,6 +115,7 @@ export class ChineseEngine {
         }))
       };
     });
+    return this.languageCode === "zh-CN" ? joinMandarinSpoken(result, toneType) : result;
   }
 
   async updateUserWords() {
@@ -130,7 +133,7 @@ export class ChineseEngine {
   getJyutpingForSentence(sentence: string, toneType: string): Promise<JyutpingResult[]> {
     return Promise.resolve().then(async () => {
       const entries = await this.updateUserWords();
-      const segments = await this.jieba.cutTagged(sentence);
+      const segments = correctChineseBoundaries(await this.jieba.cutTagged(sentence), "yue", entries);
       const result: JyutpingResult[] = [];
 
       const readings = await jyutpingBatch(segments.map(({s}) => s));

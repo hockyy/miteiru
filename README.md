@@ -102,7 +102,7 @@ For manual updates, save your work, close Miteiru and install the new version. K
 | Dictionary | JMdict, KANJIDIC | CC-CEDICT | CantoDict | VNEDict |
 | Extras | Pitch accent, conjugations, kanji strokes | Simplified and traditional, hanzi strokes | Tone marks | A meaning under every word |
 
-**Language data downloads on first use**, from the same release as the app, and stays on your computer. The installer is small because it leaves the data out:
+**Core dictionaries download on first use** from the same release as the app and stay on your computer.
 
 | Language | Download |
 | --- | --- |
@@ -111,9 +111,17 @@ For manual updates, save your work, close Miteiru and install the new version. K
 | Cantonese | 8.1 MB, plus the same hanzi stroke data |
 | Vietnamese | 0.6 MB |
 
-**Offline install:** download the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your Miteiru version (a pack from another version is refused, and says which one it is), then pick each one with **Install it from a file…** on the home page (or **Settings & tools → Languages → Install from a file…**). Or build with `bun run tauri:build:full` to get an installer that carries every language.
+For **offline installation**, copy the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your app version. Select each one under **Home → Settings & tools → Languages → Install from a file…**. A full build with `bun run tauri:build:full` includes the core dictionaries.
 
 More detail in [README_LANGUAGES.md](README_LANGUAGES.md).
+
+### Study a word offline
+
+The [spoken dictionary](docs/SPOKEN_DICTIONARY.md) adds everyday phrases, internet slang and gaming vocabulary to Japanese, Cantonese and Mandarin. These study features work without an API key.
+
+- **My Notes** has optional [study packs](docs/STUDY_PACKS.md) with over 6,000 lessons per language. In **Home → Settings & tools → Languages**, download a pack under **Optional study notes**. Click a word and choose **Edit a copy** to make a lesson your own. **Check for pack updates** lets you update the content separately from the app.
+- **Learn → Character tree** lets you explore [kanji and hanzi](docs/RADICAL_DATA.md). Compare 清 and 情 to see how 青 contributes a sound clue. Follow the parts, try a word in a sentence or practice identifying radicals.
+- **Learn → Grammar** lets you search Japanese patterns by form, romaji or meaning and filter by JLPT level. When **Grammar in this line** appears, choose **Save line** to practice with that sentence later.
 
 ## FAQ
 
@@ -184,7 +192,7 @@ bun run script:unpack-language-assets
 bun run script:download-language-assets mandarin han-character-core
 ```
 
-`bun run tauri:build` leaves the language data out of the installer and bundles a manifest of language packs instead (built by `bun run build:language-packs`, into `dist/language-packs/`); `bun run tauri:build:full` bundles the data too, for an offline build. `MITEIRU_FORCE_ASSET_DOWNLOAD=1` redownloads existing zips. Releases and in-app updates: [docs/RELEASING.md](docs/RELEASING.md). How the language data ships, and how to add a dataset: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), [docs/ADDING_DATA.md](docs/ADDING_DATA.md). More notes are in [`docs/`](docs), and contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+`bun run tauri:build` includes the spoken dictionary and language pack manifest. `bun run build:language-packs` writes core dictionaries and study packs to `dist/language-packs/`. The full build also bundles the core dictionaries. `MITEIRU_FORCE_ASSET_DOWNLOAD=1` redownloads existing zips. See [releasing](docs/RELEASING.md), [data formats](docs/DATA_FORMAT.md), [adding a dataset](docs/ADDING_DATA.md) and [building study packs](docs/STUDY_PACKS.md). Contributions are welcome under the [contribution guidelines](CONTRIBUTING.md).
 
 ## Credits and license
 
@@ -192,7 +200,9 @@ Chinese subtitle conversions use an in-house Rust port of [opencc-js 1.4.1](http
 
 Dictionary data comes from JMdict and KANJIDIC ([EDRDG](https://www.edrdg.org/)), CC-CEDICT, CantoDict, VNEDict, KanjiVG and Make Me a Hanzi, each under its own license. Japanese pitch accents come from [Kanjium](https://github.com/mifunetoshiro/kanjium) and Mandarin HSK levels from [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) (MIT). Japanese JLPT levels come from Jonathan Waller's [JLPT Resources](http://www.tanos.co.uk/jlpt/) through [yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab), and word frequencies from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer; both are CC BY-SA 4.0, kept with their licence and notices in `renderer/public/study-data/japanese-levels/`. Video playback uses [libmpv](https://mpv.io) and [FFmpeg](https://ffmpeg.org) in their LGPL 2.1 builds; the licence text ships with the app.
 
-The Japanese tokenizer is Miteiru's own Rust lattice and suffix engine, reading the existing IPADIC pack, JMdict and Your dictionary. Its kuromoji.js compatibility reference and IPADIC notices are in `native/rust/crates/miteiru-tokenizer/NOTICE`; the Apache-2.0 text ships beside them. See [the tokenizer design and evaluation](docs/JAPANESE_TOKENIZER.md).
+The [character data credits](renderer/public/study-data/miteiru-radicals/NOTICE.txt) cover Unihan, BabelStone IDS, Shuowen, OpenCC and Rime Cantonese. The optional [AI-assisted study notes](docs/STUDY_PACKS.md#selection-evaluation-and-credits) are available under CC BY-SA 4.0.
+
+The Japanese tokenizer is Miteiru's own Rust lattice and suffix engine, reading the existing IPADIC pack, JMdict and Your dictionary. Its kuromoji.js compatibility reference and IPADIC notices are in `native/rust/crates/miteiru-tokenizer/NOTICE`. The Apache-2.0 text ships beside them. See [the tokenizer design and evaluation](docs/JAPANESE_TOKENIZER.md).
 
 Japanese kana and romaji conversion uses an in-house port of the MIT-licensed [WanaKana 5.3.1](https://github.com/WaniKani/WanaKana).
 

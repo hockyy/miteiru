@@ -1,6 +1,7 @@
 import type {JapaneseToken} from '../../../../main/handler/languages/japaneseAnalysis';
 import type {UserDictionaryEntry} from '../../../../main/helpers/userDictionary';
 import {getStore} from '../../../../main/handler/common/storeHandlers';
+import {spokenLemmas} from '../../../../main/dictionary/studyPacks';
 import {sys} from '../sys';
 import {decodeJapaneseTokenBatch} from './japaneseTokenBatch';
 
@@ -22,7 +23,7 @@ export class JapaneseTokenizer {
 
   static async load(dictPath: string, jmdictPath?: string) {
     const store = await getStore();
-    await sys('japanese_load', {dictPath, jmdictPath: jmdictPath ?? null,
+    await sys('japanese_load', {dictPath, jmdictPath: jmdictPath ?? null, spoken: spokenLemmas(),
       appWords: store.get(JAPANESE_APP_WORDS_KEY, false) === true});
     return new JapaneseTokenizer(dictPath);
   }

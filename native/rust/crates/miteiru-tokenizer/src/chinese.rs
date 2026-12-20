@@ -421,6 +421,12 @@ impl Tokenizer {
         let Some(second) = letters.next() else {
             return true;
         };
+        // A headword such as 真。 in the Cantonese frequency file can
+        // swallow the end of 認真。 and break both lookup and alignment.
+        // Keep sentence breaks out of base words. The user layer is separate.
+        if is_han(first) && word.ends_with(['。', '？', '！', '，', '、', '：', '；']) {
+            return false;
+        }
         if counted_form(word) {
             return false;
         }
@@ -1203,6 +1209,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(tokenizer.cut("為咗唔見", true), ["為咗", "唔見"]);
+    }
+
+    #[test]
+    fn sentence_punctuation_stays_separate_from_dictionary_headwords() {
+        let words = "認 100 v\n真 100 d\n真。 20000 d\n認真 250 a\n";
+        let mut yue = Tokenizer::with_dict(&mut Cursor::new(words), Language::Cantonese).unwrap();
+        assert_eq!(yue.cut("認真。", true), ["認真", "。"]);
+        assert_eq!(yue.cut("真。", true), ["真", "。"]);
+        yue.replace_user_words(&[ExtraWord {
+            surface: "真。".into(),
+            source: WordSource::UserManual,
+        }])
+        .unwrap();
+        assert_eq!(yue.cut("真。", true), ["真。"]);
     }
 
     #[test]

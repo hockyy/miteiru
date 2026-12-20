@@ -1,13 +1,29 @@
 import type {ChineseEntry} from "./chineseDictionaryDb";
 import type {JmdictWord} from "./jmdictDb";
-import ja from "./spoken/ja.json";
-import yue from "./spoken/yue.json";
+import {spokenDefinition} from "./studyPacks";
+import {jyutpingReadings} from "../language/jyutpingReading";
+import {comparablePinyin} from "../language/readings";
+export {cantoneseSpoken, japaneseSpoken, mandarinSpoken} from "./studyPacks";
 
 export interface SpokenEntry {
   surface: string;
+  /** Traditional form of a Mandarin headword, when different. */
+  traditional?: string;
+  traditionalExample?: string;
   reading: string;
   otherReadings?: string[];
+  /** A missing Cantonese reading. Keep any other dictionary readings. */
+  additionalReading?: boolean;
+  /** Add a sense of an existing Chinese reading until a base definition
+   * contains one of these literal English phrases. */
+  senseKeywords?: string[];
+  /** Opt a same-reading sense into joining separate tokens only. */
+  joinWhenSplit?: boolean;
   preferReading?: boolean;
+  /** Reviewed Japanese word to offer before IPADIC chooses its best path. */
+  nativeWord?: boolean;
+  /** Alternative Japanese spellings sharing this entry's reading and lesson. */
+  spellings?: string[];
   /** IPADIC token category and JMdict sense tags for inflecting Japanese words. */
   pos?: string;
   partOfSpeech?: string[];
@@ -17,23 +33,27 @@ export interface SpokenEntry {
   hint?: string;
 }
 
-const bySurface = (rows: SpokenEntry[]) => new Map(rows.map((row) => [row.surface, row]));
-export const japaneseSpoken = bySurface(ja);
-export const cantoneseSpoken = bySurface(yue);
-
 const JA_PREFIX = "miteiru:ja:";
 const YUE_PREFIX = "miteiru:yue:";
+const ZH_PREFIX = "miteiru:zh:";
+
+// A reviewed everyday sense can share a reading with several uncommon
+// senses. Keep it ahead of those even if the base entry has more glosses.
+export const mandarinSensePriority = (id: string) =>
+  typeof id === "string" && id.startsWith(ZH_PREFIX)
+    && spokenDefinition("zh", id.slice(ZH_PREFIX.length))?.senseKeywords ? 1 : 0;
 
 export const spokenHint = (id: string) => {
   if (typeof id !== "string") return;
-  if (id.startsWith(JA_PREFIX)) return japaneseSpoken.get(id.slice(JA_PREFIX.length))?.hint;
-  if (id.startsWith(YUE_PREFIX)) return cantoneseSpoken.get(id.slice(YUE_PREFIX.length))?.hint;
+  if (id.startsWith(JA_PREFIX)) return spokenDefinition("ja", id.slice(JA_PREFIX.length))?.hint;
+  if (id.startsWith(YUE_PREFIX)) return spokenDefinition("yue", id.slice(YUE_PREFIX.length))?.hint;
+  if (id.startsWith(ZH_PREFIX)) return spokenDefinition("zh", id.slice(ZH_PREFIX.length))?.hint;
 };
 
 // Use exact spellings only. Don't turn a common reading into a slang match or
 // shadow a headword when a newer upstream dictionary adds it.
 export const withJapaneseSpoken = (entries: JmdictWord[], query: string): JmdictWord[] => {
-  const row = japaneseSpoken.get(query);
+  const row = spokenDefinition("ja", query);
   if (!row || entries.some((entry) => entry.kanji.some((form) => form.text === query) ||
     entry.kana.some((form) => form.text === query))) return entries;
   return [...entries, {
@@ -48,9 +68,56 @@ export const withJapaneseSpoken = (entries: JmdictWord[], query: string): Jmdict
   }];
 };
 
-export const withCantoneseSpoken = (entries: ChineseEntry[], query: string, languageCode: string): ChineseEntry[] => {
-  const row = languageCode === "yue" && cantoneseSpoken.get(query);
-  if (!row || entries.some((entry) => entry.content === query || entry.simplified === query)) return entries;
+function missingChineseSense(entries: ChineseEntry[], row: SpokenEntry, keywords: string[], cantonese: boolean) {
+  let foundReading = false;
+  for (const entry of entries) {
+    if (String(entry.id).startsWith(cantonese ? YUE_PREFIX : ZH_PREFIX) || !Array.isArray(entry.meaning)) return false;
+    const raw = cantonese ? entry.jyutping : entry.pinyin;
+    const readings = Array.isArray(raw) ? raw : [raw];
+    if (!readings.length || readings.some(s => typeof s !== "string" || !s.trim())) return false;
+    const matches = cantonese ? jyutpingReadings(readings, Array.from(row.surface).length).includes(row.reading)
+      : readings.some(s => comparablePinyin(s) === comparablePinyin(row.reading));
+    if (!matches) continue;
+    foundReading = true;
+    // Use word boundaries so "to" won't be found inside "tofu". Treat
+    // punctuation in CantoDict's nested gloss fragments like a space.
+    for (const meaning of entry.meaning) {
+      const words = " " + (Array.isArray(meaning) ? meaning.join(" ") : String(meaning))
+        .toLowerCase().replace(/[^a-z]+/g, " ") + " ";
+      if (keywords.some(term => words.includes(" " + term + " "))) return false;
+    }
+  }
+  return foundReading;
+}
+
+export const withChineseSpoken = (entries: ChineseEntry[], query: string, languageCode: string): ChineseEntry[] => {
+  const cantonese = languageCode === "yue";
+  const row = cantonese ? spokenDefinition("yue", query) : languageCode === "zh-CN" && spokenDefinition("zh", query);
+  if (!row) return entries;
+  const exact = entries.filter(entry => entry.content === query || entry.simplified === query);
+  if (exact.length && row.senseKeywords) {
+    if (!missingChineseSense(exact, row, row.senseKeywords, cantonese)) return entries;
+  } else if (exact.length) {
+    if (!cantonese || !row.additionalReading) return entries;
+    // A future CantoDict may supply this reading. Defer to it and also
+    // leave entries with an unknown pronunciation alone.
+    if (exact.some(entry => {
+      const raw = entry.jyutping;
+      const list = Array.isArray(raw) ? raw : [raw];
+      if (!list.length || list.some(value => typeof value !== "string" || !value.trim())) return true;
+      return jyutpingReadings(list, Array.from(query).length).some(s => s.trim().toLowerCase() === row.reading);
+    })) return entries;
+  }
+  if (!cantonese) {
+    const example = query === row.traditional && row.traditionalExample || row.example;
+    // Put the everyday sense first when the base dictionary only has a
+    // specialized one, e.g. 幾號 as a question about dates and numbers.
+    const word = {
+      id: ZH_PREFIX + query, content: row.traditional ?? row.surface, simplified: row.surface,
+      pinyin: [row.reading], meaning: [row.meaning], notes: [example], comments: example
+    };
+    return row.senseKeywords ? [word, ...entries] : [...entries, word];
+  }
   return [...entries, {
     id: YUE_PREFIX + query,
     content: query, jyutping: row.otherReadings ? [row.reading, ...row.otherReadings] : row.reading, meaning: [row.meaning],

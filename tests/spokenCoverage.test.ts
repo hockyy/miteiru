@@ -1,3 +1,4 @@
+import "./helpers/loadSpoken";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,6 +17,10 @@ test("translation rows can be paired or separate, with a single nonempty text pe
     const ja = {id: "one", ja: "か\u3099ち"};
     const yue = {id: "one", yue: "大癲"};
     assert.deepEqual(read(ja, yue), read({...ja, ...yue, ja: "がち"}));
+    const zh = {id: "one", zh: "这波稳了！"};
+    assert.deepEqual(read(zh).zh, [{id: zh.id, text: zh.zh}]);
+    assert.deepEqual(read(ja, yue, zh), read({...ja, ...yue, ...zh}));
+    assert.throws(() => read(zh, zh), /:2: duplicate zh id/);
     assert.throws(() => read(ja, ja), /:2: duplicate ja id/);
     assert.throws(() => read({id: "two", yue: " "}), /:1: invalid yue text/);
     assert.throws(() => read({id: "two", ja: "\uD800"}), /:1: invalid ja text/);
@@ -23,6 +28,20 @@ test("translation rows can be paired or separate, with a single nonempty text pe
   } finally {
     fs.rmSync(dir, {recursive: true, force: true});
   }
+});
+
+test("Mandarin replay requests Simplified and Traditional spellings without inheriting Cantonese hints", async () => {
+  const requests: string[] = [];
+  const lines = [{id: "a", text: "取件码"}, {id: "b", text: "取件碼"}];
+  const summary = await scan("zh", lines, async origin => [{origin}],
+    async () => "spoken", () => {}, async request => {
+      requests.push(request.target);
+      assert.equal(request.usage, undefined);
+      return "pickup code";
+    });
+  assert.deepEqual(requests, ["取件码", "取件碼"]);
+  assert.equal(summary.hints?.linesWithHint, 2);
+  assert.equal(summary.totals.spoken, 2);
 });
 
 test("surface misses, inflections and out-of-scope tokens stay separate", async () => {

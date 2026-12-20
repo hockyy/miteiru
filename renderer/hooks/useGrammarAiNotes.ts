@@ -122,9 +122,19 @@ export function useGrammarAiNotes({
           return null;
         }
 
+        const seen = new Set(existing.examples.map(example => example.sentence));
+        const fresh = newExamples.filter(({sentence}) => {
+          if (seen.has(sentence)) return false;
+          seen.add(sentence);
+          return true;
+        });
+        if (!fresh.length) {
+          setErrorMessage('These examples are already saved. Try again for different ones.');
+          return null;
+        }
         const merged = normalizeGrammarUserData({
           ...existing,
-          examples: [...existing.examples, ...newExamples],
+          examples: [...existing.examples, ...fresh],
           updatedAt: Date.now(),
         });
         await setGrammarNote(entry.id, merged);

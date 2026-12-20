@@ -14,6 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {writeTable, type TableFields} from "./writeTable";
+import {buildStudyPacks} from "./buildStudyPacks";
 
 export interface PackDefinition {
   id: string;
@@ -128,6 +129,8 @@ export interface BuiltPack {
   sha256: string;
   plugins: string[];
   languages: string[];
+  revision?: number;
+  terms?: number;
 }
 
 export interface PackManifest {
@@ -163,6 +166,7 @@ export interface BuildOptions {
   repository?: string;
   packs?: PackDefinition[];
   excluded?: string[];
+  includeStudy?: boolean;
 }
 
 export const DEFAULT_REPOSITORY = "hockyy/miteiru";
@@ -180,6 +184,7 @@ export const buildLanguagePacks = (assetsRoot: string, outputDirectory: string, 
   const assigned = assignFiles(listFiles(assetsRoot), packs, options.excluded ?? EXCLUDED);
   fs.mkdirSync(outputDirectory, {recursive: true});
   const built = packs.map((pack) => buildPack(assetsRoot, outputDirectory, pack, assigned.get(pack.id)!));
+  if (options.includeStudy) built.push(...buildStudyPacks(outputDirectory));
   const manifest: PackManifest = {
     format: 1,
     appVersion: options.appVersion,
@@ -210,7 +215,9 @@ const stageAndBuild = () => {
 
 const buildFromArguments = (assetsRoot: string, outputDirectory: string) => {
   const packageJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8")) as { version: string; repository?: unknown };
-  const manifest = buildLanguagePacks(assetsRoot, outputDirectory, {appVersion: packageJson.version, repository: repositoryFrom(packageJson.repository)});
+  const manifest = buildLanguagePacks(assetsRoot, outputDirectory, {
+    appVersion: packageJson.version, repository: repositoryFrom(packageJson.repository), includeStudy: true
+  });
   for (const pack of manifest.packs) {
     console.log(`[buildLanguagePacks] ${pack.file}: ${(pack.bytes / 1048576).toFixed(2)} MB, sha256 ${pack.sha256}`);
   }

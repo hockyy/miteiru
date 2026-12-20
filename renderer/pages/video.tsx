@@ -378,8 +378,12 @@ function Video() {
   // Looking up a word pauses the video, and closing the popup resumes it, but only if Miteiru paused it.
   const lookupState = useRef({wasOpen: false, pausedByUs: false});
   const lookupOpen = meaning !== '';
-  const lookupLine = lookupOpen && showPrimarySubtitle
-    ? primarySub.lines[findLineIndexAt(primarySub.lines, adjustTimeWithShift(clock.get(), primaryShift))]?.content
+  const lookupTime = lookupOpen && showPrimarySubtitle ? clock.get() : undefined;
+  const lookupLine = lookupTime !== undefined
+    ? primarySub.lines[findLineIndexAt(primarySub.lines, adjustTimeWithShift(lookupTime, primaryShift))]?.content
+    : undefined;
+  const lookupTranslation = lookupTime !== undefined && showSecondarySub
+    ? secondarySub.lines[findLineIndexAt(secondarySub.lines, adjustTimeWithShift(lookupTime, secondaryShift))]?.text
     : undefined;
   useEffect(() => {
     const step = lookupPauseStep({
@@ -509,6 +513,7 @@ function Video() {
                           placement={primaryStyling.positionFromTop ? "middle" : "top"}/>
           <MeaningBox meaning={meaning} setMeaning={setMeaning} tokenizeMiteiru={tokenizeMiteiru}
                       contextTokens={Array.isArray(lookupLine) ? lookupLine : undefined}
+                      contextTranslation={lookupTranslation}
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} setLearningLevel={setLearningLevel}
                       getLearningState={getLearningState}

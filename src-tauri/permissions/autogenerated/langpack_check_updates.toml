@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-langpack-check-updates"
+description = "Enables the langpack_check_updates command without any pre-configured scope."
+commands.allow = ["langpack_check_updates"]
+
+[[permission]]
+identifier = "deny-langpack-check-updates"
+description = "Denies the langpack_check_updates command without any pre-configured scope."
+commands.deny = ["langpack_check_updates"]

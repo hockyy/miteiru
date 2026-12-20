@@ -1,12 +1,22 @@
-/** Grammar study card — catalog entry + saved AI notes + actions. */
-import React, { useCallback, useMemo } from 'react';
+/** Catalog entry, offline lesson, personal examples and optional AI notes. */
+import React, { useCallback, useMemo, useState } from 'react';
 import { Button } from '../Utils/Button';
 import { GrammarStudyEntry } from '../../types/jpGrammar';
 import { jlptLevelBadgeClass } from '../../utils/jpGrammarCatalog';
-import { TranslationVariantRow } from './TranslationVariantRow';
+import { hasGeneratedGrammarNotes, sameGrammarLine, type useGrammarNotes } from '../../hooks/useGrammarNotes';
+import { practiceLessons } from '../../utils/jpGrammarPractice';
+import { NoteExampleSentence } from '../Meaning/NoteExampleSentence';
+import { GrammarLessonCard } from './GrammarInLine';
+import { GrammarLines } from './GrammarLines';
+import { UI_ACTION_BTN } from '../UI';
 
 interface GrammarStudyDisplayProps {
   entry: GrammarStudyEntry;
+  notes: ReturnType<typeof useGrammarNotes>;
+  allowAI: boolean;
+  onRelated: (form: string) => void;
+  tokenizeMiteiru: (text: string) => Promise<unknown>;
+  setMeaning: (term: string) => void;
   isGenerating: boolean;
   isAddingExamples: boolean;
   canGoPrevious: boolean;
@@ -22,7 +32,7 @@ interface GrammarStudyDisplayProps {
 }
 
 export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
-  entry,
+  entry, notes, allowAI, onRelated, tokenizeMiteiru, setMeaning,
   isGenerating,
   isAddingExamples,
   canGoPrevious,
@@ -45,8 +55,25 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
     [entry.userData?.examples],
   );
 
-  const hasSavedNotes = Boolean(entry.userData);
+  const hasSavedNotes = hasGeneratedGrammarNotes(entry.userData);
   const hasExamples = exampleText.length > 0;
+  const lesson = practiceLessons[entry.id];
+  const saved = lesson && entry.userData?.lines?.some(line => sameGrammarLine(line, lesson));
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function saveExample() {
+    if (saving || !lesson) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await notes.saveLine(entry.id, lesson, true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const handleCopyReplace = useCallback(() => {
     onCopyExamplesToAnalyzer('replace');
@@ -68,7 +95,7 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
             </span>
             <span className="text-xs text-indigo-600">#{entry.index}</span>
           </div>
-          <h4 className="text-base font-bold text-indigo-950 break-words">{entry.form}</h4>
+          <h4 lang="ja" className="text-base font-bold text-indigo-950 break-words">{entry.form}</h4>
           {entry.reading && (
             <p className="text-sm text-indigo-700 mt-0.5">{entry.reading}</p>
           )}
@@ -77,9 +104,9 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
           type="button"
           onClick={onClose}
           className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-200 rounded-full w-6 h-6 flex items-center justify-center font-bold text-sm transition-colors shrink-0"
-          title="Close"
+          title="Back to results" aria-label="Back to results"
         >
-          ✕
+          ←
         </button>
       </div>
 
@@ -90,7 +117,14 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
           <p className="text-[11px] text-indigo-500">Source: {entry.source}</p>
         )}
 
-        {hasSavedNotes ? (
+        <GrammarLessonCard lesson={lesson} onAnalyze={onMoveToAnalyzer}>
+          {saved ? <span role="status" className="text-xs font-semibold text-green-800">Saved in My lines</span>
+            : <button type="button" className={UI_ACTION_BTN} disabled={saving || notes.isLoading || notes.readFailed}
+                onClick={saveExample}>{saving ? 'Saving…' : 'Save example'}</button>}
+          {failed && !saved && <span role="alert" className="text-xs text-red-800">Could not save. Try again.</span>}
+        </GrammarLessonCard>
+        <GrammarLines entry={entry} notes={notes} onAnalyze={onMoveToAnalyzer} />
+        {hasSavedNotes && (
           <div className="space-y-3 border-t border-indigo-200 pt-3">
             {entry.userData?.usageNote && (
               <section>
@@ -104,16 +138,14 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
                 <h5 className="text-xs font-bold text-indigo-800 mb-2">Examples</h5>
                 <div className="space-y-2">
                   {entry.userData.examples.map((example, index) => (
-                    <TranslationVariantRow
-                      key={`${example.sentence}-${index}`}
-                      label={`Example ${index + 1}`}
-                      variant={{
-                        text: example.sentence,
-                        pronunciation: example.meaning,
-                      }}
-                      pronunciationLabel="Meaning"
-                      onMoveToAnalyzer={onMoveToAnalyzer}
-                    />
+                    <div key={`${example.sentence}-${index}`} className="rounded-lg border border-indigo-200 bg-white p-2">
+                      <NoteExampleSentence sentence={example.sentence} lang="ja" tokenizeMiteiru={tokenizeMiteiru}
+                        setMeaning={setMeaning} />
+                      <p className="mb-1 text-sm text-slate-700">{example.meaning}</p>
+                      <button type="button" className={UI_ACTION_BTN} onClick={() => onMoveToAnalyzer(example.sentence)}>
+                        Send to analyzer
+                      </button>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -131,30 +163,23 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
                 <h5 className="text-xs font-bold text-indigo-800 mb-1">Related</h5>
                 <div className="flex flex-wrap gap-1">
                   {entry.userData.relatedGrammar.map((related) => (
-                    <span
-                      key={related}
-                      className="rounded bg-indigo-100 px-2 py-0.5 text-xs text-indigo-800"
-                    >
-                      {related}
-                    </span>
+                    <button key={related} type="button" className={UI_ACTION_BTN} lang="ja"
+                      onClick={() => onRelated(related)}>{related}</button>
                   ))}
                 </div>
               </section>
             )}
           </div>
-        ) : (
-          <p className="text-xs text-indigo-600 italic border-t border-indigo-200 pt-3">
-            No saved notes yet — generate examples and usage below.
-          </p>
         )}
 
-        <div className="flex flex-wrap gap-2 border-t border-indigo-200 pt-3">
+        {(allowAI || hasSavedNotes) && <div className="flex flex-wrap gap-2 border-t border-indigo-200 pt-3">
+          {allowAI && <>
           <Button
             type="primary"
             onPress={onGenerateNotes}
             disabled={isGenerating || isAddingExamples}
           >
-            {isGenerating ? 'Generating…' : hasSavedNotes ? 'Regenerate notes' : 'Generate notes'}
+            {isGenerating ? 'Generating…' : hasSavedNotes ? 'Regenerate AI notes' : 'Generate AI notes'}
           </Button>
 
           <Button
@@ -165,12 +190,13 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
             {isAddingExamples ? 'Adding…' : 'Add more examples'}
           </Button>
 
+          </>}
           {hasSavedNotes && (
-            <Button type="secondary" onPress={onClearNotes} disabled={isGenerating}>
-              Clear notes
+            <Button type="secondary" onPress={onClearNotes} disabled={isGenerating || isAddingExamples || notes.readFailed || notes.isLoading}>
+              Clear AI notes
             </Button>
           )}
-        </div>
+        </div>}
 
         {hasExamples && (
           <div className="flex flex-wrap items-center gap-2">

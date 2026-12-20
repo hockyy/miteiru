@@ -4,14 +4,12 @@ import KanjiVGDisplay from '../../../KanjiVGDisplay';
 import { ExternalLink } from '../shared/ExternalLink';
 import { EntryFieldList } from './EntryPrimitives';
 import { CharacterEntryShell } from './EntryLayout';
-import { MeaningMnemonics } from '../wanikani/MeaningMnemonics';
-import { WaniKaniRadicalChip } from '../wanikani/WaniKaniRadicalChip';
 
 type KanjiEntryProps = {
   meaningKanji: Record<string, any>;
 };
 
-/** Full kanji dictionary page (stroke diagram, readings, external links, WaniKani). */
+/** Full kanji dictionary page (stroke diagram, readings, external links). */
 export const KanjiEntry = ({ meaningKanji }: KanjiEntryProps) => {
   const jlpt = meaningKanji.misc.jlptLevel;
   const grade = meaningKanji.misc.grade;
@@ -71,23 +69,15 @@ export const KanjiEntry = ({ meaningKanji }: KanjiEntryProps) => {
       '音読み (Onyomi)': onyomi,
       '訓読み (Kunyomi)': kunyomi,
       urls,
-      Wanikani: meaningKanji.wanikani
-        ? meaningKanji.wanikani.component_subject_ids.map((radicalName: string) => (
-            <WaniKaniRadicalChip key={radicalName} slug={radicalName} />
-          ))
-        : [],
-      Mnemonics: meaningKanji.wanikani
-        ? [<MeaningMnemonics key="mnemonic" content={meaningKanji.wanikani.meaning_mnemonic} />]
-        : [],
     };
   });
 
   return (
     <CharacterEntryShell tags={metadataTags}>
-      <div className="flex flex-row">
-        {ucs.length > 0 && <KanjiVGDisplay filename={`0${ucs[0]}.svg`} />}
+      <div className="flex flex-wrap">
+        {ucs.length > 0 && <KanjiVGDisplay filename={ucs[0].toLowerCase().padStart(5, '0') + '.svg'} />}
         {groups.map((group: Record<string, unknown>, index: number) => (
-          <div key={index} className="m-3 flex flex-col gap-2">
+          <div key={index} className="m-3 flex min-w-0 flex-1 basis-64 flex-col gap-2">
             <EntryFieldList fields={group} />
           </div>
         ))}

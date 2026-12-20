@@ -1,68 +1,48 @@
-/** JLPT level filter for grammar study controls. */
-import React, { useCallback } from 'react';
-import { Button } from '../Utils/Button';
+import React from 'react';
+import type { useGrammarStudy } from '../../hooks/useGrammarStudy';
 import { GrammarLevelFilter, JLPT_LEVELS } from '../../types/jpGrammar';
-import { MiteiruPanel, UI_SELECT } from '../UI';
+import { MiteiruPanel, UI_ACTION_BTN, UI_ACTION_BTN_PRIMARY, UI_FIELD_INPUT, UI_SELECT } from '../UI';
 
-interface GrammarStudyControlsProps {
-  levelFilter: GrammarLevelFilter;
-  filteredCount: number;
-  isCatalogLoading: boolean;
-  isPicking: boolean;
-  onLevelFilterChange: (level: GrammarLevelFilter) => void;
-  onPickRandom: () => void;
-}
-
-export const GrammarStudyControls: React.FC<GrammarStudyControlsProps> = ({
-  levelFilter,
-  filteredCount,
-  isCatalogLoading,
-  isPicking,
-  onLevelFilterChange,
-  onPickRandom,
-}) => {
-  const handleLevelChange = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      onLevelFilterChange(event.target.value as GrammarLevelFilter);
-    },
-    [onLevelFilterChange],
-  );
-
+export function GrammarStudyControls({study, onClose, onPractice, onExamples}: {
+  study: ReturnType<typeof useGrammarStudy>;
+  onClose: () => void;
+  onPractice?: () => void;
+  onExamples?: () => void;
+}) {
+  const { catalog, filtered, query, setQuery, level, setLevel, savedOnly, setSavedOnly, pickRandom } = study;
   return (
-    <MiteiruPanel
-      label="Grammar study"
-      headerAction={
-        <span className="text-[11px] font-semibold normal-case tracking-normal text-blue-800">
-          {isCatalogLoading ? 'Loading…' : `${filteredCount} points`}
-        </span>
-      }
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          id="grammar-level-filter"
-          value={levelFilter}
-          onChange={handleLevelChange}
-          disabled={isCatalogLoading}
-          className={UI_SELECT}
-          aria-label="JLPT level"
-        >
-          <option value="all">All levels</option>
-          {JLPT_LEVELS.map((level) => (
-            <option key={level} value={level}>
-              {level}
-            </option>
-          ))}
-        </select>
-
-        <Button
-          type="primary"
-          size="small"
-          onPress={onPickRandom}
-          disabled={isCatalogLoading || isPicking || filteredCount === 0}
-        >
-          {isPicking ? 'Picking…' : 'Random grammar'}
-        </Button>
+    <MiteiruPanel label="Japanese grammar" headerAction={
+      <button type="button" onClick={onClose} className={UI_ACTION_BTN} aria-label="Close grammar">Close</button>
+    }>
+      <div className="space-y-2">
+        <input type="search" className={UI_FIELD_INPUT} value={query}
+          placeholder="Japanese, romaji or English"
+          aria-label="Search grammar" onChange={event => setQuery(event.target.value)} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div>
+            <select className={UI_SELECT} value={level} aria-label="JLPT level"
+              onChange={event => setLevel(event.target.value as GrammarLevelFilter)}>
+              <option value="all">All levels</option>
+              {JLPT_LEVELS.map(value => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </div>
+          <button type="button" className={savedOnly ? UI_ACTION_BTN_PRIMARY : UI_ACTION_BTN}
+            aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>
+            {savedOnly ? '✓ ' : ''}Saved
+          </button>
+          <button type="button" className={UI_ACTION_BTN} disabled={!filtered.length} onClick={pickRandom}>
+            Random grammar
+          </button>
+          {onExamples && <button type="button" className={UI_ACTION_BTN}
+            title="Practice up to ten examples from the current results" onClick={onExamples}>Practice examples</button>}
+          {onPractice && <button type="button" className={UI_ACTION_BTN_PRIMARY} onClick={onPractice}>
+            Practice lines
+          </button>}
+        </div>
+        <p role="status" className="text-xs font-medium text-blue-800">
+          {catalog.loading ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'point' : 'points'} · Offline`}
+        </p>
       </div>
     </MiteiruPanel>
   );
-};
+}

@@ -23,10 +23,13 @@ function publishStoreKey(key: string, value: unknown) {
 export const useStoreData = <T,>(
   key: string,
   defaultValue: T,
-  migrate?: (stored: T) => T
-): [T, (value: T) => Promise<void>, boolean] => {
+  migrate?: (stored: T) => T,
+  options?: { requireSuccessfulIO?: boolean },
+): [T, (value: T) => Promise<void>, boolean, boolean] => {
   const [data, setData] = useState<T>(defaultValue);
   const [isLoaded, setIsLoaded] = useState(false);
+  const strict = options?.requireSuccessfulIO;
+  const [readFailed, setReadFailed] = useState(false);
   const defaultValueRef = useRef<T>(defaultValue);
   defaultValueRef.current = defaultValue;
   const migrateRef = useRef(migrate);
@@ -39,10 +42,13 @@ export const useStoreData = <T,>(
       if (cancelled) {
         return;
       }
-      setData(() => (migrateRef.current ? migrateRef.current(storeData as T) : storeData as T));
+      const initial = migrateRef.current ? migrateRef.current(storeData as T) : storeData as T;
+      setData(() => initial);
+      setReadFailed(false);
       setIsLoaded(true);
     }).catch(() => {
       if (!cancelled) {
+        setReadFailed(true);
         setIsLoaded(true);
       }
     });
@@ -57,15 +63,18 @@ export const useStoreData = <T,>(
     setData(() => value as T);
   }), [key]);
 
+  const writeBlocked = strict && (!isLoaded || readFailed);
   const setStoreData = useCallback(async (value: T) => {
+    if (writeBlocked) throw new Error(`Could not load ${key}. Refusing to overwrite it.`);
     try {
       await window.miteiruStore.set(key, value);
       setData(() => value);
       publishStoreKey(key, value);
     } catch (error) {
       console.error(`Failed to save setting "${key}":`, error);
+      if (strict) throw error;
     }
-  }, [key]);
+  }, [key, strict, writeBlocked]);
 
-  return [data, setStoreData, isLoaded];
+  return [data, setStoreData, isLoaded, readFailed];
 };

@@ -167,7 +167,7 @@ export const languagePlugins: LanguagePlugin[] = [
       });
     },
     engineKey: (context) => keyOf(getHanCharacterCoreSettings(context)),
-    engineReady: () => Japanese.wanikanji !== undefined
+    engineReady: () => Boolean(Japanese.importBaseSVG)
   },
   {
     id: "japanese-kuromoji",

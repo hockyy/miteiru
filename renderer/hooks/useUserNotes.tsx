@@ -2,7 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useMemo,
   useRef,
   type ReactNode,
 } from 'react';
@@ -20,9 +20,13 @@ export interface MiteiruUserEntry {
   definition: string;
   examples: UserNoteExample[];
   usageNote: string;
+  /** A usage pattern, collocation or grammar explanation. Older notes may omit it. */
+  grammar?: string;
   /** Optional short trivia for study / Anki */
   funFact: string;
   relatedTerms: string[];
+  /** Keep the chosen spelling on a copied Mandarin lesson, even if its pack is removed. */
+  exampleFocus?: {term: string; script: 'zh-Hans' | 'zh-Hant'};
 }
 
 export interface UserNotesDatabase {
@@ -38,7 +42,7 @@ export const getLocalizedUserNote = (
   notes: UserNotesDatabase,
   term: string,
   lang: string,
-): MiteiruUserEntry | null => notes[getUserNoteKey(term, lang)] ?? notes[term] ?? null;
+): MiteiruUserEntry | null => notes[getUserNoteKey(term, lang)] ?? (Object.hasOwn(notes, term) ? notes[term] : null);
 
 export const normalizeUserNoteExample = (value: unknown): UserNoteExample | null => {
   if (typeof value === 'string') {
@@ -75,9 +79,11 @@ export const normalizeUserNoteEntry = (value: unknown): MiteiruUserEntry => {
   const record = value as {
     definition?: unknown;
     usageNote?: unknown;
+    grammar?: unknown;
     funFact?: unknown;
     examples?: unknown;
     relatedTerms?: unknown;
+    exampleFocus?: {term?: unknown; script?: unknown};
   };
 
   const examples = Array.isArray(record.examples)
@@ -92,12 +98,17 @@ export const normalizeUserNoteEntry = (value: unknown): MiteiruUserEntry => {
       .filter(Boolean)
     : [];
 
+  const focus = record.exampleFocus;
   return {
     definition: typeof record.definition === 'string' ? record.definition.trim() : '',
     usageNote: typeof record.usageNote === 'string' ? record.usageNote.trim() : '',
+    ...(typeof record.grammar === 'string' && record.grammar.trim() ? {grammar: record.grammar.trim()} : {}),
     funFact: typeof record.funFact === 'string' ? record.funFact.trim() : '',
     examples,
     relatedTerms,
+    ...(typeof focus?.term === 'string' && focus.term.trim() && focus.term.length <= 100 &&
+      (focus.script === 'zh-Hans' || focus.script === 'zh-Hant')
+      ? {exampleFocus: {term: focus.term.trim(), script: focus.script}} : {}),
   };
 };
 
@@ -109,6 +120,7 @@ export const hasUserNoteContent = (entry: MiteiruUserEntry | null | undefined): 
   return Boolean(
     entry.definition?.trim()
     || entry.usageNote?.trim()
+    || entry.grammar?.trim()
     || entry.funFact?.trim()
     || entry.examples?.length
     || entry.relatedTerms?.length,
@@ -118,6 +130,7 @@ export const hasUserNoteContent = (entry: MiteiruUserEntry | null | undefined): 
 type UserNotesContextValue = {
   userNotes: UserNotesDatabase;
   isLoading: boolean;
+  readFailed: boolean;
   getUserNote: (term: string) => MiteiruUserEntry | null;
   setUserNote: (term: string, entry: MiteiruUserEntry) => Promise<void>;
   deleteUserNote: (...terms: string[]) => Promise<void>;
@@ -126,98 +139,66 @@ type UserNotesContextValue = {
 
 const UserNotesContext = createContext<UserNotesContextValue | null>(null);
 
+type RawNotes = Record<string, unknown>;
+
+const readNotes = (value: unknown): RawNotes => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Could not read the personal notes database.');
+  }
+  return value as RawNotes;
+};
+
+/** Migrate only for display. Keep every untouched note in its original form on disk. */
+export const normalizeNotesDatabase = (value: unknown): UserNotesDatabase => {
+  return Object.fromEntries(Object.entries(readNotes(value))
+    .filter(([, note]) => note && typeof note === 'object')
+    .map(([key, note]) => [key, normalizeUserNoteEntry(note)]));
+};
+
 const useUserNotesState = (): UserNotesContextValue => {
-  const [userNotes, setUserNotesRaw, isLoaded] = useStoreData<UserNotesDatabase>(USER_NOTES_STORE_KEY, {});
-  const userNotesRef = useRef(userNotes);
-  userNotesRef.current = userNotes;
-  const hasCleanedRef = useRef(false);
+  const [stored, setUserNotesRaw, isLoaded, readFailed] = useStoreData<RawNotes>(
+    USER_NOTES_STORE_KEY, {}, readNotes, {requireSuccessfulIO: true},
+  );
+  const userNotes = useMemo(() => normalizeNotesDatabase(stored), [stored]);
+  const userNotesRef = useRef(stored);
+  userNotesRef.current = stored;
+  const pending = useRef(Promise.resolve());
   const isLoading = !isLoaded;
 
-  // Normalize once after the shared store loads.
-  useEffect(() => {
-    if (!isLoaded || hasCleanedRef.current) {
-      return;
-    }
-    hasCleanedRef.current = true;
+  // Serialize edits against the latest successful save, including two changes in one render.
+  const saveUserNotes = useCallback((change: (notes: RawNotes) => void) => {
+    if (!isLoaded) return Promise.reject(new Error('Personal notes are still loading.'));
+    const write = pending.current.then(async () => {
+      const notes = {...userNotesRef.current};
+      change(notes);
+      await setUserNotesRaw(notes);
+      userNotesRef.current = notes;
+    });
+    pending.current = write.catch(() => undefined);
+    return write;
+  }, [isLoaded, setUserNotesRaw]);
 
-    if (typeof userNotes !== 'object' || userNotes === null) {
-      console.error('Invalid user notes format, resetting to empty');
-      void setUserNotesRaw({});
-      return;
-    }
+  const getUserNote = useCallback((term: string): MiteiruUserEntry | null => (
+    Object.hasOwn(userNotes, term) ? userNotes[term] : null
+  ), [userNotes]);
 
-    const cleanedNotes: UserNotesDatabase = {};
-    let removedCorrupted = false;
+  const setUserNote = useCallback((term: string, entry: MiteiruUserEntry) => (
+    saveUserNotes(notes => { notes[term] = normalizeUserNoteEntry(entry); })
+  ), [saveUserNotes]);
 
-    for (const [key, value] of Object.entries(userNotes)) {
-      if (
-        value
-        && typeof value === 'object'
-        && ('definition' in value
-          || 'usageNote' in value
-          || 'funFact' in value
-          || 'examples' in value
-          || 'relatedTerms' in value)
-      ) {
-        cleanedNotes[key] = normalizeUserNoteEntry(value);
-      } else {
-        console.warn(`Removing corrupted note for term: ${key}`);
-        removedCorrupted = true;
-      }
-    }
-
-    if (removedCorrupted || Object.keys(cleanedNotes).length !== Object.keys(userNotes).length) {
-      void setUserNotesRaw(cleanedNotes);
-    }
-  }, [isLoaded, setUserNotesRaw, userNotes]);
-
-  const saveUserNotes = useCallback(async (notes: UserNotesDatabase) => {
-    await setUserNotesRaw(notes);
-  }, [setUserNotesRaw]);
-
-  // Get note for a specific term
-  const getUserNote = useCallback((term: string): MiteiruUserEntry | null => {
-    return userNotes[term] || null;
-  }, [userNotes]);
-
-  // Set note for a specific term
-  const setUserNote = useCallback(async (term: string, entry: MiteiruUserEntry) => {
-    try {
-      const newNotes = {
-        ...userNotesRef.current,
-        [term]: normalizeUserNoteEntry(entry),
-      };
-      await saveUserNotes(newNotes);
-    } catch (error) {
-      console.error('Failed to set user note, removing it:', error);
-      // If save fails, remove the note immediately
-      const cleanedNotes = { ...userNotesRef.current };
-      delete cleanedNotes[term];
-      await setUserNotesRaw(cleanedNotes);
-      throw error; // Re-throw so caller knows it failed
-    }
-  }, [saveUserNotes, setUserNotesRaw]);
-
-  // Delete the notes for these keys in one write (a second write would read stale state)
-  const deleteUserNote = useCallback(async (...terms: string[]) => {
-    try {
-      const newNotes = { ...userNotesRef.current };
-      terms.forEach((term) => delete newNotes[term]);
-      await saveUserNotes(newNotes);
-    } catch (error) {
-      console.error('Failed to delete user note:', error);
-      throw error; // Re-throw so caller knows it failed
-    }
-  }, [saveUserNotes]);
+  const deleteUserNote = useCallback((...terms: string[]) => (
+    saveUserNotes(notes => { terms.forEach(term => delete notes[term]); })
+  ), [saveUserNotes]);
 
   // Check if a term has a note
   const hasUserNote = useCallback((term: string): boolean => {
-    return term in userNotes;
+    return Object.hasOwn(userNotes, term);
   }, [userNotes]);
 
   return {
     userNotes,
     isLoading,
+    readFailed,
     getUserNote,
     setUserNote,
     deleteUserNote,

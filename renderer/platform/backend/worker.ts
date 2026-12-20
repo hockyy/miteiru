@@ -3,6 +3,7 @@
  * or via scripts/buildBackendWorker.mjs aliases for Node modules), which call Rust through the main thread.
  */
 import {setSys, sys} from './sys';
+import {loadSpokenPack, type SpokenPack} from '../../../main/dictionary/studyPacks';
 import {createAssetProbe} from './assetProbe';
 import type {AnalyzerRequestEvent, WorkerInbound, WorkerOutbound} from './protocol';
 import type {AnalyzerRequest, AnalyzerResponse} from '../../../main/handler/languages/analyzerServer';
@@ -81,6 +82,20 @@ const boot = async () => {
   initRuntime(info);
   installFetch();
 
+  // Load the same snapshot before the first Japanese preload, API call or
+  // subtitle lookup. A damaged supplement must not disable the base packs.
+  let spoken: SpokenPack | undefined;
+  try {
+    const bundled = process.env.NODE_ENV === 'development'
+      ? (await import('../../../scripts/data/spokenSource')).spokenSource : undefined;
+    const raw = await sys('langpack_study_data').catch(error => {
+      if (!bundled) throw error;
+    });
+    if (raw || bundled) spoken = loadSpokenPack(raw ? JSON.parse(raw) : bundled);
+  } catch (error) {
+    console.error('[backend] Could not load the spoken dictionary:', error);
+  }
+
   // main/ reads __dirname for its bundled assets; it is a free variable here, so it is set before main/ loads.
   (globalThis as { __dirname?: string }).__dirname = await resolveAssetRoot(info);
 
@@ -132,7 +147,7 @@ const boot = async () => {
     try {
       const status = await sys('langpack_status') as { packs: Array<{ dir: string | null; state: string; plugins: string[] }> };
       const installed = status.packs
-        .filter((pack) => pack.dir && (pack.state === 'installed' || pack.state === 'outdated'))
+        .filter((pack) => pack.dir && pack.plugins.length && (pack.state === 'installed' || pack.state === 'outdated'))
         .map((pack) => ({dir: pathe.join(pack.dir as string, 'language-assets'), plugins: pack.plugins}));
       return [...bundled, ...installed];
     } catch (error) {
@@ -215,6 +230,7 @@ const boot = async () => {
       return {port: await sys('analyzer_start') as number, close: async () => undefined};
     }
   ).catch((error) => console.error('[backend] the analyzer server did not start:', error));
+  return spoken;
 };
 
 let analyzerHandle: ((request: AnalyzerRequest) => Promise<AnalyzerResponse>) | null = null;
@@ -230,7 +246,7 @@ const answerAnalyzer = async ({id, method, path, token, body}: AnalyzerRequestEv
 };
 
 const booted = boot().then(
-  () => post({kind: 'ready'}),
+  (spoken) => post({kind: 'ready', spoken}),
   (error) => {
     console.error('[backend] boot failed:', error);
     post({kind: 'boot-error', error: error instanceof Error ? error.message : String(error)});

@@ -2,9 +2,11 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {languageModes} from '../languages/manifest';
 import {
   langpackCancel,
+  langpackCheckUpdates,
   langpackInstall,
   langpackInstallFile,
   langpackRemove,
+  langpackRollback,
   langpackStatus,
   pickLanguagePackFile,
 } from '../platform/languagePacks';
@@ -18,6 +20,7 @@ import {
   missingPacks,
   progressFraction,
   recoveredInstallLanguage,
+  studyUpdateMessage,
   type LanguagePack,
   type LanguagePackProgress,
   type LanguagePackStatus,
@@ -25,6 +28,8 @@ import {
 } from '../utils/languagePacks';
 
 export interface PackInstallProgress {
+  /** Set before the first network progress event so a stalled request can be cancelled. */
+  packId: string;
   /** The language being installed, or null when installing from a file. */
   pluginId: string | null;
   /** Which pack of the sequence is installing now (0-based) and how many there are. */
@@ -68,6 +73,7 @@ export const useLanguagePacks = () => {
   const [readyMessage, setReadyMessage] = useState<string | null>(null);
   const [preferredLanguage, setPreferredLanguage] = useState<string | null>(null);
   const [busy, setBusyState] = useState(false);
+  const [checking, setChecking] = useState(false);
   const busyRef = useRef(false);
   const setBusy = (value: boolean) => {
     busyRef.current = value;
@@ -126,6 +132,7 @@ export const useLanguagePacks = () => {
     const pack = status?.packs.find((candidate) => candidate.id === job.id);
     const packs = [{bytes: pack?.bytes ?? job.progress?.total ?? 0}];
     return {
+      packId: job.id,
       pluginId: recoveredInstallLanguage(pack, preferredLanguage),
       packIndex: 0,
       packCount: 1,
@@ -167,6 +174,7 @@ export const useLanguagePacks = () => {
     const report = (index: number, progress: LanguagePackProgress | null) => {
       if (!mounted.current) return;
       setActive({
+        packId: packs[index].id,
         pluginId,
         packIndex: index,
         packCount: packs.length,
@@ -234,6 +242,7 @@ export const useLanguagePacks = () => {
         const known = statusRef.current?.packs.find((pack) => pack.id === progress.id);
         const packs = [{bytes: known?.bytes ?? progress.total}];
         setActive({
+          packId: progress.id,
           pluginId: null,
           packIndex: 0,
           packCount: 1,
@@ -264,19 +273,45 @@ export const useLanguagePacks = () => {
     }
   }, []);
 
-  const remove = useCallback(async (id: string) => {
+  const checkUpdates = useCallback(async () => {
     if (busyRef.current) return;
-    setBusy(true);
-    setError(null);
-    setReadyMessage(null);
+    begin();
+    setChecking(true);
     try {
-      await langpackRemove(id);
+      const next = await langpackCheckUpdates();
+      statusRef.current = next;
+      if (mounted.current) {
+        setStatus(next);
+        setReadyMessage(studyUpdateMessage(next));
+      }
     } catch (raw) {
-      fail(raw, null, 'that language');
+      if (mounted.current) setError({
+        pluginId: null,
+        message: 'Could not check GitHub for study packs. You can keep using your installed data offline.',
+        details: errorText(raw),
+      });
+    } finally {
+      if (mounted.current) setChecking(false);
+      setBusy(false);
+    }
+  }, []);
+
+  const changeInstalled = useCallback(async (id: string, restore: boolean) => {
+    if (busyRef.current) return;
+    begin();
+    const title = statusRef.current?.packs.find(pack => pack.id === id)?.title ?? 'Language pack';
+    try {
+      if (restore) await langpackRollback(id);
+      else await langpackRemove(id);
+      if (mounted.current) setReadyMessage(restore ? `Restored the previous version of ${title}.` : `Removed ${title}.`);
+    } catch (raw) {
+      fail(raw, null, title);
     }
     await refresh();
     setBusy(false);
   }, [fail, refresh]);
+  const remove = useCallback((id: string) => changeInstalled(id, false), [changeInstalled]);
+  const rollback = useCallback((id: string) => changeInstalled(id, true), [changeInstalled]);
 
   const dismissError = useCallback(() => setError(null), []);
 
@@ -293,6 +328,9 @@ export const useLanguagePacks = () => {
     install,
     installPack,
     installFromFile,
+    checking,
+    checkUpdates,
+    rollback,
     cancel,
     remove,
     refresh,

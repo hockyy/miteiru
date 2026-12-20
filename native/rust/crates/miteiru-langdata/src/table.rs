@@ -469,6 +469,16 @@ impl Tables {
     prefix: &str,
     mut visit: impl FnMut(&str) -> Result<(), String>,
   ) -> Result<(), String> {
+    self.visit_entries(handle, prefix, |_, value| visit(value))
+  }
+
+  /// Stream a prefix in key order so installers can validate a value against its key.
+  pub fn visit_entries(
+    &self,
+    handle: u32,
+    prefix: &str,
+    mut visit: impl FnMut(&[u8], &str) -> Result<(), String>,
+  ) -> Result<(), String> {
     let table = self.table(handle)?;
     let first = block_for(&table.blocks, prefix.as_bytes()).unwrap_or(0);
     for index in first..table.blocks.len() {
@@ -479,7 +489,7 @@ impl Tables {
         }
         let value = std::str::from_utf8(block.value(position))
           .map_err(|_| corrupt(&table.path, "value is not UTF-8"))?;
-        visit(value)?;
+        visit(block.key(position), value)?;
       }
     }
     Ok(())

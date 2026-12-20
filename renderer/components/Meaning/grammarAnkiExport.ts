@@ -13,7 +13,7 @@ import {
 } from './ankiExport';
 import { escapeHtml } from '../../utils/html';
 
-/** True when saved grammar notes have exportable AI content. */
+/** True when saved grammar notes have exportable content. */
 export const hasGrammarAnkiContent = (userData: GrammarUserData | null | undefined): boolean => {
   if (!userData) {
     return false;
@@ -23,6 +23,7 @@ export const hasGrammarAnkiContent = (userData: GrammarUserData | null | undefin
     userData.usageNote?.trim()
     || userData.funFact?.trim()
     || userData.examples?.length
+    || userData.lines?.length
     || userData.relatedGrammar?.length,
   );
 };
@@ -51,11 +52,13 @@ const buildGrammarBackHtml = (entry: JpGrammarEntry, userData: GrammarUserData):
   const usageNote = userData.usageNote?.trim() ? escapeHtml(userData.usageNote.trim()) : '';
   const funFact = userData.funFact?.trim() ? escapeHtml(userData.funFact.trim()) : '';
   const examples = buildExamplesHtml(userData.examples || []);
+  const lines = buildExamplesHtml(userData.lines || []);
   const relatedGrammar = buildHtmlList(userData.relatedGrammar || []);
 
   return [
     buildHtmlSection('Meaning', escapeHtml(entry.meaning)),
     buildHtmlSection('Usage Tip', usageNote),
+    buildHtmlSection('Saved lines', lines),
     buildHtmlSection('Examples', examples),
     buildHtmlSection('Fun Fact', funFact),
     buildHtmlSection('Related Grammar', relatedGrammar),

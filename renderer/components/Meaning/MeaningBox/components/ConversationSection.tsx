@@ -1,6 +1,7 @@
 import React from 'react';
 import {MEANING_SECTION, MEANING_SECTION_LABEL} from '../../../UI/miteiruUiTheme';
 import {conversationFor, type ConversationToken} from '../../relatedPhrases';
+import {exampleLanguage} from '../../../../utils/mandarinScript';
 
 type ConversationProps = {
   lang: string;
@@ -9,20 +10,26 @@ type ConversationProps = {
   onNavigate: (term: string) => void;
 };
 
-export function ConversationSection({lang, term, tokens, onNavigate}: ConversationProps) {
+export function ConversationSection({lang: language, term, tokens, onNavigate}: ConversationProps) {
+  const lang = exampleLanguage(language, term, tokens);
   const conversation = conversationFor(lang, term, tokens);
   if (!conversation) return null;
   const {example, related} = conversation;
-  const start = example?.example.indexOf(term) ?? -1;
+  const start = example?.example.indexOf(example.surface) ?? -1;
   return (
     <section className={MEANING_SECTION} aria-label="In conversation">
       <h3 className={MEANING_SECTION_LABEL}>In conversation</h3>
       {example && (
         <div className="space-y-1 px-4 py-3">
+          {example.contextHint && (
+            <p className="text-sm font-semibold text-blue-900">
+              <span lang={lang}>{example.surface}</span> · <span lang="en">{example.contextHint}</span>
+            </p>
+          )}
           <p lang={lang} className="text-base leading-relaxed text-blue-950">
             {example.example.slice(0, start)}
-            <strong className="rounded bg-yellow-100 text-blue-900">{term}</strong>
-            {example.example.slice(start + term.length)}
+            <strong className="rounded bg-yellow-100 text-blue-900">{example.surface}</strong>
+            {example.example.slice(start + example.surface.length)}
           </p>
           <p lang="en" className="text-sm text-slate-700">{example.translation}</p>
         </div>

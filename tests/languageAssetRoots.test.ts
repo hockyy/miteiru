@@ -168,13 +168,15 @@ test("Han Character Core loads without the WaniKani data, which only the Japanes
       importBaseSVG: hanzi
     });
     assert.equal(missing, undefined);
-    assert.deepEqual(Japanese.wanikanji, {});
-    assert.deepEqual(Japanese.waniradical, {});
+    assert.equal(warnings.length, 0, "the built-in tree does not load the old files");
+    assert.deepEqual(await Japanese.legacyCharacterData('kanji'), {});
+    assert.deepEqual(await Japanese.legacyCharacterData('radical'), {});
     await Japanese.setupHanCharacterCore({
       importWanikaniKanji: path.join(directory, "no", "kanji.json"),
       importWanikaniRadical: path.join(directory, "no", "radical.json"),
       importBaseSVG: hanzi
     });
+    assert.deepEqual(await Japanese.legacyCharacterData('kanji'), {});
     assert.equal(warnings.length, 1, "said once, not per load");
   } finally {
     console.warn = warn;
@@ -187,5 +189,5 @@ test("Han Character Core loads without the WaniKani data, which only the Japanes
     importWanikaniRadical: path.join(directory, "wk", "radical.json"),
     importBaseSVG: hanzi
   });
-  assert.deepEqual(Japanese.wanikanji, {"日": {level: 1}});
+  assert.deepEqual(await Japanese.legacyCharacterData('kanji'), {"日": {level: 1}});
 });

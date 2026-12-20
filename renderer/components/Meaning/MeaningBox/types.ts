@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { JpGrammarEntry } from '../../../types/jpGrammar';
 import type { defaultMeaningBoxStyling } from '../../../utils/CJKStyling';
 import type {UserDictionaryProvenance} from '../userDictionaryProvenance';
 import type {ConversationToken} from '../relatedPhrases';
@@ -15,6 +16,9 @@ export type MeaningBoxProps = {
   meaning: string;
   /** Words in the current subtitle, used locally for phrase links and sense selection. */
   contextTokens?: readonly ConversationToken[];
+  /** An already visible translation of these tokens, offered only when saving a grammar example. */
+  contextTranslation?: string;
+  onOpenGrammar?: (entry: JpGrammarEntry) => void;
   setMeaning: (value: string) => void;
   tokenizeMiteiru: (text: string) => Promise<unknown>;
   subtitleStyling?: typeof defaultMeaningBoxStyling;

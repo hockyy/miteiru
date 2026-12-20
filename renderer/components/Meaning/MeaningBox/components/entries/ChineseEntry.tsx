@@ -1,5 +1,6 @@
 import React from 'react';
 import {cantonesePhrases} from '../../../../../../main/dictionary/learnerPhrases';
+import {spokenDefinition} from '../../../../../../main/dictionary/studyPacks';
 import {jyutpingReadings} from '../../../../../../main/language/jyutpingReading';
 import { joinString } from '../../../../../utils/utils';
 import { InfoFieldsEntry, UsageExample } from './EntryLayout';
@@ -8,10 +9,15 @@ import type { MeaningContentState } from '../../types';
 type ChineseEntryProps = {
   meaningContent: MeaningContentState;
   cantonese?: boolean;
+  traditional?: boolean;
 };
 
-export const ChineseEntry = ({ meaningContent, cantonese = false }: ChineseEntryProps) => {
-  const example = meaningContent.id?.startsWith('miteiru:yue:') && meaningContent.comments;
+export const ChineseEntry = ({ meaningContent, cantonese = false, traditional = false }: ChineseEntryProps) => {
+  const exampleLang = meaningContent.id?.startsWith('miteiru:yue:') ? 'yue'
+    : meaningContent.id?.startsWith('miteiru:zh:') ? (traditional ? 'zh-Hant' : 'zh-CN') : null;
+  const variant = exampleLang === 'zh-Hant' && !meaningContent.userDictionary
+    ? spokenDefinition('zh', meaningContent.id.slice('miteiru:zh:'.length))?.traditionalExample : undefined;
+  const example = exampleLang && (variant ?? meaningContent.comments);
   const {jyutping, content} = meaningContent;
   const fromPack = cantonese && !meaningContent.userDictionary;
   const readings = fromPack && jyutping
@@ -29,7 +35,7 @@ export const ChineseEntry = ({ meaningContent, cantonese = false }: ChineseEntry
       }}
       gloss={<>
         {joinString(meaningContent.meaning as string | string[])}
-        {example && <UsageExample lang="yue" text={example} />}
+        {exampleLang && example && <UsageExample lang={exampleLang} text={example} />}
       </>}
     />
   );

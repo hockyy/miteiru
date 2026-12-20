@@ -1,6 +1,7 @@
 import {comparableJyutping, comparablePinyin, pinyinToNumbers} from "./readings";
 import {jyutpingReadings} from "./jyutpingReading";
 import {matchesCantoneseUsage} from "./cantoneseUsage";
+import {mandarinSensePriority} from "../dictionary/spoken";
 
 /**
  * CC-CEDICT (Mandarin) and CantoDict (Cantonese) entries as the language tools give them. The app's
@@ -231,7 +232,15 @@ const spokenSenses = new Map<string, RegExp>([
   ["唔知", /^do not know\b/i], ["唔錯", /^not bad\b/i], ["唔緊要", /\bnever mind\b/i],
   ["唔好", /\bnegative command\b/i], ["嘅", /\bpossession\b/i],
   ["未", /^not yet\b/i], ["小", /^small\b/i], ["子", /^son\b/i], ["將", /^about to\b/i],
-  ["傾", /^to talk\b/i], ["定係", /^or\b/i]
+  ["傾", /^to talk\b/i], ["定係", /^or\b/i],
+  ["車", /^car, automobile/i], ["架", /^for vehicles/i], ["班", /^measure word for a group/i],
+  ["飛", /^to fly\b/i], ["信", /^to believe\b/i], ["張", /^measure word used for flat/i],
+  ["間", /^measure word for a portion/i], ["打", /^to hit\b/i], ["中", /^centre\b/i],
+  ["行街", /^to stroll around/i], ["重", /^heavy\b/i], ["魚", /^fish\b/i], ["隊", /^team\b/i],
+  ["書", /^book\b/i], ["着", /^to wear\b/i], ["長", /^long\b/i], ["生", /^raw\b/i],
+  ["飲湯", /to drink soup/i], ["覆", /^to reply\b/i], ["約", /^to make appointment/i],
+  ["搭", /public transport/i], ["交", /^to hand in/i], ["影", /photo or video/i],
+  ["點知", /unexpectedly/i], ["入口", /^entrance\b/i], ["出口", /^exit\b/i]
 ]);
 
 export function cantoneseSensePriority(entry: ChineseEntryView | null, usage?: string) {
@@ -251,7 +260,7 @@ export const rankChineseEntries = (entries: ChineseEntryView[], match: ChineseMa
   const score = (entry: ChineseEntryView): number[] => [
     headwordFits(entry, match) ? 1 : 0,
     match.reading && entryHasReading(entry, match.reading, Boolean(match.cantonese)) ? 1 : 0,
-    match.cantonese ? cantoneseSensePriority(entry, match.usage) : 0,
+    match.cantonese ? cantoneseSensePriority(entry, match.usage) : mandarinSensePriority(entry.id),
     entry.surname ? 0 : 1,
     entry.senses.length > 0 ? 1 : 0,
     entry.properNoun ? 0 : 1,

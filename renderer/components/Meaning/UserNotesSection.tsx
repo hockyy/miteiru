@@ -1,11 +1,13 @@
-import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { Button } from '../Utils/Button';
-import { MiteiruUserEntry, UserNoteExample } from '../../hooks/useUserNotes';
+import { hasUserNoteContent, normalizeUserNoteEntry, type MiteiruUserEntry, type UserNoteExample } from '../../hooks/useUserNotes';
+import { langpackNote } from '../../platform/languagePacks';
+import { studyNoteView } from '../../../main/dictionary/studyPacks';
 import { emptyUserNote } from '../../utils/aiUserNotePrompts';
 import { isInflectionExample } from '../../utils/aiInflectionPrompts';
 import { CopyButton } from '../Utils/CopyButton';
-import { NoteExampleSentence } from './NoteExampleSentence';
+import { NoteExampleSentence, NoteUsageTip } from './NoteExampleSentence';
 import {
   MEANING_FIELD_INPUT,
   MEANING_NOTE_DIVIDER,
@@ -18,8 +20,11 @@ import {
 interface UserNotesSectionProps {
   term: string;
   lang: string;
+  displayLang?: string;
   tokenizeMiteiru: (text: string) => Promise<unknown>;
   userNote: MiteiruUserEntry | null;
+  isLoading?: boolean;
+  readFailed?: boolean;
   onSave: (entry: MiteiruUserEntry) => Promise<void>;
   onDelete: () => Promise<void>;
   onAIGenerate: () => Promise<void>;
@@ -35,12 +40,14 @@ const sectionLabelClass = MEANING_NOTE_LABEL;
 const cloneEntry = (entry: MiteiruUserEntry): MiteiruUserEntry => ({
   definition: entry.definition || '',
   usageNote: entry.usageNote || '',
+  grammar: entry.grammar || '',
   funFact: entry.funFact || '',
   examples: (entry.examples || []).map((example) => ({
     sentence: example.sentence || '',
     meaning: example.meaning || '',
   })),
   relatedTerms: [...(entry.relatedTerms || [])],
+  ...(entry.exampleFocus ? {exampleFocus: {...entry.exampleFocus}} : {}),
 });
 
 const NoteSection = ({
@@ -71,80 +78,96 @@ const NoteSection = ({
 export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
   term,
   lang,
+  displayLang = lang,
   tokenizeMiteiru,
   userNote,
+  isLoading = false,
+  readFailed = false,
   onSave,
   onDelete,
   onAIGenerate,
   isGenerating,
   onNavigateToTerm,
 }) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<MiteiruUserEntry>(emptyUserNote());
-  const [open, setOpen] = useState(false);
-  const [toggled, setToggled] = useState(false);
-
-  const isEditingRef = useRef(isEditing);
-  isEditingRef.current = isEditing;
-  const draftTermRef = useRef(term);
+  // MeaningBox keys this section by language and term. Neither a late pack read nor
+  // a note saved elsewhere can overwrite text being edited.
+  const [packed, setPacked] = useState<Awaited<ReturnType<typeof langpackNote>>>(null);
+  const [traditional, setTraditional] = useState<boolean | null>(null);
+  const [editing, setEditing] = useState<MiteiruUserEntry | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [expanded, setOpen] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const hasSavedNote = hasUserNoteContent(userNote);
+  const showingPack = !isLoading && !!packed && (!hasSavedNote || preview);
+  const mandarin = lang.startsWith('zh');
+  const selected = useMemo(() => {
+    if (!showingPack || !packed) return userNote;
+    const key = packed.matchedTerm || term;
+    const preferHant = traditional ?? (displayLang === 'zh-Hant' || displayLang === 'zh-TW' || term !== key);
+    const form = mandarin && preferHant ? packed.traditional : undefined;
+    const view = studyNoteView(packed, !!form);
+    const copy = normalizeUserNoteEntry(view);
+    if (mandarin) {
+      copy.exampleFocus = {term: form?.term ?? key, script: view.script === 'Hant' ? 'zh-Hant' : 'zh-Hans'};
+    }
+    return copy;
+  }, [displayLang, mandarin, packed, showingPack, term, traditional, userNote]);
+  const isEditing = !!editing;
+  const draft = editing ?? selected ?? emptyUserNote();
+  const focusTerm = mandarin ? draft.exampleFocus?.term ?? term : showingPack ? packed.matchedTerm || term : term;
+  const exampleLang = mandarin ? draft.exampleFocus?.script ?? lang : lang;
+  const open = expanded ?? (hasSavedNote || showingPack);
 
   useEffect(() => {
-    const termChanged = draftTermRef.current !== term;
-    draftTermRef.current = term;
-    // A note saved from elsewhere (an AI conjugation example) must not wipe what is being typed.
-    if (isEditingRef.current && !termChanged) return;
-    setDraft(userNote ? cloneEntry(userNote) : emptyUserNote());
-  }, [userNote, term]);
-
-  useEffect(() => {
-    setOpen(false);
-    setToggled(false);
-    setIsEditing(false);
-  }, [term]);
+    let current = true;
+    langpackNote(lang, term).then((value) => {
+      if (current) setPacked(value);
+    }).catch(() => {
+      if (current) setPacked(null);
+    });
+    return () => { current = false; };
+  }, [lang, term]);
 
   const handleSave = useCallback(async () => {
-    const saved = {
-      definition: draft.definition.trim(),
-      usageNote: draft.usageNote.trim(),
-      funFact: draft.funFact.trim(),
-      examples: draft.examples
-        .map((example) => ({
-          sentence: example.sentence.trim(),
-          meaning: example.meaning.trim(),
-        }))
-        .filter((example) => example.sentence !== ''),
-      relatedTerms: draft.relatedTerms.filter((relatedTerm) => relatedTerm.trim() !== ''),
-    };
-    await onSave(saved);
-    setDraft(cloneEntry(saved));
-    setIsEditing(false);
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave(normalizeUserNoteEntry(draft));
+      setEditing(null);
+      setPreview(false);
+    } catch {
+      setSaveError('Could not save your note. Your draft is still here. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   }, [draft, onSave]);
 
   const handleCancel = useCallback(() => {
-    setDraft(userNote ? cloneEntry(userNote) : emptyUserNote());
-    setIsEditing(false);
-  }, [userNote]);
+    setEditing(null);
+    setSaveError('');
+  }, []);
 
   const boldCurrentTerm = useCallback((text: string) => {
     if (!text || typeof text !== 'string') return '';
-    if (!term) return text;
+    if (!focusTerm) return text;
 
     try {
-      const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+      const regex = new RegExp(`(${focusTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
       const parts = text.split(regex);
       return parts.map((part, index) =>
-        part.toLowerCase() === term.toLowerCase()
+        part.toLowerCase() === focusTerm.toLowerCase()
           ? <strong key={index} className="font-semibold text-blue-800">{part}</strong>
           : part
       );
     } catch (error) {
-      console.error('Error bolding term in text:', text, 'term:', term, error);
+      console.error('Error bolding focusTerm in text:', text, 'term:', focusTerm, error);
       return text;
     }
-  }, [term]);
+  }, [focusTerm]);
 
   const updateDraft = useCallback((patch: Partial<MiteiruUserEntry>) => {
-    setDraft((current) => ({ ...current, ...patch }));
+    setEditing((current) => current ? { ...current, ...patch } : null);
   }, []);
 
   const handleAddExample = useCallback((example: UserNoteExample) => {
@@ -175,30 +198,14 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
     updateDraft({ relatedTerms: [...draft.relatedTerms, trimmed] });
   }, [draft.relatedTerms, updateDraft]);
 
-  const hasSavedNote = Boolean(
-    userNote && (
-      userNote.definition?.trim()
-      || userNote.usageNote?.trim()
-      || userNote.funFact?.trim()
-      || userNote.examples?.length
-      || userNote.relatedTerms?.length
-    )
-  );
-
-  // Default open when a note exists, closed when empty — until the user toggles.
-  useEffect(() => {
-    if (!toggled && hasSavedNote) setOpen(true);
-  }, [hasSavedNote, toggled]);
-
   const toggleOpen = useCallback(() => {
-    setToggled(true);
-    setOpen((current) => !current);
-  }, []);
+    setOpen(!open);
+  }, [open]);
 
   const startEditing = useCallback(() => {
     setOpen(true);
-    setIsEditing(true);
-  }, []);
+    setEditing(selected ? cloneEntry(selected) : emptyUserNote());
+  }, [selected]);
 
   const handleAIGenerate = useCallback(() => {
     // The new note replaces the whole one, including the learner's own text and conjugation examples.
@@ -230,7 +237,17 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className={MEANING_SECTION_TITLE}>My Notes</h3>
-              {hasSavedNote && !isEditing && (
+              {showingPack && !isEditing && (
+                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">
+                  Study pack
+                </span>
+              )}
+              {showingPack && !isEditing && focusTerm !== term && mandarin && !packed.traditional && (
+                <span className="break-words text-xs font-semibold text-blue-800">
+                  {exampleLang === 'zh-Hant' ? 'Traditional' : 'Simplified'} form <b lang={exampleLang}>{focusTerm}</b>
+                </span>
+              )}
+              {hasSavedNote && !showingPack && !isEditing && (
                 <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-800">
                   Saved
                 </span>
@@ -242,25 +259,33 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
               )}
             </div>
             <p className="mt-0.5 text-xs font-medium text-blue-700">
-              Used for Anki export when filled in
+              {showingPack && !isEditing
+                ? (hasSavedNote ? 'Your saved note is still used for Anki.' : 'Save a personal copy to include it in Anki.')
+                : 'Saved notes are used for Anki export.'}
             </p>
           </div>
         </button>
         <div className="flex flex-wrap gap-2">
           {!isEditing ? (
             <>
-              <Button
+              {packed && hasSavedNote && (
+                <Button type="secondary" size="small" onPress={() => { setPreview(!preview); setOpen(true); }}>
+                  {preview ? 'My copy' : 'View pack'}
+                </Button>
+              )}
+              {!(showingPack && hasSavedNote) && <Button
                 type="primary"
                 size="small"
+                disabled={isLoading || readFailed || isGenerating}
                 onPress={startEditing}
               >
-                {hasSavedNote ? 'Edit' : 'Add note'}
-              </Button>
+                {hasSavedNote ? 'Edit' : showingPack ? 'Edit a copy' : 'Add note'}
+              </Button>}
               <Button
                 type="secondary"
                 size="small"
                 onPress={handleAIGenerate}
-                disabled={isGenerating}
+                disabled={isLoading || readFailed || isGenerating || (hasSavedNote && showingPack)}
                 title="Needs an OpenRouter key, set on Study a text (press X)"
               >
                 {isGenerating ? 'Generating…' : 'AI generate'}
@@ -268,10 +293,10 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
             </>
           ) : (
             <>
-              <Button type="primary" size="small" onPress={handleSave}>
-                Save
+              <Button type="primary" size="small" disabled={saving} onPress={handleSave}>
+                {saving ? 'Saving…' : 'Save'}
               </Button>
-              <Button type="secondary" size="small" onPress={handleCancel}>
+              <Button type="secondary" size="small" disabled={saving} onPress={handleCancel}>
                 Cancel
               </Button>
             </>
@@ -279,15 +304,20 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
         </div>
       </div>
 
+      {readFailed && <p role="alert" className="px-4 py-2 text-sm font-semibold text-red-800">
+        Could not load your saved notes. Editing is off to protect them. Reopen Miteiru to try again.
+      </p>}
+      {saveError && <p role="alert" className="px-4 py-2 text-sm font-semibold text-red-800">{saveError}</p>}
       {open || isEditing ? (
-        !hasSavedNote && !isEditing ? (
+        isLoading ? <p className="px-4 py-3 text-sm text-blue-800">Loading your notes…</p> :
+        readFailed && !showingPack ? null : !hasSavedNote && !showingPack && !isEditing ? (
         <div className="px-4 py-8 text-center">
           <p className="text-sm font-bold text-blue-900">No notes for “{term}” yet</p>
           <p className="mx-auto mt-1 max-w-md text-xs font-medium leading-relaxed text-blue-700">
             Generate with AI or write your own definition, usage tip, examples, and related terms.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button type="primary" onPress={startEditing}>
+            <Button type="primary" onPress={startEditing} disabled={isGenerating}>
               Write manually
             </Button>
             <Button type="secondary" onPress={handleAIGenerate} disabled={isGenerating} title="Needs an OpenRouter key, set on Study a text (press X)">
@@ -296,7 +326,23 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
           </div>
         </div>
       ) : (
-        <>
+        <fieldset disabled={saving} className="min-w-0">
+          {mandarin && showingPack && packed.traditional && !isEditing && (
+            <div role="group" aria-label="Mandarin lesson script" className="flex flex-wrap gap-1.5 px-4 pb-2 pt-3">
+              {([false, true] as const).map(hant => (
+                <button
+                  key={String(hant)}
+                  type="button"
+                  aria-pressed={hant === (exampleLang === 'zh-Hant')}
+                  className="break-words rounded-md border border-blue-300 px-2.5 py-1.5 text-xs font-semibold text-blue-900 hover:border-blue-700 aria-pressed:border-blue-800 aria-pressed:bg-blue-800 aria-pressed:text-white"
+                  onClick={() => setTraditional(hant)}
+                >
+                  {hant ? 'Traditional' : 'Simplified'}{' '}
+                  <b lang={hant ? 'zh-Hant' : 'zh-Hans'}>{hant ? packed.traditional?.term : packed.matchedTerm || term}</b>
+                </button>
+              ))}
+            </div>
+          )}
           <NoteSection title="Definition">
             {isEditing ? (
               <input
@@ -323,11 +369,35 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
                 className={`${fieldInputClass} resize-y`}
               />
             ) : (
-              <p className="text-sm font-medium leading-relaxed text-blue-800">
-                {draft.usageNote || <span className="italic text-blue-400">No usage tip</span>}
-              </p>
+              <NoteUsageTip
+                text={draft.usageNote}
+                focusTerm={focusTerm}
+                fromPack={showingPack}
+                lang={exampleLang}
+                tokenizeMiteiru={tokenizeMiteiru}
+                setMeaning={onNavigateToTerm}
+              />
             )}
           </NoteSection>
+
+          {(draft.grammar || isEditing) && (
+            <NoteSection title="Grammar and patterns">
+              {isEditing ? (
+                <textarea
+                  aria-label="Grammar and patterns"
+                  value={draft.grammar ?? ''}
+                  onChange={(e) => updateDraft({grammar: e.target.value})}
+                  placeholder="A common expression or grammar pattern"
+                  rows={2}
+                  className={`${fieldInputClass} resize-y`}
+                />
+              ) : (
+                <p lang={exampleLang} className="whitespace-pre-line text-sm font-medium leading-relaxed text-blue-800">
+                  {boldCurrentTerm(draft.grammar ?? '')}
+                </p>
+              )}
+            </NoteSection>
+          )}
 
           {showFunFact && (
             <NoteSection title="Fun fact" variant="accent">
@@ -371,10 +441,13 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
                       ) : (
                         <>
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-grow">
+                            <div lang={exampleLang} className="min-w-0 flex-grow">
                               <NoteExampleSentence
+                                key={exampleLang}
                                 sentence={example.sentence}
-                                lang={lang}
+                                focusTerm={focusTerm}
+                                relatedTerms={showingPack || draft.exampleFocus ? draft.relatedTerms : undefined}
+                                lang={exampleLang}
                                 tokenizeMiteiru={tokenizeMiteiru}
                                 setMeaning={onNavigateToTerm}
                               />
@@ -423,6 +496,7 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
                   <div key={index} className="flex items-center gap-1">
                     <button
                       type="button"
+                      lang={exampleLang}
                       onClick={() => !isEditing && onNavigateToTerm(relatedTerm)}
                       className={[
                         'rounded-lg border border-blue-500 bg-yellow-100 px-3 py-1.5 text-sm font-bold text-blue-900',
@@ -461,17 +535,24 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
                 type="button"
                 className="text-sm font-bold text-red-700 hover:text-red-800"
                 onClick={async () => {
-                  if (confirm(`Delete all notes for "${term}"?`)) {
+                  if (!confirm(`Delete your saved note for "${term}"?`)) return;
+                  setSaving(true);
+                  try {
                     await onDelete();
-                    setIsEditing(false);
+                    handleCancel();
+                  } catch {
+                    setSaveError('Could not delete your note. Please try again.');
+                  } finally {
+                    setSaving(false);
                   }
                 }}
+                disabled={saving}
               >
-                Delete all notes
+                Delete my note
               </button>
             </div>
           )}
-        </>
+        </fieldset>
         )
       ) : null}
     </section>

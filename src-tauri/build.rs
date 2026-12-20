@@ -73,6 +73,11 @@ const COMMANDS: &[&str] = &[
     "langpack_install_file",
     "langpack_cancel",
     "langpack_remove",
+    "langpack_study_data",
+    "langpack_note",
+    "langpack_character_words",
+    "langpack_rollback",
+    "langpack_check_updates",
 ];
 
 fn main() {

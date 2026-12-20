@@ -10,11 +10,12 @@ import {UserDictionaryEntryNotice} from '../UserDictionaryEntryNotice';
 type MeaningContentProps = {
   meaningContent: MeaningContentState;
   lang: string;
+  displayLang?: string;
   tags: Record<string, string>;
 };
 
 /** Routes word-level dictionary data to the correct language-specific entry list. */
-export const MeaningContent = ({ meaningContent, lang, tags }: MeaningContentProps) => {
+export const MeaningContent = ({ meaningContent, lang, tags, displayLang }: MeaningContentProps) => {
   if (meaningContent.notFound) {
     const term = meaningContent.single?.[0]?.text ?? meaningContent.content;
     return (
@@ -33,7 +34,8 @@ export const MeaningContent = ({ meaningContent, lang, tags }: MeaningContentPro
 
   if (lang === videoConstants.cantoneseLang || lang === videoConstants.chineseLang) {
     return <><UserDictionaryEntryNotice entry={meaningContent} lang={lang}/>
-      <ChineseEntry meaningContent={meaningContent} cantonese={lang === videoConstants.cantoneseLang} /></>;
+      <ChineseEntry meaningContent={meaningContent} cantonese={lang === videoConstants.cantoneseLang}
+        traditional={displayLang === 'zh-Hant' || displayLang === 'zh-TW'} /></>;
   }
 
   if (lang === videoConstants.vietnameseLang) {

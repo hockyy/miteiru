@@ -40,8 +40,21 @@ class Japanese {
   };
   static KanjiDict = {db: null};
 
-  static wanikanji;
-  static waniradical;
+  // Older integrations can still ask for these files. Miteiru's character tree
+  // has no dependency on them, so normal language setup never parses either one.
+  private static legacyFiles = new Map<string, Promise<Record<string, unknown>>>();
+
+  static async legacyCharacterData(kind: 'kanji' | 'radical') {
+    const file = kind === 'kanji' ? this.importWanikaniKanji : this.importWanikaniRadical;
+    if (!file) return {};
+    if (!this.legacyFiles.has(file)) {
+      this.legacyFiles.set(file, readWanikani(file).catch(error => {
+        this.legacyFiles.delete(file);
+        throw error;
+      }));
+    }
+    return this.legacyFiles.get(file);
+  }
 
 
   static dictPath: string;
@@ -98,8 +111,7 @@ class Japanese {
       this.KanjiDict = {
         db: charSetup.db
       }
-      this.wanikanji = await readJsonFile(this.importWanikaniKanji);
-      this.waniradical = await readJsonFile(this.importWanikaniRadical);
+      this.legacyFiles.clear();
       return;
     } catch (e) {
       console.error(e);
@@ -119,15 +131,7 @@ class Japanese {
     this.importWanikaniKanji = settings.importWanikaniKanji;
     this.importWanikaniRadical = settings.importWanikaniRadical;
     this.importBaseSVG = settings.importBaseSVG;
-
-    try {
-      this.wanikanji = await readWanikani(this.importWanikaniKanji);
-      this.waniradical = await readWanikani(this.importWanikaniRadical);
-      return;
-    } catch (e) {
-      console.error(e);
-      return e.message;
-    }
+    this.legacyFiles.clear();
   }
 
   static async loadKuromojiTokenizer() {
@@ -225,11 +229,11 @@ class Japanese {
 
 
     ipcMain.handle('getWaniKanji', async (event, kanji) => {
-      return (this.wanikanji?.[kanji]);
+      return (await this.legacyCharacterData('kanji'))[kanji];
     })
 
     ipcMain.handle('getWaniRadical', async (event, radicalSlug) => {
-      return (this.waniradical?.[radicalSlug]);
+      return (await this.legacyCharacterData('radical'))[radicalSlug];
     });
 
     ipcMain.handle('readKanjiSVG', async (event, filename) => readStrokeSvg(this.importBaseSVG, filename));

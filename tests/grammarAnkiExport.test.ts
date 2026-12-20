@@ -34,6 +34,19 @@ describe('grammarAnkiExport', () => {
     assert.equal(hasGrammarAnkiContent(sampleNotes['N5-3']), true);
   });
 
+  it('exports explicitly saved lines without exposing them on the front or injecting HTML', () => {
+    const note = {
+      examples: [], usageNote: '', funFact: '', relatedGrammar: [], updatedAt: 0,
+      lines: [{sentence: 'これだけでいい。', meaning: '<b>Just this.</b>', start: 2, end: 4}],
+    };
+    const [card] = collectGrammarAnkiCards([sampleEntry], {'N5-3': note}, 'ja');
+    assert.ok(card);
+    assert.doesNotMatch(card.front, /これだけ|Just this/);
+    assert.match(card.back, /これだけでいい。/);
+    assert.match(card.back, /&lt;b&gt;Just this/);
+    assert.doesNotMatch(card.back, /<b>Just this/);
+  });
+
   it('uses Grammar deck name', () => {
     assert.equal(getGrammarDeckName('ja'), 'Miteiru::Japanese::Grammar');
   });

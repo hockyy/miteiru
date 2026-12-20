@@ -10,6 +10,7 @@ export interface MiteiruJapaneseWord {
   hiragana: string;
   basicForm: string;
   pos: string;
+  conjugatedType?: string;
   counterReading?: JapaneseToken["counter_reading"];
 }
 
@@ -64,6 +65,10 @@ export const kuromojinToJapaneseWords = (texts: JapaneseToken[]): MiteiruJapanes
   origin: item.surface_form,
   hiragana: toFuriganaHiragana(kuromojiReading(item)),
   basicForm: unknownKatakana(item) ? item.surface_form : item.basic_form,
+  // The same written ending られる can be part of a godan stem + れる.
+  // Preserve IPADIC's distinction for grammar highlights on these tokens.
+  ...(item.pos === "動詞" && item.surface_form.includes("られ") && item.conjugated_type !== "*"
+    ? {conjugatedType: item.conjugated_type} : {}),
   ...(item.counter_reading ? {counterReading: item.counter_reading} : {}),
   pos: item.pos
     + (item.pos_detail_1 !== "*" ? `-${item.pos_detail_1}` : "")

@@ -24,6 +24,11 @@ import TranslationDisplay from "../components/Subtitle/TranslationDisplay";
 import useRubyCopy from "../hooks/useRubyCopy";
 import {SentenceList} from "../components/Meaning/SentenceList";
 import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
+import {CharacterExplorerPanel, supportsCharacterTree} from "../components/Radicals/CharacterSection";
+import {GrammarInLine} from "../components/Learn/GrammarInLine";
+import dynamic from "next/dynamic";
+import type {GrammarRequest} from "../hooks/useGrammarStudy";
+import type {JpGrammarEntry} from "../types/jpGrammar";
 import {AIAnalysisPanel} from "../components/Learn/AIAnalysisPanel";
 import {AnkiCardBuilderPanel} from "../components/Learn/AnkiCardBuilderPanel";
 // Learn AI wiring: translation (left) → useAiTranslation | analysis (right) → useSentenceAnalysis
@@ -46,6 +51,10 @@ import {
   UI_SECTION_LABEL,
   UI_TEXTAREA,
 } from "../components/UI";
+
+const GrammarStudyPanel = dynamic(() => import("../components/Learn/GrammarStudyPanel").then(mod => mod.GrammarStudyPanel), {
+  loading: () => <p role="status" className="p-3 text-sm text-blue-900">Loading grammar…</p>,
+});
 
 function Learn() {
   const {
@@ -103,9 +112,21 @@ function Learn() {
   const [aiToolsChoice, setAiToolsChoice] = useState<boolean | null>(null);
   const aiToolsOpen = aiToolsChoice ?? hasApiKey;
   // Their column only takes room while it is showing; the text column grows into it otherwise.
-  const showAiColumn = aiToolsOpen && (hasApiKey || lang === languageCodes.japanese);
-  const effectiveLeftWidth = showAiColumn ? leftColumnWidth : 0;
-  const effectiveMiddleWidth = showAiColumn ? middleColumnWidth : middleColumnWidth + leftColumnWidth;
+  const [grammar, setGrammar] = useState<GrammarRequest | null>(null);
+  const [treeLang, setTreeLang] = useState('');
+  const canExplore = tokenizerModeLoaded && supportsCharacterTree(lang);
+  const treeOpen = canExplore && treeLang === lang;
+  const isJapanese = tokenizerModeLoaded && lang === languageCodes.japanese;
+  const openGrammar = useCallback((entry: JpGrammarEntry | null) => {
+    setTreeLang('');
+    setGrammar({entry});
+    setMeaning('');
+  }, [setMeaning]);
+  const grammarOpen = !!grammar && isJapanese;
+  const showTranslation = aiToolsOpen && hasApiKey;
+  const showStudyColumn = showTranslation || grammarOpen || treeOpen;
+  const effectiveLeftWidth = showStudyColumn ? leftColumnWidth : 0;
+  const effectiveMiddleWidth = showStudyColumn ? middleColumnWidth : middleColumnWidth + leftColumnWidth;
   const rightColumnWidth = 100 - effectiveLeftWidth - effectiveMiddleWidth;
   const openSettings = useCallback(() => setShowSidebar(true), []);
   const languageName = getLanguageDisplayName(lang);
@@ -149,7 +170,7 @@ function Learn() {
       // Constrain middle column between 30% and 70%, right column minimum 15%
       if (newMiddleWidth >= 30 && newMiddleWidth <= 70 && (100 - effectiveLeftWidth - newMiddleWidth) >= 15) {
         // Without the AI column the text column shows the left column's share too.
-        setMiddleColumnWidth(showAiColumn ? newMiddleWidth : Math.max(20, newMiddleWidth - leftColumnWidth));
+        setMiddleColumnWidth(showStudyColumn ? newMiddleWidth : Math.max(20, newMiddleWidth - leftColumnWidth));
       }
     } else if (isDraggingVertical) {
       const containerHeight = window.innerHeight;
@@ -160,7 +181,7 @@ function Learn() {
         setSentencesSectionHeight(newSentencesHeight);
       }
     }
-  }, [isDraggingLeft, isDraggingRight, isDraggingVertical, leftColumnWidth, middleColumnWidth, effectiveLeftWidth, showAiColumn, setLeftColumnWidth, setMiddleColumnWidth, setSentencesSectionHeight]);
+  }, [isDraggingLeft, isDraggingRight, isDraggingVertical, leftColumnWidth, middleColumnWidth, effectiveLeftWidth, showStudyColumn, setLeftColumnWidth, setMiddleColumnWidth, setSentencesSectionHeight]);
 
   // Handle mouse up to stop dragging
   const handleMouseUp = useCallback(() => {
@@ -259,7 +280,7 @@ function Learn() {
     }
   }, [tokenizerMode, directInput, lang, tokenizeMiteiru]);
 
-  const [translation, setTranslation] = useState('');
+  const [translationResult, setTranslationResult] = useState<{input: string; lang: string; text: string; failed?: boolean}>();
   const [isAutoTranslating, setIsAutoTranslating] = useState(false);
   const lastTranslatedInput = useRef('');
   const lastTranslationTime = useRef(0);
@@ -270,23 +291,25 @@ function Learn() {
 
   const handleTranslate = useCallback(async (forceTranslate = false) => {
     const currentTime = Date.now();
-    const due = directInput !== lastTranslatedInput.current && directInput !== pendingTranslationInput.current
+    const key = JSON.stringify([lang, directInput]);
+    const due = !!directInput.trim() && key !== lastTranslatedInput.current && key !== pendingTranslationInput.current
       && currentTime - lastTranslationTime.current >= 1000;
     if (!forceTranslate && !due) return;
     lastTranslationTime.current = currentTime;
-    pendingTranslationInput.current = directInput;
+    pendingTranslationInput.current = key;
     const request = ++latestTranslationRequest.current;
     try {
       const result = await translate(directInput, lang);
       // A newer request has been sent since: its answer is the one to show.
       if (request !== latestTranslationRequest.current) return;
       if (!result?.success) throw new Error(result?.error || 'Translation failed');
-      setTranslation(result.translatedText);
-      lastTranslatedInput.current = directInput;
+      setTranslationResult({input: directInput, lang, text: result.translatedText});
+      lastTranslatedInput.current = key;
     } catch (error) {
       if (request !== latestTranslationRequest.current) return;
       console.error('Translation failed:', error);
-      setTranslation('Translation failed. Please try again.');
+      lastTranslatedInput.current = '';
+      setTranslationResult({input: directInput, lang, text: 'Translation failed. Please try again.', failed: true});
     } finally {
       if (request === latestTranslationRequest.current) pendingTranslationInput.current = null;
     }
@@ -313,6 +336,11 @@ function Learn() {
   }, [sentences]);
 
   const lookupLine = primarySub.lines[0];
+  const contextTokens = primarySub.language === lang && lookupLine?.text === directInput && Array.isArray(lookupLine.content)
+    ? lookupLine.content : undefined;
+  const translation = translationResult?.input === directInput && translationResult.lang === lang
+    ? translationResult.text : undefined;
+  const contextTranslation = translationResult?.failed ? undefined : translation;
   return (
       <React.Fragment>
         {ankiExportModal}
@@ -325,7 +353,9 @@ function Learn() {
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} 
                       meaning={meaning} 
-                      contextTokens={lookupLine?.text === directInput && Array.isArray(lookupLine.content) ? lookupLine.content : undefined}
+                      contextTokens={contextTokens}
+                      contextTranslation={contextTranslation}
+                      onOpenGrammar={openGrammar}
                       setMeaning={setMeaning}
                       tokenizeMiteiru={tokenizeMiteiru}
                       setLearningLevel={setLearningLevel}
@@ -339,20 +369,35 @@ function Learn() {
           />
           {/* 3-Column Layout */}
           <div className="flex h-screen w-full relative">
-            {/* Left Column - AI tools (only while open) */}
-            {showAiColumn && (<>
+            {/* Keep an AI translation and its input intact while studying a grammar point. */}
+            {showStudyColumn && (<>
             <div
               className="overflow-hidden"
               style={{ width: `${leftColumnWidth}%` }}
             >
-              <LearnStudyPanel
-                lang={lang}
-                languageLoaded={tokenizerModeLoaded}
+              {showTranslation && <div className="h-full" hidden={grammarOpen || treeOpen}>
+                <LearnStudyPanel
+                  lang={lang}
+                  languageLoaded={tokenizerModeLoaded}
+                  openRouterApiKey={openRouterApiKey}
+                  openRouterModel={openRouterModel}
+                  onMoveToAnalyzer={handleMoveToAnalyzer}
+                />
+              </div>}
+              {treeOpen && <div className="h-full overflow-y-auto bg-blue-50 p-3">
+                <CharacterExplorerPanel key={lang} lang={lang} text={directInput || sentenceInput}
+                  onLookup={setMeaning} onClose={() => setTreeLang('')} standalone />
+              </div>}
+              {grammarOpen && <div className="h-full" hidden={treeOpen}><GrammarStudyPanel
+                request={grammar}
                 openRouterApiKey={openRouterApiKey}
                 openRouterModel={openRouterModel}
                 onMoveToAnalyzer={handleMoveToAnalyzer}
                 onAppendToAnalyzer={handleAppendToAnalyzer}
-              />
+                tokenizeMiteiru={tokenizeMiteiru}
+                setMeaning={setMeaning}
+                onClose={() => setGrammar(null)}
+              /></div>}
             </div>
 
             {/* Left Divider */}
@@ -376,10 +421,20 @@ function Learn() {
               style={{ width: `${effectiveMiddleWidth}%` }}
             >
               <div className="flex-1 space-y-3 p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button type="secondary" size="small" onPress={() => router.push('/home')}>
                     ← Home
                   </Button>
+                  {canExplore && <Button type={treeOpen ? "primary" : "secondary"} size="small"
+                    title="Explore character components and dictionary radicals offline"
+                    onPress={() => setTreeLang(treeOpen ? '' : lang)}>
+                    {treeOpen ? 'Hide tree' : 'Character tree'}
+                  </Button>}
+                  {isJapanese && <Button type={grammarOpen && !treeOpen ? "primary" : "secondary"} size="small"
+                    title="Search Japanese grammar offline and review saved lines"
+                    onPress={() => grammarOpen ? treeOpen ? setTreeLang('') : setGrammar(null) : openGrammar(null)}>
+                    {grammarOpen && !treeOpen ? 'Hide grammar' : 'Grammar'}
+                  </Button>}
                   <Button type="secondary" size="small" onPress={openSettings} title="AI key and subtitle look (X)">
                     Settings
                   </Button>
@@ -390,8 +445,11 @@ function Learn() {
                     className={UI_TEXTAREA}
                     value={sentenceInput}
                     onChange={val => {
-                      setSentenceInput(val.target.value)
-                      setSentences(splitIntoLines(val.target.value))
+                      const text = val.target.value;
+                      const lines = splitIntoLines(text);
+                      setSentenceInput(text);
+                      setSentences(lines);
+                      if (!lines.includes(directInput)) setDirectInput(lines[0] ?? '');
                     }}
                     placeholder="Each line becomes a sentence in the list on the right."
                   />
@@ -422,6 +480,10 @@ function Learn() {
                     />
                   </MiteiruSubtitleSlot>
                 </MiteiruPanel>
+
+                {isJapanese && contextTokens?.length > 0 && (
+                  <GrammarInLine tokens={contextTokens} translation={contextTranslation} onOpen={openGrammar} />
+                )}
 
                 {liveCaptions.running && (
                   <MiteiruPanel
@@ -491,7 +553,7 @@ function Learn() {
                     {hasApiKey ? (
                       <>
                         <p className={UI_HINT_TEXT}>
-                          Translate with AI, study grammar, analyze a sentence or turn it into an Anki card.
+                          Translate with AI, analyze a sentence or turn it into an Anki card.
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <Button

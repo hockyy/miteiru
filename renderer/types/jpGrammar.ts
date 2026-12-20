@@ -25,7 +25,15 @@ export interface GrammarExample {
   meaning: string;
 }
 
+/** A line explicitly kept by the learner. Offsets are UTF-16 indices into sentence. */
+export interface GrammarLine extends GrammarExample {
+  start: number;
+  end: number;
+}
+
 export interface GrammarUserData {
+  /** Stored separately from generated examples. Never included in generation prompts. */
+  lines?: GrammarLine[];
   examples: GrammarExample[];
   usageNote: string;
   funFact: string;

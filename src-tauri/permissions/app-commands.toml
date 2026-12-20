@@ -76,4 +76,9 @@ permissions = [
   "allow-langpack-install-file",
   "allow-langpack-cancel",
   "allow-langpack-remove",
+  "allow-langpack-study-data",
+  "allow-langpack-note",
+  "allow-langpack-character-words",
+  "allow-langpack-rollback",
+  "allow-langpack-check-updates",
 ]

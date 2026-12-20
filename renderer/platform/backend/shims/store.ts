@@ -100,9 +100,22 @@ export class Store {
     await this.writing;
   }
 
-  private setPath(key: string, value: unknown) {
+  /** For explicit saves: publish the new value only after its atomic file replacement succeeds. */
+  setAndFlush(key: string, value: unknown): Promise<void> {
+    const commit = this.writing.then(async () => {
+      const snapshot = structuredClone(this.data);
+      this.setPath(key, value, snapshot);
+      await this.writeSnapshot(snapshot);
+      this.setPath(key, value);
+    });
+    // A failed save belongs to its caller. The next write must still be allowed to run.
+    this.writing = commit.catch(() => undefined);
+    return commit;
+  }
+
+  private setPath(key: string, value: unknown, target = this.data) {
     const path = segments(key);
-    let current = this.data;
+    let current = target;
     for (const segment of path.slice(0, -1)) {
       if (!isObject(current[segment])) current[segment] = {};
       current = current[segment] as Json;
@@ -119,18 +132,21 @@ export class Store {
   }
 
   private queueWrite() {
-    const text = `${JSON.stringify(this.data, null, '\t')}\n`;
-    this.writing = this.writing.then(async () => {
-      // Written beside the target and renamed over it, so a crash never leaves half a config.json.
-      const temporary = `${this.file}.tmp`;
-      try {
-        await writeFile(temporary, text, 'utf8');
-        await rename(temporary, this.file);
-      } catch (error) {
-        console.error(`[Store] Failed to write ${this.file}:`, error);
-        await rm(temporary, {force: true}).catch(() => undefined);
-      }
+    // Capture settings when the queued write starts, including any preceding explicit save.
+    this.writing = this.writing.then(() => this.writeSnapshot(this.data)).catch(error => {
+      console.error(`[Store] Failed to write ${this.file}:`, error);
     });
+  }
+
+  private async writeSnapshot(data: Json) {
+    const temporary = `${this.file}.tmp`;
+    try {
+      await writeFile(temporary, `${JSON.stringify(data, null, '\t')}\n`, 'utf8');
+      await rename(temporary, this.file);
+    } catch (error) {
+      await rm(temporary, {force: true}).catch(() => undefined);
+      throw error;
+    }
   }
 }
 

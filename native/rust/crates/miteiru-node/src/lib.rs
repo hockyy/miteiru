@@ -20,7 +20,7 @@ use napi_derive::napi;
 
 /// Bumped when a function's name or shape changes, so the JS side can refuse a stale build.
 #[napi]
-pub const ADDON_API: u32 = 6;
+pub const ADDON_API: u32 = 7;
 
 static JAPANESE: LazyLock<JapaneseStore> = LazyLock::new(JapaneseStore::default);
 static CHINESE: LazyLock<JiebaStore> = LazyLock::new(JiebaStore::default);
@@ -43,6 +43,7 @@ pub struct JapaneseLoad {
   dict_path: String,
   jmdict_path: Option<String>,
   app_words: bool,
+  spoken: String,
 }
 
 impl Task for JapaneseLoad {
@@ -50,7 +51,7 @@ impl Task for JapaneseLoad {
   type JsValue = ();
 
   fn compute(&mut self) -> napi::Result<()> {
-    JAPANESE.load(&self.dict_path, self.jmdict_path.as_deref(), self.app_words).map_err(failure)
+    JAPANESE.load(&self.dict_path, self.jmdict_path.as_deref(), self.app_words, &self.spoken).map_err(failure)
   }
 
   fn resolve(&mut self, _env: Env, _output: ()) -> napi::Result<()> {
@@ -60,8 +61,8 @@ impl Task for JapaneseLoad {
 
 /// `japanese_load`: loads the IPADIC tables in `dictPath` (and the JMdict lemmas of `jmdictPath`).
 #[napi]
-pub fn japanese_load(dict_path: String, jmdict_path: Option<String>, app_words: Option<bool>) -> AsyncTask<JapaneseLoad> {
-  AsyncTask::new(JapaneseLoad { dict_path, jmdict_path, app_words: app_words.unwrap_or(false) })
+pub fn japanese_load(dict_path: String, jmdict_path: Option<String>, app_words: Option<bool>, spoken: Option<String>) -> AsyncTask<JapaneseLoad> {
+  AsyncTask::new(JapaneseLoad { dict_path, jmdict_path, app_words: app_words.unwrap_or(false), spoken: spoken.unwrap_or_else(|| "[]".into()) })
 }
 
 /// `japanese_set_words`: the learner's words; a revision already applied is skipped.

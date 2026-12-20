@@ -65,6 +65,30 @@ struct Node {
 
 const NO_NODE: usize = usize::MAX;
 
+fn short_hiragana(surface: &str) -> bool {
+    surface.len() == 2 * 'あ'.len_utf8() && surface.chars().all(|c| matches!(c, 'ぁ'..='ゖ'))
+}
+
+// In rapid speech the subject particle often drops. IPADIC's cheap つつ
+// can then straddle the end of こいつ and the start of つよい, yielding
+// こい / つつ / よい. Keep つつ available in e.g. 乞いつつ and こいつつある.
+fn pronoun_before_predicate(tail: &str) -> bool {
+    tail.strip_prefix("こいつつ").is_some_and(|rest| {
+        [
+            "よ",
+            "えー",
+            "ええ",
+            "えぇ",
+            "まんね",
+            "いて",
+            "かえ",
+            "かま",
+        ]
+        .iter()
+        .any(|prefix| rest.starts_with(prefix))
+    })
+}
+
 fn predecessors(nodes: &[Node], mut index: usize) -> impl Iterator<Item = usize> + '_ {
     std::iter::from_fn(move || {
         let current = index;
@@ -220,6 +244,44 @@ impl Tokenizer {
         self.app.words.len()
     }
 
+    /// Supply a small set of reviewed candidates before segmentation. An
+    /// ordinary join cannot recover 編集 / おつです from 編 / 集お / つ / です.
+    /// Preserve existing app readings and keep user words on their own layer.
+    pub fn add_spoken_words(&mut self, words: Vec<(String, String)>) {
+        if words.is_empty() {
+            return;
+        }
+        let mut candidates: BTreeMap<_, _> = std::mem::take(&mut self.app)
+            .words
+            .into_iter()
+            .map(|word| word.surface)
+            .zip(std::mem::take(&mut self.app_readings))
+            .collect();
+        for (surface, reading) in words {
+            // IPADIC can know a homograph of a reaction such as すこ.
+            // Keep its original analysis in the lattice, too.
+            if short_hiragana(&surface) || !self.dictionary.has_surface(&surface) {
+                candidates
+                    .entry(surface)
+                    .or_insert_with(|| reading.into_boxed_str());
+            }
+        }
+        let (words, readings): (Vec<_>, Vec<_>) = candidates
+            .into_iter()
+            .map(|(surface, reading)| {
+                (
+                    ExtraWord {
+                        surface,
+                        source: WordSource::AppDictionary,
+                    },
+                    reading,
+                )
+            })
+            .unzip();
+        self.app = ExtraLexicon::new(words);
+        self.app_readings = readings;
+    }
+
     /// Supplement the lemma table without overriding a spelling (including
     /// a non-inflecting one) that the pack already knows.
     pub fn add_missing_lemma(&mut self, surface: &str, conditions: u16) {
@@ -288,9 +350,15 @@ impl Tokenizer {
             }
             candidates.clear();
             let tail = &text[start..];
+            let prefer_pronoun = pronoun_before_predicate(tail);
             self.dictionary.prefixes(tail, |length, key| {
+                let adjustment = if prefer_pronoun && length == "こいつ".len() {
+                    -8000
+                } else {
+                    0
+                };
                 for id in self.dictionary.known.targets(key) {
-                    candidates.push(self.candidate(*id, Kind::Known, start + length, 0));
+                    candidates.push(self.candidate(*id, Kind::Known, start + length, adjustment));
                 }
             });
             let known = !candidates.is_empty();
@@ -317,16 +385,29 @@ impl Tokenizer {
             }
             for (lexicon, kind) in [(&self.app, Kind::App), (&self.user, Kind::User)] {
                 lexicon.prefixes(tail, |length, index| {
+                    // Short kana reactions like おつ must not steal the
+                    // beginning of おつかい. Longer entries such as おつです
+                    // and the learner's personal words still compete.
+                    let count = tail[..length].chars().count();
+                    let mut cost = word_cost(lexicon.words[index].source, count);
+                    if matches!(kind, Kind::App) && short_hiragana(&tail[..length]) {
+                        match tail[length..].chars().next() {
+                            Some('ぁ'..='ゖ') => return,
+                            // Favour an attested standalone reaction over
+                            // spurious verb fragments (と / こす / こ).
+                            None | Some('。' | '、' | '！' | '？' | '!' | '?' | '…') => {
+                                cost = 0
+                            }
+                            _ => {}
+                        }
+                    }
                     candidates.push(Candidate {
                         id: index as u32,
                         kind,
                         end: start + length,
                         left: self.noun_context.0,
                         right: self.noun_context.1,
-                        cost: word_cost(
-                            lexicon.words[index].source,
-                            tail[..length].chars().count(),
-                        ),
+                        cost,
                     })
                 });
             }
@@ -368,7 +449,14 @@ impl Tokenizer {
                 }
             }
             if !known || category.invoke {
-                let length = group_ends[start] - start;
+                // A lone hiragana outside IPADIC (e.g. ゃ in なきゃ) must
+                // not turn the rest of a clause into a cheap unknown noun.
+                // Let the next position compete for known words and endings.
+                let length = if matches!(character, 'ぁ'..='ゖ') {
+                    character.len_utf8()
+                } else {
+                    group_ends[start] - start
+                };
                 for id in self.dictionary.unknown.targets(category_id) {
                     candidates.push(self.candidate(*id, Kind::Unknown, start + length, 0));
                 }

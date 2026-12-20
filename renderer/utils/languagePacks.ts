@@ -18,6 +18,10 @@ export interface LanguagePack {
   state: PackState;
   dir: string | null;
   installedSha256: string | null;
+  revision?: number | null;
+  installedRevision?: number | null;
+  terms?: number | null;
+  canRollback?: boolean;
 }
 
 export interface LanguagePackStatus {
@@ -75,6 +79,21 @@ export const formatSize = (bytes: number): string => {
   const mb = value / MB;
   if (mb < 10) return `${mb.toFixed(1)} MB`;
   return `${Math.round(mb)} MB`;
+};
+
+export const packSize = (bytes: number) =>
+  bytes > 0 && bytes < MB / 10 ? `${Math.ceil(bytes / 1024)} KB` : formatSize(bytes);
+
+export const packRevisionLabel = (pack: LanguagePack) => {
+  if (!pack.revision) return '';
+  const current = pack.installedRevision ?? pack.revision;
+  return pack.revision > current ? `r${current} → r${pack.revision}` : `r${current}`;
+};
+
+export const studyUpdateMessage = (status: LanguagePackStatus) => {
+  const updates = status.packs.filter(pack => pack.revision && pack.state === 'outdated');
+  if (!updates.length) return 'Installed study packs are up to date.';
+  return `${updates.length} study pack update${updates.length === 1 ? '' : 's'} available.`;
 };
 
 // Where each phase sits inside one pack's share of the bar: the download is most of it,
@@ -172,6 +191,9 @@ export const friendlyPackError = (message: string, languageName: string, appVers
     case 'ESIZE':
       return {message: 'The download was damaged on the way. Try again.', details: raw};
     case 'EVERSION': {
+      if (/study|notes-|spoken/i.test(detail)) {
+        return {message: 'That study pack revision is unavailable or incompatible. Check for pack updates first.', details: raw};
+      }
       // Rust says "<file> is the <id> language pack, but not the version …".
       const packId = /the\s+([\w-]+)\s+language pack/i.exec(detail)?.[1] ?? '';
       const packName = PACK_NAMES[packId.toLowerCase()] ?? languageName;
@@ -225,6 +247,7 @@ const joinNames = (names: string[]): string =>
 export const installedMessage = (status: LanguagePackStatus | null | undefined, installed: Pick<LanguagePack, 'id' | 'title'>): string => {
   const pack = status?.packs.find((candidate) => candidate.id === installed.id);
   const title = pack?.title ?? installed.title;
+  if (installed.id.startsWith('notes-')) return `${title} are ready. Open a word to see examples in My Notes.`;
   const ready: string[] = [];
   const waiting: string[] = [];
   for (const pluginId of pack?.languages ?? []) {

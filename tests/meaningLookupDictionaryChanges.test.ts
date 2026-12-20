@@ -52,3 +52,33 @@ test('an open word popup refreshes after its saved dictionary entry is deleted',
   }
   assert.equal(listeners.size, 0);
 });
+
+test('a Cantonese character outside the BMP reaches the Hanzi panel intact', async () => {
+  const globals = globalThis as Record<string, any>;
+  const savedWindow = globals.window;
+  const queried: string[] = [];
+  globals.window = {backend: {
+    on: () => () => {},
+    invoke: async (channel: string, word: string) => {
+      if (channel === 'queryChinese') return [];
+      if (channel === 'queryHanzi') queried.push(word);
+      return null;
+    },
+  }};
+  const host = new HookHost();
+  const {useMeaningLookup} = loadHooks<typeof import('../renderer/components/Meaning/MeaningBox/hooks/useMeaningLookup')>('renderer/components/Meaning/MeaningBox/hooks/useMeaningLookup.ts', host);
+  const read = (term: string) => host.render(() => useMeaningLookup(term, 'yue', true));
+  try {
+    read('𠺝');
+    await flushPromises();
+    assert.equal(read('𠺝').meaningCharacter.literal, '𠺝');
+    read('𠺝喎');
+    await flushPromises();
+    assert.ok(!read('𠺝喎').meaningCharacter.literal);
+    assert.deepEqual(queried, ['𠺝']);
+  } finally {
+    host.dispose();
+    if (savedWindow === undefined) delete globals.window;
+    else globals.window = savedWindow;
+  }
+});

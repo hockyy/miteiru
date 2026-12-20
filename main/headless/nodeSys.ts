@@ -39,7 +39,8 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const createNodeSys = (addon: MiteiruAddon, kv: KvStore): SysCall => {
   const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
-    japanese_load: (args) => addon.japaneseLoad(text(args.dictPath), typeof args.jmdictPath === "string" ? args.jmdictPath : null, args.appWords === true),
+    japanese_load: (args) => addon.japaneseLoad(text(args.dictPath), typeof args.jmdictPath === "string" ? args.jmdictPath : null,
+      args.appWords === true, typeof args.spoken === "string" ? args.spoken : "[]"),
     japanese_set_words: (args) => addon.japaneseSetWords(text(args.dictPath), text(args.revision), words(args.words)),
     japanese_tokenize: async (args) => JSON.parse(await addon.japaneseTokenizeBatch(text(args.dictPath), [text(args.text)]))[0],
     japanese_tokenize_batch: async (args) => JSON.parse(await addon.japaneseTokenizeBatch(text(args.dictPath), (args.texts as unknown[]).map(text))),

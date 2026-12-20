@@ -42,7 +42,8 @@ export const mandarinSpokenTones = (tokens: readonly MandarinToken[]): (Mandarin
     if (part.char === '不' && part.tone === 4 && next.tone === 4) return 2;
     // Ordinals keep yī too: 第一次 is dì yī cì.
     if (part.char === '一' && part.tone === 1 && !part.endsWord && syllables[index - 1]?.char !== '第') {
-      if (next.tone === 4) return 2;
+      // 个 can be neutral in speech. Its underlying fourth tone still conditions yí.
+      if (next.tone === 4 || (next.tone === 5 && (next.char === '个' || next.char === '個'))) return 2;
       if (next.tone < 4) return 4;
     }
     if (part.tone === 3 && next.tone === 3 && part.word === next.word) return 2;

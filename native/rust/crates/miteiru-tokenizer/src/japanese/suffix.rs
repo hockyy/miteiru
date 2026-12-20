@@ -118,6 +118,10 @@ fn rules() -> &'static [Rule] {
             ("すぎる", "", V1, NA),
             ("よう", "る", ANY, V1),
             ("います", "る", MASU, V5),
+            // The request form of くださる ends in い, not the regular godan え.
+            // Keep this specific so stems like 使い are not imperatives.
+            ("ください", "くださる", ANY, V5),
+            ("下さい", "下さる", ANY, V5),
             ("ませ", "ます", ANY, MASU),
             ("ないで", "ない", TE, NAI),
             ("くんない", "くれない", NAI, NAI),
@@ -153,6 +157,10 @@ fn rules() -> &'static [Rule] {
         add("った", "く", ANY, V5KS);
         add("ったら", "く", ANY, V5KS);
         add("ったり", "く", ANY, V5KS);
+        // JMdict files 格好よかった and カッコよくない under いい.
+        // A global よい → いい rule would also affect unrelated words.
+        add("格好よい", "格好いい", ADJI, ADJI);
+        add("カッコよい", "カッコいい", ADJI, ADJI);
         for ending in ["て", "で"] {
             for (auxiliary, input) in [
                 ("いる", V1),
@@ -335,7 +343,12 @@ pub(super) fn join(
             } else {
                 V1 | V5 | V5KS | VS | VK
             };
-            if let Some(base) = derived_verb_base(original, tail.first(), lemmas) {
+            if original.pos == "形容詞"
+                && original.basic_form == "格好よい"
+                && lemmas.get("格好いい").is_some_and(|b| b & ADJI != 0)
+            {
+                original.basic_form = "格好いい".into();
+            } else if let Some(base) = derived_verb_base(original, tail.first(), lemmas) {
                 original.basic_form = base;
             } else if let Some((base, _)) =
                 deinflect(&original.surface_form)
@@ -351,6 +364,11 @@ pub(super) fn join(
         }
         let tokens = remaining.as_slice();
         let first = &tokens[0];
+        if let Some((verb, end)) = repair::colloquial_verb(tokens, lemmas) {
+            result.push(verb);
+            remaining.nth(end);
+            continue;
+        }
         if let Some(next) = tokens.get(1).filter(|next| next.surface_form == "う") {
             let surface = format!("{}{}", first.surface_form, next.surface_form);
             if matches!(surface.as_str(), "だろう" | "でしょう")
@@ -376,8 +394,8 @@ pub(super) fn join(
         }
         let mut lookup_base = std::borrow::Cow::Borrowed(first.basic_form.as_str());
         let mut lemma = lemmas.get(first.basic_form.as_str()).copied();
-        let adjective = repair::katakana_adjective(tokens, lemmas);
-        let katakana_stem = adjective.is_some();
+        let adjective = repair::adjective_from_noun(tokens, lemmas);
+        let noun_stem = adjective.is_some();
         if let Some(base) = adjective {
             lookup_base = std::borrow::Cow::Owned(base);
             lemma = Some(ADJI);
@@ -395,7 +413,7 @@ pub(super) fn join(
         }
         let uncertain = first.pos == "助動詞" && first.conjugated_form == "体言接続";
         let recover = uncertain
-            || katakana_stem
+            || noun_stem
             || (lemma.is_none()
                 && first.word_type == "UNKNOWN"
                 && first.surface_form.chars().count() >= 2
@@ -446,7 +464,7 @@ pub(super) fn join(
                         break;
                     }
                     if token.surface_form == "そう"
-                        && ((!katakana_stem && first.surface_form == first.basic_form)
+                        && ((!noun_stem && first.surface_form == first.basic_form)
                             || tokens[end - 1].conjugated_type == "特殊・タ")
                     {
                         break;
@@ -462,9 +480,16 @@ pub(super) fn join(
                     if surface.chars().count() > 48 {
                         break;
                     }
-                    if katakana_stem
-                        && end == 1
-                        && matches!(token.surface_form.as_str(), "く" | "すぎ")
+                    // A clipped すぎ can end a reaction (強すぎ！). Keep
+                    // scanning in case the speaker continues with すぎた.
+                    if end == 1
+                        && (noun_stem && token.surface_form == "く"
+                            || token.surface_form == "すぎ"
+                                && (noun_stem
+                                    || first.pos == "形容詞"
+                                        && first.basic_form.strip_suffix('い')
+                                            == Some(first.surface_form.as_str())
+                                        && lemma.is_some_and(|bits| bits & ADJI != 0)))
                     {
                         best = end;
                         continue;
@@ -512,7 +537,7 @@ pub(super) fn join(
             if let std::borrow::Cow::Owned(base) = lookup_base {
                 joined.basic_form = base;
             }
-            if recover {
+            if recover || (continued && first.pos == "名詞") {
                 joined.pos = if lemma.unwrap_or(0) & ADJI != 0 {
                     "形容詞"
                 } else {
@@ -573,7 +598,7 @@ pub(super) fn join(
                 }
             }
             joined.conjugated_form = tokens[best].conjugated_form.clone();
-            if katakana_stem && joined.pos == "形容詞" {
+            if noun_stem && joined.pos == "形容詞" {
                 // Discard details from the original noun (e.g. 固有名詞-一般).
                 joined.pos_detail_2 = "*".into();
                 joined.pos_detail_3 = "*".into();

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   getLocalizedUserNote,
   getUserNoteKey,
+  normalizeNotesDatabase,
   type MiteiruUserEntry,
   type UserNotesDatabase,
 } from '../renderer/hooks/useUserNotes';
@@ -17,6 +18,17 @@ const note = (definition: string): MiteiruUserEntry => ({
 });
 
 describe('localized user notes', () => {
+  it('normalizes a read-only view without rewriting legacy or unknown fields', () => {
+    const original = {海賊: {examples: ['  海賊だ！  '], archived: true}, other: 'unknown'};
+    const view = normalizeNotesDatabase(original);
+    assert.deepEqual(view.海賊.examples, [{sentence: '海賊だ！', meaning: ''}]);
+    view.海賊.examples.length = 0;
+    assert.deepEqual(original.海賊, {examples: ['  海賊だ！  '], archived: true});
+    assert.throws(() => normalizeNotesDatabase(null));
+    assert.throws(() => normalizeNotesDatabase([]));
+    assert.throws(() => normalizeNotesDatabase('unreadable'));
+  });
+
   it('keeps an identical term separate by language', () => {
     const notes: UserNotesDatabase = {
       [getUserNoteKey('海賊', 'ja')]: note('pirate'),

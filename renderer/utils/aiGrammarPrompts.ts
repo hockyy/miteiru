@@ -2,7 +2,7 @@
  * Prompts for Learn page grammar AI enrichment.
  * Parsed entries feed useGrammarNotes (user.grammarNotes store).
  */
-import { GrammarExample, GrammarUserData } from '../types/jpGrammar';
+import { GrammarExample, GrammarLine, GrammarUserData } from '../types/jpGrammar';
 import { normalizeUserNoteExample } from '../hooks/useUserNotes';
 
 const MAX_EXAMPLES = 3;
@@ -92,7 +92,7 @@ const trimStringArray = (values: unknown, maxItems: number): string[] => {
     .slice(0, maxItems);
 };
 
-const parseExamples = (values: unknown) => {
+const parseExamples = (values: unknown, limit?: number): GrammarExample[] => {
   if (!Array.isArray(values)) {
     return [];
   }
@@ -100,7 +100,18 @@ const parseExamples = (values: unknown) => {
   return values
     .map((value) => normalizeUserNoteExample(value))
     .filter((example): example is NonNullable<typeof example> => Boolean(example?.sentence?.trim()))
-    .slice(0, MAX_EXAMPLES);
+    .slice(0, limit);
+};
+
+function parseLines(values: unknown): GrammarLine[] {
+  if (!Array.isArray(values)) return [];
+  return values.flatMap(value => {
+    if (!value || typeof value.sentence !== 'string' || !Number.isInteger(value.start)
+      || !Number.isInteger(value.end) || value.start < 0 || value.start >= value.end
+      || value.end > value.sentence.length) return [];
+    const { sentence, start, end } = value;
+    return [{ sentence, start, end, meaning: typeof value.meaning === 'string' ? value.meaning.trim() : '' }];
+  });
 };
 
 export const emptyGrammarUserData = (): GrammarUserData => ({
@@ -117,6 +128,7 @@ export const normalizeGrammarUserData = (value: unknown): GrammarUserData => {
   }
 
   const record = value as {
+    lines?: unknown;
     examples?: unknown;
     usageNote?: unknown;
     funFact?: unknown;
@@ -125,6 +137,7 @@ export const normalizeGrammarUserData = (value: unknown): GrammarUserData => {
   };
 
   return {
+    ...(Array.isArray(record.lines) ? {lines: parseLines(record.lines)} : {}),
     examples: parseExamples(record.examples),
     usageNote: typeof record.usageNote === 'string' ? record.usageNote.trim() : '',
     funFact: typeof record.funFact === 'string' ? record.funFact.trim() : '',
@@ -143,7 +156,10 @@ export const parseGrammarAiResponse = (content: string): GrammarUserData => {
     const noteData = JSON.parse(jsonStr);
 
     return normalizeGrammarUserData({
-      ...noteData,
+      usageNote: noteData.usageNote,
+      funFact: noteData.funFact,
+      relatedGrammar: noteData.relatedGrammar,
+      examples: parseExamples(noteData.examples, MAX_EXAMPLES),
       updatedAt: Date.now(),
     });
   } catch {
@@ -161,7 +177,7 @@ export const parseGrammarMoreExamplesResponse = (
     const jsonMatch = content.match(/```json\n?([\s\S]*?)\n?```/) || content.match(/\{[\s\S]*\}/);
     const jsonStr = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : content;
     const noteData = JSON.parse(jsonStr);
-    return parseExamples(noteData.examples);
+    return parseExamples(noteData.examples, 2);
   } catch {
     return [];
   }

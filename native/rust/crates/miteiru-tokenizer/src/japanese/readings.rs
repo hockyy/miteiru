@@ -2,8 +2,8 @@
 //! next or previous word decides. The lattice picks each word from its own cost and its neighbours'
 //! parts of speech, which cannot say that 一本 is いっぽん, that 二人 is ふたり, or that 行った after an
 //! object with を is おこなった. Word boundaries stay as the lattice made them (Miteiru's learner units
-//! keep numerals and counters apart: 三 / 人), except that a number written in several kanji becomes
-//! one word (二十, 三百), as the tokenizer guidelines ask.
+//! keep numerals and counters apart: 三 / 人), except for numbers written in several kanji (二十,
+//! 三百) and a few dictionary homographs with a different analysis in running text.
 
 use super::{CounterReading, Kind, Node, Token, Tokenizer};
 
@@ -11,10 +11,347 @@ use super::{CounterReading, Kind, Node, Token, Tokenizer};
 const KANJI_DIGITS: &str = "〇一二三四五六七八九十百千万億兆";
 
 pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
-    let mut tokens = merge_numbers(tokens);
+    let mut tokens = merge_numbers(split_homographs(tokenizer, tokens));
+    for token in tokens.iter_mut().filter(|t| is_number(t) && t.word_id >= 0) {
+        if let Some((key, value)) = mixed_numeral(&token.surface_form) {
+            token.basic_form = key;
+            let reading = number_reading(value);
+            token.pronunciation = Some(reading.clone());
+            token.reading = Some(reading);
+        }
+    }
     context(tokenizer, &mut tokens);
     counters(&mut tokens);
     tokens
+}
+
+// A written line (ぎょう) has to compete with the group noun 一行, the
+// place name 三行, the five elements 五行 and the bank counter こう.
+// Look for an ordinal, a text operation or a local cue about a document.
+fn lines_of_text(before: &[Token], after: &[Token]) -> bool {
+    let prev = before.last().map_or("", |t| t.surface_form.as_str());
+    let next = after.first().map_or("", |t| t.surface_form.as_str());
+    if matches!(prev, "ご" | "御" | "銀行" | "地銀" | "都市銀行" | "陰陽")
+        || matches!(next, "様" | "駅" | "説" | "思想" | "さん" | "銀行")
+    {
+        return false;
+    }
+    let action = if matches!(next, "に" | "で" | "を" | "も" | "ずつ" | "だけ" | "分") {
+        after.get(1)
+    } else {
+        after.first()
+    };
+    matches!(next, "目" | "ずつ")
+        || (prev.is_empty() && matches!(next, "ある" | "あり"))
+        || action.is_some_and(|t| {
+            matches!(
+                t.basic_form.as_str(),
+                "読む"
+                    | "書く"
+                    | "書ける"
+                    | "空ける"
+                    | "あける"
+                    | "開ける"
+                    | "まとめる"
+                    | "要約"
+                    | "消す"
+                    | "分ける"
+                    | "移す"
+                    | "入力"
+                    | "追加"
+                    | "削除"
+                    | "飛ばす"
+                    | "改行"
+                    | "表示"
+                    | "コピペ"
+            )
+        })
+        || (prev == "の"
+            && before.len() > 1
+            && matches!(
+                before[before.len() - 2].surface_form.as_str(),
+                "手紙" | "詩" | "文" | "文章" | "字幕" | "歌詞" | "表" | "コード" | "教科書"
+            ))
+}
+
+/// Recover ordinary words when IPADIC picks a homograph or its boundaries.
+/// Require a complete alternative in IPADIC, including readings and grammatical roles.
+/// Extra words have negative IDs and always retain their original boundaries.
+fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
+    let candidate = |t: &Token| {
+        t.word_id >= 0
+            && match t.pos.as_str() {
+                "名詞" => matches!(
+                    t.surface_form.as_str(),
+                    "入ろう"
+                        | "回そう"
+                        | "桜の"
+                        | "駒の"
+                        | "山の上"
+                        | "いつの"
+                        | "すんで"
+                        | "二名"
+                        | "一行"
+                        | "三行"
+                        | "五行"
+                        | "二段"
+                        | "名分"
+                        | "上の台"
+                        | "また下"
+                        | "また上"
+                        | "たま"
+                ),
+                "副詞" => t.surface_form == "しかして",
+                _ => false,
+            }
+    };
+    if !tokens.iter().any(candidate) {
+        return tokens;
+    }
+    let mut result = Vec::with_capacity(tokens.len());
+    let mut iter = tokens.into_iter();
+    while let Some(first) = iter.next() {
+        if !candidate(&first) {
+            result.push(first);
+            continue;
+        }
+        let following = iter.as_slice();
+        let next = following.first().map_or("", |t| t.surface_form.as_str());
+        let after = following.get(1).map_or("", |t| t.basic_form.as_str());
+        let parts: &[(&str, &str, &str)] = match first.surface_form.as_str() {
+            // A party of two, rather than the surname picked before 様.
+            // Keep 二名さん and 二名駅 intact. A numeric prefix before 名分
+            // describes portions for a number of people, not 名分 "just cause".
+            "二名" if next == "様" => &[("二", "名詞", "ニ"), ("名", "名詞", "メイ")],
+            word @ ("一行" | "三行" | "五行") if lines_of_text(&result, following) => {
+                match word {
+                    "一行" => &[("一", "名詞", "イチ"), ("行", "名詞", "ギョウ")],
+                    "三行" => &[("三", "名詞", "サン"), ("行", "名詞", "ギョウ")],
+                    _ => &[("五", "名詞", "ゴ"), ("行", "名詞", "ギョウ")],
+                }
+            }
+            // IPADIC joins 二段 even in 二段目. Keep the same count and
+            // counter boundaries learners get for 三段目.
+            "二段"
+                if first.reading.as_deref() == Some("ニダン") && first.pos_detail_1 == "一般" =>
+            {
+                &[("二", "名詞", "ニ"), ("段", "名詞", "ダン")]
+            }
+            "名分" if result.last().is_some_and(is_number) => {
+                &[("名", "名詞", "メイ"), ("分", "名詞", "ブン")]
+            }
+            // Keep the noun in すんでのところで. Before から, reduced
+            // いて and similar continuations we need the te form of すむ.
+            "すんで" if matches!(next, "から" | "て" | "いる" | "い" | "ます" | "た" | "る") => {
+                &[("すん", "動詞", "スン"), ("で", "助詞", "デ")]
+            }
+            // Before は or しか the adverb たまに ("occasionally") can lose
+            // to the noun たま ("ball") followed by the case particle に.
+            "たま"
+                if next == "に"
+                    && following[0].word_id >= 0
+                    && following[0].pos == "助詞"
+                    && matches!(after, "は" | "しか" | "しかして")
+                    && !result
+                        .last()
+                        .is_some_and(|t: &Token| t.surface_form == "の") =>
+            {
+                if let Some(word) = tokenizer.known_token("たまに", first.word_position, |f| {
+                    f[1] == "副詞" && f[8] == "タマニ"
+                }) {
+                    iter.next();
+                    result.push(word);
+                    continue;
+                }
+                &[]
+            }
+            // 君にしかしてない is しか + してない. Keep the literary
+            // connective しかして at clause boundaries and もしかして intact.
+            "しかして"
+                if result.last().is_some_and(|t| t.pos != "記号")
+                    && following
+                        .first()
+                        .is_some_and(|t| t.word_id >= 0 && t.basic_form == "ない") =>
+            {
+                &[
+                    ("しか", "助詞", "シカ"),
+                    ("し", "動詞", "シ"),
+                    ("て", "助詞", "テ"),
+                ]
+            }
+            // The noun にゅうろう (入牢) can take する. In 中に入ろう the verb and
+            // volitional auxiliary need to reach the ordinary suffix matcher.
+            "入ろう"
+                if first.reading.as_deref() == Some("ニュウロウ")
+                    && !following.first().is_some_and(|t| t.basic_form == "する") =>
+            {
+                &[("入ろ", "動詞", "ハイロ"), ("う", "助動詞", "ウ")]
+            }
+            "回そう"
+                if first.reading.as_deref() == Some("カイソウ")
+                    && !following.first().is_some_and(|t| t.basic_form == "する")
+                    && (matches!(next, "" | "と" | "よ" | "か" | "ぜ" | "ね" | "って")
+                        || following.first().is_some_and(|t| t.pos == "記号")) =>
+            {
+                &[("回そ", "動詞", "マワソ"), ("う", "助動詞", "ウ")]
+            }
+            // IPADIC has いつの as a given name. Preserve names before
+            // honorifics, but recover いつ / の in questions about time.
+            "いつの"
+                if matches!(
+                    next,
+                    "話" | "こと"
+                        | "事"
+                        | "写真"
+                        | "試合"
+                        | "時代"
+                        | "分"
+                        | "予定"
+                        | "動画"
+                        | "放送"
+                        | "配信"
+                        | "？"
+                        | "?"
+                ) =>
+            {
+                &[("いつ", "名詞", "イツ"), ("の", "助詞", "ノ")]
+            }
+            "駒の" if matches!(next, "動き" | "位置" | "数" | "種類" | "配置" | "交換") => {
+                &[("駒", "名詞", "コマ"), ("の", "助詞", "ノ")]
+            }
+            // Keep the proper name in 山の上ホテル. A following の and
+            // a landscape feature usually describe a place on a mountain.
+            "山の上"
+                if next == "の"
+                    && following.get(1).is_some_and(|t| {
+                        matches!(
+                            t.surface_form.as_str(),
+                            "景色" | "空気" | "天気" | "気温" | "雪" | "雲" | "風" | "キャンプ"
+                        )
+                    }) =>
+            {
+                &[
+                    ("山", "名詞", "ヤマ"),
+                    ("の", "助詞", "ノ"),
+                    ("上", "名詞", "ウエ"),
+                ]
+            }
+            "桜の"
+                if matches!(
+                    next,
+                    "下" | "花"
+                        | "木"
+                        | "枝"
+                        | "葉"
+                        | "季節"
+                        | "写真"
+                        | "名所"
+                        | "開花"
+                        | "香り"
+                        | "色"
+                        | "時期"
+                ) =>
+            {
+                &[("桜", "名詞", "サクラ"), ("の", "助詞", "ノ")]
+            }
+            "上の台"
+                if matches!(next, "に" | "へ" | "から" | "まで" | "を")
+                    && matches!(
+                        after,
+                        "乗る"
+                            | "載る"
+                            | "上る"
+                            | "登る"
+                            | "届く"
+                            | "降りる"
+                            | "下りる"
+                            | "跳ぶ"
+                            | "飛ぶ"
+                            | "ジャンプ"
+                            | "置く"
+                            | "落ちる"
+                            | "移る"
+                    ) =>
+            {
+                &[
+                    ("上", "名詞", "ウエ"),
+                    ("の", "助詞", "ノ"),
+                    ("台", "名詞", "ダイ"),
+                ]
+            }
+            "また下" | "また上"
+                if matches!(next, "に" | "へ" | "から" | "まで")
+                    && matches!(
+                        after,
+                        "戻る"
+                            | "来る"
+                            | "行く"
+                            | "上がる"
+                            | "下がる"
+                            | "降りる"
+                            | "下りる"
+                            | "落ちる"
+                            | "移る"
+                            | "登る"
+                    ) =>
+            {
+                if first.surface_form == "また下" {
+                    &[("また", "副詞", "マタ"), ("下", "名詞", "シタ")]
+                } else {
+                    &[("また", "副詞", "マタ"), ("上", "名詞", "ウエ")]
+                }
+            }
+            _ => &[],
+        };
+        let start = result.len();
+        let mut position = first.word_position;
+        for &(word, pos, reading) in parts {
+            let Some(part) = tokenizer.known_token(word, position, |fields| {
+                fields[1] == pos
+                    && fields[8] == reading
+                    && (word != "の" || fields[2] == "連体化")
+                    && (word != "しか" || fields[2] == "係助詞")
+                    && (word != "し" || (fields[6] == "連用形" && fields[7] == "する"))
+                    && (word != "すん" || fields[7] == "すむ")
+                    && (!matches!(word, "て" | "で") || fields[2] == "接続助詞")
+                    && (pos != "名詞"
+                        || match word {
+                            "いつ" => fields[2] == "代名詞",
+                            "一" | "二" | "三" | "五" => fields[2] == "数",
+                            "名" | "段" | "行" => fields[2] == "接尾" && fields[3] == "助数詞",
+                            "分" => fields[2] == "接尾" && fields[3] == "一般",
+                            _ => fields[2] == "一般",
+                        })
+            }) else {
+                result.truncate(start);
+                break;
+            };
+            result.push(part);
+            position += word.chars().count();
+        }
+        if result.len() == start {
+            result.push(first);
+        } else if matches!(
+            (first.surface_form.as_str(), next),
+            ("桜の", "下") | ("いつの", "話")
+        ) {
+            // The name interpretation also made 下 or 話 a suffix.
+            let (word, reading) = if next == "下" {
+                ("下", "シタ")
+            } else {
+                ("話", "ハナシ")
+            };
+            let t = &mut iter.as_mut_slice()[0];
+            if t.word_id >= 0 && t.pos_detail_1 == "接尾" {
+                if let Some(noun) = tokenizer.known_token(word, t.word_position, |f| {
+                    f[1] == "名詞" && matches!(f[2], "一般" | "サ変接続") && f[8] == reading
+                }) {
+                    *t = noun;
+                }
+            }
+        }
+    }
+    result
 }
 
 // ---- numbers ---------------------------------------------------------------------------------------
@@ -93,6 +430,59 @@ pub fn kanji_number(text: &str) -> Option<u64> {
         .chars()
         .any(|character| "十百千万億兆".contains(character));
     (single || structured).then(|| total + group + digit.unwrap_or(0))
+}
+
+// Use the same dictionary key and counter rules for 1万2000 and 一万二千.
+// Expand only unambiguous groups of up to four digits. Leave plain digits,
+// decimals, scores, and dates to their existing readers.
+fn mixed_numeral(text: &str) -> Option<(String, u64)> {
+    if text.len() > 96
+        || !text.starts_with(|c: char| c.is_ascii_digit() || ('０'..='９').contains(&c))
+        || !text.contains(['十', '百', '千', '万', '億', '兆'])
+    {
+        return None;
+    }
+    let mut key = String::new();
+    let mut digits = Vec::with_capacity(4);
+    let mut comma = false;
+    for c in text.chars().chain(std::iter::once('\0')) {
+        match c {
+            '0'..='9' => digits.push(c as u32 - '0' as u32),
+            '０'..='９' => digits.push(c as u32 - '０' as u32),
+            ',' | '，' if !comma && digits.len() == 1 => comma = true,
+            '十' | '百' | '千' | '万' | '億' | '兆' | '\0' => {
+                if digits.first() == Some(&0)
+                    || (comma && digits.len() != 4)
+                    || (matches!(c, '十' | '百' | '千') && digits.len() != 1)
+                {
+                    return None;
+                }
+                for (i, &digit) in digits.iter().enumerate() {
+                    if digit == 0 {
+                        continue;
+                    }
+                    let place = digits.len() - i - 1;
+                    if digit != 1 || place == 0 {
+                        key.push("〇一二三四五六七八九".chars().nth(digit as usize)?);
+                    }
+                    if place > 0 {
+                        key.push(['十', '百', '千'][place - 1]);
+                    }
+                }
+                digits.clear();
+                comma = false;
+                if c != '\0' {
+                    key.push(c);
+                }
+            }
+            _ => return None,
+        }
+        if digits.len() > 4 {
+            return None;
+        }
+    }
+    let value = kanji_number(&key)?;
+    Some((key, value))
 }
 
 /// The value of a number in Arabic digits (ASCII or full width, thousands commas allowed), or None
@@ -504,6 +894,13 @@ const COUNTERS: &[(&str, &str, Sound)] = &[
     (
         "回",
         "カイ",
+        Sound::K {
+            voiced_after_n: false,
+        },
+    ),
+    (
+        "回戦",
+        "カイセン",
         Sound::K {
             voiced_after_n: false,
         },
@@ -956,7 +1353,11 @@ fn number(token: &Token) -> Option<Number> {
             kanji: true,
         });
     }
-    if let Some(value) = kanji_number(&token.surface_form) {
+    if let Some(value) = kanji_number(&token.surface_form).or_else(|| {
+        (token.basic_form != token.surface_form && token.word_id >= 0)
+            .then(|| kanji_number(&token.basic_form))
+            .flatten()
+    }) {
         return Some(Number {
             value: Some(value),
             ending: ending_of(value),
@@ -1007,6 +1408,27 @@ fn counted(number: &Number, counter: &str, date: bool, fraction: bool) -> Option
         })
     };
     match counter {
+        // Native stems apply inside sentences too. Keep larger numbers
+        // regular (十一箱 is じゅういちはこ, never じゅうひとはこ).
+        "口" | "皿" | "箱" | "袋" | "切れ" | "束" | "粒" if exact(1) || exact(2) => {
+            let unit = match counter {
+                "口" => "クチ",
+                "皿" => "サラ",
+                "箱" => "ハコ",
+                "袋" => "フクロ",
+                "切れ" => "キレ",
+                "束" => "タバ",
+                _ => "ツブ",
+            };
+            return pair(
+                Some(NumberChange::Whole(if exact(1) {
+                    "ヒト"
+                } else {
+                    "フタ"
+                })),
+                unit,
+            );
+        }
         "人" => {
             return if exact(1) {
                 pair(Some(NumberChange::Whole("ヒト")), "リ")
@@ -1017,6 +1439,13 @@ fn counted(number: &Number, counter: &str, date: bool, fraction: bool) -> Option
             } else {
                 None
             };
+        }
+        "日間" => {
+            // A duration keeps the day counter's sound changes (三日間
+            // みっかかん), but never the first-of-the-month reading.
+            let mut days = counted(number, "日", false, false)?;
+            days.counter.push_str("カン");
+            return Some(days);
         }
         "日" => {
             const DAYS: &[(u64, &str)] = &[
@@ -1158,6 +1587,7 @@ fn renumber(reading: &str, change: &NumberChange, ending: Ending) -> String {
 fn month(tokens: &[Token], index: usize) -> bool {
     let token = &tokens[index];
     match token.surface_form.strip_suffix('月') {
+        Some("今" | "来" | "先" | "再来" | "毎" | "翌" | "先々") => true,
         Some("") => index > 0 && number(&tokens[index - 1]).is_some(),
         Some(head) => head == "何" || kanji_number(head).is_some() || arabic_number(head).is_some(),
         None => false,
@@ -1193,15 +1623,6 @@ fn counter_reading(
             let index = usize::try_from(amount.value?.checked_sub(1)?).ok()?;
             (stems.get(index)?.to_string(), "ツ")
         }
-        "皿" | "箱" | "袋" if matches!(amount.value, Some(1 | 2)) => (
-            (if amount.value == Some(1) {
-                "ヒト"
-            } else {
-                "フタ"
-            })
-            .into(),
-            plain,
-        ),
         "羽" => match amount.ending {
             Ending::Digit(3) | Ending::Question | Ending::Thousand | Ending::Man => (number, "バ"),
             Ending::Digit(6 | 8) | Ending::Ten | Ending::Hundred => (geminate(&number), "パ"),
@@ -1250,7 +1671,12 @@ fn counters(tokens: &mut [Token]) {
         let Some(amount) = amount else {
             continue;
         };
-        let date = index >= 2 && month(tokens, index - 2);
+        let date = counter.surface_form == "日"
+            && index >= 2
+            && (month(tokens, index - 2)
+                || (index >= 3
+                    && tokens[index - 2].surface_form == "の"
+                    && month(tokens, index - 3)));
         let fraction = tokens
             .get(index + 1)
             .is_some_and(|token| token.surface_form == "の")
@@ -1260,6 +1686,16 @@ fn counters(tokens: &mut [Token]) {
         let pair = counted(&amount, &counter.surface_form, date, fraction);
         if isolated {
             tokens[index].counter_reading = counter_reading(&amount, counter, pair.as_ref());
+        } else if (date || counter.surface_form == "日間")
+            && !amount.kanji
+            && amount.value.is_some_and(|n| (1..=31).contains(&n))
+        {
+            // The renderer keeps Arabic numerals intact. Give it the full
+            // date or duration, so the 1 in 4月1日 is つい and the 2 in 2日間 is ふつ.
+            if let Some(reading) = counter_reading(&amount, counter, pair.as_ref()) {
+                tokens[index - 1].pronunciation = Some(reading.number.clone());
+                tokens[index - 1].reading = Some(reading.number);
+            }
         }
         if !classifier || !is_number(&tokens[index - 1]) {
             continue;
@@ -1294,9 +1730,748 @@ const COUNTING_NOUNS: &[&str] = &[
     "個", "本", "杯", "階", "件", "回", "人", "日", "年", "月", "時", "分",
 ];
 
+// 方 can politely refer to a person. Require a demonstrative or an
+// invitation aimed at people, and keep directions and comparisons as ほう.
+fn person_reference(tokens: &[Token], index: usize) -> bool {
+    let Some(previous) = tokens[..index].last() else {
+        return false;
+    };
+    let next = tokens
+        .get(index + 1)
+        .map_or("", |t| t.surface_form.as_str());
+    let after = tokens.get(index + 2).map_or("", |t| t.basic_form.as_str());
+    let before = tokens[..index]
+        .iter()
+        .rev()
+        .nth(1)
+        .map_or("", |t| t.surface_form.as_str());
+    match previous.surface_form.as_str() {
+        "どの" if matches!(next, "です" | "でしょ" | "だ") => true,
+        "の" if before == "名" && index >= 3 && is_number(&tokens[index - 3]) => true,
+        "の" if matches!(before, "お待ち" | "お持ち" | "お急ぎ") => true,
+        "この" | "その" | "あの" | "どの" => match next {
+            "は" | "も" | "と" | "を" => true,
+            "に" => matches!(
+                after,
+                "聞く" | "会う" | "頼む" | "渡す" | "尋ねる" | "話す" | "伝える"
+            ),
+            "が" => {
+                matches!(
+                    after,
+                    "どなた" | "誰" | "先生" | "担当" | "社長" | "いらっしゃる"
+                ) || (matches!(after, "今日" | "本日" | "明日" | "今回" | "今度")
+                    && tokens
+                        .get(index + 3)
+                        .is_some_and(|t| t.surface_form == "の")
+                    && tokens.get(index + 4).is_some_and(|t| {
+                        matches!(
+                            t.surface_form.as_str(),
+                            "先生" | "講師" | "担当" | "司会" | "ゲスト"
+                        )
+                    }))
+                    || (matches!(after, "私" | "お")
+                        && tokens.get(index + 3).is_some_and(|t| {
+                            matches!(
+                                t.surface_form.as_str(),
+                                "の" | "医者" | "客様" | "客" | "父" | "母"
+                            )
+                        }))
+            }
+            "の" => matches!(after, "お" | "名前" | "話" | "声" | "家" | "こと"),
+            _ => false,
+        },
+        "の" if matches!(
+            before,
+            "希望" | "予約" | "急ぎ" | "利用" | "参加" | "持ち" | "初めて"
+        ) =>
+        {
+            matches!(next, "は" | "を" | "に" | "も" | "へ" | "、")
+        }
+        "たい" if previous.pos == "助動詞" => matches!(next, "は" | "へ" | "も" | "、"),
+        _ => false,
+    }
+}
+
+// A bottle can be empty (から), a seat available (あく), a train
+// uncrowded (すく). The surrounding particles are often identical.
+fn empty_reading(tokenizer: &Tokenizer, tokens: &[Token], index: usize) -> Option<Token> {
+    let token = &tokens[index];
+    let subject = tokens[..index]
+        .iter()
+        .rev()
+        .take(4)
+        .find(|t| {
+            ![
+                "は",
+                "が",
+                "も",
+                "を",
+                "もう",
+                "まだ",
+                "かなり",
+                "だいぶ",
+                "すっかり",
+                "すごく",
+                "ちょっと",
+                "少し",
+            ]
+            .contains(&t.surface_form.as_str())
+        })?
+        .surface_form
+        .as_str();
+    let onset = match subject {
+        "腹" | "お腹" | "おなか" | "はら" | "小腹" | "電車" | "車内" | "バス" | "車道" | "道路"
+        | "道" | "通り" | "店内" | "店" | "レジ" | "会場" | "映画館" | "駐車場" | "新幹線" => {
+            'ス'
+        }
+        "席" | "部屋" | "時間" | "予定" | "手" | "枠" | "座席" | "教室" | "場所" | "会議室"
+        | "テーブル" | "今" | "今日" | "明日" | "明後日" | "今夜" | "来週" | "今週" | "日曜日"
+        | "土曜日" | "週末" => 'ア',
+        _ => return None,
+    };
+    if token.reading.as_ref()?.starts_with(onset) {
+        return None;
+    }
+    tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+        fields[1] == "動詞"
+            && fields[7] == "空く"
+            && fields[6] == token.conjugated_form
+            && fields[8].starts_with(onset)
+    })
+}
+
+fn empty_container(tokens: &[Token], index: usize) -> bool {
+    let container = |s: &str| {
+        [
+            "箱",
+            "瓶",
+            "びん",
+            "ビン",
+            "缶",
+            "袋",
+            "財布",
+            "冷蔵庫",
+            "コップ",
+            "グラス",
+            "カップ",
+            "ボトル",
+            "ペットボトル",
+            "皿",
+            "お皿",
+            "容器",
+            "バケツ",
+            "水筒",
+            "タンク",
+            "バッグ",
+            "かばん",
+            "鞄",
+            "ポケット",
+            "スーツケース",
+            "フォルダ",
+            "ファイル",
+            "リスト",
+            "配列",
+            "文字列",
+            "集合",
+        ]
+        .contains(&s)
+    };
+    let next = tokens
+        .get(index + 1)
+        .map_or("", |t| t.surface_form.as_str());
+    if next == "の"
+        && tokens
+            .get(index + 2)
+            .is_some_and(|t| container(&t.surface_form))
+    {
+        return true;
+    }
+    if !matches!(
+        next,
+        "" | "に" | "だ" | "です" | "で" | "だっ" | "じゃ" | "。" | "！" | "？" | "、"
+    ) {
+        return false;
+    }
+    let mut prev = tokens[..index].iter().rev().take(5).skip_while(|t| {
+        matches!(
+            t.surface_form.as_str(),
+            "が" | "は" | "も" | "を" | "もう" | "まだ" | "すっかり"
+        )
+    });
+    match prev.next().map(|t| t.surface_form.as_str()) {
+        Some("中") => {
+            prev.next().is_some_and(|t| t.surface_form == "の")
+                && prev.next().is_some_and(|t| container(&t.surface_form))
+        }
+        Some(word) => container(word) || matches!(word, "中身" | "中味"),
+        None => false,
+    }
+}
+
+// 人気のない店 can mean an unpopular shop. Restrict ひとけ to
+// places where the phrase normally describes an absence of people.
+fn deserted_place(after: &[Token]) -> bool {
+    let [particle, negative, place, ..] = after else {
+        return false;
+    };
+    matches!(particle.surface_form.as_str(), "の" | "が")
+        && matches!(negative.surface_form.as_str(), "ない" | "無い")
+        && matches!(
+            place.surface_form.as_str(),
+            "道" | "路地"
+                | "裏道"
+                | "街角"
+                | "通り"
+                | "場所"
+                | "ところ"
+                | "廊下"
+                | "階段"
+                | "校舎"
+                | "校庭"
+                | "境内"
+                | "夜道"
+                | "山道"
+                | "空き地"
+                | "広場"
+                | "浜辺"
+                | "河原"
+                | "森"
+        )
+}
+
+// Use immediate collocations only. Keep the lattice choice in ambiguous
+// contexts such as 角が立つ, 子供の守り and 市場で株を買う.
+fn noun_reading(tokens: &[Token], index: usize) -> Option<&'static str> {
+    let before = &tokens[..index];
+    let after = &tokens[index + 1..];
+    let prev = before.last().map_or("", |t| t.surface_form.as_str());
+    let owner = if prev == "の" && index >= 2 {
+        before[index - 2].surface_form.as_str()
+    } else {
+        ""
+    };
+    let next = after.first().map_or("", |t| t.surface_form.as_str());
+    let second = after.get(1).map_or("", |t| t.basic_form.as_str());
+    match tokens[index].surface_form.as_str() {
+        "一月"
+            if matches!(
+                after.first().map(|t| t.basic_form.as_str()),
+                Some("かかる" | "掛かる" | "経つ" | "たつ" | "過ぎる")
+            ) || matches!(next, "ほど" | "以上" | "未満" | "足らず" | "ぶり")
+                || (matches!(next, "ぐらい" | "くらい")
+                    && matches!(second, "かかる" | "経つ" | "たつ" | "待つ"))
+                || (next == "に"
+                    && after.get(1).is_some_and(is_number)
+                    && after
+                        .get(2)
+                        .is_some_and(|t| matches!(t.surface_form.as_str(), "回" | "度"))) =>
+        {
+            Some("ヒトツキ")
+        }
+        // 対決は見物だ (a spectacle) vs 試合を見物する (go to watch).
+        "見物"
+            if matches!(prev, "は" | "が" | "も")
+                && matches!(next, "だ" | "です" | "だっ" | "でし" | "だろ") =>
+        {
+            Some("ミモノ")
+        }
+        "一味"
+            if after
+                .first()
+                .is_some_and(|t| matches!(t.basic_form.as_str(), "違う" | "ちがう")) =>
+        {
+            Some("ヒトアジ")
+        }
+        // Product flavors use あじ even when the lattice prefers the
+        // counter/suffix み. Keep compounds such as 甘味 and 一味 intact.
+        "味" if matches!(
+            prev,
+            "何" | "なに"
+                | "抹茶"
+                | "紅茶"
+                | "コーヒー"
+                | "いちご"
+                | "イチゴ"
+                | "苺"
+                | "ぶどう"
+                | "ブドウ"
+                | "メロン"
+                | "りんご"
+                | "リンゴ"
+                | "レモン"
+                | "ハニーレモン"
+                | "みかん"
+                | "オレンジ"
+                | "もも"
+                | "バナナ"
+                | "マンゴー"
+                | "チョコ"
+                | "チョコレート"
+                | "バニラ"
+                | "ミルク"
+                | "ミント"
+                | "ヨーグルト"
+                | "コーラ"
+                | "ソーダ"
+                | "カレー"
+                | "チーズ"
+                | "コンソメ"
+                | "わさび"
+                | "ワサビ"
+                | "しょうゆ"
+                | "醤油"
+                | "みそ"
+                | "味噌"
+                | "バター"
+        ) =>
+        {
+            Some("アジ")
+        }
+        "表" if (next == "に" && matches!(second, "まとめる" | "纏める" | "記載" | "入力"))
+            || (next == "を" && matches!(second, "作る" | "作成" | "挿入" | "参照"))
+            || (next == "の" && matches!(second, "行" | "列" | "数値" | "セル"))
+            || matches!(
+                owner,
+                "下" | "上" | "次" | "左" | "右" | "成績" | "結果" | "集計"
+            ) =>
+        {
+            Some("ヒョウ")
+        }
+        "角" if matches!(
+            owner,
+            "鹿" | "シカ"
+                | "牛"
+                | "ウシ"
+                | "山羊"
+                | "ヤギ"
+                | "鬼"
+                | "オニ"
+                | "サイ"
+                | "カブトムシ"
+                | "トナカイ"
+                | "ユニコーン"
+        ) || (next == "が" && second == "生える")
+            || (next == "を" && second == "生やす") =>
+        {
+            Some("ツノ")
+        }
+        "角" if matches!(owner, "三角形" | "四角形" | "多角形" | "正方形" | "長方形")
+            || (next == "を" && second == "測る")
+            || (next == "の" && matches!(second, "和" | "二等分線")) =>
+        {
+            Some("カク")
+        }
+        "市場"
+            if matches!(next, "に" | "へ" | "で")
+                && (matches!(second, "買い物" | "買物" | "仕入れる" | "仕入れ")
+                    || next == "で"
+                        && matches!(
+                            second,
+                            "魚" | "野菜"
+                                | "果物"
+                                | "肉"
+                                | "刺身"
+                                | "海鮮"
+                                | "お土産"
+                                | "鮮魚"
+                                | "朝食"
+                                | "朝ご飯"
+                                | "買う"
+                                | "食べる"
+                        )
+                    || matches!(owner, "魚" | "野菜" | "港" | "朝")
+                        && matches!(second, "行く" | "寄る")) =>
+        {
+            Some("イチバ")
+        }
+        "守り"
+            if prev == "と" && index >= 2 && before[index - 2].surface_form == "攻め"
+                || next == "と" && after.get(1).is_some_and(|t| t.surface_form == "攻め")
+                || next == "に" && matches!(second, "徹する" | "徹す" | "徹" | "入る" | "回る")
+                || next == "を"
+                    && matches!(second, "固める" | "崩す" | "破る" | "強化" | "強める")
+                || next == "が" && matches!(second, "堅い" | "固い" | "強い" | "弱い" | "甘い") =>
+        {
+            Some("マモリ")
+        }
+        _ => None,
+    }
+}
+
+// IPADIC writes both the potential of 入る and transitive 入れる with
+// the same lemma. Prefer はいれる at a recognizable entrance, but keep
+// いれる with an object (人を部屋に入れる) or a request to be let in.
+fn can_enter(tokens: &[Token], index: usize) -> bool {
+    if tokens[index].surface_form == "入れ"
+        && !tokens.get(index + 1).is_some_and(|t| {
+            matches!(
+                t.basic_form.as_str(),
+                "ない" | "ます" | "た" | "ぬ" | "そう"
+            )
+        })
+    {
+        return false;
+    }
+    // A short sign often omits the place. Restrict this inference to
+    // sentence-initial 許可なく, preserving e.g. 薬を許可なく入れない.
+    if tokens[..index]
+        .last()
+        .is_some_and(|t| t.surface_form == "許可なく")
+        && (index == 1 || tokens[index - 2].pos == "記号")
+    {
+        return true;
+    }
+    let mut before = tokens[..index].iter().rev().skip_while(|t| {
+        matches!(
+            t.surface_form.as_str(),
+            "まだ" | "もう" | "なかなか" | "やっと" | "許可なく"
+        )
+    });
+    let mut particle = before.next().map(|t| t.surface_form.as_str());
+    if matches!(particle, Some("は" | "も")) {
+        let also = particle == Some("も");
+        particle = before.next().map(|t| t.surface_form.as_str());
+        if also && particle == Some("で") {
+            particle = Some("でも");
+        }
+    }
+    let place = before.next().map(|t| t.surface_form.as_str());
+    let entrance = match particle {
+        Some("に" | "へ") => matches!(
+            place,
+            Some(
+                "部屋"
+                    | "店"
+                    | "会場"
+                    | "教室"
+                    | "建物"
+                    | "校内"
+                    | "館内"
+                    | "場内"
+                    | "家"
+                    | "中"
+                    | "温泉"
+                    | "サーバー"
+                    | "サーバ"
+                    | "鯖"
+                    | "サバ"
+                    | "ロビー"
+                    | "アカウント"
+                    | "垢"
+                    | "ルーム"
+                    | "チャンネル"
+                    | "グループ"
+                    | "ギルド"
+                    | "クラン"
+                    | "チーム"
+            )
+        ),
+        // 初心者でも入れる？ may use one or two particle tokens.
+        Some("でも") => matches!(
+            place,
+            Some("初心者" | "誰" | "だれ" | "子供" | "子ども" | "こども" | "未成年" | "一人")
+        ),
+        Some("から") => matches!(
+            place,
+            Some("ここ" | "そこ" | "どこ" | "入口" | "入り口" | "裏口" | "正面")
+        ),
+        _ => false,
+    };
+    entrance
+        && !before
+            .take_while(|t| {
+                !matches!(t.pos.as_str(), "記号" | "動詞" | "助動詞")
+                    && t.pos_detail_1 != "接続助詞"
+            })
+            .any(|t| t.surface_form == "を")
+}
+
+// 辛い is normally つらい (painful). Food and flavor cues can select
+// からい (spicy). A complaint such as 料理を作るのが辛い remains つらい.
+fn spicy(tokens: &[Token], index: usize) -> bool {
+    let food = |s: &str| {
+        matches!(
+            s,
+            "料理"
+                | "もの"
+                | "物"
+                | "食べ物"
+                | "味"
+                | "味付け"
+                | "ラーメン"
+                | "カレー"
+                | "ソース"
+                | "スープ"
+                | "大根"
+                | "だいこん"
+                | "ダイコン"
+                | "大根おろし"
+                | "からし"
+                | "マスタード"
+                | "生姜"
+                | "しょうが"
+                | "ショウガ"
+                | "唐がらし"
+                | "担々麺"
+                | "麻婆豆腐"
+                | "唐辛子"
+                | "キムチ"
+                | "豆腐"
+                | "チリ"
+                | "鍋"
+                | "うどん"
+                | "麺"
+                | "カレーライス"
+                | "わさび"
+                | "ワサビ"
+                | "お菓子"
+                | "スパイス"
+        )
+    };
+    let taste = |s: &str| {
+        matches!(
+            s,
+            "美味しい" | "おいしい" | "甘い" | "しょっぱい" | "酸っぱい"
+        )
+    };
+    let tail = &tokens[index + 1..];
+    if let Some(next) = tail.first() {
+        // 辛いのが好き and 辛さはお好みで concern taste. Keep 辛いのは
+        // 分かる and 辛さが分かる on the default reading.
+        if next.surface_form == "の"
+            && (tail
+                .get(1)
+                .is_some_and(|t| matches!(t.surface_form.as_str(), "好き" | "苦手"))
+                || (tail
+                    .get(1)
+                    .is_some_and(|t| matches!(t.surface_form.as_str(), "が" | "は" | "も"))
+                    && tail.get(2).is_some_and(|t| {
+                        matches!(t.surface_form.as_str(), "好き" | "苦手" | "平気" | "得意")
+                    })))
+        {
+            return true;
+        }
+        if next.surface_form == "さ" {
+            let qualifier = tail[1..]
+                .iter()
+                .take(5)
+                .map(|t| t.surface_form.as_str())
+                .collect::<String>();
+            let qualifier = qualifier.trim_start_matches(['が', 'は', 'を', 'も']);
+            if [
+                "お好み",
+                "調整",
+                "調節",
+                "控えめ",
+                "選べ",
+                "選ん",
+                "マイルド",
+                "増し",
+            ]
+            .iter()
+            .any(|cue| qualifier.starts_with(cue))
+            {
+                return true;
+            }
+        }
+        if next.surface_form == "そう"
+            && tokens[..index]
+                .iter()
+                .rev()
+                .take(2)
+                .any(|w| w.surface_form == "見た目")
+        {
+            return true;
+        }
+        if food(&next.surface_form) {
+            if !matches!(next.surface_form.as_str(), "もの" | "物") {
+                return true;
+            }
+            // 辛いものがある can describe a painful situation.
+            let after = tokens.get(index + 2).map(|t| t.surface_form.as_str());
+            let verb = tokens.get(index + 3).map(|t| t.basic_form.as_str());
+            return matches!(after, Some("食べ" | "好き" | "苦手"))
+                || matches!(
+                    verb,
+                    Some("食べる" | "好き" | "苦手" | "得意" | "平気" | "頼む")
+                );
+        }
+        if matches!(
+            next.surface_form.as_str(),
+            "けど" | "けれど" | "けれども" | "て"
+        ) && tokens.get(index + 2).is_some_and(|w| taste(&w.basic_form))
+        {
+            return true;
+        }
+    }
+    let previous = tokens[..index].iter().rev().take(7).find(|w| {
+        !matches!(
+            w.surface_form.as_str(),
+            "が" | "は"
+                | "も"
+                | "、"
+                | "けど"
+                | "とても"
+                | "すごく"
+                | "結構"
+                | "けっこう"
+                | "全然"
+                | "ぜんぜん"
+                | "あまり"
+                | "あんまり"
+                | "そんなに"
+                | "意外と"
+                | "かなり"
+                | "めっちゃ"
+                | "ちょっと"
+                | "少し"
+        )
+    });
+    // Repeated taste judgement, e.g. 辛そうだけど全然辛くない.
+    if previous.is_some_and(|w| w.basic_form == "だ") {
+        let mut before = tokens[..index]
+            .iter()
+            .rev()
+            .take(7)
+            .skip_while(|w| w.basic_form != "だ")
+            .skip(1);
+        if before.next().is_some_and(|w| w.surface_form == "そう")
+            && before
+                .next()
+                .is_some_and(|w| w.basic_form == "辛い" && w.reading.as_deref() == Some("カラ"))
+        {
+            return true;
+        }
+    }
+    previous.is_some_and(|w| {
+        (food(&w.surface_form) && !matches!(w.surface_form.as_str(), "もの" | "物"))
+            || taste(&w.basic_form)
+    })
+}
+
+// この店、朝何時に開く？ and 窓がもう開いてる use あく. Only look through
+// short time expressions and adverbs. Stop at any other object or predicate.
+fn opens_by_itself(tokens: &[Token], index: usize) -> bool {
+    for i in (index.saturating_sub(9)..index).rev() {
+        let t = &tokens[i];
+        if t.word_id < 0 {
+            return false;
+        }
+        match t.surface_form.as_str() {
+            "が" | "は" | "も" | "、" if i > 0 => {
+                return matches!(
+                    tokens[i - 1].surface_form.as_str(),
+                    "ドア"
+                        | "扉"
+                        | "窓"
+                        | "蓋"
+                        | "ふた"
+                        | "フタ"
+                        | "戸"
+                        | "箱"
+                        | "穴"
+                        | "上"
+                        | "下"
+                        | "店"
+                        | "お店"
+                        | "鍵"
+                        | "チャック"
+                        | "ファスナー"
+                        | "改札"
+                        | "門"
+                );
+            }
+            "もう" | "まだ" | "すぐ" | "やっと" | "いつ" | "何時" | "何" | "時" | "分" | "半"
+            | "朝" | "昼" | "夜" | "午前" | "午後" | "から" | "に" | "ごろ" | "頃" => {
+                ()
+            }
+            _ if is_number(t) => (),
+            _ => return false,
+        }
+    }
+    false
+}
+
+// The continuative stem 降り can be ふり (rain falling) or おり
+// (getting off). Only replace it before a shared ending. In particular,
+// 降りて and 降りた cannot come from 降る, even on a rainy day.
+fn falling_weather(tokens: &[Token], index: usize) -> bool {
+    if !tokens.get(index + 1).is_some_and(|next| {
+        next.word_id >= 0
+            && matches!(
+                next.basic_form.as_str(),
+                "ます"
+                    | "そう"
+                    | "やすい"
+                    | "にくい"
+                    | "すぎる"
+                    | "始める"
+                    | "出す"
+                    | "だす"
+                    | "続ける"
+                    | "止む"
+                    | "やむ"
+            )
+    }) {
+        return false;
+    }
+    for word in tokens[..index].iter().rev().take(6) {
+        if word.word_id < 0 {
+            return false;
+        }
+        match word.surface_form.as_str() {
+            "雨" | "雪" | "大雨" | "大雪" | "小雨" | "みぞれ" | "雹" | "ひょう" | "あられ" => {
+                return true
+            }
+            "が" | "は" | "も" | "まだ" | "もう" | "また" | "かなり" | "たくさん" | "少し"
+            | "そろそろ" | "すぐ" | "今にも" | "強く" | "激しく" => (),
+            _ => return false,
+        }
+    }
+    false
+}
+
+// The lattice sometimes treats a noun following a time expression or
+// adverb as a suffix. Preserve genuine compounds such as 大雨 and 出入口.
+fn independent_noun(tokens: &[Token], index: usize) -> bool {
+    let previous = &tokens[index - 1];
+    let next = tokens.get(index + 1).map(|t| t.surface_form.as_str());
+    match tokens[index].surface_form.as_str() {
+        "雨" => {
+            matches!(
+                previous.surface_form.as_str(),
+                "今日"
+                    | "明日"
+                    | "昨日"
+                    | "今朝"
+                    | "今夜"
+                    | "一日中"
+                    | "じゅう"
+                    | "ずっと"
+                    | "時々"
+            ) && !matches!(next, Some("量" | "水"))
+        }
+        "国" => {
+            previous.pos_detail_2 == "助数詞"
+                && matches!(previous.surface_form.as_str(), "回" | "度" | "年")
+                && matches!(next, Some("に" | "へ" | "から" | "を" | "で"))
+        }
+        "口" => {
+            matches!(
+                previous.surface_form.as_str(),
+                "うっかり" | "つい" | "思わず" | "すぐ"
+            ) && matches!(next, Some("に" | "を" | "が"))
+        }
+        _ => false,
+    }
+}
+
 fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
     for index in 0..tokens.len() {
         let token = &tokens[index];
+        if token.word_id < 0 {
+            continue;
+        }
         let replacement = if token.surface_form == "行っ"
             && token.pos == "動詞"
             && matches!(token.basic_form.as_str(), "行う" | "行く")
@@ -1315,6 +2490,356 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
                     })
                 })
                 .flatten()
+        } else if token.surface_form == "割る"
+            && token.pos == "動詞"
+            && token.reading.as_deref() == Some("ワレル")
+        {
+            // In 割ると… IPADIC can select a ワレル entry even though
+            // the potential or intransitive spelling would include れ.
+            tokenizer.known_token("割る", token.word_position, |f| {
+                f[1] == "動詞" && f[7] == "割る" && f[8] == "ワル"
+            })
+        } else if token.basic_form == "預ける"
+            && token.pos == "動詞"
+            && token
+                .reading
+                .as_deref()
+                .is_some_and(|r| r.starts_with("アヅケ"))
+        {
+            // Modern spelling of あずける. Keep the ending and the
+            // pronunciation IPADIC already supplies.
+            let mut deposit = token.clone();
+            if let Some(reading) = deposit.reading.as_mut() {
+                reading.replace_range("ア".len().."アヅ".len(), "ズ");
+            }
+            Some(deposit)
+        } else if token.pos_detail_1 == "接尾" && index > 0 && independent_noun(tokens, index) {
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[1] == "名詞" && fields[2] == "一般"
+            })
+        } else if token.pos == "副詞" && token.surface_form == "ずらりと" {
+            // The adverb includes its optional と in IPADIC, but the
+            // dictionary headword is ずらり. Keep all four kana on screen.
+            let mut adverb = token.clone();
+            adverb.basic_form = "ずらり".into();
+            Some(adverb)
+        } else if token.basic_form == "汚す" && token.pos == "動詞" {
+            // Physical dirt (よごす) vs a damaged reputation (けがす).
+            let object = tokens[..index].iter().rev().take(5).find(|t| {
+                !matches!(
+                    t.surface_form.as_str(),
+                    "を" | "は" | "も" | "また" | "すぐ" | "ちょっと"
+                )
+            });
+            let stem = if object.is_some_and(|t| {
+                matches!(
+                    t.surface_form.as_str(),
+                    "名" | "名誉"
+                        | "名声"
+                        | "誇り"
+                        | "尊厳"
+                        | "歴史"
+                        | "伝統"
+                        | "神聖"
+                        | "聖地"
+                        | "墓"
+                )
+            }) {
+                "ケガ"
+            } else {
+                "ヨゴ"
+            };
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[7] == "汚す"
+                    && fields[6] == token.conjugated_form
+                    && fields[8].starts_with(stem)
+            })
+        } else if token.basic_form == "脅かす" && token.pos == "動詞" {
+            // Everyday surprise / scare vs. a threat to safety or livelihood.
+            let previous = index
+                .checked_sub(1)
+                .map(|i| tokens[i].surface_form.as_str());
+            let scare = previous == Some("を")
+                && index >= 2
+                && matches!(
+                    tokens[index - 2].surface_form.as_str(),
+                    "弟" | "妹"
+                        | "友達"
+                        | "友だち"
+                        | "子供"
+                        | "子ども"
+                        | "私"
+                        | "僕"
+                        | "俺"
+                        | "犬"
+                        | "猫"
+                )
+                || matches!(previous, Some("急に" | "いきなり" | "びっくり"))
+                || token.surface_form == "脅かさ"
+                    && tokens
+                        .get(index + 1)
+                        .is_some_and(|t| t.basic_form == "ない")
+                    && tokens
+                        .get(index + 2)
+                        .is_some_and(|t| t.surface_form == "で");
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[7] == "脅かす"
+                    && fields[6] == token.conjugated_form
+                    && fields[8].starts_with(if scare { "オド" } else { "オビヤ" })
+            })
+        } else if token.surface_form == "降り"
+            && token.basic_form == "降りる"
+            && falling_weather(tokens, index)
+        {
+            tokenizer.known_token("降り", token.word_position, |fields| {
+                fields[7] == "降る" && fields[6] == "連用形" && fields[8] == "フリ"
+            })
+        } else if token.basic_form == "開く"
+            && token.pos == "動詞"
+            && opens_by_itself(tokens, index)
+        {
+            // A door or lid being open normally takes あく. Leave transitive
+            // 地図を開く, 口を開く and unfolding flowers with their own analysis.
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[7] == "開く"
+                    && fields[6] == token.conjugated_form
+                    && fields[8].starts_with('ア')
+            })
+        } else if token.basic_form == "入れる" && token.pos == "動詞" && can_enter(tokens, index)
+        {
+            tokenizer
+                .known_token(&token.surface_form, token.word_position, |fields| {
+                    fields[7] == "入れる"
+                        && fields[6] == token.conjugated_form
+                        && fields[8].starts_with("ハイレ")
+                })
+                .map(|mut potential| {
+                    potential.basic_form = "入る".into();
+                    potential
+                })
+        } else if token.surface_form == "来ら"
+            && token.basic_form == "来る"
+            && tokens
+                .get(index + 1)
+                .is_some_and(|w| w.word_id >= 0 && w.basic_form == "れる")
+        {
+            // The literary きたる often wins the lattice for 来ら / れる.
+            // Use the modern こられる while retaining the surface boundary.
+            let mut modern = token.clone();
+            modern.reading = Some("コラ".into());
+            modern.pronunciation = modern.reading.clone();
+            modern.conjugated_type = "カ変・来ル".into();
+            Some(modern)
+        } else if token.basic_form == "辛い" && token.pos == "形容詞" && spicy(tokens, index) {
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[7] == "辛い"
+                    && fields[6] == token.conjugated_form
+                    && fields[8].starts_with("カラ")
+            })
+        } else if token.surface_form == "ていう" && token.pos == "助詞" {
+            // The reduced quotative as in 何ていう is filed under っていう.
+            let mut reduced = token.clone();
+            reduced.basic_form = "っていう".into();
+            Some(reduced)
+        } else if token.pos == "名詞"
+            && matches!(
+                token.surface_form.as_str(),
+                "お幸せ" | "お誘い" | "お待ち" | "お答え"
+            )
+            && tokens.get(index + 1).is_none_or(|t| {
+                matches!(t.pos.as_str(), "助詞" | "記号" | "感動詞" | "助動詞")
+                    || t.basic_form == "願う"
+                    || (t.surface_form == "し"
+                        && tokens
+                            .get(index + 2)
+                            .is_some_and(|t| t.basic_form == "かねる"))
+            })
+        {
+            // Keep the spoken お and point to the unprefixed nominal
+            // entry. Requests such as お待ちください still compose below.
+            let mut plain = token.clone();
+            plain.basic_form = token.surface_form.trim_start_matches('お').into();
+            Some(plain)
+        } else if token.surface_form == "人気"
+            && token.pos == "名詞"
+            && deserted_place(&tokens[index + 1..])
+        {
+            tokenizer.known_token("人気", token.word_position, |fields| {
+                fields[1] == "名詞" && fields[8] == "ヒトケ"
+            })
+        } else if (token.pos == "名詞"
+            && matches!(
+                token.surface_form.as_str(),
+                "角" | "市場" | "表" | "味" | "一味" | "見物" | "一月"
+            ))
+            || token.surface_form == "守り"
+        {
+            noun_reading(tokens, index).and_then(|reading| {
+                if matches!(token.surface_form.as_str(), "見物" | "一月") {
+                    // Use the ordinary noun for みもの and ひとつき.
+                    let mut noun = token.clone();
+                    noun.pos_detail_1 = "一般".into();
+                    noun.reading = Some(reading.into());
+                    noun.pronunciation = noun.reading.clone();
+                    return Some(noun);
+                }
+                // IPADIC lacks these general-noun readings. JMdict also has
+                // まもり (defense) and ひとあじ (a distinctive quality).
+                let supply_reading = matches!(token.surface_form.as_str(), "守り" | "一味");
+                let mut noun =
+                    tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                        fields[1] == "名詞"
+                            && fields[2] == "一般"
+                            && (supply_reading || fields[8] == reading)
+                    })?;
+                if supply_reading {
+                    noun.reading = Some(reading.into());
+                    noun.pronunciation = noun.reading.clone();
+                }
+                Some(noun)
+            })
+        } else if token.basic_form == "解ける"
+            && token.pos == "動詞"
+            && tokens[..index]
+                .iter()
+                .rev()
+                .find(|t| {
+                    !matches!(
+                        t.surface_form.as_str(),
+                        "が" | "は" | "も" | "すぐ" | "また"
+                    )
+                })
+                .is_some_and(|t| {
+                    matches!(
+                        t.surface_form.as_str(),
+                        "紐" | "ひも"
+                            | "ヒモ"
+                            | "靴紐"
+                            | "靴ひも"
+                            | "結び目"
+                            | "リボン"
+                            | "帯"
+                            | "縄"
+                    )
+                })
+        {
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[7] == "解ける"
+                    && fields[6] == token.conjugated_form
+                    && fields[8].starts_with("ホドケ")
+            })
+        } else if token.basic_form == "空く" && token.pos == "動詞" {
+            empty_reading(tokenizer, tokens, index)
+        } else if token.surface_form == "空"
+            && token.pos == "名詞"
+            && empty_container(tokens, index)
+        {
+            tokenizer.known_token("空", token.word_position, |fields| {
+                fields[1] == "名詞" && fields[8] == "カラ"
+            })
+        } else if token.surface_form == "推し"
+            && token.basic_form == "推す"
+            && !(index > 0 && tokens[index - 1].surface_form == "を")
+            && tokens.get(index + 1).is_none_or(|next| {
+                next.pos == "記号"
+                    || matches!(
+                        next.surface_form.as_str(),
+                        "の" | "は"
+                            | "が"
+                            | "と"
+                            | "も"
+                            | "に"
+                            | "を"
+                            | "で"
+                            | "へ"
+                            | "だ"
+                            | "です"
+                            | "って"
+                            | "から"
+                            | "まで"
+                            | "じゃ"
+                            | "なら"
+                            | "活"
+                            | "ポイント"
+                            | "カラー"
+                            | "二"
+                            | "一"
+                    )
+            })
+        {
+            // IPADIC predates the fandom noun 推し. Preserve the verb in
+            // 推してる, 推します and in clauses such as 彼を推し、….
+            let mut noun = token.clone();
+            noun.pos = "名詞".into();
+            noun.pos_detail_1 = "一般".into();
+            noun.conjugated_type = "*".into();
+            noun.conjugated_form = "*".into();
+            noun.basic_form = noun.surface_form.clone();
+            Some(noun)
+        } else if token.surface_form == "かも"
+            && token.pos == "名詞"
+            && index >= 2
+            && tokens[index - 1].surface_form == "の"
+            && matches!(
+                tokens[index - 2].surface_form.as_str(),
+                "私" | "わたし" | "僕" | "ぼく" | "俺" | "おれ" | "君" | "あなた" | "彼" | "彼女"
+            )
+            && tokens.get(index + 1).is_none_or(|next| {
+                next.pos == "記号" || matches!(next.surface_form.as_str(), "ね" | "よ" | "な")
+            })
+        {
+            // それ、私のかも。expresses uncertainty. A noun in 池のかも
+            // (the ducks on the pond) or 私のかもが… keeps its own entry.
+            tokenizer.known_token("かも", token.word_position, |fields| {
+                fields[1] == "助詞" && fields[2] == "副助詞"
+            })
+        } else if token.surface_form == "二名"
+            && token.pos_detail_1 == "固有名詞"
+            && tokens
+                .get(index + 1)
+                .is_some_and(|t| t.surface_form == "駅")
+        {
+            // JR Shikoku's 二名駅 (G43, Futana) has its own reading.
+            tokenizer.known_token("二名", token.word_position, |f| {
+                f[1] == "名詞" && f[2] == "固有名詞" && f[8] == "フタナ"
+            })
+        } else if token.surface_form == "行"
+            && token.pos_detail_2 == "助数詞"
+            && index > 0
+            && (tokens.len() == 2 || lines_of_text(&tokens[..index - 1], &tokens[index + 1..]))
+        {
+            tokenizer.known_token("行", token.word_position, |f| {
+                f[1] == "名詞" && f[2] == "接尾" && f[3] == "助数詞" && f[8] == "ギョウ"
+            })
+        } else if token.surface_form == "名"
+            && token.pos == "名詞"
+            && index > 0
+            && tokens[index - 1].surface_form == "何"
+            && tokens
+                .get(index + 1)
+                .is_some_and(|t| t.surface_form == "様")
+        {
+            tokenizer.known_token("名", token.word_position, |f| {
+                f[1] == "名詞" && f[2] == "接尾" && f[3] == "助数詞" && f[8] == "メイ"
+            })
+        } else if token.surface_form == "忘れ"
+            && token.pos == "名詞"
+            && index > 0
+            && matches!(
+                tokens[index - 1].surface_form.as_str(),
+                "ミュート" | "予約" | "録画" | "充電" | "保存" | "入力"
+            )
+        {
+            let mut omission = token.clone();
+            omission.basic_form = "忘れる".into();
+            Some(omission)
+        } else if token.surface_form == "方"
+            && token.pos == "名詞"
+            && person_reference(tokens, index)
+        {
+            tokenizer.known_token("方", token.word_position, |fields| {
+                fields[1] == "名詞" && fields[2] != "接尾" && fields[8] == "カタ"
+            })
         } else if token.surface_form == "何"
             && token.pos == "名詞"
             && token.pos_detail_1 == "代名詞"
@@ -1325,7 +2850,7 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
                 (matches!(next.pos.as_str(), "助詞" | "助動詞")
                     && matches!(
                         next.surface_form.as_str(),
-                        "の" | "と" | "だ" | "です" | "て" | "でしょ" | "だろ"
+                        "の" | "と" | "だ" | "です" | "て" | "ていう" | "でしょ" | "だろ"
                     ))
                     || (next.pos == "名詞"
                         && (next.pos_detail_2 == "助数詞"
@@ -1435,6 +2960,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mixed_digit_groups_use_the_same_keys_as_kanji_numbers() {
+        for (text, key, value) in [
+            ("１００万", "百万", 1_000_000),
+            ("3億5000万", "三億五千万", 350_000_000),
+            ("2,000万", "二千万", 20_000_000),
+            ("1万2001", "一万二千一", 12_001),
+            ("2万3千", "二万三千", 23_000),
+        ] {
+            assert_eq!(
+                mixed_numeral(text),
+                Some((key.to_string(), value)),
+                "{text}"
+            );
+        }
+        for text in [
+            "2026",
+            "万一",
+            "1.5万",
+            "1,00万",
+            "2万3億",
+            "1万万",
+            "010万",
+            "1万20000",
+            "3:50",
+            "10百",
+        ] {
+            assert_eq!(mixed_numeral(text), None, "{text}");
+        }
+    }
+
+    #[test]
     fn numbers_in_kanji_have_values_and_readings() {
         for (text, value, reading) in [
             ("二十", 20, "ニジュウ"),
@@ -1515,6 +3071,7 @@ mod tests {
             ("三", "階", "サンガイ"),
             ("何", "階", "ナンガイ"),
             ("三", "回", "サンカイ"),
+            ("一", "回戦", "イッカイセン"),
             ("一", "か月", "イッカゲツ"),
             ("一", "冊", "イッサツ"),
             ("六", "冊", "ロクサツ"),
@@ -1523,6 +3080,15 @@ mod tests {
             ("十", "ページ", "ジュッページ"),
             ("一", "人", "ヒトリ"),
             ("二", "人", "フタリ"),
+            ("一", "口", "ヒトクチ"),
+            ("二", "口", "フタクチ"),
+            ("一", "皿", "ヒトサラ"),
+            ("二", "箱", "フタハコ"),
+            ("一", "袋", "ヒトフクロ"),
+            ("二", "切れ", "フタキレ"),
+            ("一", "束", "ヒトタバ"),
+            ("一", "粒", "ヒトツブ"),
+            ("十一", "箱", "ジュウイチ=箱"),
             ("四", "人", "ヨニン"),
             ("十一", "人", "ジュウイチ=人"),
             ("三", "日", "ミッカ"),

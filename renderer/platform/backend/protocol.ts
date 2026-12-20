@@ -17,7 +17,7 @@ export interface AnalyzerRequestEvent {
 }
 
 export type WorkerOutbound =
-  | { kind: 'ready' }
+  | { kind: 'ready'; spoken?: import('../../../main/dictionary/studyPacks').SpokenPack }
   | { kind: 'boot-error'; error: string }
   /** A Rust command the worker wants run; only the main thread can reach Tauri's IPC. */
   | { kind: 'sys'; id: number; cmd: string; args?: Record<string, unknown> }

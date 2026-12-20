@@ -1,20 +1,24 @@
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
-import {chineseSearchCandidates} from "../../dictionary/chineseDictionaryDb";
-import {spokenHint, withCantoneseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
-import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint} from "../../dictionary/learningHints";
+import {chineseSearchCandidates, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
+import {cantoneseSpellingAliases, japaneseSpellingAliases, mandarinVariants} from "../../dictionary/studyPacks";
+import {mandarinSensePriority, spokenHint, withChineseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
+import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubtitleHint} from "../../dictionary/learningHints";
 import {getJsonRecords, valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
 import {cantoneseSensePriority, normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
 import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
 import {inflectedVerbHint} from "./inflectedVerbHint";
+import {kanjiNumeralHint} from "../../language/japaneseNumbers";
 
 /** One word to gloss under a learning-mode subtitle: its dictionary form and (Japanese) reading. */
 export interface LearningGlossRequest {
   target: string;
   reading?: string;
+  /** Lemma reading when the surface inflection has different okurigana. */
+  baseReading?: string;
   /** Japanese: the token's part of speech (IPADIC, 名詞-接尾-人名), so the gloss fits its use. */
   pos?: string;
-  /** Cantonese: a bounded cue such as "praise" for 正 after 好. */
+  /** A bounded cue such as "praise" for 好正 or "comments" for 发弹幕. */
   usage?: string;
 }
 
@@ -83,22 +87,36 @@ export const rankJapaneseMatches = (matches: JmdictWord[], query: string): Jmdic
   return scored.map(({word}) => word);
 };
 
-/**
- * Every word spelled or read exactly `query`. Index keys are `<text>-<id>`, so a `<query>-` prefix
- * matches the exact text only; a plain prefix read is capped and can miss them (いい has eight
- * archaic entries before the common one).
- */
-export const exactJapaneseMatches = async (db: DictionaryDb, query: string) => {
+// Index keys are <text>-<id>. A plain prefix read is capped and can miss
+// exact matches (いい has eight archaic entries before the common one).
+async function japaneseHeadwords(db: DictionaryDb, query: string) {
   const entries = (await Promise.all([readingBeginning(db, `${query}-`), kanjiBeginning(db, `${query}-`)])).flat();
   return withJapaneseSpoken(entries, query);
+}
+
+// Shift-click and manual search start with the actual subtitle text. Keep
+// exact dictionary spellings first and try only one reviewed variant.
+function japaneseAlias(query: string, entries: JmdictWord[]) {
+  const alias = japaneseSpellingAliases.get(query);
+  if (alias && !entries.some(e => e.kanji.some(k => k.text === query) || e.kana.some(k => k.text === query))) return alias;
+}
+
+export const exactJapaneseMatches = async (db: DictionaryDb, query: string) => {
+  const entries = await japaneseHeadwords(db, query);
+  const alias = japaneseAlias(query, entries);
+  return alias ? japaneseHeadwords(db, alias) : entries;
 };
 
 /**
  * Dictionary search results for `query`, best first: every word read exactly `query`, `limit` more
  * whose reading starts with it (all when negative), and every word whose spelling starts with it.
  */
-export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1) =>
-  rankJapaneseMatches(withJapaneseSpoken(await japaneseSearchCandidates(db, query, limit), query), query);
+export const searchJapanese = async (db: DictionaryDb, query: string, limit = -1) => {
+  const entries = withJapaneseSpoken(await japaneseSearchCandidates(db, query, limit), query);
+  const alias = japaneseAlias(query, entries);
+  if (alias) return rankJapaneseMatches([...await japaneseHeadwords(db, alias), ...entries], alias);
+  return rankJapaneseMatches(entries, query);
+};
 
 /**
  * The entry a learning word refers to: preferably one spelled `target` and read `reading` (数 read
@@ -137,19 +155,27 @@ const SPELLING_PREFIX_FALLBACK = 200;
  */
 export const japaneseLearningGloss = async (
   db: DictionaryDb,
-  {target, reading = "", pos = ""}: LearningGlossRequest
+  {target, reading = "", baseReading = reading, pos = "", usage}: LearningGlossRequest
 ): Promise<string> => {
   if (!target || target === "*") return "";
+  if (pos === "名詞-数") {
+    const number = kanjiNumeralHint(target);
+    if (number) return number;
+  }
   const exact = await exactJapaneseMatches(db, target);
+  target = japaneseAlias(target, exact) ?? target;
   // With the token's part of speech the entry that fits its use wins: さん the name suffix, not 酸 "acid".
-  const ranked = pos ? rankJapaneseEntries(exact, {base: target, reading, context: {pos}}) : rankJapaneseMatches(exact, target);
-  const entry = findJapaneseEntry(ranked, target, reading);
+  const ranked = pos ? rankJapaneseEntries(exact, {base: target, reading: baseReading, context: {pos}}) : rankJapaneseMatches(exact, target);
+  const entry = findJapaneseEntry(ranked, target, baseReading);
   if (entry) {
     if (pos.startsWith("形容詞-自立")) {
-      const inflected = adjectiveHint(entry, target, reading);
+      const inflected = adjectiveHint(entry, target, reading, usage);
       if (inflected) return inflected;
     }
-    const hint = spokenHint(entry.id) ?? japaneseSubtitleHint(target, reading, pos) ?? firstGloss(entry, pos, target);
+    const specific = spokenHint(entry.id) ?? japaneseSubtitleHint(target, reading, pos, usage);
+    // Empty and hungry are state descriptions with their own negative forms.
+    if (specific && (target === "空く" || (target === "減る" && usage === "hungry"))) return specific;
+    const hint = specific ?? firstGloss(entry, pos, target);
     return pos === "動詞-自立" ? inflectedVerbHint(entry, target, reading, hint) ?? hint : hint;
   }
   // Spellings start with kanji; a kana word (a name, slang) missing from JMdict has nothing to find.
@@ -171,6 +197,8 @@ export const rankChineseMatches = (matches: any[], cantoneseQuery?: string) => {
     unique.push(entry);
     if (cantoneseQuery && entry.content === cantoneseQuery) {
       priority.set(entry.id, cantoneseSensePriority(normalizeChineseEntry(entry)));
+    } else if (!cantoneseQuery && mandarinSensePriority(entry.id)) {
+      priority.set(entry.id, 1);
     }
   }
   return unique.reverse().sort((a, b) => {
@@ -182,9 +210,27 @@ export const rankChineseMatches = (matches: any[], cantoneseQuery?: string) => {
   });
 };
 
+async function exactRows(db: DictionaryDb, word: string) {
+  const ids = await valuesWithPrefix(db, `indexes/${word}-`);
+  return getJsonRecords<ChineseEntry>(db, [...new Set(ids)].map((id) => `raw/words/${id}`));
+}
+
+// Some editions of CC-CEDICT index only one Traditional spelling, e.g.
+// 心裡 but not 心裏. Prefer any exact entry, including a newer dictionary's.
+// Only a reviewed spelling can fall back to the same word in another script.
+async function includeChineseSupplements(db: DictionaryDb, entries: ChineseEntry[], query: string, language: string) {
+  const results = withChineseSpoken(entries, query, language);
+  const key = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" && mandarinVariants.get(query);
+  if (!key || results.some(entry => entry.content === query || entry.simplified === query)) return results;
+  const aliases = withChineseSpoken(await exactRows(db, key), key, language)
+    .filter(entry => entry.simplified === key || entry.content === key)
+    .map(entry => language === "yue" ? {...entry, content: query} : {...entry, content: query, simplified: entry.simplified ?? key});
+  return [...aliases, ...results];
+}
+
 /** Chinese dictionary matches for `query`, as the meaning panel searches them. */
 export const queryChineseDictionary = async (db: DictionaryDb, query: string, limit: number, languageCode = "zh-CN") =>
-  rankChineseMatches(withCantoneseSpoken(await chineseSearchCandidates(db, query, limit), query, languageCode),
+  rankChineseMatches(await includeChineseSupplements(db, await chineseSearchCandidates(db, query, limit), query, languageCode),
     languageCode === "yue" ? query : undefined);
 
 /** The longest hint a subtitle word gets; a longer first meaning is cut at a word, with "…". */
@@ -223,9 +269,7 @@ export const pickChineseGloss = (entries: any[], target: string, {cantonese = fa
 /** Every entry whose headword (either form) is exactly `word`: index keys are `indexes/<form>-<id>`. */
 export const exactChineseEntries = async (db: DictionaryDb, word: string, languageCode = "zh-CN"): Promise<any[]> => {
   if (!word) return [];
-  const ids = await valuesWithPrefix(db, `indexes/${word}-`);
-  const entries = await getJsonRecords<any>(db, [...new Set(ids)].map((id) => `raw/words/${id}`));
-  return withCantoneseSpoken(entries, word, languageCode);
+  return includeChineseSupplements(db, await exactRows(db, word), word, languageCode);
 };
 
 export const exactChineseViews = async (db: DictionaryDb, word: string, languageCode = "zh-CN") =>
@@ -234,11 +278,18 @@ export const exactChineseViews = async (db: DictionaryDb, word: string, language
 export const chineseLearningGloss = async (db: DictionaryDb, {target, usage}: LearningGlossRequest, languageCode = "zh-CN"): Promise<string> => {
   if (!target) return "";
   const cantonese = languageCode === "yue";
+  const alias = cantonese && cantoneseSpellingAliases.get(target);
+  // Current CantoDict spellings win. For a variant, use the canonical
+  // expression for both the dictionary match and its short teaching hint.
+  if (alias && !(await exactRows(db, target)).some(e => e.content === target || e.simplified === target)) target = alias;
   const match: ChineseMatch = {word: target, script: cantonese ? "traditional" : undefined, cantonese, usage};
   const lookup = (word: string) => exactChineseViews(db, word, languageCode);
   for (const entry of rankChineseEntries(await lookup(target), match)) {
     if (cantonese) {
       const hint = cantoneseSubtitleHint(target, usage, spokenHint(entry.id));
+      if (hint) return hint;
+    } else if (languageCode === "zh-CN") {
+      const hint = mandarinSubtitleHint(target, usage, spokenHint(entry.id));
       if (hint) return hint;
     }
     const resolved = await resolveChineseReference(entry, match, lookup);

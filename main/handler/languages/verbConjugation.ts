@@ -31,6 +31,17 @@ const A_ROW = row("わかがさたなばまら");
 const I_ROW = row("いきぎしちにびみり");
 const E_ROW = row("えけげせてねべめれ");
 const O_ROW = row("おこごそとのぼもろ");
+
+/** Stem immediately before れる in the godan and する passive. A る
+ * ending alone cannot distinguish 帰られる from 食べられる. */
+export function stemBeforeReru(lemma: string, conjugation?: string) {
+  if (lemma.endsWith("する") && (!conjugation || conjugation.startsWith("サ変"))) return lemma.slice(0, -2) + "さ";
+  const ending = lemma.slice(-1);
+  if (!ending || !GODAN_ENDINGS.includes(ending)) return;
+  if (ending === "る" && (conjugation ? !conjugation.startsWith("五段")
+    : !/^(?:帰る|取る|切る|知る|怒る|走る|乗る|守る|作る|送る)$/.test(lemma))) return;
+  return lemma.slice(0, -1) + A_ROW[ending];
+}
 // て-form endings by dictionary ending (た-form: て→た, で→だ).
 const TE_ENDING: Record<string, string> = {
   う: "って", つ: "って", る: "って", ぬ: "んで", ぶ: "んで", む: "んで", く: "いて", ぐ: "いで", す: "して"
@@ -225,11 +236,45 @@ const inflect = (form: Form): Form[] => {
   }
 };
 
+// Both observable feelings (寒がる) and observable wishes (行きたがる)
+// conjugate like a godan verb. Require the actual ます stem for the latter:
+// うたがってる belongs to うたがう and したがって may be a connective.
+export const garuEnding = /が(?:る|った|ります|りました|りません(?:でした)?|らな(?:い|かった|くて)|って(?:い?(?:る|た|ない|なかった|ます|ました|ません(?:でした)?))?)$/;
+
+export function tagaruStart(base: string, surface: string, godan?: boolean) {
+  if (!base || !surface.includes("たが")) return;
+  const ending = garuEnding.exec(surface);
+  if (!ending || ending.index < 2 || surface[ending.index - 1] !== "た") return;
+  const masu = surface.slice(0, ending.index - 1) + "ます";
+  for (const type of classesOf(base)) {
+    if (godan !== undefined && (type === "godan") !== godan) continue;
+    if (inflect(verb(base, type)).some(f => f.kind === "masu" && f.text === masu)) return ending.index - 1;
+  }
+}
+
 /** Recognize only forms whose meaning can be conveyed by a short verb hint.
  * Compare the actual reading with the dictionary stem. In particular, a final
  * れない alone cannot distinguish an ichidan passive from a potential. */
 export function learnerVerbForm(base: string, reading: string, godan: boolean) {
   if (!base || reading === base) return;
+  if (tagaruStart(base, reading, godan) !== undefined) {
+    const past = reading.endsWith("た");
+    if (/(?:ない|なかった|なくて|ません|ませんでした)$/.test(reading)) {
+      return past ? "pastDesireNegative" : "observedNegative";
+    }
+    return past ? "pastDesire" : "observedDesire";
+  }
+  if (reading.endsWith("ください")) {
+    const request = reading.slice(0, -"ください".length);
+    for (const type of classesOf(base)) {
+      if ((type === "godan") !== godan) continue;
+      for (const form of inflect(verb(base, type))) {
+        if (form.kind === "te" && form.text === request) return "request";
+        if (form.kind === "masu" && request.startsWith("お") && form.text === request.slice(1) + "ます") return "request";
+      }
+    }
+    return;
+  }
   if (godan && GODAN_ENDINGS.includes(base.slice(-1))) {
     const stem = base.slice(0, -1) + E_ROW[base.slice(-1)];
     if (reading.startsWith(stem)) {

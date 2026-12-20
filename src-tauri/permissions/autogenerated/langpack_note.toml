@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-langpack-note"
+description = "Enables the langpack_note command without any pre-configured scope."
+commands.allow = ["langpack_note"]
+
+[[permission]]
+identifier = "deny-langpack-note"
+description = "Denies the langpack_note command without any pre-configured scope."
+commands.deny = ["langpack_note"]

@@ -123,6 +123,11 @@ pub fn run() {
       sys::langpack::langpack_install_file,
       sys::langpack::langpack_cancel,
       sys::langpack::langpack_remove,
+      sys::langpack::study::langpack_study_data,
+      sys::langpack::study::langpack_note,
+      sys::langpack::study::examples::langpack_character_words,
+      sys::langpack::study::langpack_rollback,
+      sys::langpack::study::catalog::langpack_check_updates,
     ])
     // A reload (F5, Ctrl+R) starts a new backend worker that knows nothing of the old one's children
     // (the live-captions helper, yt-dlp), so they are stopped as the new page starts loading. The first

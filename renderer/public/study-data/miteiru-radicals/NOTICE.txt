@@ -1,0 +1,55 @@
+Miteiru character study data
+
+Miteiru contributors assembled, filtered and transformed the following
+sources into index.json, structures.json and the two rare-*.json files.
+The changes include selecting fields, connecting variant forms, expanding
+encoded components, aligning historical descriptions with visible shapes,
+choosing readings and adding original study notes.
+
+Unicode Character Database
+
+© 2023, 2025 Unicode®, Inc. Unicode and the Unicode Logo are registered
+trademarks of Unicode, Inc. in the U.S. and other countries.
+Unihan and CJKRadicals 17.0 supply the radical index, readings, glosses,
+stroke counts, variants and study lists. Unihan 15.1 supplies the former
+kFrequency field for ordering suggestions. See Unicode-3.0.txt.
+https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip
+https://www.unicode.org/Public/17.0.0/ucd/CJKRadicals.txt
+https://www.unicode.org/Public/15.1.0/ucd/Unihan.zip
+
+BabelStone Ideographic Description Sequences
+
+Maintained by Andrew West (魏安), Unicode 16.0 edition dated 2024-09-08.
+Miteiru selected regional layouts, expanded a subset of numbered components
+and omitted uncertain forms. Section 2 of the source permits personal and
+commercial use and waives copyright claims to its presentation format.
+https://www.babelstone.co.uk/CJK/IDS_16.TXT
+
+Shuowen.org
+
+Copyright 2019 Shuowen.org. Licensed under the Apache License, Version 2.0.
+See Apache-2.0.txt. Short extracts from the 說文解字 transcription retain their
+original entry numbers. Miteiru selected formation and variant clauses and
+derived component labels where the wording and modern shape allow.
+https://github.com/shuowenjiezi/shuowen/tree/6553a350763ce4feca2c5d1cc2cad7e594dc2975
+https://www.shuowen.org/
+
+Open Chinese Convert (OpenCC)
+
+BYVoid and OpenCC contributors. Licensed under the Apache License, Version
+2.0. See Apache-2.0.txt. Miteiru extracted direct spelling links from
+JPVariants.txt, JPShinjitaiCharacters.txt, HKVariants.txt and TWVariants.txt.
+https://github.com/BYVoid/OpenCC/tree/907bfcbbd3aae86ff04bc8eaca67c8af03108ddf/data/dictionary
+
+Rime Cantonese, jyut6ping3.chars.dict.yaml
+
+Cantonese Computational Linguistics Infrastructure Development Workgroup
+(@CanCLID), version 2026.08.10. Licensed under Creative Commons Attribution
+4.0 International. See CC-BY-4.0.txt. Miteiru selected, reordered and
+merged single-character Jyutping readings with Unihan readings. The source
+dictionary weights and the separate mapping database are omitted.
+https://github.com/rime/rime-cantonese/blob/259f0e48bba840c3a2e0d117539e96937f3d89bc/jyut6ping3.chars.dict.yaml
+https://creativecommons.org/licenses/by/4.0/
+
+The sources supply reference material. The organization, study tips and
+choice of modern examples are Miteiru's own. No endorsement is implied.

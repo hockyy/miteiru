@@ -38,7 +38,7 @@ export const TagPill = ({ children }: { children: React.ReactNode }) => (
   <div className={MEANING_TAG}>{children}</div>
 );
 
-export const UsageExample = ({lang, text}: {lang: 'ja' | 'yue'; text: string}) => (
+export const UsageExample = ({lang, text}: {lang: 'ja' | 'yue' | 'zh-CN' | 'zh-Hant'; text: string}) => (
   <span lang={lang} className="mt-1 block font-normal text-blue-900">{text}</span>
 );
 

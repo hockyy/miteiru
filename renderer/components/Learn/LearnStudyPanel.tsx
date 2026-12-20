@@ -1,16 +1,8 @@
-/**
- * Learn page — the "AI tools" column: AI translation (needs an OpenRouter key) + Japanese grammar study.
- * Translation: hooks/useAiTranslation.ts
- * Grammar: hooks/useGrammarStudy.ts, useGrammarNotes.ts, useGrammarAiNotes.ts
- */
+/** AI translation column. Grammar study is available independently, even without a key. */
 import React, { useCallback, useMemo, useState } from 'react';
 import { Button } from '../Utils/Button';
-import { languageCodes } from '../../languages/manifest';
 import { useAiTranslation } from '../../hooks/useAiTranslation';
 import { useStoreData } from '../../hooks/useStoreData';
-import { useGrammarAiNotes } from '../../hooks/useGrammarAiNotes';
-import { useGrammarNotes } from '../../hooks/useGrammarNotes';
-import { useGrammarStudy } from '../../hooks/useGrammarStudy';
 import { openRouterMessages } from '../../utils/openRouterClient';
 import {
   defaultTranslationDetailOptions,
@@ -32,10 +24,6 @@ import {
   UI_TEXTAREA,
 } from '../UI';
 import { AITranslationResults } from './AITranslationResults';
-import { GrammarStudyControls } from './GrammarStudyControls';
-import { GrammarStudyResults } from './GrammarStudyResults';
-
-type ActiveStudyPanel = 'translation' | 'grammar' | null;
 
 const TRANSLATION_REGISTER_TOGGLES: { key: keyof TranslationDetailOptions; label: string }[] = [
   { key: 'formal', label: 'Formal' },
@@ -56,7 +44,6 @@ interface LearnStudyPanelProps {
   openRouterApiKey: string;
   openRouterModel: string;
   onMoveToAnalyzer: (text: string) => void;
-  onAppendToAnalyzer: (text: string) => void;
 }
 
 export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
@@ -65,17 +52,13 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   openRouterApiKey,
   openRouterModel,
   onMoveToAnalyzer,
-  onAppendToAnalyzer,
 }) => {
   const [sourceInput, setSourceInput] = useState('');
-  const [activePanel, setActivePanel] = useState<ActiveStudyPanel>(null);
   const [storedDetailOptions, setStoredDetailOptions, detailOptionsLoaded] = useStoreData(
     'learn.translation.details',
     defaultTranslationDetailOptions,
   );
   const detailOptions = useMemo(() => normalizeTranslationDetailOptions(storedDetailOptions), [storedDetailOptions]);
-
-  const isJapanese = lang === languageCodes.japanese;
 
   const {
     result: translationResult,
@@ -86,39 +69,6 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
     translate,
     clearResults,
   } = useAiTranslation({ lang, openRouterApiKey, openRouterModel });
-
-  const { getGrammarNote, setGrammarNote, deleteGrammarNote } = useGrammarNotes();
-
-  const {
-    levelFilter,
-    setLevelFilter,
-    filteredCount,
-    currentStudyEntry,
-    isCatalogLoading,
-    catalogError,
-    hasGrammarResult,
-    canGoPrevious,
-    canGoNext,
-    pickRandom,
-    goToAdjacent,
-    clearCurrent,
-  } = useGrammarStudy({ enabled: isJapanese, getGrammarNote });
-
-  const {
-    isGenerating,
-    isAddingExamples,
-    errorMessage: grammarAiErrorMessage,
-    generateNotes,
-    addMoreExamples,
-    clearNotes,
-    clearError: clearGrammarAiError,
-  } = useGrammarAiNotes({
-    openRouterApiKey,
-    openRouterModel,
-    getGrammarNote,
-    setGrammarNote,
-    deleteGrammarNote,
-  });
 
   const sourceSentences = useMemo(() => splitIntoLines(sourceInput), [sourceInput]);
   const targetLang = getTranslationTargetLang(lang);
@@ -131,68 +81,8 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   const pronunciationLabel = targetLang ? getPronunciationLabel(targetLang) : 'Reading';
 
   const translateWithAI = useCallback(() => {
-    clearCurrent();
-    clearGrammarAiError();
-    setActivePanel('translation');
     translate(sourceSentences, detailOptions);
-  }, [clearCurrent, clearGrammarAiError, detailOptions, sourceSentences, translate]);
-
-  const pickRandomGrammar = useCallback(() => {
-    clearResults();
-    clearGrammarAiError();
-    const picked = pickRandom();
-    if (picked) {
-      setActivePanel('grammar');
-    }
-  }, [clearGrammarAiError, clearResults, pickRandom]);
-
-  const handleCloseTranslation = useCallback(() => {
-    clearResults();
-    setActivePanel((current) => (current === 'translation' ? null : current));
-  }, [clearResults]);
-
-  const handleCloseGrammar = useCallback(() => {
-    clearCurrent();
-    clearGrammarAiError();
-    setActivePanel((current) => (current === 'grammar' ? null : current));
-  }, [clearCurrent, clearGrammarAiError]);
-
-  const handleGenerateNotes = useCallback(async () => {
-    if (!currentStudyEntry) return;
-    clearGrammarAiError();
-    await generateNotes(currentStudyEntry);
-  }, [clearGrammarAiError, currentStudyEntry, generateNotes]);
-
-  const handleAddMoreExamples = useCallback(async () => {
-    if (!currentStudyEntry) return;
-    clearGrammarAiError();
-    await addMoreExamples(currentStudyEntry);
-  }, [addMoreExamples, clearGrammarAiError, currentStudyEntry]);
-
-  const handleClearNotes = useCallback(async () => {
-    if (!currentStudyEntry) return;
-    await clearNotes(currentStudyEntry.id);
-  }, [clearNotes, currentStudyEntry]);
-
-  const handleCopyExamplesToAnalyzer = useCallback(
-    (mode: 'replace' | 'append') => {
-      const examples = (currentStudyEntry?.userData?.examples ?? [])
-        .map((example) => example.sentence.trim())
-        .filter(Boolean);
-
-      if (examples.length === 0) {
-        return;
-      }
-
-      const text = examples.join('\n');
-      if (mode === 'append') {
-        onAppendToAnalyzer(text);
-      } else {
-        onMoveToAnalyzer(text);
-      }
-    },
-    [currentStudyEntry?.userData?.examples, onAppendToAnalyzer, onMoveToAnalyzer],
-  );
+  }, [detailOptions, sourceSentences, translate]);
 
   const enabledRegisterCount = Number(detailOptions.formal)
     + Number(detailOptions.neutral)
@@ -210,13 +100,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
     });
   }, [detailOptions, enabledRegisterCount, setStoredDetailOptions]);
 
-  const showTranslationResults =
-    activePanel === 'translation' && (hasResults || isTranslating || Boolean(translationErrorMessage));
-
-  const showGrammarResults =
-    activePanel === 'grammar' && (hasGrammarResult || isCatalogLoading || Boolean(catalogError));
-
-  const showResultsSection = showTranslationResults || showGrammarResults;
+  const showResultsSection = hasResults || isTranslating || Boolean(translationErrorMessage);
 
   return (
     <div className={`flex h-full flex-col overflow-hidden ${UI_STUDY_COLUMN_BG}`}>
@@ -269,17 +153,6 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
         </MiteiruActionBar>
         </>)}
 
-        {isJapanese && (
-          <GrammarStudyControls
-            levelFilter={levelFilter}
-            filteredCount={filteredCount}
-            isCatalogLoading={isCatalogLoading}
-            isPicking={false}
-            onLevelFilterChange={setLevelFilter}
-            onPickRandom={pickRandomGrammar}
-          />
-        )}
-
         {!missingApiKey && <div className={`${UI_HINT_TEXT} space-y-1`}>
           {sourceSentences.length > 0 && (
             <p>{sourceSentences.length} line{sourceSentences.length !== 1 ? 's' : ''} to translate</p>
@@ -300,38 +173,18 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
         <div className="flex min-h-0 flex-1 flex-col p-3 pt-0">
           <MiteiruPanel
             fill
-            variant={showGrammarResults ? 'default' : 'purple'}
-            label={showGrammarResults ? 'Grammar' : 'Translation'}
+            variant="purple"
+            label="Translation"
             className="h-full"
             headerAction={
-              showTranslationResults && hasResults ? (
-                <button type="button" onClick={handleCloseTranslation} className={UI_ACTION_BTN} title="Clear">
+              hasResults ? (
+                <button type="button" onClick={clearResults} className={UI_ACTION_BTN} title="Clear">
                   ✕
                 </button>
               ) : undefined
             }
           >
-            {showGrammarResults ? (
-              <GrammarStudyResults
-                entry={currentStudyEntry}
-                catalogError={catalogError}
-                aiErrorMessage={grammarAiErrorMessage}
-                isCatalogLoading={isCatalogLoading}
-                isGenerating={isGenerating}
-                isAddingExamples={isAddingExamples}
-                canGoPrevious={canGoPrevious}
-                canGoNext={canGoNext}
-                onGenerateNotes={handleGenerateNotes}
-                onAddMoreExamples={handleAddMoreExamples}
-                onClearNotes={handleClearNotes}
-                onPrevious={() => goToAdjacent(-1)}
-                onNext={() => goToAdjacent(1)}
-                onMoveToAnalyzer={onMoveToAnalyzer}
-                onCopyExamplesToAnalyzer={handleCopyExamplesToAnalyzer}
-                onClose={handleCloseGrammar}
-              />
-            ) : (
-              <AITranslationResults
+            <AITranslationResults
                 result={translationResult}
                 isLoading={isTranslating}
                 errorMessage={translationErrorMessage ?? undefined}
@@ -339,8 +192,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
                 detailOptions={translationResultDetails}
                 loadingSubMessage={getTranslationLoadingSubMessage(translationResultDetails)}
                 onMoveToAnalyzer={onMoveToAnalyzer}
-              />
-            )}
+            />
           </MiteiruPanel>
         </div>
       )}

@@ -110,7 +110,7 @@ jobs:
           PY
 
   # The language data, cut into one download per language (scripts/data/buildLanguagePacks.ts). Built
-  # once here: the installers carry only the manifest (language-packs.json), and the apps fetch the
+  # once here: the installers carry the manifest and small spoken supplement, and the apps fetch the
   # packs from this release the first time a language is used. The build jobs also install them from
   # these files in their smoke test.
   language-packs:
@@ -612,7 +612,7 @@ jobs:
           names=$(gh release view "$TAG" --json assets -q '.assets[] | select(.state=="uploaded") | .name')
           for file in "Miteiru_${version}_x64-setup.exe" "Miteiru_${version}_aarch64.dmg" \
               "Miteiru_${version}_amd64.deb" "Miteiru_${version}_amd64.AppImage" \
-              Miteiru-language-{japanese,hanzi,mandarin,cantonese,vietnamese}.mtrpack; do
+              Miteiru-language-{japanese,hanzi,mandarin,cantonese,vietnamese,spoken,notes-ja,notes-yue,notes-zh}.mtrpack; do
             if ! grep -Fxq "$file" <<< "$names"; then
               echo "Missing $file. Leaving the release as it is."
               exit 0

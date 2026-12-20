@@ -3,11 +3,46 @@
  * safe anywhere: nothing talks to Tauri until a function is called.
  */
 import {Channel, invoke} from '@tauri-apps/api/core';
+import {cantoneseSpellingAliases, isStudyNote, japaneseSpellingAliases, mandarinVariants, type StudyNote} from '../../main/dictionary/studyPacks';
+import {japaneseCount, japaneseDayKey} from '../../main/language/japaneseNumbers';
 import type {LanguagePack, LanguagePackProgress, LanguagePackStatus} from '../utils/languagePacks';
+import type {Region} from '../utils/radicals/data';
 
 export type {LanguagePack, LanguagePackProgress, LanguagePackStatus};
 
 export const langpackStatus = (): Promise<LanguagePackStatus> => invoke<LanguagePackStatus>('langpack_status');
+
+export const langpackCheckUpdates = (): Promise<LanguagePackStatus> => invoke('langpack_check_updates');
+
+export const langpackRollback = (id: string): Promise<null> => invoke('langpack_rollback', {id});
+
+export interface CharacterWord {
+  term: string;
+  definition: string;
+  sentence: string;
+  meaning?: string;
+}
+
+/** At most three previews from the installed notes, never the personal store. */
+export const langpackCharacterWords = async (region: Region, glyph: string): Promise<CharacterWord[]> => {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return [];
+  return invoke('langpack_character_words', {region, glyph});
+};
+
+/** A local indexed read only. It never starts a download or uses a learner's API key. */
+export const langpackNote = async (lang: string, term: string): Promise<(StudyNote & {matchedTerm?: string}) | null> => {
+  if (!term || !['ja', 'yue', 'zh', 'zh-CN', 'zh-TW', 'zh-Hans', 'zh-Hant'].includes(lang) ||
+      typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return null;
+  let value = await invoke('langpack_note', {lang, term});
+  // Manual search and Shift-click can bypass the tokenizer's dictionary form.
+  // Only fall back for a missing pack entry. Personal edits keep their own key.
+  if (value == null) {
+    const key = lang === 'ja' ? japaneseCount(term)?.basicForm ?? japaneseDayKey(term) ?? japaneseSpellingAliases.get(term)
+      : lang === 'yue' ? cantoneseSpellingAliases.get(term) : lang.startsWith('zh') ? mandarinVariants.get(term) : undefined;
+    if (key && key !== term) value = await invoke('langpack_note', {lang, term: key});
+  }
+  return isStudyNote(value) ? value : null;
+};
 
 const withProgress = (onProgress?: (progress: LanguagePackProgress) => void) => {
   const channel = new Channel<LanguagePackProgress>();

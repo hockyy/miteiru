@@ -17,7 +17,7 @@ export const getUserNoteKeysToDelete = (
   notes: Record<string, unknown>,
   noteKey: string,
   term: string,
-): string[] => [noteKey, term].filter((key, index, keys) => key in notes && keys.indexOf(key) === index);
+): string[] => [noteKey, term].filter((key, index, keys) => Object.hasOwn(notes, key) && keys.indexOf(key) === index);
 
 /** CRUD + OpenRouter AI generation for the My Notes panel. */
 export const useMeaningUserNotes = (
@@ -34,25 +34,12 @@ export const useMeaningUserNotes = (
   const [openRouterModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
 
   const saveNote = useCallback(
-    async (entry: MiteiruUserEntry) => {
-      try {
-        await setUserNote(noteKey, entry);
-      } catch (error) {
-        console.error('Failed to save user note:', error);
-        alert('Failed to save note. The note has been removed. Please try again.');
-      }
-    },
+    (entry: MiteiruUserEntry) => setUserNote(noteKey, entry),
     [noteKey, setUserNote],
   );
 
   const deleteNote = useCallback(async () => {
-    try {
-      // A legacy note can sit beside the localized one; leave neither behind to show up again.
-      await deleteUserNote(...getUserNoteKeysToDelete(userNotes, noteKey, meaning));
-    } catch (error) {
-      console.error('Failed to delete user note:', error);
-      alert('Failed to delete note. Please try again.');
-    }
+    await deleteUserNote(...getUserNoteKeysToDelete(userNotes, noteKey, meaning));
   }, [deleteUserNote, meaning, noteKey, userNotes]);
 
   const generateNoteWithAI = useCallback(async () => {

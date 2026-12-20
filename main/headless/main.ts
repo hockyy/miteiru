@@ -9,6 +9,9 @@ import {languageDataRoot, languageEngineState, loadLanguageEngine, setLanguageAs
 import Learning from "../handler/learning";
 import {TOOL_LANGUAGES, toolLanguageForCode, toolLanguageInfo} from "../language/languages";
 import {setStudyDataRoots} from "../language/studyData";
+import {loadSpokenPack} from "../dictionary/studyPacks";
+import {spokenSource} from "../../scripts/data/spokenSource";
+import {headlessSpokenPack} from "./spokenPack";
 import {createMiteiruToolDeps} from "../mcp/deps";
 import {createLanguageDeps, languageStates} from "../mcp/languageDeps";
 import {errorMessage, ToolError, type ToolCall} from "../mcp/protocol";
@@ -118,6 +121,12 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
   // language they have no pack for. Asked again at every language load, so a --build meanwhile counts.
   const checkoutData = path.resolve(options.checkoutData ?? path.join(repoRoot, "dist", "headless", "language-assets"));
   setLanguageAssetRoots(async () => [...extraAssets, ...installedPackRoots(profile.languagePacks), ...checkoutDataRoots(checkoutData)]);
+  try {
+    loadSpokenPack(await headlessSpokenPack(profile.languagePacks, extraAssets.map(asset => asset.dir), spokenSource));
+  } catch (error) {
+    log("Ignoring damaged spoken dictionary", errorMessage(error));
+    loadSpokenPack(spokenSource);
+  }
   setStudyDataRoots([path.join(repoRoot, "renderer", "public")]);
   if (!setupError) Learning.setup();
 
