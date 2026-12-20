@@ -266,22 +266,44 @@ const checkLanguages = async () => {
   // The pointer map is also the mask used to color each component.
   const {characterTree} = await import('../utils/radicals/tree');
   const {paintCharacter} = await import('../components/Radicals/CharacterInk');
+  const {outsideInk} = await import('../utils/radicals/silhouette');
   const heart: Record<string, number | string> = {};
+  // Interior points on the 256px canvas in the bundled SC, TC and JP
+  // typefaces. Probe each component, including its easy-to-miss marks.
+  const samples: [string, [number, number, number][]][] = [
+    ['情', [[35, 94, 0], [61, 128, 0], [81, 76, 0], [156, 43, 1], [156, 161, 1]]],
+    ['利', [[81, 100, 0], [156, 61, 1], [206, 212, 1]]],
+    ['林', [[78, 114, 0], [175, 121, 1]]],
+    ['芯', [[87, 58, 0], [168, 57, 0], [135, 120, 1], [39, 194, 1], [167, 213, 1], [207, 166, 1]]],
+    ['喜', [[127, 45, 0], [90, 152, 0], [188, 216, 1]]],
+    ['杉', [[75, 108, 0], [196, 38, 1], [204, 98, 1], [211, 164, 1]]],
+    ['空', [[128, 48, 0], [100, 96, 0], [153, 95, 0], [127, 215, 1]]],
+    ['亘', [[45, 45, 0], [179, 126, 1], [38, 211, 1]]],
+    ['國', [[45, 207, 0], [178, 63, 1], [138, 81, 1], [77, 109, 1]]],
+  ];
+  const colored: Record<string, string> = {};
   for (const region of ['zh', 'zhHant', 'yue', 'ja'] as const) {
-    const shape = characterTree(tree, '情', region);
-    if (shape.children.map(child => child.target).join('') !== '心青') throw new Error('Missing 情 components');
-    const layers = await paintCharacter(shape, region);
-    heart[region] = layers?.weight ?? 'monochrome';
-    if (!layers) continue;
-    const size = Math.sqrt(layers.owner.length);
-    const target = (x: number, y: number) =>
-      shape.children[layers.owner[Math.floor(size * y) * size + Math.floor(size * x)]]?.target;
-    if (target(0.14, 0.37) !== '心' || target(0.24, 0.5) !== '心' || target(0.32, 0.3) !== '心' ||
-        target(0.61, 0.17) !== '青' || target(0.61, 0.63) !== '青') {
-      throw new Error('Incorrect 情 stroke targets in ' + region);
+    colored[region] = '';
+    for (const [glyph, probes] of samples) {
+      const shape = characterTree(tree, glyph, region);
+      if (glyph === '情' && shape.children.map(child => child.target).join('') !== '心青') {
+        throw new Error('Missing 情 components');
+      }
+      const layers = await paintCharacter(shape, region);
+      if (glyph === '情') heart[region] = layers?.weight ?? 'monochrome';
+      if (!layers) continue;
+      colored[region] += glyph;
+      if (layers.owner[0] !== outsideInk) throw new Error('Active empty corner for ' + glyph);
+      const size = Math.sqrt(layers.owner.length);
+      for (const [x, y, expected] of probes) {
+        const at = Math.floor(y * size / 256) * size + Math.floor(x * size / 256);
+        if (layers.owner[at] !== expected) {
+          throw new Error('Incorrect ' + glyph + ' stroke target in ' + region + ' at ' + x + ',' + y);
+        }
+      }
     }
   }
-  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, grammar, strokes, structure, heart};
+  return {...(installed ? {packs: installed} : {}), msPerLanguage: loaded, lookups, spoken, grammar, strokes, structure, heart, colored};
 };
 
 /** YouTube refusing the video itself, not the embedder, as it does for CI's datacenter addresses. */

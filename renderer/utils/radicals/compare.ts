@@ -1,7 +1,7 @@
 import {characterRow, type RadicalData, type Region} from './data';
 import {characterFamilies} from './families';
 import {radicalInsights} from './insights';
-import {analyzeCharacter, type Branch, type CharacterAnalysis} from './tree';
+import {analyzeCharacter, visibleParts, type Branch, type CharacterAnalysis} from './tree';
 
 /** Compare displayed modern readings, independently of the historical
  * sound classification. Keep the diaeresis in ü when removing tone marks. */
@@ -99,10 +99,19 @@ export function compareSuggestions(data: RadicalData, region: Region, current: C
   return [...options].filter(value => value !== glyph && !!characterRow(data, value)).slice(0, 10);
 }
 
-/** Indexes in the colored image refer to top-level children. Only light
- * a matching layer if exactly one direct part has that spelling. */
-export function matchingLayer(tree: Branch, glyph: string | undefined) {
+/** Within a card, keep the exact occurrence, even for the two 木 in 林.
+ * Across cards, only connect an unambiguous match. Anonymous subgroups
+ * share the color of the top-level layer that contains them. */
+export function matchingLayer(tree: Branch, selected: Branch | string | undefined) {
+  if (!selected) return null;
+  if (typeof selected !== 'string') {
+    const own = tree.children.findIndex(part => part === selected || (!part.glyph && visibleParts(part).includes(selected)));
+    if (own >= 0) return own;
+  }
+  const glyph = typeof selected === 'string' ? selected : selected.glyph;
   if (!glyph) return null;
-  const index = tree.children.findIndex(part => part.glyph === glyph);
-  return index >= 0 && !tree.children.slice(index + 1).some(part => part.glyph === glyph) ? index : null;
+  const hits = visibleParts(tree).filter(part => part.glyph === glyph);
+  if (hits.length !== 1) return null;
+  const index = tree.children.indexOf(hits[0]);
+  return index >= 0 ? index : null;
 }

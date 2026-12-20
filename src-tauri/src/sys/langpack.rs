@@ -1221,6 +1221,34 @@ mod tests {
     install_file_blocking(env, &manifest, &path, &Installs::default(), &quiet())
   }
 
+  fn check_character_examples(env: &Env, id: &str, region: &str, expected: char) {
+    let glyphs = study::examples::indexed_glyphs(env, id, region);
+    assert!(glyphs.contains(&expected), "{region} missing {expected}");
+    let lang = if region == "zhHant" { "zh-Hant" } else { region };
+    let mut count = 0;
+    for glyph in &glyphs {
+      let words = study::examples::character_words(env, region, &glyph.to_string()).unwrap();
+      assert!((1..=3).contains(&words.len()), "{region} {glyph}");
+      let mut seen = HashSet::new();
+      for word in &words {
+        let term = &word.term;
+        assert!(seen.insert(term) && term.contains(*glyph) && word.sentence.contains(term), "{region} {glyph} {term}");
+        let note = study::note(env, lang, term).unwrap().unwrap_or_else(|| panic!("{region} missing {term}"));
+        let form = note.get("traditional").filter(|_| region == "zhHant");
+        assert_eq!(form.map_or(&note["matchedTerm"], |v| &v["term"]), term, "{region} {glyph}");
+        assert_eq!(form.and_then(|v| v.get("definition")).unwrap_or(&note["definition"]), &word.definition, "{term}");
+        let matches = note["examples"].as_array().unwrap().iter().enumerate().any(|(i, row)| {
+          let sentence = form.map_or(&row["sentence"], |v| &v["sentences"][i]);
+          let meaning = form.and_then(|v| v.get("meanings")).map_or(&row["meaning"], |v| &v[i]);
+          sentence == &word.sentence && meaning == &word.meaning
+        });
+        assert!(matches, "{region} mismatched example for {term}");
+        count += 1;
+      }
+    }
+    println!("{region}: {} indexed characters, {count} examples", glyphs.len());
+  }
+
   /// Exercise the production validator against the actual files built by
   /// build:study-packs (also supports the --spoken-only build).
   #[test]
@@ -1271,19 +1299,12 @@ mod tests {
           let name = phrases.iter().find(|row| row.term == "暱稱").unwrap();
           assert!(name.sentence.contains("暱稱"));
         }
-        let (region, glyph) = match lang {
-          "ja" => ("ja", "読"), "yue" => ("yue", "睇"), _ => ("zhHant", "學"),
-        };
-        let words = study::examples::character_words(&env, region, glyph).unwrap();
-        assert!((1..=3).contains(&words.len()));
-        for word in words {
-          assert!(word.term.contains(glyph) && word.sentence.contains(&word.term));
-          let note = study::note(&env, lang, &word.term).unwrap().unwrap();
-          let form = note.get("traditional").filter(|_| region == "zhHant");
-          assert_eq!(form.and_then(|v| v.get("definition")).unwrap_or(&note["definition"]), &word.definition);
-          if let Some(v) = form {
-            assert_eq!(v["term"], word.term);
-            assert!(v["sentences"].as_array().unwrap().iter().any(|s| s == &word.sentence));
+        match lang {
+          "ja" => check_character_examples(&env, &pack.id, "ja", '読'),
+          "yue" => check_character_examples(&env, &pack.id, "yue", '睇'),
+          _ => {
+            check_character_examples(&env, &pack.id, "zh", '学');
+            check_character_examples(&env, &pack.id, "zhHant", '學');
           }
         }
       }

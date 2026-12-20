@@ -145,7 +145,7 @@
 .mtree .mt-ink::before, .mtree .mt-ink::after { position: absolute; content: ''; z-index: -1; }
 .mtree .mt-ink::before { height: 100%; border-right: 1px dashed #e0eafa; }
 .mtree .mt-ink::after { width: 100%; border-top: 1px dashed #e0eafa; }
-.mtree .mt-ink[data-split=true] { cursor: pointer; }
+.mtree .mt-ink[data-interactive=true] { cursor: pointer; }
 .mtree .mt-ink span { pointer-events: none; }
 .mtree .mt-ink span[data-lit] {
   position: absolute;

@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
-import type {Region} from '../../utils/radicals/data';
-import {splitInk} from '../../utils/radicals/silhouette';
+import {fontLanguages, type Region} from '../../utils/radicals/data';
+import {referenceInk} from '../../utils/radicals/inkModel';
+import {chooseInk, inkWeights, outsideInk, splitInk} from '../../utils/radicals/silhouette';
 import type {Branch} from '../../utils/radicals/tree';
 
 const size = 256;
@@ -28,32 +29,41 @@ interface Layers {
 /** Keep a single authentic glyph. Color disjoint ink layers from its local
  * font rather than stretching standalone characters to fit the parent. */
 export async function paintCharacter(tree: Branch, region: Region): Promise<Layers | null> {
-  if (!tree.layout || !['⿰', '⿱', '⿲', '⿳', '⿴'].includes(tree.layout) || !document.fonts) return null;
+  if (!tree.layout || !tree.glyph || !['⿰', '⿱', '⿲', '⿳', '⿴'].includes(tree.layout) || !document.fonts) return null;
+  const frame = tree.layout === '⿴';
+  if (frame && tree.children[0]?.glyph !== '囗') return null;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
+  canvas.lang = fontLanguages[region];
   const context = canvas.getContext('2d', {willReadFrequently: true});
   if (!context) return null;
-  const parts = tree.children.map(child => child.glyph);
-  // The right dot of 忄 can touch the next component in heavier weights.
-  // Try the same regional typeface with more space between its strokes.
-  const uprightHeart = (tree.layout === '⿰' || tree.layout === '⿲') && parts[0] === '忄';
-  const weights = uprightHeart ? [620, 400, 340, 280] : [620];
-  const alpha = new Uint8Array(size * size);
-  for (const weight of weights) {
-    const font = weight + ' 224px ' + fonts[region];
-    await document.fonts.load(font, tree.glyph);
+  const font = (weight: number) => weight + ' 224px ' + fonts[region];
+  const letters = tree.glyph + (frame ? '' : tree.children.map(part => part.glyph).join(''));
+  await Promise.all(inkWeights.map(weight => document.fonts.load(font(weight), letters)));
+  context.textAlign = 'center';
+  const draw = (glyph: string) => {
     context.clearRect(0, 0, size, size);
-    context.font = font;
-    context.textAlign = 'center';
-    const metrics = context.measureText(tree.glyph);
+    const metrics = context.measureText(glyph);
     const baseline = (size + metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
-    context.fillText(tree.glyph, size / 2, Math.round(baseline));
+    context.fillText(glyph, size / 2, Math.round(baseline));
     const source = context.getImageData(0, 0, size, size);
+    const alpha = new Uint8Array(size * size);
     for (let i = 0; i < alpha.length; i++) alpha[i] = source.data[i * 4 + 3];
+    return alpha;
+  };
+  const layer = chooseInk(weight => {
+    context.font = font(weight);
+    const alpha = draw(tree.glyph);
+    const parts = tree.children.map(({glyph, strokes}) => ({
+      glyph, strokes, reference: glyph && !frame ? referenceInk(draw(glyph), size) : undefined,
+    }));
     const owner = splitInk(alpha, size, tree.layout, parts);
-    if (owner) return {owner, images: colorLayers(context, tree, source, alpha, owner), weight, tree, region};
-  }
-  return null;
+    return owner ? {owner, alpha, weight} : null;
+  });
+  if (!layer) return null;
+  const {alpha, owner, weight} = layer;
+  const images = colorLayers(context, tree, context.createImageData(size, size), alpha, owner);
+  return {owner, images, weight, tree, region};
 }
 
 function colorLayers(context: CanvasRenderingContext2D, tree: Branch, source: ImageData, alpha: Uint8Array, owner: Uint8Array) {
@@ -91,17 +101,21 @@ export function CharacterInk({tree, region, highlight, onHighlight, onChoose}: I
     return () => { live = false; };
   }, [tree, region]);
   const layers = painted?.tree === tree && painted.region === region ? painted : null;
+  const interactive = Boolean(layers && highlight !== null && tree.children[highlight]?.target);
   const at = (event: React.MouseEvent) => {
     if (!layers) return null;
     const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     const x = Math.floor((event.clientX - rect.left) * size / rect.width);
     const y = Math.floor((event.clientY - rect.top) * size / rect.height);
     if (x < 0 || x >= size || y < 0 || y >= size) return null;
-    return layers.owner[y * size + x] ?? null;
+    const owner = layers.owner[y * size + x];
+    return owner === outsideInk ? null : owner ?? null;
   };
 
   // The tree immediately below supplies the identical keyboard actions and labels.
   return <div className="mt-ink" aria-hidden="true" data-split={Boolean(layers)}
+    data-interactive={interactive}
     onMouseMove={event => onHighlight(at(event))} onMouseLeave={() => onHighlight(null)}
     onClick={event => {
       const index = at(event);

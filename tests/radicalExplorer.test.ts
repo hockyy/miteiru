@@ -8,7 +8,7 @@ import {
   characterRow, createRadicalLoader, description, regionFor, type RadicalData, type Region,
 } from '../renderer/utils/radicals/data';
 import {charactersIn, parseShape, shapeLeaves} from '../renderer/utils/radicals/ids';
-import {analyzeCharacter, characterTree, matchesRadical, radicalByNumber} from '../renderer/utils/radicals/tree';
+import {analyzeCharacter, characterTree, matchesRadical, partGloss, radicalByNumber} from '../renderer/utils/radicals/tree';
 import {findByParts, findRadicals, characterFamilies, parsePartQuery} from '../renderer/utils/radicals/families';
 import {componentNames, namedParts, partNames} from '../renderer/utils/radicals/partNames';
 import {splitInk} from '../renderer/utils/radicals/silhouette';
@@ -39,6 +39,11 @@ test('character examples stay in the chosen script and work without optional not
     assert.doesNotMatch(html, /Look up/);
   }
   assert.deepEqual(spokenWords(data, 'zhHant', '学'), []);
+  for (const [glyph, term] of [['讚', '點讚'], ['乾', '白乾']]) {
+    assert.ok(spokenWords(data, 'zhHant', glyph).some(word => word.term === term));
+    assert.ok(!spokenWords(data, 'zh', glyph).some(word => word.term === term));
+  }
+  assert.ok(spokenWords(data, 'zh', '赞').some(word => word.term === '点赞'));
   assert.deepEqual(spokenWords(data, 'ja', '睇'), []);
   assert.match(renderToStaticMarkup(React.createElement(CharacterWords, {
     data, region: 'zhHant', glyph: '學', onLookup() {},
@@ -135,6 +140,26 @@ test('compare offers two readable, navigable characters, including in monochrome
   }
 });
 
+test('Compare distinguishes repeated parts and keeps unnamed subgroups on their own layer', () => {
+  const {tree, parts} = analyzeCharacter(data, '林', 'ja');
+  assert.deepEqual(parts.map(part => matchingLayer(tree, part)), [0, 1]);
+  const village = analyzeCharacter(data, '村', 'ja');
+  assert.equal(matchingLayer(village.tree, parts[1]), 0);
+  assert.equal(matchingLayer(tree, village.parts[0]), null);
+  const writing = analyzeCharacter(data, '書', 'zhHant');
+  assert.deepEqual(writing.parts.map(part => matchingLayer(writing.tree, part)), [0, 0, 1]);
+  assert.equal(matchingLayer(writing.tree, '一'), null, 'a partial match on the other card cannot light the entire group');
+  const triple = analyzeCharacter(data, '班', 'zh');
+  assert.deepEqual(triple.parts.map(part => matchingLayer(triple.tree, part)), [0, 1, 1, 2]);
+  for (const focus of [analyzeCharacter(data, '林', 'zh'), triple]) {
+    const html = renderToStaticMarkup(React.createElement(Compare, {
+      data, region: 'zh', focus, nearby: [], onExplore() {}, onExpand() {},
+    }));
+    const labels = focus.glyph === '林' ? ['Left · 木', 'Right · 木'] : ['Middle · Left · 丶', 'Middle · Right · 丿'];
+    for (const label of labels) assert.ok(html.includes('aria-label="' + label), label);
+  }
+});
+
 test('prefix layouts preserve anonymous groups, repeated pieces and complete code points', () => {
   assert.deepEqual(charactersIn('見て、𠺝𠺝。見😊の語'), ['見', '𠺝', '語']);
   assert.deepEqual(shapeLeaves(parseShape('⿱木⿰木木')!), ['木', '木', '木']);
@@ -176,6 +201,53 @@ test('ambiguous shape aliases depend on the parent and on placement', () => {
   assert.equal(analyzeCharacter(data, '國', 'zhHant').radical?.character, '囗');
   assert.equal(analyzeCharacter(data, '睇', 'yue').radical?.character, '目');
   assert.equal(analyzeCharacter(data, '語', 'ja').radicalPart?.target, '言');
+});
+
+test('a filing radical never redirects an independently readable sound clue', () => {
+  for (const [word, sound] of [['靖', '青'], ['靚', '青'], ['旣', '旡'], ['巸', '巳']]) {
+    const {soundPart, radical} = analyzeCharacter(data, word, 'zh');
+    assert.equal(soundPart?.glyph, sound);
+    assert.notEqual(radical.character, sound);
+    assert.equal(soundPart?.target, sound);
+  }
+  assert.equal(analyzeCharacter(data, '汪', 'zh').soundPart.target, '王');
+  assert.equal(analyzeCharacter(data, '理', 'zh').meaningPart.target, '玉');
+  assert.equal(analyzeCharacter(data, '玉', 'zh', {splitRadical: true}).parts[0].target, '王');
+  assert.equal(analyzeCharacter(data, '晴', 'ja').parts[0].strokes, 4);
+  for (const glyph of ['祁', '耶']) {
+    const right = analyzeCharacter(data, glyph, 'zh').parts[1];
+    assert.equal(right.radical, undefined);
+    assert.equal(right.target, '邑');
+    assert.equal(partGloss(data, right), radicalByNumber(163).meaning);
+  }
+  const mixed: RadicalData = {...data, structures: {...data.structures, characters: {
+    甲: ['⿲阝阝阝'], 心: ['⿰忄口'],
+  }}};
+  const parts = analyzeCharacter(mixed, '甲', 'zh').parts;
+  assert.deepEqual(parts.map(p => p.target), ['阜', undefined, '邑']);
+  assert.equal(partGloss(mixed, parts[1]), '');
+  assert.equal(characterTree(mixed, '心', 'zh', {splitRadical: true}).children[0].target, undefined);
+});
+
+test('local meaning forms require evidence from the layout, filing key and source', () => {
+  for (const [glyph, region, form, target] of [
+    ['肝', 'yue', '⺼', '肉'], ['腸', 'zhHant', '⺼', '肉'], ['紙', 'ja', '糸', '糸'],
+    ['祀', 'ja', '示', '示'], ['飴', 'ja', '𩙿', '食'], ['空', 'zhHant', '宂', '穴'],
+    ['究', 'yue', '宂', '穴'], ['空', 'ja', '宂', '穴'],
+  ] as const) {
+    const result = analyzeCharacter(data, glyph, region);
+    assert.equal(result.meaningPart?.glyph, form, glyph);
+    assert.equal(result.meaningPart?.target, target, glyph);
+    assert.equal(result.meaningPart?.radical?.character, target, glyph);
+    assert.equal(partGloss(data, result.meaningPart), result.radical.meaning);
+  }
+  assert.equal(analyzeCharacter(data, '窓', 'ja').radicalPart?.target, '穴');
+  assert.equal(analyzeCharacter(data, '帘', 'ja').parts[0].radical, undefined);
+  assert.equal(analyzeCharacter(data, '肺', 'ja').soundPart, undefined);
+  assert.equal(analyzeCharacter(data, '肚', 'yue').meaningPart, undefined);
+  const noSource = {...data, structures: {...data.structures, historical: {}}};
+  assert.equal(analyzeCharacter(noSource, '肝', 'yue').meaningPart, undefined);
+  assert.equal(analyzeCharacter(noSource, '空', 'ja').meaningPart, undefined);
 });
 
 test('region selection preserves spelling and suppresses absent sound shapes', () => {

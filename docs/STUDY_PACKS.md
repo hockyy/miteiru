@@ -65,17 +65,20 @@ leave your saved notes and personal dictionary alone.
 
 ## What ships where
 
-| ID | Revision 1 contents | Compressed bytes |
-| --- | --- | ---: |
-| `spoken` | 5,223 definitions and phrases across three languages | 341,564 |
-| `notes-ja` | 6,115 lessons and 18,346 translated examples | 1,447,690 |
-| `notes-yue` | 6,120 lessons and 18,364 translated examples | 1,430,278 |
-| `notes-zh` | 6,187 lessons and 18,573 translated examples | 1,832,379 |
+| ID | Revision | Contents | Compressed bytes |
+| --- | ---: | --- | ---: |
+| `spoken` | 1 | 5,223 definitions and phrases across three languages | 341,564 |
+| `notes-ja` | 2 | 6,115 lessons and 18,346 translated examples | 1,447,692 |
+| `notes-yue` | 2 | 6,120 lessons and 18,364 translated examples | 1,430,294 |
+| `notes-zh` | 2 | 6,187 lessons and 18,573 translated examples | 1,832,417 |
 
-The three notes downloads total 4,710,347 bytes for 18,422 lessons and
+The three notes packs total 4,710,403 bytes for 18,422 lessons and
 55,283 translated examples. The Mandarin count includes 6,176 lessons with
 parallel Traditional data and 11 Traditional-specific entries. A parallel
 spelling counts once.
+Revision 2 improves the first example shown for selected headwords in
+the character tree. It also corrects Traditional spellings such as 髮型
+and distinguishes locative 裡 from 里 in distance expressions.
 Each notes pack must have at least 6,000 headwords. The builder caps each
 of the four compressed packs at 10,000,000 bytes.
 
@@ -121,7 +124,10 @@ forms and partial matches. A substring inside an unrelated word should
 remain unmarked.
 
 To exercise installation and lookup with these exact files in a temporary
-profile, run the following in PowerShell.
+profile, run the following in PowerShell. For each installed notes pack
+the test opens every character in the native example index, including
+both Mandarin scripts. It checks each card against its lesson, including
+the definition and the translation for that sentence.
 
 ```powershell
 $env:MITEIRU_STUDY_PACKS = (Resolve-Path dist/study-packs).Path

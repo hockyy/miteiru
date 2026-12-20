@@ -102,11 +102,17 @@ sound component. Modern readings can differ by language and by word.
 
 The [entry for 情](https://www.shuowen.org/view/6672) says 「从心青聲。」.
 In the modern spelling 忄 is the left form of 心, radical 61, and 青
-is the sound component. The tree uses one map for color and pointer
-targets. For 忄 it checks the upright and both side strokes. If the
-font joins the right dot to the next part it tries lighter weights.
-When the strokes still cannot be separated, the character stays
-monochrome and the labeled buttons remain available.
+is the sound component. In Compare, each 木 in 林 has its own button.
+Hovering over a component highlights its counterpart on the other
+card only if the match is unambiguous. The dictionary filing key
+does not change a sound link. In 靖 the sound clue opens 青, even
+though the canonical radical head is 靑.
+
+Regional diagrams sometimes use another character to represent an
+outline. In the Traditional Chinese, Hong Kong and Japanese layouts
+for 空, 宂 represents the top shape of 穴. Its button opens 穴. The
+independent character 宂 has its own entry. The modern meaning label
+requires the source, the position and the radical assignment to agree.
 
 These distinct fields allow a shape to remain useful when an older analysis
 would be misleading. The Japanese form 読 visibly contains 売. The cited
@@ -176,3 +182,34 @@ does no source downloading.
 
 The four JSON files ship with [source credits and licence texts](../renderer/public/study-data/miteiru-radicals/NOTICE.txt).
 Keep them together when redistributing the assets.
+
+### Checking the tree and Compare
+
+```sh
+bun test tests/radicalInk.test.ts tests/radicalExplorer.test.ts
+bun scripts/eval/radicalExplorer.ts
+```
+
+The evaluator loads the packaged common and rare tiers. For each reading
+profile it checks tree expansion, component destinations, repeated and
+nested parts, sound and meaning labels, bundled word examples, and
+comparisons with linked spellings, components and representative relatives.
+It checks that a pronunciation tip refers to readings visible on both
+cards. These checks can catch inconsistent links and labels. They cannot
+establish the historical accuracy of a source.
+
+The [drawing code](../renderer/components/Radicals/CharacterInk.tsx)
+renders the local glyph at several weights. It keeps connected strokes
+together and compares candidate groups with the shapes of the components
+in the same font stack. It checks separate marks such as both sides of
+忄, the two strokes of 刂, and the four dots under 魚. A closed 囗 must
+surround all the interior ink. Side-by-side and stacked groups must keep
+their order throughout the glyph. Color, hover and click use the same
+map, with a small allowance around the ink.
+
+Some fonts join strokes, some layouts overlap, and some characters have
+no verified diagram. Uncertain splits stay monochrome. The labeled
+buttons still work wherever the diagram supplies a destination. The
+desktop smoke test checks the installed fonts in all four profiles on
+情, 利, 林, 芯, 喜, 杉, 空, 亘 and 國. Its `languages.value.colored`
+field lists the characters that the local webview could split.

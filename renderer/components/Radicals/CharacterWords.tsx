@@ -16,6 +16,8 @@ const sources = {
 // gloss and a line if the optional notes aren't installed.
 export function spokenWords(data: RadicalData, region: Region, glyph: string): CharacterWord[] {
   const traditional = region === 'zhHant';
+  const scripts = data.index.scripts;
+  const otherScript = traditional ? scripts?.simplifiedOnly : region === 'zh' ? scripts?.traditionalOnly : undefined;
   const found: CharacterWord[] = [];
   for (const rows of sources[traditional ? 'zh' : region]) {
     for (const [key, row] of rows) {
@@ -23,8 +25,9 @@ export function spokenWords(data: RadicalData, region: Region, glyph: string): C
       if (term !== key || term === glyph || !term.includes(glyph)) continue;
       const sentence = traditional && row.traditionalExample || row.example;
       if (!sentence.includes(term)) continue;
-      if (traditional && !row.traditionalExample &&
-          Array.from(sentence).some(c => data.index.scripts?.simplifiedOnly.includes(c))) continue;
+      // An unpaired entry can itself be Traditional (e.g. 點讚). Check
+      // its sentence too, since a term such as 白乾 may be ambiguous.
+      if (otherScript && !row.traditionalExample && Array.from(sentence).some(c => otherScript.includes(c))) continue;
       found.push('translation' in row
         ? {term, sentence, definition: row.definition ?? row.hint, meaning: row.translation}
         : {term, sentence, definition: row.meaning});

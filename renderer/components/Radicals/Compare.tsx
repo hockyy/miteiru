@@ -2,7 +2,7 @@ import React, {useMemo, useState} from 'react';
 import {characterRow, fontLanguages, readings} from '../../utils/radicals/data';
 import {compareCharacters, compareSuggestions, matchingLayer} from '../../utils/radicals/compare';
 import {charactersIn} from '../../utils/radicals/ids';
-import {analyzeCharacter, quickGloss, type CharacterAnalysis} from '../../utils/radicals/tree';
+import {analyzeCharacter, quickGloss, type Branch, type CharacterAnalysis} from '../../utils/radicals/tree';
 import {ExternalLink} from '../Meaning/MeaningBox/components/shared/ExternalLink';
 import {CharacterInk, partColor} from './CharacterInk';
 import {readingNames, shortReading} from './CharacterGuide';
@@ -19,7 +19,7 @@ export function Compare({focus, nearby, data, region, onExplore, onExpand}: Comp
   const [pair, setPair] = useState<[string, string]>(() => [
     focus.glyph, compareSuggestions(data, region, focus, nearby)[0] ?? (focus.glyph === '清' ? '情' : '清'),
   ]);
-  const [lit, setLit] = useState<string>();
+  const [lit, setLit] = useState<Branch>();
   const [a, b] = pair;
   const suggestions = useMemo(() => compareSuggestions(data, region,
     a === focus.glyph ? focus : analyzeCharacter(data, a, region, {levels: 1}), nearby), [data, region, focus, nearby, a]);
@@ -63,21 +63,26 @@ export function Compare({focus, nearby, data, region, onExplore, onExpand}: Comp
         {items.source && <ExternalLink urlBase={items.source} query="" displayText="Source ↗" />}
       </div>
       <div className="mt-pair">
-        {[items.first, items.second].map(({tree, glyph, row, radical, parts}) =>
-          <article aria-label={'Character ' + glyph} key={glyph}>
-            <CharacterInk tree={tree} region={region} highlight={matchingLayer(tree, lit)}
-              onHighlight={i => setLit(i === null ? undefined : tree.children[i]?.glyph)}
+        {[items.first, items.second].map(({tree, glyph, row, radical, parts}) => {
+          const highlight = matchingLayer(tree, lit);
+          const selected = parts.includes(lit);
+          return <article aria-label={'Character ' + glyph} key={glyph}>
+            <CharacterInk tree={tree} region={region} highlight={highlight}
+              onHighlight={i => setLit(i === null ? undefined : tree.children[i])}
               onChoose={part => { if (part.target) onExplore(part.target); }} />
             <h4><span className="mt-glyph" lang={fontLanguages[region]}>{glyph}</span>{' '}{quickGloss(data, glyph)}</h4>
             <div className="mt-pair-parts">
               {parts.map((part, i) => {
-                const index = matchingLayer(tree, part.glyph);
-                const color = index === null ? undefined : partColor(part, index);
+                const index = matchingLayer(tree, part);
+                const layer = index === null ? undefined : tree.children[index];
+                const color = layer ? partColor(layer, index) : undefined;
+                const position = layer && layer !== part ? layer.position + ' · ' + part.position : part.position;
+                const label = [position, part.glyph, part.role, part.target && 'Explore ' + part.target].filter(Boolean).join(' · ');
                 return <button type="button" key={i} disabled={!part.target}
                   onClick={() => onExplore(part.target)} style={{color}}
-                  onFocus={() => setLit(part.glyph)} onBlur={() => setLit(undefined)}
-                  onMouseEnter={() => setLit(part.glyph)} onMouseLeave={() => setLit(undefined)}
-                  data-lit={lit === part.glyph} title={part.position + ' · ' + part.glyph}>
+                  onFocus={() => setLit(part)} onBlur={() => setLit(undefined)}
+                  onMouseEnter={() => setLit(part)} onMouseLeave={() => setLit(undefined)}
+                  data-lit={selected ? lit === part : highlight !== null && highlight === index} title={label} aria-label={label}>
                   <b className="mt-glyph" lang={fontLanguages[region]}>{part.glyph}</b> {part.role}
                 </button>;
               })}
@@ -93,7 +98,8 @@ export function Compare({focus, nearby, data, region, onExplore, onExpand}: Comp
               })}
             </dl>
             <button type="button" className="mt-text-action" onClick={() => onExplore(glyph)}>Open {glyph} tree</button>
-          </article>)}
+          </article>;
+        })}
       </div>
       <p className="mt-caption">Select a part to explore it. Readings vary by word and region.</p>
     </>}

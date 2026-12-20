@@ -155,6 +155,19 @@ pub(in crate::sys::langpack) fn character_words(env: &Env, region: &str, glyph: 
   result
 }
 
+/// Enumerate the real reverse index for the offline installation test.
+#[cfg(test)]
+pub(in crate::sys::langpack) fn indexed_glyphs(env: &Env, id: &str, region: &str) -> Vec<char> {
+  let source = sources(env, id).into_iter().next().unwrap();
+  let tables = Tables::with_budget(256 * 1024);
+  let handle = tables.open(&source.path.to_string_lossy()).unwrap();
+  let index = index_for(&source, region, &tables, handle).unwrap();
+  tables.close(handle);
+  let mut glyphs: Vec<_> = index.words.keys().copied().collect();
+  glyphs.sort_unstable();
+  glyphs
+}
+
 #[tauri::command]
 pub async fn langpack_character_words(app: tauri::AppHandle, region: String, glyph: String) -> Result<Vec<WordExample>, String> {
   let env = env_of(&app)?;
