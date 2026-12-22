@@ -1,10 +1,12 @@
 """Compare exported models with the same native worker. Keep the final test separate."""
 import argparse
 import collections
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import statistics
 import subprocess
+import threading
 import time
 import unicodedata
 
@@ -41,14 +43,31 @@ def chrf(rows):
     return round(500 * p * r / (4 * p + r), 2) if p and r else 0
 
 
+@contextmanager
+def worker_process(worker, root):
+    with subprocess.Popen([worker.resolve()], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        # A blocked readline must not leave a GPU job or scheduled session hanging.
+        timeout = threading.Timer(180, proc.kill)
+        timeout.start()
+        try:
+            yield proc
+        finally:
+            timeout.cancel()
+            if proc.poll() is None:
+                proc.kill()
+
+
 def run(worker, root, groups):
     results = {}
-    with subprocess.Popen([worker.resolve()], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+    start = time.perf_counter()
+    with worker_process(worker, root) as proc:
         for name, lines in groups.items():
             rows = []
             for line in lines:
                 text, reference = line.split("\t")
-                start = time.perf_counter()
+                # Include process creation and model loading in the first measurement.
+                if rows or results:
+                    start = time.perf_counter()
                 proc.stdin.write((json.dumps({"text": text}) + "\n").encode())
                 proc.stdin.flush()
                 reply = json.loads(proc.stdout.readline())

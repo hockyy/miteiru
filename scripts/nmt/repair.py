@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import random
+import unicodedata
 from pathlib import Path
 
 import train as base
@@ -50,7 +51,7 @@ def datasets(tokenizer):
     return valid, groups["dev"], focus, replay
 
 
-def export(model, tokenizer, directory):
+def export(model, tokenizer, directory, continual=False):
     # Unknown source pieces still have their usual embedding. Suppress only
     # decoder output of the unknown token, which SentencePiece renders as ⁇.
     with torch.no_grad():
@@ -70,6 +71,13 @@ training set with guidance from the previous checkpoint. The decoder
 suppresses unknown output pieces. The added examples and adapted weights
 use CC BY-SA 4.0. The original vocabulary and tokenizer are unchanged.
 """
+    if continual:
+        notice += """
+Additional adaptation by Miteiru contributors used original AI-assisted
+English prompts and reviewed Japanese corrections, with replay of older
+examples and guidance from the previous checkpoint. These additional
+examples and adapted weights are also available under CC BY-SA 4.0.
+"""
     (output / "NOTICE.txt").write_text(notice, encoding="utf-8")
 
 
@@ -79,6 +87,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=6)
     parser.add_argument("--lr", type=float, default=1.6e-5)
+    parser.add_argument("--round-data", type=Path, help="Verified fixes and previous corrections from continual.py")
+    parser.add_argument("--teacher", type=Path, help="Stable reference for the original training distribution")
     args = parser.parse_args()
     if args.epochs < 1 or not 0 < args.lr < 1 or args.out.exists():
         parser.error("Use a new output folder, positive epochs and a learning rate in (0,1).")
@@ -90,6 +100,26 @@ def main():
     torch.set_float32_matmul_precision("high")
     tokenizer = MarianTokenizer.from_pretrained(args.checkpoint, local_files_only=True)
     general, dev, focus, pool = datasets(tokenizer)
+    files = []
+    if args.round_data:
+        files = [args.round_data / f for f in ("fixes.tsv", "prior.tsv")]
+        fixes, prior = [[tuple(line.split("\t")) for line in f.read_text("utf-8").splitlines()] for f in files]
+        if not fixes or not prior:
+            parser.error("A continual round needs corrections and a replay set.")
+        exclude = args.round_data / "exclude.txt"
+        files.append(exclude)
+        held = set(exclude.read_text("utf-8").splitlines())
+
+        def reserved(en):
+            return base.normalize(unicodedata.normalize("NFKC", en).casefold()) in held
+
+        if any(reserved(en) for en, _ in fixes + prior):
+            parser.error("Held-out prompt in corrections")
+        pool = [(en, ja) for en, ja in pool if not reserved(en)]
+        # Rehearse earlier corrections while focusing on this batch's actual failures.
+        focus = fixes * 8 + prior
+        if device != "cuda":
+            parser.error("No CUDA device available for scheduled training.")
     model = MarianMTModel.from_pretrained(args.checkpoint, local_files_only=True).to(device)
     if tokenizer.pad_token_id != model.config.vocab_size - 1:
         raise ValueError("Expected FuguMT with the final padding row")
@@ -97,16 +127,22 @@ def main():
     model.config.use_cache = False
     model.final_logits_bias[0, tokenizer.pad_token_id] = -1e4
     model.final_logits_bias[0, tokenizer.unk_token_id] = 0
-    teacher = copy.deepcopy(model).eval().requires_grad_(False)
+    # Using a fixed teacher across rounds limits accumulated drift on ordinary examples.
+    teacher = (MarianMTModel.from_pretrained(args.teacher, local_files_only=True).to(device)
+               if args.teacher else copy.deepcopy(model)).eval().requires_grad_(False)
+    teacher.config.use_cache = False
+    teacher.final_logits_bias.copy_(model.final_logits_bias)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, fused=device == "cuda", weight_decay=0.01)
     batch_size = 8
     args.out.mkdir(parents=True)
-    inputs = [args.checkpoint / "model.safetensors", *base.DIALOGUE, *base.PROMPTS, base.NOTES,
+    inputs = [args.checkpoint / "model.safetensors", *base.DIALOGUE, *base.PROMPTS, base.NOTES, *files,
               *(DATA / f"{name}.tsv" for name in [*SOURCES, "dev", *TESTS])]
     log = dict(seed=SEED, batch=batch_size, lr=args.lr, epochs=args.epochs, focus=len(focus),
                replay=len(focus), validation=len(general), dev=len(dev), losses=[],
                sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs})
+    if args.teacher:
+        log["teacher_sha256"] = hashlib.sha256((args.teacher / "model.safetensors").read_bytes()).hexdigest()
 
     def batches(rows):
         for i in range(0, len(rows), batch_size):
@@ -162,7 +198,7 @@ def main():
             optimizer.zero_grad(set_to_none=True)
         record(epoch)
         if epoch % 2 == 0 or epoch == args.epochs:
-            export(model, tokenizer, args.out / f"epoch-{epoch}")
+            export(model, tokenizer, args.out / f"epoch-{epoch}", continual=bool(args.round_data))
 
 
 if __name__ == "__main__":

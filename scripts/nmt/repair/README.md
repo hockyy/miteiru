@@ -1,5 +1,7 @@
 # Learning from English → Japanese mistakes
 
+For ongoing rounds, see [the local correction workflow](../CONTINUAL.md). It starts from the preview described here and keeps an independent history of later candidates.
+
 This experiment continues the [casual FuguMT checkpoint](../../../docs/OFFLINE_TRANSLATION.md) for an optional local Windows preview. The public pack still has its original weights. These original AI-assisted examples and the adapted weights are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The runtime has separate licensing.
 
 ## What changed
