@@ -1,4 +1,7 @@
 import React, {memo, useCallback, useMemo} from "react";
+import {History} from "lucide-react";
+import type useLiveCaptions from "../../hooks/useLiveCaptions";
+import {LiveCaptionHistory} from "./LiveCaptionHistory";
 import {liveCaptionRefreshIntervals, LiveCaptionsState} from "../../types/liveCaptions";
 
 interface LiveCaptionControlProps {
@@ -7,6 +10,7 @@ interface LiveCaptionControlProps {
   starting: boolean;
   state: LiveCaptionsState;
   error?: string;
+  history: ReturnType<typeof useLiveCaptions>["history"];
   debugMessages: string[];
   refreshIntervalMs: number;
   onRefreshIntervalChange: (refreshIntervalMs: number) => void;
@@ -24,6 +28,7 @@ export const LiveCaptionControl = memo(({
   state,
   error,
   debugMessages,
+  history,
   refreshIntervalMs,
   onRefreshIntervalChange,
   onToggle,
@@ -80,7 +85,7 @@ export const LiveCaptionControl = memo(({
   return (
     // Keeps clear of the settings panel when it is open (the video page sets the inset). Layer 18:
     // over the controls (15) and the top bar (16), under the side panels and the word popup (19-20).
-    <div className={`group fixed bottom-20 z-[18] pb-2 text-left transition-[right] duration-300 ease-out ${className}`}
+    <div className={`group fixed flex gap-1.5 bottom-20 z-[18] pb-2 text-left transition-[right] duration-300 ease-out ${className}`}
          style={{right: 'calc(var(--subtitle-inset-right, 0px) + 1rem)'}}>
       <button
         type="button"
@@ -92,6 +97,26 @@ export const LiveCaptionControl = memo(({
         {running ? "Live captions on" : starting ? "Starting…" : "Live captions"}
       </button>
 
+      {history.available && (
+        <button type="button" aria-expanded={history.open} aria-controls="player-caption-history"
+          className={`${buttonClassName} inline-flex items-center gap-1.5 aria-expanded:bg-black/90`}
+          onClick={() => history.setOpen(!history.open)}>
+          <History size={15} aria-hidden="true" /> History
+        </button>
+      )}
+      {history.open ? (
+        <div id="player-caption-history"
+          className="absolute bottom-12 right-0 max-h-[calc(100dvh-9rem)] w-[min(90vw,440px)] overflow-y-auto rounded-2xl bg-black/95 shadow-xl"
+          onKeyDown={event => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              history.setOpen(false);
+            }
+          }}>
+          {history.error && <p className="p-2 text-xs text-red-200" role="alert">{history.error}</p>}
+          <LiveCaptionHistory dark entries={history.entries} onClear={history.clear} onClose={() => history.setOpen(false)} />
+        </div>
+      ) : (
       <div className="pointer-events-none absolute bottom-10 right-0 w-[min(88vw,420px)] translate-y-1 rounded-2xl border border-white/20 bg-black/90 p-3 text-white opacity-0 shadow-2xl transition-all group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -140,6 +165,7 @@ export const LiveCaptionControl = memo(({
           </div>
         </details>
       </div>
+      )}
     </div>
   );
 });

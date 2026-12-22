@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   defaultLiveCaptionRefreshIntervalMs,
+  LiveCaptionEntry,
   LiveCaptionsApiState,
   maxLiveCaptionDebugMessages
 } from "../types/liveCaptions";
@@ -17,9 +18,48 @@ const initialState: LiveCaptionsApiState = {
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
+function useCaptionHistory(state: LiveCaptionsApiState, caption: string) {
+  const [open, setOpen] = useState(false);
+  const [entries, setEntries] = useState<LiveCaptionEntry[]>([]);
+  const [error, setError] = useState("");
+  const generation = useRef(0);
+
+  // Request snapshots only while visible, at the same cadence as the overlay.
+  // A stop or clear changes the state even when the visible caption hasn't changed.
+  useEffect(() => {
+    if (!open) return;
+    const request = generation.current;
+    let current = true;
+    window.miteiru.liveCaptions.getHistory().then(rows => {
+      if (!current || request !== generation.current) return;
+      setEntries(rows);
+      setError("");
+    }, () => {
+      if (current && request === generation.current) setError("Couldn’t load caption history.");
+    });
+    return () => { current = false; };
+  }, [open, caption, state]);
+
+  const clear = useCallback(async () => {
+    ++generation.current;
+    try {
+      await window.miteiru.liveCaptions.clearHistory();
+      setEntries([]);
+      setError("");
+    } catch {
+      setError("Couldn’t clear caption history.");
+    }
+  }, []);
+
+  return useMemo(() => ({
+    open, setOpen, entries, clear, error, available: open || state.running || !!state.hasHistory,
+  }), [open, entries, clear, error, state.running, state.hasHistory]);
+}
+
 const useLiveCaptions = () => {
   const [liveCaptionsState, setLiveCaptionsState] = useState<LiveCaptionsApiState>(initialState);
   const [caption, setCaption] = useState("");
+  const history = useCaptionHistory(liveCaptionsState, caption);
   const [error, setError] = useState("");
   const [debugMessages, setDebugMessages] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(defaultLiveCaptionRefreshIntervalMs);
@@ -181,6 +221,7 @@ const useLiveCaptions = () => {
     running: liveCaptionsState.running,
     starting: liveCaptionsState.state === "starting",
     caption,
+    history,
     error,
     debugMessages,
     refreshIntervalMs,
@@ -188,6 +229,7 @@ const useLiveCaptions = () => {
     toggle
   }), [
     caption,
+    history,
     debugMessages,
     error,
     liveCaptionsState.running,

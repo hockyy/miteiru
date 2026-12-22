@@ -3,7 +3,7 @@ interface IpcHandler {
   on(channel: string, callback: (...args: unknown[]) => void): () => void;
   invoke(channel: string, ...args: unknown[]): Promise<any>;
 }
-import type {LiveCaptionsApiState} from "./types/liveCaptions";
+import type {LiveCaptionEntry, LiveCaptionsApiState} from "./types/liveCaptions";
 
 interface PlatformAPI {
   /** The OS Miteiru runs on; `process.platform` is not available in the renderer. */
@@ -11,6 +11,8 @@ interface PlatformAPI {
   liveCaptions: {
     isSupported: () => Promise<boolean>;
     getState: () => Promise<LiveCaptionsApiState>;
+    getHistory: () => Promise<LiveCaptionEntry[]>;
+    clearHistory: () => Promise<void>;
     start: () => Promise<LiveCaptionsApiState>;
     stop: () => Promise<LiveCaptionsApiState>;
     onCaption: (callback: (caption: string) => void) => () => void;

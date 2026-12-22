@@ -34,6 +34,8 @@ export const PLATFORM_API_INVOKE_CHANNELS = {
 export const LIVE_CAPTIONS_INVOKE_CHANNELS = {
   isSupported: 'live-captions:is-supported',
   getState: 'live-captions:get-state',
+  getHistory: 'live-captions:get-history',
+  clearHistory: 'live-captions:clear-history',
   start: 'live-captions:start',
   stop: 'live-captions:stop'
 } as const;

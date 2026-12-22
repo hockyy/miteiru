@@ -49,7 +49,7 @@ Click a word to look it up, replay the line and save a sentence to Anki.
 - Optional AI translations (formal, neutral or casual, with grammar notes), using your own OpenRouter key.
 - Notes on words, a vocabulary sidebar, and syncing your progress through a GitHub Gist.
 - Bundled subtitle fonts (Noto Sans JP, SC and TC), or any font installed on your computer.
-- **CC Live** subtitles a video that has none, using the system's live captions on supported Windows PCs and Apple silicon Macs with macOS 26 or later.
+- **CC Live** subtitles a video that has none, using the system's live captions on supported Windows PCs and Apple silicon Macs with macOS 26 or later. Open **History** beside Live captions in the player or Study to revisit the last 100 lines. In **Study → Read**, select **Add to Read** to study a line without replacing your text.
 
 </details>
 

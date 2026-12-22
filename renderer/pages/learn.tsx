@@ -174,9 +174,16 @@ function Learn() {
   };
   const liveCaptions = useLiveCaptions();
 
-  const handleCopyLiveCaptionToAnalyzer = useCallback(() => {
-    handleMoveToAnalyzer(liveCaptions.caption);
-  }, [handleMoveToAnalyzer, liveCaptions.caption]);
+  const addCaptionToRead = (text: string) => {
+    const line = text.trim();
+    if (!line) return;
+    if (!sentences.includes(line)) {
+      const combined = sentenceInput.trim() ? `${sentenceInput.trimEnd()}\n${line}` : line;
+      setSentenceInput(combined);
+      setSentences(splitIntoLines(combined));
+    }
+    setDirectInput(line);
+  };
 
   const {
     getLearningStateClass,
@@ -348,7 +355,7 @@ function Learn() {
                     lang={lang} tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
                     getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState}
                     setRubyCopyContent={setRubyCopyContent}/>}
-                  onCopyCaption={handleCopyLiveCaptionToAnalyzer}
+                  onCopyCaption={addCaptionToRead}
                   translation={translation} onTranslate={() => handleTranslate(true)}
                   autoTranslate={isAutoTranslating} onToggleAutoTranslate={toggleAutoTranslate}
                   hasApiKey={hasApiKey} isAnalyzing={isAnalyzing} isBuildingAnkiCard={isBuildingAnkiCard}

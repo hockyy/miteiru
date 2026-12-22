@@ -372,7 +372,7 @@ function Video() {
   // While a video plays, the controls fade out when the mouse rests; not while a panel or dialog is open.
   const panelOpen = showSidebar || showVocabSidebar || showCommandPalette || meaning !== '' ||
       showSubtitleModal || showLyricsSearch || showTrackSelectionModal || showAudioTrackModal ||
-      showShortcuts || showSubtitleMenu || showDictionary || generatedAhead.isOpen;
+      showShortcuts || showSubtitleMenu || showDictionary || generatedAhead.isOpen || liveCaptions.history.open;
   const {controlsRef} = useIdleControls<HTMLDivElement>(hasVideo && Boolean(isPlaying), !panelOpen);
 
   // Looking up a word pauses the video, and closing the popup resumes it, but only if Miteiru paused it.
@@ -605,6 +605,7 @@ function Video() {
               starting={liveCaptions.starting}
               state={liveCaptions.state}
               error={liveCaptions.error}
+              history={liveCaptions.history}
               debugMessages={liveCaptions.debugMessages}
               refreshIntervalMs={liveCaptions.refreshIntervalMs}
               onRefreshIntervalChange={liveCaptions.setRefreshIntervalMs}

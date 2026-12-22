@@ -4,6 +4,7 @@ import path from "path";
 import * as fsPromises from "fs/promises";
 import type {LiveCaptionsApiState, LiveCaptionsState} from "../../../renderer/types/liveCaptions";
 import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale} from "../../helpers/liveCaptionsSupport";
+import {createLiveCaptionHistory} from "../../helpers/liveCaptionHistory";
 
 interface LiveCaptionsBridgeMessage {
   type?: "caption" | "state" | "error" | "debug";
@@ -17,6 +18,9 @@ let getTokenizer: () => string = () => "";
 let bridgeProcess: ChildProcessWithoutNullStreams | null = null;
 let state: LiveCaptionsState = supported ? "stopped" : "unsupported";
 let latestCaption = "";
+// Follow every native revision, even when the user leaves the player for Study.
+// No transcript is written to the store or included in the diagnostic log.
+const history = createLiveCaptionHistory();
 let latestError = "";
 let latestDebugMessages: string[] = [];
 let startupWatchdog: NodeJS.Timeout | null = null;
@@ -62,6 +66,7 @@ const getState = (): LiveCaptionsApiState => ({
   state,
   running: bridgeProcess !== null,
   latestCaption,
+  hasHistory: history.entries().length > 0,
   latestError,
   debugMessages: latestDebugMessages
 });
@@ -106,6 +111,7 @@ const handleBridgeLine = (line: string, onError: () => void = () => undefined) =
 
   if (message.type === "caption") {
     latestCaption = message.text ?? "";
+    history.update(latestCaption);
     latestError = "";
     if (state !== "running") setState("running");
     sendToRenderers("live-captions:caption", latestCaption);
@@ -115,6 +121,7 @@ const handleBridgeLine = (line: string, onError: () => void = () => undefined) =
   if (message.type === "state") {
     addDebugMessage(`Helper state: ${message.message ?? "unknown"}`);
     if (message.message === "started" || message.message === "restarted") {
+      history.update("");
       latestError = "";
       clearStartupWatchdog();
       setState("running");
@@ -243,6 +250,7 @@ const startBridge = async () => {
       return getState();
     }
     latestCaption = "";
+    history.update("");
     latestError = "";
     sendToRenderers("live-captions:caption", latestCaption);
     setState("starting");
@@ -272,6 +280,7 @@ const stopBridge = () => {
   }
 
   latestCaption = "";
+  history.update("");
   setState(supported ? "stopped" : "unsupported");
   sendToRenderers("live-captions:caption", latestCaption);
   return getState();
@@ -290,6 +299,11 @@ export function registerLiveCaptionsHandlers(nextGetTokenizer: () => string = ()
   getTokenizer = nextGetTokenizer;
   ipcMain.handle("live-captions:is-supported", async () => supported);
   ipcMain.handle("live-captions:get-state", async () => getState());
+  ipcMain.handle("live-captions:get-history", () => history.entries());
+  ipcMain.handle("live-captions:clear-history", () => {
+    history.clear();
+    sendToRenderers("live-captions:state", getState());
+  });
   ipcMain.handle("live-captions:start", async () => startBridge());
   ipcMain.handle("live-captions:stop", async () => stopBridge());
 

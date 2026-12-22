@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import {describe, it} from "node:test";
-import {flushPromises, HookHost, loadHooks} from "./helpers/reactHookHost";
+import {deferred, flushPromises, HookHost, loadHooks} from "./helpers/reactHookHost";
 import {
   getLiveCaptionsBridgeCandidates,
   getLiveCaptionsBridgeExecutableName,
@@ -54,6 +54,53 @@ it("shows first words immediately and throttles only live caption revisions", as
     if (savedWindow === undefined) delete globals.window;
     else globals.window = savedWindow;
   }
+});
+
+it("fetches history on demand after stop and ignores late replies after a clear", async t => {
+  const globals = globalThis as Record<string, any>;
+  const savedWindow = globals.window;
+  const host = new HookHost();
+  t.after(() => {
+    host.dispose();
+    if (savedWindow === undefined) delete globals.window;
+    else globals.window = savedWindow;
+  });
+  const {default: useLiveCaptions} = loadHooks<typeof import("../renderer/hooks/useLiveCaptions")>(
+    "renderer/hooks/useLiveCaptions.tsx", host);
+  const stopped = {supported: true, running: false, state: "stopped", latestCaption: "", latestError: "", hasHistory: true};
+  const old = [{id: 1, time: 100, text: "下一句。"}];
+  const late = deferred();
+  let requests = 0;
+  let clears = 0;
+  let onState!: (state: typeof stopped) => void;
+  const noop = () => () => {};
+  globals.window = {miteiru: {liveCaptions: {
+    getState: async () => stopped,
+    getHistory: async () => ++requests === 1 ? old : late.promise,
+    clearHistory: async () => { clears++; },
+    onState: (cb: typeof onState) => { onState = cb; return () => {}; },
+    onCaption: noop, onError: noop, onDebug: noop,
+  }}};
+  const read = () => host.render(useLiveCaptions).history;
+  read();
+  await flushPromises();
+  assert.equal(read().available, true);
+  assert.equal(requests, 0);
+  read().setOpen(true);
+  read();
+  await flushPromises();
+  assert.deepEqual(read().entries, old);
+  onState({...stopped});
+  await read().clear();
+  assert.equal(requests, 2);
+  assert.equal(clears, 1);
+  late.resolve(old);
+  await flushPromises();
+  assert.deepEqual(read().entries, []);
+  read().setOpen(false);
+  onState({...stopped, hasHistory: false});
+  assert.equal(read().available, false);
+  assert.equal(requests, 2);
 });
 
 describe("isLiveCaptionsSupported", () => {

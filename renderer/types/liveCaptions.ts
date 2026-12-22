@@ -1,10 +1,17 @@
 export type LiveCaptionsState = "unsupported" | "stopped" | "starting" | "running" | "error";
 
+export interface LiveCaptionEntry {
+  id: number;
+  time: number;
+  text: string;
+}
+
 export interface LiveCaptionsApiState {
   supported: boolean;
   state: LiveCaptionsState;
   running: boolean;
   latestCaption: string;
+  hasHistory?: boolean;
   latestError: string;
   debugMessages?: string[];
 }
