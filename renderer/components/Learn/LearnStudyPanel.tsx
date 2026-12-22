@@ -61,11 +61,14 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   onLookup,
 }) => {
   const [sourceInput, setSourceInput] = useState('');
+  const [live, setLive, liveLoaded] = useStoreData('learn.translation.live', true);
+  const [composing, setComposing] = useState(false);
   const japanese = languageLoaded && lang === languageCodes.japanese;
   const packs = useLanguagePacks(japanese);
   const pack = packs.status?.packs.find(item => item.id === TRANSLATION_PACK_ID);
   const download = packs.active?.packId === TRANSLATION_PACK_ID ? packs.active : null;
-  const offline = useOfflineTranslation(japanese, sourceInput, pack && pack.state === 'installed');
+  const offline = useOfflineTranslation(japanese, sourceInput, pack && pack.state === 'installed',
+    liveLoaded && live && !composing);
   const local = offline.result;
   const [storedDetailOptions, setStoredDetailOptions, detailOptionsLoaded] = useStoreData(
     'learn.translation.details',
@@ -131,6 +134,8 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
               rows={4}
               aria-label="Text to translate"
               onFocus={offline.warm}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
               value={sourceInput}
               onChange={e => setSourceInput(e.target.value)}
               placeholder={japanese ? 'Type or paste an English sentence…' : 'Enter one sentence per line…'}
@@ -143,6 +148,11 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
             />
           )}
           {offline.ready && <>
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-blue-900">
+              <input type="checkbox" checked={live} disabled={!liveLoaded} className="size-4 accent-blue-700"
+                onChange={e => void setLive(e.currentTarget.checked)} />
+              Translate as I type
+            </label>
             <div className="flex flex-wrap items-center gap-2">
               <Button className="flex-1" disabled={!offline.canTranslate} onPress={offline.translate}>
                 {offline.busy ? 'Translating offline…' : 'Translate offline'}
@@ -160,7 +170,8 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
                   <CopyButton text={local.text} className="border-blue-200 bg-white text-blue-800 hover:bg-blue-50"/>
                   <button type="button" className={UI_ACTION_BTN}
                     onClick={() => onMoveToAnalyzer(local.text)}>Open in Read</button>
-                  {local.elapsed !== undefined && <span className="ml-auto text-xs tabular-nums text-blue-800"
+                  {local.cached ? <span className="ml-auto text-xs text-blue-800">Cached</span>
+                    : local.elapsed !== undefined && <span className="ml-auto text-xs tabular-nums text-blue-800"
                     title="Time from submission to the next frame after rendering">{local.elapsed} ms</span>}
                 </div>
               </div>

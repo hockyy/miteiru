@@ -78,10 +78,13 @@ export async function benchmarkTranslation() {
     if (!await window.backend.invoke('translation:offline-ready')) throw new Error('Offline translator is not installed.');
     const result = 'p[role="status"][lang="ja"]';
     const samples = [];
-    for (const source of sentences) {
+    const edit = (source: string) => {
       // Use the native setter so React sees the subsequent input event as a change.
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, source);
       input.dispatchEvent(new Event('input', {bubbles: true}));
+    };
+    for (const source of sentences) {
+      edit(source);
       const submit = await waitFor(mount, 'Translate offline', () => mount.querySelector(result) ? null :
         Array.from(mount.querySelectorAll<HTMLButtonElement>('button:enabled')).find(b => b.textContent === 'Translate offline'));
       const started = performance.now();
@@ -103,9 +106,27 @@ export async function benchmarkTranslation() {
     if (words !== sentences.at(-1)!.split(' ').length || !list.textContent?.includes('ペンギン')) {
       throw new Error(`Unexpected word list: ${list.textContent}`);
     }
+    dictionary.click();
+    // Include the typing delay and first rendered frame, then erase a character to revisit a cached draft.
+    const live = [];
+    for (const source of ['Are you free', 'Are you free?', 'Are you free']) {
+      const previous = mount.querySelector(result);
+      const started = performance.now();
+      edit(source);
+      const output = await waitFor(mount, 'live translation', () => {
+        const next = mount.querySelector(result);
+        return next === previous ? null : next;
+      });
+      const text = output.textContent?.trim();
+      const frameMs = await nextFrameMs(started);
+      live.push({ source, text, frameMs, cached: mount.textContent.includes('Cached') });
+    }
+    if (!live[0].text || live[0].text !== live[2].text || !live[2].cached || live[1].cached) {
+      throw new Error('Live backspace did not reuse the previous translation.');
+    }
     const median = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length / 2)];
     return {
-      installation, words, cold, warm,
+      installation, words, cold, warm, live,
       warmMedianLayoutMs: median(warm.map(s => s.layoutMs)),
       warmMedianFrameMs: warm.some(s => s.frameMs === null) ? null : median(warm.map(s => s.frameMs!)),
     };

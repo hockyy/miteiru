@@ -9,6 +9,14 @@ Use Miteiru 8.9.0 or later on Windows x64. The optional [revision 1 pack](https:
 
 The model runs on the CPU. Focusing the English field starts loading it without submitting a draft. The worker exits after 45 seconds of inactivity. Offline translation never falls back to a network service. OpenRouter, Google Translate and the [practice inbox](TRANSLATION_PRACTICE.md) are separate actions.
 
+### Translate as I type (next update)
+
+With the pack installed, **Translate as I type** is on by default. Turn it off for manual translation. The app remembers the setting. **Ctrl+Enter** and **Translate offline** skip the typing delay.
+
+After 120 ms without another edit, Study sends the latest draft to the local worker. It waits for IME composition to finish. A running translation can finish, but its result only appears if the text still matches. If you type three more drafts while the worker is busy, only the newest one is eligible to run.
+
+Study keeps up to 128 successful translations in memory for the current model. Going back to the same text can show a **Cached** result immediately. Closing Study or switching languages clears the cache. The time on an uncached result measures the request through the next rendered frame. It excludes the typing delay.
+
 **Word by word · Offline** works independently of this download. It uses a reverse index of selected [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) glosses, common inflections and grammar hints. An article can have no Japanese equivalent and an unfamiliar word can have no match. Request a **word map** in **Practice** to ask an assistant which meaning fits a sentence. For feedback on mixed-language attempts, submit your sentence and draft for review.
 
 ## What to expect

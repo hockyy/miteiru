@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATION_PACK_ID, type LanguagePackProgress } from '../renderer/utils/languagePacks';
 import { deferred, flushPromises, HookHost, loadHooks } from './helpers/reactHookHost';
+import { liveTranslationDelay } from '../renderer/hooks/useOfflineDraft';
 
 function elements(node: React.ReactNode, tag: string): React.ReactElement<any>[] {
   if (!React.isValidElement(node)) return [];
@@ -26,7 +27,7 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
   const calls: unknown[][] = [];
   let frame: () => void;
   globals.window = {
-    miteiruStore: { get: async (_key: string, fallback: unknown) => fallback },
+    miteiruStore: { get: async (_key: string, fallback: unknown) => fallback, set: async () => {} },
     requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
     cancelAnimationFrame: () => {},
     backend: { invoke: async (...args: unknown[]) => {
@@ -60,7 +61,7 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
   const enter = (isComposing = false) => field().onKeyDown({
     key: 'Enter', ctrlKey: true, nativeEvent: { isComposing }, preventDefault: noop,
   });
-  return { props, calls, analyzed, read, html, edit, enter, press, paint: () => frame() };
+  return { props, calls, analyzed, read, html, field, edit, enter, press, paint: () => frame() };
 }
 
 // Hold the native command open while the real pack hook and panel process progress events.
@@ -155,7 +156,7 @@ test('Study cancels an in-flight download and can recover from a damaged retry b
   assert.match(ui.html(), /Keep my draft\..*Translate offline/);
 });
 
-test('offline translation needs no key, sends only on explicit submit and times the rendered result', async t => {
+test('manual submit beats the live timer, needs no key and times the rendered result', async t => {
   const ui = panel(t, true, '明日また会おうね。');
   ui.read();
   await flushPromises();
@@ -172,6 +173,79 @@ test('offline translation needs no key, sends only on explicit submit and times 
   assert.match(ui.html(), /\d+ ms/);
   elements(ui.read(), 'button').find(button => button.props.children === 'Open in Read')!.props.onClick();
   assert.deepEqual(ui.analyzed, ['明日また会おうね。']);
+});
+
+const settleDraft = () => new Promise(resolve => setTimeout(resolve, liveTranslationDelay + 35));
+
+test('fast typing only translates the last draft locally and backspace uses the cache immediately', async t => {
+  const ui = panel(t, true, 'こんにちは。', 'こんにちは！');
+  ui.props.openRouterApiKey = 'test-key';
+  ui.props.openRouterModel = 'test-model';
+  ui.read();
+  await flushPromises();
+  for (const draft of ['H', 'He', 'Hel', 'Hell', 'Hello']) {
+    ui.edit(draft);
+    ui.read();
+  }
+  assert.equal(ui.calls.length, 1);
+  await settleDraft();
+  assert.match(ui.html(), /こんにちは。/);
+  ui.edit('Hello!');
+  assert.doesNotMatch(ui.html(), /こんにちは。/);
+  await settleDraft();
+  assert.match(ui.html(), /こんにちは！/);
+  ui.edit('  Hello ');
+  assert.match(ui.html(), /こんにちは。.*Cached/);
+  await settleDraft();
+  assert.deepEqual(ui.calls.slice(1), [['translation:offline', 'Hello'], ['translation:offline', 'Hello!']]);
+});
+
+test('a busy worker takes only the newest waiting draft and an obsolete error stays hidden', async t => {
+  const slow = deferred<string>();
+  const ui = panel(t, true, slow.promise, 'お先に。');
+  ui.read();
+  await flushPromises();
+  ui.edit('Go');
+  ui.enter();
+  for (const draft of ['Go a', 'Go ahead', 'Go ahead.']) {
+    ui.edit(draft);
+    ui.read();
+    await settleDraft();
+    assert.equal(ui.calls.length, 2);
+  }
+  slow.reject(new Error('obsolete'));
+  await flushPromises();
+  assert.deepEqual(ui.calls.slice(1), [['translation:offline', 'Go'], ['translation:offline', 'Go ahead.']]);
+  assert.match(ui.html(), /お先に。/);
+  assert.doesNotMatch(ui.html(), /obsolete/);
+});
+
+test('IME composition, empty input, the length limit and manual mode stop the timer', async t => {
+  const ui = panel(t, true, 'いいよ。');
+  ui.read();
+  await flushPromises();
+  ui.field().onCompositionStart();
+  ui.edit('O');
+  ui.read();
+  await settleDraft();
+  ui.field().onCompositionEnd();
+  ui.read();
+  for (const draft of [' ', 'x'.repeat(501), 'OK']) {
+    ui.edit(draft);
+    ui.read();
+    if (draft === 'OK') {
+      const toggle = elements(ui.read(), 'input').find(item => item.props.type === 'checkbox')!;
+      assert.equal(toggle.props.checked, true);
+      await toggle.props.onChange({currentTarget: {checked: false}});
+      await flushPromises();
+      ui.read();
+    }
+    await settleDraft();
+  }
+  assert.deepEqual(ui.calls, [['translation:offline-ready']]);
+  ui.enter();
+  await flushPromises();
+  assert.match(ui.html(), /いいよ。/);
 });
 
 test('Translate keeps the draft and actions outside the folded OpenRouter options', async t => {
