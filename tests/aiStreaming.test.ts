@@ -89,6 +89,27 @@ test("streamed analysis grows into the complete result", async () => {
   assert.deepEqual(partials[partials.length - 1], parseSentenceAnalysis(fenced));
 });
 
+test("translation streams before phrase rows and incomplete phrases wait for their gloss", async () => {
+  const partials: SentenceAnalysis[] = [];
+  const handler = createPartialHandler(normalizePartialSentenceAnalysis, v => partials.push(v), () => false);
+  const raw = JSON.stringify({
+    translation: "I ate.",
+    phrases: [
+      { text: "我", role: "Who", gloss: "I", match: "I" },
+      { text: "食咗。", role: "Action", gloss: "ate", match: "ate", contrast: { text: "食緊", gloss: "am eating" } },
+    ],
+  });
+  let text = "";
+  for (const chunk of chunksOf(raw, 8)) {
+    text += chunk;
+    await handler(text);
+  }
+  assert.ok(partials.some(p => p.translation && p.phrases.length === 0));
+  assert.ok(partials.some(p => p.phrases.length === 1));
+  assert.ok(partials.every(p => p.phrases.every(phrase => phrase.text && phrase.role && phrase.gloss)));
+  assert.deepEqual(partials[partials.length - 1], parseSentenceAnalysis(raw));
+});
+
 test("stale or out-of-order parses are dropped", async () => {
   const seen: string[] = [];
   let stale = false;
@@ -124,6 +145,7 @@ test("partial analysis needs a summary or translation and never has undefined fi
   assert.deepEqual(partial, {
     summary: "Hel",
     translation: "",
+    phrases: [],
     grammar: [{ pattern: "は", explanation: "" }],
     vocabulary: [{ word: "猫", meaning: "" }],
     culturalNotes: ["ok"],

@@ -1,5 +1,5 @@
 /**
- * AI sentence analysis state + OpenRouter call for /learn right column.
+ * AI sentence analysis state + OpenRouter call for the selected line in Read.
  * UI: components/Learn/AIAnalysisPanel.tsx, AIAnalysisDisplay.tsx
  * Translation counterpart: hooks/useAiTranslation.ts
  */

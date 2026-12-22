@@ -1,6 +1,7 @@
 /** Parses AI analysis JSON. Prompt schema: utils/aiAnalysisPrompts.ts */
 import {
   emptySentenceAnalysis,
+  type AnalysisPhrase,
   GrammarPoint,
   SentenceAnalysis,
   VocabularyItem,
@@ -21,6 +22,37 @@ function parseTranslation(value: unknown): string {
     );
   }
   return '';
+}
+
+function parsePhrases(value: unknown): AnalysisPhrase[] {
+  if (!Array.isArray(value)) return [];
+  const phrases: AnalysisPhrase[] = [];
+  let hasContrast = false;
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const { text, contrast } = item;
+    const role = asString(item.role);
+    const gloss = asString(item.gloss);
+    // Keep spaces on the source side so even languages with word separators join exactly.
+    if (!asString(text) || !role || !gloss) continue;
+    const phrase: AnalysisPhrase = { text, role, gloss };
+    const reading = asString(item.reading);
+    const match = asString(item.match);
+    const why = asString(item.why);
+    if (reading) phrase.reading = reading;
+    if (match) phrase.match = match;
+    if (why) phrase.why = why;
+    if (!hasContrast && contrast) {
+      const alternative = asString(contrast.text);
+      const meaning = asString(contrast.gloss);
+      if (alternative && meaning && alternative !== text.trim()) {
+        phrase.contrast = { text: alternative, gloss: meaning };
+        hasContrast = true;
+      }
+    }
+    phrases.push(phrase);
+  }
+  return phrases;
 }
 
 function parseGrammar(value: unknown): GrammarPoint[] {
@@ -77,6 +109,7 @@ export function normalizeSentenceAnalysis(value: unknown): SentenceAnalysis | nu
   const analysis = emptySentenceAnalysis();
   analysis.summary = asString(data.summary);
   analysis.translation = parseTranslation(data.translation);
+  analysis.phrases = parsePhrases(data.phrases);
   analysis.grammar = parseGrammar(data.grammar);
   analysis.vocabulary = parseVocabulary(data.vocabulary);
   analysis.culturalNotes = asStringArray(data.culturalNotes);
@@ -85,6 +118,7 @@ export function normalizeSentenceAnalysis(value: unknown): SentenceAnalysis | nu
   const hasContent =
     analysis.summary ||
     analysis.translation ||
+    analysis.phrases.length > 0 ||
     analysis.grammar.length > 0 ||
     analysis.vocabulary.length > 0 ||
     analysis.culturalNotes.length > 0 ||

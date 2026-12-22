@@ -1,133 +1,89 @@
-/** Structured analysis sections (grammar table, vocab, bullets). Used by AIAnalysisDisplay.tsx */
 import React from 'react';
-import {GrammarPoint, VocabularyItem} from '../../types/sentenceAnalysis';
-import {CopyButton} from '../Utils/CopyButton';
+import { ArrowRight, Lightbulb } from 'lucide-react';
+import type { AnalysisPhrase, SentenceAnalysis } from '../../types/sentenceAnalysis';
 
-const SectionHeader: React.FC<{ icon: string; title: string }> = ({ icon, title }) => (
-  <h4 className="flex items-center gap-2 text-sm font-bold text-purple-900 mb-2">
-    <span aria-hidden>{icon}</span>
-    {title}
-  </h4>
-);
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('und', { granularity: 'grapheme' }) : null;
+const letters = (text: string) => segmenter
+  ? Array.from(segmenter.segment(text), part => part.segment)
+  : Array.from(text);
 
-export const AnalysisSummary: React.FC<{ summary: string }> = ({ summary }) => {
-  if (!summary) {
-    return null;
-  }
-
+/** Keep the common stem and ending quiet. A change can be inside a word, as in 食べた → 食べる. */
+function ChangedForm({ text, other }: { text: string; other: string }) {
+  const a = letters(text);
+  const b = letters(other);
+  const length = Math.min(a.length, b.length);
+  let start = 0;
+  let suffix = 0;
+  while (start < length && a[start] === b[start]) start++;
+  while (suffix < length - start && a.at(-1 - suffix) === b.at(-1 - suffix)) suffix++;
+  const end = a.length - suffix;
   return (
-    <div className="rounded-lg border-2 border-purple-300 bg-white p-3 shadow-sm">
-      <SectionHeader icon="💡" title="Summary" />
-      <p className="text-sm text-gray-800 leading-relaxed">{summary}</p>
-    </div>
+    <>
+      {a.slice(0, start).join('')}
+      {start < end && <mark className="rounded-sm bg-yellow-200 text-blue-950 underline decoration-blue-600 underline-offset-4">
+        {a.slice(start, end).join('')}
+      </mark>}
+      {a.slice(end).join('')}
+    </>
   );
-};
+}
 
-export const AnalysisTranslationSection: React.FC<{ translation: string }> = ({
-  translation,
-}) => {
-  if (!translation) {
-    return null;
-  }
+// Sentence punctuation belongs in the map, but it isn't a change of form.
+const form = (text: string) => text.trim().replace(/[。！？、，,.!?]+$/u, '');
 
+export function PhraseDetail({ phrase, lang, reserveComparison }: {
+  phrase: AnalysisPhrase; lang: string; reserveComparison: boolean;
+}) {
+  const { contrast, reading, why } = phrase;
+  const text = form(phrase.text);
+  const other = contrast && form(contrast.text);
+  const pronunciation = reading && form(reading) !== text ? reading : '';
+  // Leave room during hover so the document doesn't scroll up under the pointer.
   return (
-    <div className="rounded-lg border-2 border-purple-300 bg-white p-3 shadow-sm">
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <SectionHeader icon="🌐" title="English Translation" />
-        <CopyButton text={translation} label="Copy" />
-      </div>
-      <p className="text-sm text-gray-800 leading-relaxed">{translation}</p>
-    </div>
-  );
-};
-
-export const AnalysisGrammarSection: React.FC<{ items: GrammarPoint[] }> = ({ items }) => {
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <section>
-      <SectionHeader icon="📐" title="Grammar" />
-      <div className="space-y-2">
-        {items.map((item, index) => (
-          <div
-            key={`${item.pattern}-${index}`}
-            className="rounded-lg border border-purple-200 bg-purple-50/60 p-3"
-          >
-            {item.pattern && (
-              <div className="text-sm font-semibold text-purple-900 mb-1">{item.pattern}</div>
-            )}
-            {item.explanation && (
-              <p className="text-sm text-gray-700 leading-relaxed">{item.explanation}</p>
-            )}
+    <div aria-live="polite" aria-atomic="true" className={`space-y-2 text-sm leading-relaxed ${reserveComparison ? 'min-h-24' : ''}`}>
+      {(pronunciation || why) && (
+        <div className="flex items-start gap-2">
+          <Lightbulb aria-hidden="true" size={16} className="mt-1 shrink-0 text-blue-700" />
+          <p>
+            {pronunciation && <span className="mr-2 font-bold text-blue-700">{pronunciation}</span>}
+            {why}
+          </p>
+        </div>
+      )}
+      {other && other !== text && (
+        <div role="group" aria-label="Compare forms" className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-blue-50 p-2 text-center">
+          <div className="min-w-0">
+            <div lang={lang} className="text-lg font-bold"><ChangedForm text={text} other={other} /></div>
+            <div>{phrase.gloss}</div>
           </div>
-        ))}
-      </div>
-    </section>
+          <ArrowRight size={18} className="text-blue-700" aria-hidden="true" />
+          <div className="min-w-0">
+            <div lang={lang} className="text-lg font-bold"><ChangedForm text={other} other={text} /></div>
+            <div>{contrast.gloss}</div>
+          </div>
+        </div>
+      )}
+    </div>
   );
-};
+}
 
-export const AnalysisVocabularySection: React.FC<{ items: VocabularyItem[] }> = ({ items }) => {
-  if (items.length === 0) {
-    return null;
-  }
-
+/** Models may still return the earlier outline. Keep those notes available on demand. */
+export function AnalysisNotes({ analysis, hasMap }: { analysis: SentenceAnalysis; hasMap: boolean }) {
+  const { translation, summary, grammar, vocabulary, culturalNotes, learningTips } = analysis;
+  const notes = [...culturalNotes, ...learningTips];
+  const showSummary = summary && summary !== translation;
+  const hasNotes = grammar.length + vocabulary.length + notes.length > 0;
+  if (!hasNotes && !showSummary) return null;
+  if (!hasNotes && !translation && !hasMap) return <p>{summary}</p>;
   return (
-    <section>
-      <SectionHeader icon="📖" title="Vocabulary" />
-      <div className="rounded-lg border border-purple-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-purple-100 text-purple-900">
-              <th className="text-left px-3 py-2 font-semibold">Word</th>
-              <th className="text-left px-3 py-2 font-semibold">Meaning</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, index) => (
-              <tr key={`${item.word}-${index}`} className="border-t border-purple-100 bg-white">
-                <td className="px-3 py-2 align-top">
-                  <div className="font-medium text-gray-900">{item.word}</div>
-                  {item.reading && (
-                    <div className="text-xs text-purple-600 mt-0.5">{item.reading}</div>
-                  )}
-                </td>
-                <td className="px-3 py-2 align-top text-gray-700">
-                  <div>{item.meaning}</div>
-                  {item.note && (
-                    <div className="text-xs text-gray-500 mt-1 italic">{item.note}</div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <details className="space-y-2 text-sm" open={!translation && !hasMap}>
+      <summary className="cursor-pointer font-bold text-blue-800">More notes</summary>
+      {showSummary && <p>{summary}</p>}
+      {grammar.map(({ pattern, explanation }, i) => <p key={i}><strong>{pattern}</strong> {explanation}</p>)}
+      {vocabulary.map(({ word, meaning, reading, note }, i) => (
+        <p key={i}><strong>{word}</strong> {reading} {meaning} {note}</p>
+      ))}
+      {notes.map((note, i) => <p key={i}>{note}</p>)}
+    </details>
   );
-};
-
-export const AnalysisBulletSection: React.FC<{
-  icon: string;
-  title: string;
-  items: string[];
-  accentClass?: string;
-}> = ({ icon, title, items, accentClass = 'text-purple-700' }) => {
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <section>
-      <SectionHeader icon={icon} title={title} />
-      <ul className={`space-y-1.5 text-sm ${accentClass} list-disc pl-5`}>
-        {items.map((item, index) => (
-          <li key={`${title}-${index}`} className="leading-relaxed text-gray-700 marker:text-purple-400">
-            {item}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-};
+}

@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from "react";
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import Head from "next/head";
 import {PrimarySubtitle} from "../components/Subtitle/Subtitle";
 import {setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
@@ -33,7 +33,7 @@ import type {GrammarRequest} from "../hooks/useGrammarStudy";
 import type {JpGrammarEntry} from "../types/jpGrammar";
 import {AIAnalysisPanel} from "../components/Learn/AIAnalysisPanel";
 import {AnkiCardBuilderPanel} from "../components/Learn/AnkiCardBuilderPanel";
-// Learn AI wiring: translation (left) → useAiTranslation | analysis (right) → useSentenceAnalysis
+// Translation lives in Tools. Analysis stays beside the selected line in Read.
 // OpenRouter key/model: LearningSidebar.tsx | OCR (unused here): components/Utils/ImageOCR.tsx
 import {useSentenceAnalysis} from "../hooks/useSentenceAnalysis";
 import {useSentenceAnki} from "../hooks/useSentenceAnki";
@@ -125,6 +125,8 @@ function Learn() {
     analyzeSentence,
     clearAnalysis,
   } = useSentenceAnalysis({ openRouterApiKey, openRouterModel, lang });
+  // A late answer for another line must never be mapped onto this one.
+  useLayoutEffect(clearAnalysis, [clearAnalysis, directInput, lang, hasApiKey]);
   const {
     draft: ankiDraft,
     errorMessage: ankiErrorMessage,
@@ -139,9 +141,7 @@ function Learn() {
     clearAnkiCard,
   } = useSentenceAnki({ openRouterApiKey, openRouterModel, lang });
 
-  const hasBottomPanel = hasAnalysisPanel || hasAnkiBuilderPanel;
-
-  const panels = useStudyPanels(hasBottomPanel || sentences.length > 1);
+  const panels = useStudyPanels(hasAnkiBuilderPanel || sentences.length > 1);
   const showView = (view: PracticeView) => {
     setMeaning('');
     setPracticeView(view);
@@ -163,9 +163,12 @@ function Learn() {
     showView('closed');
   };
   const handleAnalyzeSentence = () => {
+    if (hasAnalysisPanel) {
+      clearAnalysis();
+      return;
+    }
     clearAnkiCard();
-    analyzeSentence(directInput);
-    panels.show('sentences');
+    void analyzeSentence(directInput);
   };
   const handleBuildAnkiCard = () => {
     clearAnalysis();
@@ -329,9 +332,6 @@ function Learn() {
               <AnkiCardBuilderPanel draft={ankiDraft} isBuilding={isBuildingAnkiCard} isOpening={isOpeningAnkiCard}
                 openStatusMessage={ankiOpenStatusMessage} errorMessage={ankiErrorMessage ?? undefined}
                 onUpdateDraft={updateAnkiDraft} onOpen={openAnkiCard} onClose={clearAnkiCard}/>
-            ) : hasAnalysisPanel ? (
-              <AIAnalysisPanel analysis={sentenceAnalysis} isAnalyzing={isAnalyzing}
-                errorMessage={analysisErrorMessage ?? undefined} onClose={clearAnalysis}/>
             ) : null}
           >
             <div className="h-full overflow-y-auto p-3 sm:p-5" hidden={practiceOpen}>
@@ -357,6 +357,8 @@ function Learn() {
                     setRubyCopyContent={setRubyCopyContent}/>}
                   onCopyCaption={addCaptionToRead}
                   translation={translation} onTranslate={() => handleTranslate(true)}
+                  analysis={hasAnalysisPanel && <AIAnalysisPanel key={directInput} source={directInput.trim()} lang={lang}
+                    analysis={sentenceAnalysis} isAnalyzing={isAnalyzing} errorMessage={analysisErrorMessage ?? undefined}/>}
                   autoTranslate={isAutoTranslating} onToggleAutoTranslate={toggleAutoTranslate}
                   hasApiKey={hasApiKey} isAnalyzing={isAnalyzing} isBuildingAnkiCard={isBuildingAnkiCard}
                   onAnalyze={handleAnalyzeSentence} onBuildAnkiCard={handleBuildAnkiCard} onOpenSettings={openSettings}

@@ -1,4 +1,15 @@
-/** JSON shape for AI sentence analysis. Must stay in sync with utils/aiAnalysisPrompts.ts schema. */
+/** One source phrase in reading order. Concatenating text fields preserves the original sentence. */
+export interface AnalysisPhrase {
+  text: string;
+  role: string;
+  gloss: string;
+  reading?: string;
+  /** A quote from the English translation, which can be in a different order. */
+  match?: string;
+  why?: string;
+  contrast?: { text: string; gloss: string };
+}
+
 export interface GrammarPoint {
   pattern: string;
   explanation: string;
@@ -12,9 +23,11 @@ export interface VocabularyItem {
 }
 
 export interface SentenceAnalysis {
-  summary: string;
   /** Natural English translation of the analyzed sentence. */
   translation: string;
+  phrases: AnalysisPhrase[];
+  /** Older replies include separate sections instead of phrase-level explanations. */
+  summary: string;
   grammar: GrammarPoint[];
   vocabulary: VocabularyItem[];
   culturalNotes: string[];
@@ -22,8 +35,9 @@ export interface SentenceAnalysis {
 }
 
 export const emptySentenceAnalysis = (): SentenceAnalysis => ({
-  summary: '',
   translation: '',
+  phrases: [],
+  summary: '',
   grammar: [],
   vocabulary: [],
   culturalNotes: [],

@@ -91,7 +91,7 @@ function StudyHeader({panels, language, view, onView, saving, inboxCount, lineCo
         ))}
       </nav>
       <div className="flex items-center justify-end gap-1">
-        <button type="button" className={iconButton} aria-label="Sentences" title="Sentences and analysis"
+        <button type="button" className={iconButton} aria-label="Sentences" title="Sentences and Anki cards"
           aria-pressed={panels.lines} onClick={() => panels.show('sentences', !panels.lines)}>
           <ListOrdered size={18} aria-hidden="true"/>
           <span className="hidden min-[520px]:inline">Sentences</span>
@@ -194,7 +194,7 @@ export function StudyWorkspace(props: WorkspaceProps) {
         {!compact && tools && <Divider label="Study tools width" value={leftPercent} min={minLeft} max={maxLeft} onChange={resizeLeft}/>}
         <div hidden={!panels.document} className={`min-w-0 flex-1 overflow-hidden ${UI_COLUMN_BG}`}>{children}</div>
         {!compact && lines && <Divider label="Sentence list width" value={rightPercent} min={minRight} max={maxRight} onChange={resizeRight} reverse/>}
-        <aside aria-label="Sentences and analysis" hidden={!lines} className="min-w-0 shrink-0 bg-white"
+        <aside aria-label="Sentences and Anki cards" hidden={!lines} className="min-w-0 shrink-0 bg-white"
           style={{width: compact ? '100%' : `${rightPercent}%`}}>
           <div className="flex h-full flex-col">
             <div className={`${UI_SECTION_LABEL} flex h-11 shrink-0 items-center gap-2`}>

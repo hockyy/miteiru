@@ -17,6 +17,7 @@ interface StudyReaderProps {
   liveOverlay: React.ReactNode;
   onCopyCaption: (text: string) => void;
   translation?: string;
+  analysis?: React.ReactNode;
   onTranslate: () => void;
   autoTranslate: boolean;
   onToggleAutoTranslate: () => void;
@@ -33,7 +34,7 @@ const action = 'py-1.5';
 export function StudyReader({
   languageName, sentenceInput, directInput, onInput, subtitle, grammar,
   liveCaptions, liveOverlay, onCopyCaption, translation, onTranslate, autoTranslate, onToggleAutoTranslate,
-  hasApiKey, isAnalyzing, isBuildingAnkiCard, onAnalyze, onBuildAnkiCard, onOpenSettings,
+  hasApiKey, analysis, isAnalyzing, isBuildingAnkiCard, onAnalyze, onBuildAnkiCard, onOpenSettings,
 }: StudyReaderProps) {
   const [showControls, setShowControls] = useState<boolean | null>(null);
   const { supported, running, starting, error, caption, history } = liveCaptions;
@@ -115,8 +116,10 @@ export function StudyReader({
               </Button>
               {hasApiKey ? (
                 <>
-                  <Button type="secondary" size="small" className={action} disabled={isAnalyzing} onPress={onAnalyze}>
-                    <Sparkles size={15} aria-hidden="true" /> {isAnalyzing ? 'Analyzing…' : 'Analyze sentence'}
+                  <Button type="secondary" size="small" className={analysis ? 'border-blue-300 bg-blue-100 py-1.5 text-blue-900' : action}
+                    aria-expanded={!!analysis} aria-controls={analysis ? 'sentence-analysis' : undefined} onPress={onAnalyze}>
+                    <Sparkles size={15} aria-hidden="true" />
+                    {isAnalyzing ? 'Cancel analysis' : analysis ? 'Close analysis' : 'Analyze sentence'}
                   </Button>
                   <Button type="secondary" size="small" className={action} disabled={isBuildingAnkiCard} onPress={onBuildAnkiCard}>
                     <Layers size={15} aria-hidden="true" /> {isBuildingAnkiCard ? 'Building…' : 'Build an Anki card'}
@@ -129,9 +132,10 @@ export function StudyReader({
                 </Button>
               )}
             </div>
+            {analysis}
             {translation && (
               <div className="m-3 mt-0 rounded-xl bg-blue-50 px-4 py-3">
-                <h3 className="mb-1 text-xs font-bold text-blue-800">Translation</h3>
+                <h3 className="mb-1 text-xs font-bold text-blue-800">Google Translate</h3>
                 <p role="status" className="select-text whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{translation}</p>
               </div>
             )}
