@@ -8,7 +8,10 @@ test("the analysis prompt requests translation first and only one phrase breakdo
     const prompt = buildAnalysisSystemPrompt(lang);
     const schema = JSON.parse(prompt.split("\n").find(line => line.startsWith("{"))!);
     assert.deepEqual(Object.keys(schema), ["translation", "phrases"]);
-    assert.deepEqual(Object.keys(schema.phrases[0]).sort(), ["contrast", "gloss", "match", "reading", "role", "text", "why"]);
+    const sentence = schema.phrases.map((part: {text: string}) => part.text).join("");
+    assert.ok(prompt.includes(buildAnalysisUserPrompt(sentence, lang)));
+    assert.equal(schema.phrases.filter((part: {contrast?: object}) => part.contrast).length, 1);
+    assert.deepEqual(normalizeSentenceAnalysis(schema)?.phrases, schema.phrases);
     assert.ok(prompt.includes(guide));
   }
   const sentence = '彼は "hello" と言った。\n次は？';
