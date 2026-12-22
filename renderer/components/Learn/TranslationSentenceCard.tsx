@@ -1,5 +1,6 @@
 /** One translated sentence with formal/neutral/casual rows and detail sections. */
 import React from 'react';
+import {UI_SECTION, UI_SECTION_LABEL} from '../UI';
 import {SentenceTranslation} from '../../types/aiTranslation';
 import {
   defaultTranslationDetailOptions,
@@ -36,11 +37,11 @@ export const TranslationSentenceCard: React.FC<TranslationSentenceCardProps> = (
   const hasDetails = showGrammar || showGlossary || showWordingNotes;
 
   return (
-    <article className="rounded-lg border-2 border-purple-300 bg-purple-50/40 overflow-hidden">
-      <div className="px-3 py-2 bg-purple-100 border-b border-purple-200">
-        <h4 className="text-sm font-bold text-purple-900">Sentence {index + 1}</h4>
+    <article className={UI_SECTION}>
+      <div className={UI_SECTION_LABEL}>
+        <h4 className="text-sm font-bold text-blue-900">Sentence {index + 1}</h4>
         {sentence.source && (
-          <p className="text-xs text-purple-700 mt-1 italic">&ldquo;{sentence.source}&rdquo;</p>
+          <p className="text-xs text-blue-700 mt-1 italic">&ldquo;{sentence.source}&rdquo;</p>
         )}
       </div>
 
@@ -72,7 +73,7 @@ export const TranslationSentenceCard: React.FC<TranslationSentenceCardProps> = (
       </div>
 
       {hasDetails && (
-        <div className="px-3 pb-3 pt-1 space-y-4 border-t border-purple-200 bg-purple-50/30">
+        <div className="px-3 pb-3 pt-1 space-y-4 border-t border-blue-200 bg-blue-50/30">
           {showGrammar && <TranslationGrammarSection items={sentence.grammar} />}
           {showGlossary && <TranslationGlossarySection items={sentence.glossary} />}
           {showWordingNotes && <TranslationChunkNotesSection items={wordingNotes} />}

@@ -1,6 +1,7 @@
-/** Translation and practice stay available while AI tools are folded away. */
+/** The Translate tab shares one draft between the local translator, dictionary and OpenRouter. */
 import React, { useCallback, useMemo, useState } from 'react';
-import { Download, Inbox, PanelLeftClose, PencilLine } from 'lucide-react';
+import { ChevronDown, Download, LoaderCircle, SlidersHorizontal } from 'lucide-react';
+import { MEANING_KBD, UI_ACTION_BTN, UI_FIELD_INPUT, UI_HINT_TEXT } from '../UI';
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
 import { useAiTranslation } from '../../hooks/useAiTranslation';
@@ -8,7 +9,7 @@ import { useOfflineTranslation } from '../../hooks/useOfflineTranslation';
 import { useLanguagePacks } from '../../hooks/useLanguagePacks';
 import { packSize, TRANSLATION_PACK_ID } from '../../utils/languagePacks';
 import { useStoreData } from '../../hooks/useStoreData';
-import { languageCodes } from '../../languages/manifest';
+import { getLanguageDisplayName, languageCodes } from '../../languages/manifest';
 import { MITEIRU_REPO_URL } from '../../utils/constants';
 import { openRouterMessages } from '../../utils/openRouterClient';
 import { formatKeys, hasCtrlModifier } from '../../utils/platform';
@@ -22,17 +23,10 @@ import {
   TranslationDetailOptions,
 } from '../../utils/aiTranslationPrompts';
 import { splitIntoLines } from '../../utils/textUtils';
-import {
-  MiteiruActionBar,
-  MiteiruPanel,
-  UI_ACTION_BTN,
-  UI_ACTION_BTN_PRIMARY,
-  UI_HINT_TEXT,
-  UI_STUDY_COLUMN_BG,
-  UI_TEXTAREA,
-} from '../UI';
 import { AITranslationResults } from './AITranslationResults';
 import { EnglishDictionary } from './EnglishDictionary';
+
+const hint = `${UI_HINT_TEXT} leading-relaxed`;
 
 const TRANSLATION_REGISTER_TOGGLES: { key: keyof TranslationDetailOptions; label: string }[] = [
   { key: 'formal', label: 'Formal' },
@@ -54,11 +48,7 @@ interface LearnStudyPanelProps {
   openRouterModel: string;
   onMoveToAnalyzer: (text: string) => void;
   onLookup: (word: string) => void;
-  onPractice: () => void;
-  onInbox: () => void;
-  inboxCount: number;
   onOpenSettings: () => void;
-  onHide: () => void;
 }
 
 export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
@@ -67,7 +57,8 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   openRouterApiKey,
   openRouterModel,
   onMoveToAnalyzer,
-  onPractice, onInbox, inboxCount, onOpenSettings, onHide, onLookup,
+  onOpenSettings,
+  onLookup,
 }) => {
   const [sourceInput, setSourceInput] = useState('');
   const japanese = languageLoaded && lang === languageCodes.japanese;
@@ -122,32 +113,27 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
     });
   }, [detailOptions, enabledRegisterCount, setStoredDetailOptions]);
 
-  const showResultsSection = hasResults || isTranslating || Boolean(translationErrorMessage);
+  const heading = japanese ? 'English → Japanese' : targetLang ? `Translate into ${getLanguageDisplayName(lang)}` : 'Translation';
+  const keyStatus = missingApiKey ? 'No API key' : missingModel ? 'Select model' : 'Key added';
 
   return (
-    <div className={`flex h-full flex-col overflow-hidden ${UI_STUDY_COLUMN_BG}`}>
-      <div
-        className={`space-y-3 overflow-y-auto p-3 ${showResultsSection ? 'max-h-[65%] shrink-0' : 'min-h-0 flex-1'}`}
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="primary" size="small" onPress={onPractice} disabled={!languageLoaded}>
-            <PencilLine size={14} aria-hidden="true" /> Translation practice
-          </Button>
-          <Button type="secondary" size="small" onPress={onInbox} disabled={!languageLoaded}>
-            <Inbox size={14} aria-hidden="true" /> Inbox{inboxCount > 0 ? ` (${inboxCount})` : ''}
-          </Button>
-          <Button size="small" type="secondary" aria-label="Hide translation panel" title="Hide translation panel"
-            className="ml-auto" onPress={onHide}><PanelLeftClose size={14} aria-hidden="true" /></Button>
-        </div>
-        {(!missingApiKey || japanese) && (
-          <MiteiruPanel label={japanese ? 'Translate into Japanese' : 'Translate with AI'} bodyClassName="space-y-2">
+    <div className="flex h-full min-h-0 min-w-0 flex-col bg-white text-blue-950 [overflow-wrap:anywhere]">
+      <div className={`min-w-0 space-y-3 overflow-y-auto overscroll-contain p-3 ${hasResults ? 'max-h-[55%] shrink-0' : 'min-h-0 flex-1'}`}>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h2 className="text-sm font-bold">{heading}</h2>
+            {offline.ready && <span className="text-xs font-semibold text-blue-700">Casual · Offline</span>}
+          </div>
+          {unsupportedLang && <p className={hint}>{getUnsupportedLangMessage(lang)}</p>}
+          {(!missingApiKey || japanese) && (
             <textarea
-              className={japanese ? UI_TEXTAREA : `${UI_TEXTAREA} min-h-[160px]`}
+              className={`${UI_FIELD_INPUT} block min-h-24 resize-y leading-relaxed`}
+              rows={4}
               aria-label="Text to translate"
               onFocus={offline.warm}
               value={sourceInput}
-              onChange={(e) => setSourceInput(e.target.value)}
-              placeholder={offline.ready ? 'Type an English sentence for casual Japanese.' : missingApiKey ? 'Type English to look up Japanese words.' : 'Type or paste text. Each line is translated separately.'}
+              onChange={e => setSourceInput(e.target.value)}
+              placeholder={japanese ? 'Type or paste an English sentence…' : 'Enter one sentence per line…'}
               onKeyDown={e => {
                 if (offline.ready && e.key === 'Enter' && hasCtrlModifier(e) && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                   e.preventDefault();
@@ -155,142 +141,122 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
                 }
               }}
             />
-            {offline.ready && <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="primary" size="small" disabled={!offline.canTranslate} onPress={offline.translate}>
-                  {offline.busy ? 'Translating offline…' : 'Translate offline'}
-                </Button>
-                <span className={UI_HINT_TEXT}>Casual · {formatKeys(['Ctrl', 'Enter'])}</span>
-              </div>
-              {offline.tooLong && <p className="text-xs text-amber-800">Offline translation supports up to 500 characters.</p>}
-              {local?.status === 'error' && <p role="alert" className="text-sm text-red-800 [overflow-wrap:anywhere]">{local.message}</p>}
-              {local?.status === 'done' && (
-                <div className="space-y-2 rounded-lg bg-blue-50 p-3">
-                  <p role="status" lang="ja" className="select-text whitespace-pre-wrap text-lg leading-relaxed text-blue-950 [overflow-wrap:anywhere]">{local.text}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CopyButton text={local.text} />
-                    <button type="button" className={UI_ACTION_BTN} onClick={() => onMoveToAnalyzer(local.text)}>→ Analyzer</button>
-                    {local.elapsed !== undefined && <span className={`ml-auto tabular-nums ${UI_HINT_TEXT}`}
-                      title="Time from submission to the next frame after rendering">{local.elapsed} ms</span>}
-                  </div>
-                </div>
-              )}
-            </>}
-            {japanese && offline.ready === false && (pack ? (
-              <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-2.5">
-                <p className="text-sm font-semibold text-blue-950">Casual Japanese · Offline</p>
-                {download ? <div className="flex items-center gap-2">
-                  <progress className="h-2 min-w-0 flex-1 accent-blue-700" aria-label="Offline translator" max={1} value={download.fraction} />
-                  <span role="status" className="text-xs tabular-nums">{download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
-                  {download.cancelable && <Button size="small" type="link" onPress={packs.cancel}>Cancel</Button>}
-                </div> : <>
-                  <p className={UI_HINT_TEXT}>Translate on this computer without an API key.</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="primary" size="small" disabled={packs.busy} aria-label="Download offline translator"
-                      onPress={() => packs.installPack(pack.id)}>
-                      <Download size={14} aria-hidden="true" />
-                      {pack.state === 'outdated' ? 'Update' : 'Download'} · {packSize(pack.bytes)}
-                    </Button>
-                    <Button size="small" type="link" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>
-                  </div>
-                </>}
-                {packs.error && <p role="alert" className="text-xs text-red-800">{packs.error.message}</p>}
-              </div>
-            ) : <p className={UI_HINT_TEXT}>
-              <a className="underline underline-offset-2" href={`${MITEIRU_REPO_URL}/blob/main/docs/OFFLINE_TRANSLATION.md`}
-                target="_blank" rel="noreferrer">Set up offline English → Japanese translation</a>
-            </p>)}
-            {japanese && <EnglishDictionary text={sourceInput} onLookup={onLookup} />}
-          </MiteiruPanel>
-        )}
-        {missingApiKey && <MiteiruPanel label="Practice with an assistant" bodyClassName="space-y-2">
-          <p className="text-sm text-blue-950">
-            Get a sentence or write your own. Try translating it, even if you need to mix languages.
-            Send your draft to the inbox for a connected assistant to check.
-          </p>
-          <p className={UI_HINT_TEXT}>For a word map in context, enter a sentence in Translation practice and choose Request word map.</p>
-        </MiteiruPanel>}
-        {missingApiKey ? <MiteiruPanel label="Translate with AI" bodyClassName="space-y-2">
-          <p className={UI_HINT_TEXT}>Add an OpenRouter key for instant translations and feedback.</p>
-          <Button type="secondary" size="small" onPress={onOpenSettings}>Open settings</Button>
-        </MiteiruPanel> : <>
-        <MiteiruActionBar
-          top={
-            <div className="space-y-1.5">
-              <p className={UI_HINT_TEXT}>{offline.ready ? 'OpenRouter translates each line separately. Include these details with AI translations.' : 'Include with translation. Leave these off for a faster result.'}</p>
-              {[TRANSLATION_REGISTER_TOGGLES, TRANSLATION_NOTE_TOGGLES].map((row, rowIndex) => (
-                <div key={rowIndex} className="flex flex-wrap gap-1.5">
-                  {row.map((option) => {
-                    const enabled = Boolean(detailOptions[option.key]);
-                    const isRegister = rowIndex === 0;
-                    // A translation needs at least one register.
-                    const locked = isRegister && enabled && enabledRegisterCount <= 1;
-                    return (
-                      <button
-                        key={option.key}
-                        type="button"
-                        aria-pressed={enabled}
-                        disabled={!detailOptionsLoaded || isTranslating || locked}
-                        title={locked ? 'Keep at least one style' : undefined}
-                        onClick={() => toggleDetailOption(option.key)}
-                        className={enabled ? UI_ACTION_BTN_PRIMARY : UI_ACTION_BTN}
-                      >
-                        {enabled ? '✓ ' : ''}{option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+          )}
+          {offline.ready && <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button className="flex-1" disabled={!offline.canTranslate} onPress={offline.translate}>
+                {offline.busy ? 'Translating offline…' : 'Translate offline'}
+              </Button>
+              <kbd className={`${MEANING_KBD} font-sans`}>
+                {formatKeys(['Ctrl', 'Enter'])}
+              </kbd>
             </div>
-          }
-        >
-          <Button type="primary" size="small" onPress={translateWithAI} disabled={isTranslating}>
-            {isTranslating ? 'Translating…' : 'Translate with AI'}
-          </Button>
-        </MiteiruActionBar>
-
-        <div className={`${UI_HINT_TEXT} space-y-1`}>
-          {sourceSentences.length > 0 && (
-            <p>{sourceSentences.length} line{sourceSentences.length !== 1 ? 's' : ''} to translate</p>
-          )}
-          {missingSentences && (
-            <p className="text-amber-800">Enter text above (one sentence per line).</p>
-          )}
-          {missingModel && (
-            <p className="text-amber-800">{openRouterMessages.missingModel}</p>
-          )}
-          {unsupportedLang && (
-            <p className="text-amber-800">{getUnsupportedLangMessage(lang)}</p>
-          )}
-        </div></>}
-      </div>
-
-      {showResultsSection && (
-        <div className="flex min-h-0 flex-1 flex-col p-3 pt-0">
-          <MiteiruPanel
-            fill
-            variant="purple"
-            label="Translation"
-            className="h-full"
-            headerAction={
-              hasResults ? (
-                <button type="button" onClick={clearResults} className={UI_ACTION_BTN} title="Clear">
-                  ✕
-                </button>
-              ) : undefined
-            }
-          >
-            <AITranslationResults
-                result={translationResult}
-                isLoading={isTranslating}
-                errorMessage={translationErrorMessage ?? undefined}
-                pronunciationLabel={pronunciationLabel}
-                detailOptions={translationResultDetails}
-                loadingSubMessage={getTranslationLoadingSubMessage(translationResultDetails)}
-                onMoveToAnalyzer={onMoveToAnalyzer}
-            />
-          </MiteiruPanel>
+            {offline.tooLong && <p className="text-xs text-red-700">Offline translation supports up to 500 characters.</p>}
+            {local?.status === 'error' && <p role="alert" className="text-sm text-red-800">{local.message}</p>}
+            {local?.status === 'done' && (
+              <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                <p role="status" lang="ja" className="select-text whitespace-pre-wrap text-lg leading-relaxed text-blue-950">{local.text}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <CopyButton text={local.text} className="border-blue-200 bg-white text-blue-800 hover:bg-blue-50"/>
+                  <button type="button" className={UI_ACTION_BTN}
+                    onClick={() => onMoveToAnalyzer(local.text)}>Open in Read</button>
+                  {local.elapsed !== undefined && <span className="ml-auto text-xs tabular-nums text-blue-800"
+                    title="Time from submission to the next frame after rendering">{local.elapsed} ms</span>}
+                </div>
+              </div>
+            )}
+          </>}
+          {japanese && offline.ready === false && (pack ? (
+            <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-2.5">
+              <h3 className="text-sm font-bold">Offline translator</h3>
+              {download ? <div className="flex items-center gap-2">
+                <progress className="h-2 min-w-0 flex-1 accent-blue-700" aria-label="Offline translator" max={1} value={download.fraction}/>
+                <span role="status" className="text-xs tabular-nums">{download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
+                {download.cancelable && <Button size="small" type="link" onPress={packs.cancel}>Cancel</Button>}
+              </div> : <>
+                <p className={hint}>Translate into casual Japanese on this computer without an API key.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="small" disabled={packs.busy} aria-label="Download offline translator"
+                    onPress={() => packs.installPack(pack.id)}>
+                    <Download size={14} aria-hidden="true"/>
+                    {pack.state === 'outdated' ? 'Update' : 'Download'} · {packSize(pack.bytes)}
+                  </Button>
+                  <Button size="small" type="link" className="text-blue-700" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>
+                </div>
+              </>}
+              {packs.error && <p role="alert" className="text-xs text-red-800">{packs.error.message}</p>}
+            </div>
+          ) : (
+            <a className="block text-xs font-semibold text-blue-700 underline underline-offset-2"
+              href={`${MITEIRU_REPO_URL}/blob/main/docs/OFFLINE_TRANSLATION.md`} target="_blank" rel="noreferrer">
+              Set up offline English → Japanese translation
+            </a>
+          ))}
         </div>
+
+        {japanese && <EnglishDictionary text={sourceInput} onLookup={onLookup}/>}
+
+        <div className="space-y-2 border-t border-blue-200 pt-3">
+          {!missingApiKey && <>
+            <Button type={offline.ready ? 'secondary' : 'primary'} className="w-full"
+              onPress={translateWithAI} disabled={isTranslating || !targetLang || missingSentences || missingModel}>
+              {isTranslating ? 'Translating…' : 'Translate with AI'}
+            </Button>
+            {missingModel ? <p className={hint}>{openRouterMessages.missingModel}</p>
+              : sourceSentences.length > 1 && <p className={hint}>{sourceSentences.length} lines · Translated separately</p>}
+          </>}
+          <details className="group" open={(!japanese && missingApiKey) || (!missingApiKey && missingModel)}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md py-1 text-xs font-bold text-blue-900 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+              <SlidersHorizontal size={14} aria-hidden="true"/>
+              OpenRouter
+              <span className="ml-auto font-medium text-blue-800">{keyStatus}</span>
+              <ChevronDown size={14} className="transition-transform group-open:rotate-180" aria-hidden="true"/>
+            </summary>
+            <div className="space-y-3 pb-1 pt-2">
+              <p className={hint}>{missingApiKey
+                ? 'Add an OpenRouter key to get AI translations, grammar notes and a glossary.'
+                : 'OpenRouter translates each line separately. Select the styles and notes to include.'}</p>
+              {!missingApiKey && [TRANSLATION_REGISTER_TOGGLES, TRANSLATION_NOTE_TOGGLES].map((row, rowIndex) => (
+                <fieldset key={rowIndex} className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-bold text-blue-900">{rowIndex === 0 ? 'Style' : 'Extras'}</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {row.map(({key, label}) => {
+                      const enabled = detailOptions[key];
+                      const locked = rowIndex === 0 && enabled && enabledRegisterCount <= 1;
+                      return (
+                        <button key={key} type="button" aria-pressed={enabled}
+                          disabled={!detailOptionsLoaded || isTranslating || locked}
+                          title={locked ? 'Keep at least one style' : undefined}
+                          onClick={() => toggleDetailOption(key)}
+                          className="rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs font-semibold text-blue-800 hover:border-blue-300 aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100 aria-pressed:text-blue-800 disabled:cursor-not-allowed disabled:opacity-70">
+                          {enabled ? '✓ ' : ''}{label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+              <Button type="secondary" size="small" onPress={onOpenSettings}>Open settings</Button>
+            </div>
+          </details>
+        </div>
+      </div>
+      {hasResults && (
+        <section className="min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-blue-200 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold">AI translation</h3>
+            <Button type="link" size="small" className="text-blue-700" onPress={clearResults}>{isTranslating ? 'Cancel' : 'Clear'}</Button>
+          </div>
+          {isTranslating && !translationResult ? (
+            <p role="status" className={`flex items-start gap-2 ${hint}`}>
+              <LoaderCircle size={16} className="mt-0.5 shrink-0 animate-spin text-blue-700" aria-hidden="true"/>
+              {getTranslationLoadingSubMessage(translationResultDetails)}
+            </p>
+          ) : (
+            <AITranslationResults result={translationResult} errorMessage={translationErrorMessage ?? undefined}
+              pronunciationLabel={pronunciationLabel} detailOptions={translationResultDetails} onMoveToAnalyzer={onMoveToAnalyzer}/>
+          )}
+        </section>
       )}
     </div>
   );

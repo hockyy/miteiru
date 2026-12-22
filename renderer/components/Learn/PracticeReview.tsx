@@ -52,7 +52,7 @@ function MarkedLine({text, side, changes, view, links}: {
     return (
       <button type="button" key={start} aria-haspopup="dialog" title={change.explanation}
         aria-label={`${part} · ${label} · Note ${index + 1}`}
-        className={`inline rounded-sm text-left whitespace-pre-wrap box-decoration-clone [&+button]:ml-0.5 ${tint} ${decoration} ${active !== undefined ? 'ring-2 ring-blue-500' : ''}`}
+        className={`inline max-w-full rounded-sm text-left whitespace-pre-wrap box-decoration-clone [overflow-wrap:anywhere] [&+button]:ml-0.5 ${tint} ${decoration} ${active !== undefined ? 'ring-2 ring-blue-500' : ''}`}
         onMouseEnter={() => links.highlight(notes)} onMouseLeave={() => links.highlight([])}
         onFocus={() => links.highlight(notes)} onBlur={() => links.highlight([])} onClick={() => links.explain(index)}>
         {part}
@@ -71,9 +71,9 @@ function PhrasePair({feedback, change, lang}: {feedback: PracticeFeedback; chang
     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-bold" lang={lang}>
       {showBefore && (change.mark === 'strike'
         ? <del className="text-rose-800 decoration-rose-500">{before}</del> : <span>{before}</span>)}
-      {showBefore && after && <ArrowRight className="self-center text-slate-400" size={15} aria-label="becomes" />}
+      {showBefore && after && <ArrowRight className="self-center text-blue-600" size={15} aria-label="becomes" />}
       {after && <span className="text-emerald-800">{after}</span>}
-      {change.reading && <span className="text-sm font-medium text-slate-600">{change.reading}</span>}
+      {change.reading && <span className="text-sm font-medium text-blue-800">{change.reading}</span>}
     </span>
   );
 }
@@ -93,15 +93,15 @@ function Explanation({feedback, index, lang, select}: {
           onClick={() => select(index + 1)}>Next →</button>
       </div>}>
       <div aria-live="polite" className="space-y-4 [overflow-wrap:anywhere]">
-        <div className="space-y-2 rounded-xl bg-white p-4 text-lg text-blue-950">
-          {source && <p className="text-sm text-slate-600">{source}</p>}
+        <div className={`${UI_SECTION} space-y-2 p-4 text-lg text-blue-950`}>
+          {source && <p className="text-sm text-blue-800">{source}</p>}
           <PhrasePair feedback={feedback} change={change} lang={lang} />
         </div>
         {change.pattern && <p className="font-bold text-yellow-200" lang={lang}>{change.pattern}</p>}
         <p className="leading-relaxed">{change.explanation}</p>
-        {change.example && <div className="space-y-1 border-l-2 border-sky-300 pl-4">
+        {change.example && <div className="space-y-1 border-l-2 border-blue-200 pl-4">
           <p className="text-lg font-bold" lang={lang}>{change.example}</p>
-          {change.exampleMeaning && <p className="text-sm text-slate-200">{change.exampleMeaning}</p>}
+          {change.exampleMeaning && <p className="text-sm text-blue-100">{change.exampleMeaning}</p>}
         </div>}
       </div>
     </ModalShell>
@@ -131,21 +131,21 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
   const studyLang = toEnglish ? sourceLang : targetLang;
   const line = (text: string, side: Side) => (
     <p lang={side === 'source' ? sourceLang : targetLang}
-      className="mt-1.5 whitespace-pre-wrap text-lg font-medium leading-[1.9] [overflow-wrap:anywhere]">
+      className="mt-1.5 whitespace-pre-wrap text-base font-medium leading-[1.9] [overflow-wrap:anywhere] @min-[440px]:text-lg">
       <MarkedLine text={text} side={side} changes={changes} view={view} links={links} />
     </p>
   );
   return (
-    <div className="grid items-start gap-4 min-[860px]:grid-cols-[1.05fr_1fr]">
-      <div className="min-w-0 space-y-3 min-[860px]:sticky min-[860px]:top-4">
-        <article className={`${UI_SECTION} divide-y divide-blue-100`}>
-          <section className="p-4">
+    <div className="grid grid-cols-1 items-start gap-3 @min-[780px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] @min-[780px]:gap-4">
+      <div className="min-w-0 space-y-3 @min-[780px]:sticky @min-[780px]:top-4">
+        <article className={`${UI_SECTION} divide-y divide-blue-200`}>
+          <section className="p-3 @min-[440px]:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-blue-800">{getLanguageDisplayName(sourceLang)} sentence</h2>
+              <h2 className="text-sm font-extrabold text-blue-900">{getLanguageDisplayName(sourceLang)} sentence</h2>
               {!!changes.length && <div className="flex rounded-lg bg-blue-50 p-1" role="group" aria-label="Show corrections">
                 {(['Edits', 'Patterns', 'Plain'] as const).map(mode => (
                   <button type="button" key={mode} onClick={() => setView(mode)} aria-pressed={view === mode}
-                    className="rounded-md px-2 py-1 text-xs font-bold text-blue-900 aria-pressed:bg-white aria-pressed:shadow-sm">
+                    className="rounded-md px-2 py-1 text-xs font-bold text-blue-800 hover:bg-white aria-pressed:bg-yellow-100 aria-pressed:text-blue-900 aria-pressed:ring-1 aria-pressed:ring-yellow-200">
                     {mode}
                   </button>
                 ))}
@@ -153,65 +153,65 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
             </div>
             {line(sentence, 'source')}
           </section>
-          {!correct && !mapOnly && <section className="p-4">
-            <h2 className="text-sm font-extrabold text-slate-600">Your translation</h2>
+          {!correct && !mapOnly && <section className="p-3 @min-[440px]:p-4">
+            <h2 className="text-sm font-extrabold text-blue-900">Your translation</h2>
             {line(attempt, 'original')}
           </section>}
-          <section className="bg-emerald-50/60 p-4">
+          <section className={`p-3 @min-[440px]:p-4 ${correct ? 'bg-emerald-50' : 'bg-blue-50'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-800">
+              <h2 className={`flex items-center gap-1.5 text-sm font-extrabold ${correct ? 'text-emerald-800' : 'text-blue-900'}`}>
                 <CheckCircle2 size={16} aria-hidden="true" /> {mapOnly ? getLanguageDisplayName(targetLang) : correct ? 'Your translation works' : 'Suggested translation'}
               </h2>
-              <div className="flex gap-1">
-                <CopyButton text={translation} className="border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100" />
+              <div className="flex flex-wrap gap-1.5">
+                <CopyButton text={translation} className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />
                 <button type="button" className={UI_ACTION_BTN} onClick={onMoveToAnalyzer}
-                  title={`Study the ${getLanguageDisplayName(studyLang)} sentence`}>Analyzer <ArrowRight size={13} /></button>
+                  title={`Study the ${getLanguageDisplayName(studyLang)} sentence in Read`}>Open in Read <ArrowRight size={13} aria-hidden="true" /></button>
               </div>
             </div>
             {line(translation, 'replacement')}
           </section>
         </article>
         {feedback.explanation && <p role="status" className="flex items-start gap-2 px-1 text-sm leading-relaxed text-blue-950 [overflow-wrap:anywhere]">
-          <Lightbulb className="mt-0.5 shrink-0 text-amber-600" size={18} aria-hidden="true" /> {feedback.explanation}
+          <Lightbulb className="mt-0.5 shrink-0 fill-yellow-200 text-blue-800" size={18} aria-hidden="true" /> {feedback.explanation}
         </p>}
       </div>
-      <aside className={UI_SECTION} aria-label="Translation details">
-        <div className="flex flex-wrap gap-1 border-b border-blue-100 bg-white p-2" role="group" aria-label="Feedback tools">
+      <aside className={`${UI_SECTION} @container`} aria-label="Translation details">
+        <div className="flex flex-wrap gap-1 border-b border-blue-200 bg-blue-50 p-2" role="group" aria-label="Feedback tools">
           {([['Notes', MessagesSquare], ['Word by word', WholeWord], ['Dictionary', BookOpen]] as const).map(([name, Icon]) =>
             name === 'Notes' && mapOnly ? null : (
             <button key={name} type="button" onClick={() => setTab(name)} aria-pressed={tab === name}
-              className="flex flex-auto items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-bold text-blue-900 hover:bg-blue-50 aria-pressed:bg-blue-100">
-              <Icon size={16} aria-hidden="true" /> {name}{name === 'Notes' && !!changes.length && ` (${changes.length})`}
+              className="inline-flex flex-auto items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold text-blue-800 hover:bg-white aria-pressed:bg-yellow-100 aria-pressed:text-blue-900 aria-pressed:ring-1 aria-pressed:ring-yellow-200 @min-[390px]:px-2 @min-[390px]:text-sm">
+              <Icon size={15} className="hidden @min-[390px]:block" aria-hidden="true" /> {name}{name === 'Notes' && !!changes.length && ` (${changes.length})`}
             </button>
           ))}
         </div>
-        {tab === 'Dictionary' ? <div className="px-3">
+        {tab === 'Dictionary' ? <div className="px-2 @min-[390px]:px-3">
           <PracticeDictionary lang={studyLang} text={toEnglish ? sentence : translation} onLookup={onLookup} />
-        </div> : tab === 'Word by word' ? <div className="px-3">
+        </div> : tab === 'Word by word' ? <div className="px-2 @min-[390px]:px-3">
           <WordMappings feedback={feedback} toEnglish={toEnglish} studyLang={studyLang} onLookup={onLookup} />
         </div> : changes.length ? <>
-          <p className="bg-blue-50/70 px-4 py-2 text-xs font-semibold text-blue-800">
-            Hover to match phrases. Select a phrase or note to see the details.
+          <p className="bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">
+            Hover or focus to match phrases. Select a phrase or note for details.
           </p>
-          <ol className="divide-y divide-blue-100">
+          <ol className="divide-y divide-blue-200">
             {changes.map((change, index) => {
               const [label, color] = categories[change.kind];
               return <li key={index}>
                 <button type="button" aria-haspopup="dialog" onClick={() => explain(index)}
                   onMouseEnter={() => highlight([index])} onMouseLeave={() => highlight([])}
                   onFocus={() => highlight([index])} onBlur={() => highlight([])}
-                  className={`block w-full space-y-1.5 px-4 py-3 text-left [overflow-wrap:anywhere] ${active.includes(index) ? 'bg-blue-50 shadow-[inset_3px_0_0] shadow-blue-500' : ''}`}>
+                  className={`block w-full space-y-1.5 p-3 text-left [overflow-wrap:anywhere] focus-visible:ring-inset @min-[390px]:px-4 ${active.includes(index) ? 'bg-yellow-100 shadow-[inset_3px_0_0] shadow-yellow-200' : ''}`}>
                   <span className="flex items-center justify-between gap-2">
                     <span className={`rounded-md px-2 py-0.5 text-xs font-extrabold ${color}`}>{index + 1} · {label}</span>
                     <ChevronRight size={16} className="text-blue-600" aria-hidden="true" />
                   </span>
                   <PhrasePair feedback={feedback} change={change} lang={targetLang} />
-                  <span className="block text-sm leading-relaxed text-slate-700">{change.explanation}</span>
+                  <span className="block text-sm leading-relaxed text-blue-900">{change.explanation}</span>
                 </button>
               </li>;
             })}
           </ol>
-        </> : <p className="p-5 text-sm text-slate-700">
+        </> : <p className="p-5 text-sm text-blue-800">
           {correct ? 'No changes needed.' : 'No individual edits were provided.'} Open Word by word to explore the sentence.
         </p>}
       </aside>

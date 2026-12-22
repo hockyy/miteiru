@@ -63,6 +63,21 @@ export function useTranslationPractice(
     setToEnglish(!toEnglish);
   }
 
+  /** Bring a line from Read into the study-language draft without losing edits in either direction. */
+  function loadSelectedLine(line: string): boolean {
+    const sentence = line.trim();
+    if (!sentence || request.current) return false;
+    const target = toEnglish ? draft : otherDirection.current;
+    if (!toEnglish) swapDirection();
+    if (target.sentence.trim() === sentence) {
+      edit({ sentence });
+      return true;
+    }
+    if (target.sentence.trim() || target.attempt.trim()) return false;
+    edit({ sentence, attempt: '' });
+    return true;
+  }
+
   function openItem(item: PracticeItem) {
     if (item.lang !== lang || (!item.generated && !item.feedback)) return;
     cancel();
@@ -126,7 +141,7 @@ export function useTranslationPractice(
   }
 
   return {
-    ...draft, languages, toEnglish, swapDirection, level, setLevel, busy, error, setupMessage, cancel, openItem,
+    ...draft, languages, toEnglish, swapDirection, level, setLevel, busy, error, setupMessage, cancel, openItem, loadSelectedLine,
     setSentence: (sentence: string) => edit({ sentence }),
     setAttempt: (attempt: string) => edit({ attempt }),
     reset: () => edit(emptyDraft),

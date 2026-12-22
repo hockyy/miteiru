@@ -64,8 +64,7 @@ export async function benchmarkTranslation() {
   const noop = () => undefined;
   try {
     root.render(<LearnStudyPanel lang="ja" languageLoaded openRouterApiKey="" openRouterModel=""
-      onMoveToAnalyzer={noop} onLookup={noop} onPractice={noop} onInbox={noop} inboxCount={0}
-      onOpenSettings={noop} onHide={noop} />);
+      onMoveToAnalyzer={noop} onLookup={noop} onOpenSettings={noop} />);
     const input = await waitFor(mount, 'the Study panel', () =>
       mount.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text to translate"]'));
     if (installation === 'download') {

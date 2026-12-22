@@ -6,7 +6,7 @@ Keep Miteiru open and [connect your MCP assistant](LOCAL_API.md#connect-an-ai-as
 
 For a quick lookup, select Japanese in **Study a text** and turn on **Word by word · Offline**. For a whole sentence, [install the Windows x64 offline translator](OFFLINE_TRANSLATION.md) in **Home → Downloads → Translation**. Both features work without an assistant. Use the inbox for contextual word mappings, explanations and feedback on your own attempt.
 
-1. Open **Home → Study a text → Translation practice**. If the panel is hidden, open **Translate & practice**. Choose **Assistant inbox** under **Review with**.
+1. Open **Home → Study a text → Practice**. To translate a line from your reading, select it under **Sentences**, then choose **Use selected line from Read** in Practice. Choose **Assistant inbox** under **Review with**.
 2. Choose **Request a sentence** for a new exercise. With a sentence of your own, select **Request word map** for a translation or add your attempt and select **Send to inbox** for feedback.
 3. In **Inbox**, select **Copy request for assistant** and paste it into a connected assistant such as Astra. The inbox shows requests for the current study language. When a reply is ready, select **Translate** for a new sentence or **Review** for a word map or feedback.
 

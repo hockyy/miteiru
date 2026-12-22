@@ -39,9 +39,9 @@ export function EnglishDictionary({ text, onLookup }: { text: string; onLookup: 
                 {matches.map(({ word, reading }, i) => <button key={i} type="button" lang="ja"
                   title={`Look up ${word}`} onClick={() => onLookup(word)}
                   className="text-left font-bold text-blue-800 hover:underline focus:underline">
-                  {word}{!!reading && reading !== word && <span className="ml-1 text-xs font-normal text-slate-600">{reading}</span>}
+                  {word}{!!reading && reading !== word && <span className="ml-1 text-xs font-normal text-blue-800">{reading}</span>}
                 </button>)}
-                {note && <span className="w-full text-xs leading-relaxed text-slate-600">{note}</span>}
+                {note && <span className="w-full text-xs leading-relaxed text-blue-800">{note}</span>}
               </div>
             </li>)}
         </ol>)}

@@ -44,8 +44,8 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
   const analyzed: string[] = [];
   const noop = () => {};
   const props = {
-    lang: 'ja', languageLoaded: true, openRouterApiKey: '', openRouterModel: '', inboxCount: 0,
-    onPractice: noop, onInbox: noop, onHide: noop, onOpenSettings: noop, onLookup: noop,
+    lang: 'ja', languageLoaded: true, openRouterApiKey: '', openRouterModel: '',
+    onOpenSettings: noop, onLookup: noop,
     onMoveToAnalyzer: (text: string) => analyzed.push(text),
   };
   const read = () => host.render(() => LearnStudyPanel(props) as React.ReactElement);
@@ -167,11 +167,25 @@ test('offline translation needs no key, sends only on explicit submit and times 
   await flushPromises();
   assert.deepEqual(ui.calls[1], ['translation:offline', 'See you tomorrow.']);
   assert.equal(ui.calls.length, 2);
-  assert.match(ui.html(), /明日また会おうね。.*Copy.*Analyzer/);
+  assert.match(ui.html(), /明日また会おうね。.*Copy.*Open in Read/);
   ui.paint();
   assert.match(ui.html(), /\d+ ms/);
-  elements(ui.read(), 'button').find(button => button.props.children === '→ Analyzer')!.props.onClick();
+  elements(ui.read(), 'button').find(button => button.props.children === 'Open in Read')!.props.onClick();
   assert.deepEqual(ui.analyzed, ['明日また会おうね。']);
+});
+
+test('Translate keeps the draft and actions outside the folded OpenRouter options', async t => {
+  const ui = panel(t, true);
+  ui.read();
+  await flushPromises();
+  ui.edit('See you tomorrow.');
+  assert.match(ui.html(), /Translate offline.*Word by word · Offline.*<details[^>]*>.*OpenRouter.*No API key.*Open settings/);
+  assert.doesNotMatch(ui.html(), /Translation practice|Inbox|Hide translation panel/);
+  ui.props.openRouterApiKey = 'private-key';
+  ui.props.openRouterModel = 'test-model';
+  const html = ui.html();
+  assert.match(html, /See you tomorrow\..*Translate offline.*Translate with AI<\/button>.*<details[^>]*>.*Key added.*Grammar notes.*<\/details>/);
+  assert.doesNotMatch(html, /private-key|<details[^>]* open/);
 });
 
 test('shared AI input retains long text and an older offline reply cannot replace the new translation', async t => {

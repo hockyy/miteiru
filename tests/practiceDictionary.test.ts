@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup as html } from 'react-dom/server';
+import { PracticeInbox } from '../renderer/components/Learn/PracticeInbox';
 import { PracticeReview } from '../renderer/components/Learn/PracticeReview';
-import { parsePracticeFeedback } from '../renderer/utils/translationPractice';
+import { parsePracticeFeedback, parseWordMap } from '../renderer/utils/translationPractice';
 import { deferred, flushPromises, HookHost, loadHooks } from './helpers/reactHookHost';
 
-function elements(node: React.ReactNode, tag: string): React.ReactElement<any>[] {
+function elements(node: React.ReactNode, tag: string | ((props: any) => boolean)): React.ReactElement<any>[] {
   if (!React.isValidElement<any>(node)) return [];
-  if (node.type === tag) return [node];
-  const { children } = node.props as { children?: React.ReactNode };
+  const { children, onPress } = node.props as { children?: React.ReactNode; onPress?: () => void };
+  if (typeof tag === 'function' ? tag(node.props) : node.type === tag || (tag === 'button' && onPress)) return [node];
   return React.Children.toArray(children).flatMap(child => elements(child, tag));
 }
 
@@ -50,22 +51,29 @@ test('an accepted translation keeps notes anchored only to the original attempt'
   assert.doesNotMatch(markup, /line-through|<del/);
 });
 
-test('a learner can open the offline dictionary before submitting a study-language sentence', t => {
+function practicePane(t: TestContext) {
   const { host, onLookup, calls } = setup(t);
   const { TranslationPractice } = loadHooks<typeof import('../renderer/components/Learn/TranslationPractice')>(
     'renderer/components/Learn/TranslationPractice.tsx', host,
   );
   const noop = () => {};
   const submissions: unknown[] = [];
-  const read = () => host.render(() => TranslationPractice({
+  const views: string[] = [];
+  const props: React.ComponentProps<typeof TranslationPractice> = {
     open: true, view: 'practice', lang: 'ja', selectedLine: '', openRouterApiKey: '', openRouterModel: '',
-    onLookup, onClose: noop, onView: noop, onOpenSettings: noop, onMoveToAnalyzer: noop,
+    onLookup, onView: view => views.push(view), onOpenSettings: noop, onMoveToAnalyzer: noop,
     inbox: { items: [], otherCount: 0, error: '', loading: false, saving: false,
       enqueue: async item => { submissions.push(item); return true; }, remove: async () => true },
-  }));
+  };
+  const read = () => host.render(() => TranslationPractice(props));
   const buttons = () => elements(read(), 'button').map(button => button.props);
-  const dictionary = () => buttons().find(button => 'aria-expanded' in button);
   const input = (index: number) => elements(read(), 'textarea')[index].props;
+  return { read, props, calls, submissions, views, buttons, input };
+}
+
+test('a learner can open the offline dictionary before submitting a study-language sentence', t => {
+  const { calls, submissions, buttons, input } = practicePane(t);
+  const dictionary = () => buttons().find(button => 'aria-expanded' in button);
   assert.equal(dictionary(), undefined);
   buttons().find(button => button['aria-label'] === 'Switch to Japanese → English').onClick();
   assert.equal(dictionary().disabled, true);
@@ -79,6 +87,84 @@ test('a learner can open the offline dictionary before submitting a study-langua
   assert.equal(dictionary()['aria-expanded'], false);
   assert.deepEqual(submissions, []);
   assert.deepEqual(calls, []);
+});
+
+test('using a Read line preserves the other direction and asks before replacing an existing draft', t => {
+  const { read, props, buttons, input } = practicePane(t);
+  const useLine = () => buttons().find(b => b.title === props.selectedLine).onClick();
+  const swap = () => buttons().find(b => b['aria-label']?.startsWith('Switch to')).onClick();
+  const draft = () => [input(0).value, input(1).value];
+  input(0).onChange({ target: { value: 'My cat.' } });
+  input(1).onChange({ target: { value: '私の猫。' } });
+  props.selectedLine = '雨が降っている。';
+  useLine();
+  assert.deepEqual(draft(), [props.selectedLine, '']);
+  input(1).onChange({ target: { value: 'It’s raining.' } });
+  swap();
+  assert.deepEqual(draft(), ['My cat.', '私の猫。']);
+  useLine();
+  assert.deepEqual(draft(), [props.selectedLine, 'It’s raining.']);
+
+  swap();
+  props.open = false;
+  assert.equal(read(), null);
+  props.selectedLine = '晴れた。';
+  props.open = true;
+  useLine();
+  assert.deepEqual(draft(), ['雨が降っている。', 'It’s raining.']);
+  buttons().find(b => b.children === 'Keep draft').onClick();
+  assert.deepEqual(draft(), ['雨が降っている。', 'It’s raining.']);
+  useLine();
+  buttons().find(b => b.children === 'Replace draft').onPress();
+  assert.deepEqual(draft(), ['晴れた。', '']);
+  swap();
+  assert.deepEqual(draft(), ['My cat.', '私の猫。']);
+});
+
+test('Practice submits to Inbox without a key and ignores IME, repeat and saving shortcuts', async t => {
+  const { props, input, submissions, views } = practicePane(t);
+  input(0).onChange({ target: { value: 'My cat.' } });
+  input(1).onChange({ target: { value: '私の猫。' } });
+  const enter = { key: 'Enter', ctrlKey: true, nativeEvent: {}, preventDefault() {} };
+  input(1).onKeyDown({ ...enter, nativeEvent: { isComposing: true } });
+  input(1).onKeyDown({ ...enter, repeat: true });
+  props.inbox.saving = true;
+  assert.ok(input(0).readOnly && input(1).readOnly);
+  input(1).onKeyDown(enter);
+  assert.deepEqual(submissions, []);
+  props.inbox.saving = false;
+  input(1).onKeyDown(enter);
+  await flushPromises();
+  assert.deepEqual(submissions, [{
+    lang: 'ja', toEnglish: false, type: 'check', level: 'Beginner', sentence: 'My cat.', attempt: '私の猫。',
+  }]);
+  assert.deepEqual(views, ['inbox']);
+});
+
+test('opening an inbox word map shows matches and returning to practice restores the unsubmitted attempt', t => {
+  const { read, props, input, buttons, views } = practicePane(t);
+  const sentence = 'My cat.';
+  input(0).onChange({ target: { value: sentence } });
+  input(1).onChange({ target: { value: 'my 猫' } });
+  const feedback = parseWordMap(JSON.stringify({
+    translation: '私の猫。', words: [{ source: 'cat', replacement: '猫', reading: 'ねこ', gloss: 'cat' }],
+  }), sentence)!;
+  props.view = 'inbox';
+  props.inbox.items = [{
+    id: 'one', createdAt: 1, type: 'map', lang: 'ja', toEnglish: false, level: 'Beginner',
+    sentence, attempt: '', feedback,
+  }];
+  const inbox = elements(read(), p => p.inbox && p.onOpen)[0].props;
+  assert.match(html(React.createElement(PracticeInbox, inbox)), /Ready.*Word by word.*My cat.*Review/);
+  inbox.onOpen(props.inbox.items[0]);
+  assert.deepEqual(views, ['practice']);
+  props.view = 'practice';
+  const review = elements(read(), p => !!p.feedback)[0].props;
+  const markup = html(React.createElement(PracticeReview, review));
+  assert.match(markup, /English words in sentence order.*猫.*ねこ/);
+  assert.doesNotMatch(markup, /Your translation|Notes|my 猫/);
+  buttons().find(b => React.Children.toArray(b.children).includes('Try translating')).onPress();
+  assert.equal(input(1).value, 'my 猫');
 });
 
 test('offline dictionary keeps particles and manual definitions, batches glosses and opens the verb lemma', async t => {

@@ -37,10 +37,13 @@ export const UI_PAGE_BG =
   'min-h-screen w-screen overflow-y-auto bg-gradient-to-b from-blue-50 via-white to-blue-50 px-4 py-4 text-blue-950';
 
 /** Learn / workspace column backdrop. */
-export const UI_COLUMN_BG = 'bg-blue-100';
+export const UI_COLUMN_BG = 'bg-blue-50';
+
+/** Shared by the Home and Study headers. */
+export const UI_HEADER_COLORS = 'border-b border-blue-200 bg-blue-100';
 
 /** Learn left column (AI translation + grammar). */
-export const UI_STUDY_COLUMN_BG = 'bg-gradient-to-br from-purple-50 to-pink-50';
+export const UI_STUDY_COLUMN_BG = 'bg-white';
 
 /** Top-level card (home menu shell). */
 export const UI_SHELL =
@@ -166,7 +169,7 @@ export const UI_ERROR_BANNER =
 export const HOME_PAGE_BG = UI_PAGE_BG;
 export const HOME_SHELL = `${UI_SHELL} max-w-4xl rounded-3xl shadow-[0_4px_0_0_#bfdbfe]`;
 export const HOME_HEADER =
-  'flex flex-row items-center justify-between gap-3 border-b border-blue-200 bg-blue-100 px-4 py-4';
+  'flex flex-row items-center justify-between gap-3 px-4 py-4 ' + UI_HEADER_COLORS;
 export const HOME_BODY = MEANING_BODY;
 export const HOME_SECTION = `${UI_SECTION} rounded-2xl shadow-[0_3px_0_0_#dbeafe]`;
 export const HOME_SECTION_LABEL = `${UI_SECTION_LABEL} py-2.5`;

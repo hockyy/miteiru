@@ -4,12 +4,12 @@ Use Miteiru 8.9.0 or later on Windows x64. The optional [revision 1 pack](https:
 
 1. Open **Home → Downloads → Translation**. Choose **Download** beside **English → Japanese**. You can also install it directly in the left panel of **Study a text** when Japanese is selected.
 2. For an offline computer, copy the [pack file](https://github.com/hockyy/miteiru/releases/download/translation-en-ja-v1/Miteiru-language-translation-en-ja-win-x64.mtrpack) onto it and use **Home → Downloads → Install from a file…**. The app verifies the file before installing it.
-3. Type English in **Study a text** and press **Ctrl+Enter** or choose **Translate offline**. You can enter up to 500 characters. Separate sentences with newlines. Choose **→ Analyzer** to study the result. If the left panel is hidden, select **Translate & practice**.
+3. Type English in **Study a text** and press **Ctrl+Enter** or choose **Translate offline**. You can enter up to 500 characters. Separate sentences with newlines. Choose **Open in Read** to study the result. If the left panel is hidden, select **Tools → Translate**.
 4. **Home → Downloads → Translation → Remove** frees the space. The Japanese dictionary and your practice inbox remain available.
 
 The model runs on the CPU. Focusing the English field starts loading it without submitting a draft. The worker exits after 45 seconds of inactivity. Offline translation never falls back to a network service. OpenRouter, Google Translate and the [practice inbox](TRANSLATION_PRACTICE.md) are separate actions.
 
-**Word by word · Offline** works independently of this download. It uses a reverse index of selected [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) glosses, common inflections and grammar hints. An article can have no Japanese equivalent and an unfamiliar word can have no match. Request a **word map** in Translation practice to ask an assistant which meaning fits a sentence. For feedback on mixed-language attempts, submit your sentence and draft for review.
+**Word by word · Offline** works independently of this download. It uses a reverse index of selected [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) glosses, common inflections and grammar hints. An article can have no Japanese equivalent and an unfamiliar word can have no match. Request a **word map** in **Practice** to ask an assistant which meaning fits a sentence. For feedback on mixed-language attempts, submit your sentence and draft for review.
 
 ## What to expect
 

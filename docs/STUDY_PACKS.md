@@ -27,10 +27,10 @@ errors, especially where a word has several senses or regional uses.
 
 ### More ways to study
 
-- In **Learn → Character tree**, try 清. Explore the parts, compare 情,
+- In **Study a text → Tools → Characters**, try 清. Explore the parts, compare 情,
   and choose a word under **Words with 清**. Installing notes expands the
   pool of examples. See [Character study](RADICAL_DATA.md).
-- In Japanese, open **Learn → Grammar** to search by Japanese, romaji or
+- In Japanese, open **Study a text → Tools → Grammar** to search by Japanese, romaji or
   English. Filter by JLPT level and try **Practice examples**. All 831
   points have a pattern, a tip and a translated example with a practice gap.
   For 377 points, **Grammar in this line** can also highlight a match in

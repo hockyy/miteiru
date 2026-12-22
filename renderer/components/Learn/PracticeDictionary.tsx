@@ -98,29 +98,29 @@ export function WordMappings({ feedback, toEnglish, studyLang, onLookup }: WordM
     if (lookupId.current === id) onLookup(headword);
   }
 
-  if (!rows.length) return <p className="py-3 text-sm text-slate-600">No English words to match.</p>;
+  if (!rows.length) return <p className="py-3 text-sm text-blue-800">No English words to match.</p>;
   return (
     <div className="min-w-0 py-2 [overflow-wrap:anywhere]">
-      <p lang={studyLang} className="whitespace-pre-wrap rounded-lg bg-blue-50 px-3 py-2 text-lg leading-relaxed text-blue-950">
+      <p lang={studyLang} className="whitespace-pre-wrap rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-base leading-relaxed text-blue-950 @min-[390px]:text-lg">
         {highlightedSentence(studyText, spans)}
       </p>
-      {!rows.some(row => row.matches.length) && <p className="mt-2 text-sm text-slate-600">
+      {!rows.some(row => row.matches.length) && <p className="mt-2 text-sm text-blue-800">
         This review has no word matches. Open Dictionary for individual definitions.
       </p>}
-      <ol aria-label="English words in sentence order" className="mt-1 max-h-[48vh] divide-y divide-blue-100 overflow-y-auto">
+      <ol aria-label="English words in sentence order" className="mt-1 max-h-[48vh] divide-y divide-blue-200 overflow-y-auto">
         {rows.map(({ english, matches }, index) => (
           <li key={english.start}
-            className={`grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 rounded-lg px-2 py-2 text-sm ${active === index ? 'bg-yellow-50' : ''}`}
+            className={`grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2 rounded-lg p-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 @min-[390px]:gap-3 ${active === index ? 'bg-yellow-100' : ''}`}
             onMouseEnter={() => setHovered(index)} onMouseLeave={() => setHovered(null)}
             onFocus={() => { setHovered(null); setFocused(index); }} onBlur={() => setFocused(null)}
             tabIndex={matches.some(match => match[side].length) ? undefined : 0}>
             <strong lang="en" className="pt-0.5 text-blue-950">{englishText.slice(english.start, english.end)}</strong>
-            <div className="space-y-2">
-              {!matches.length && <span className="text-slate-500">No match provided</span>}
+            <div className="min-w-0 space-y-2">
+              {!matches.length && <span className="text-blue-800">No match provided</span>}
               {matches.map((match, i) => (
                 <div key={i}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    {!match[side].length && <span className="text-slate-500">No separate equivalent</span>}
+                    {!match[side].length && <span className="text-blue-800">No separate equivalent</span>}
                     {match[side].map(({ start, end }) => {
                       const word = studyText.slice(start, end);
                       return (
@@ -131,9 +131,9 @@ export function WordMappings({ feedback, toEnglish, studyLang, onLookup }: WordM
                         </button>
                       );
                     })}
-                    {match.reading && !!match[side].length && <span className="text-xs text-blue-700">{match.reading}</span>}
+                    {match.reading && !!match[side].length && <span className="text-xs text-blue-800">{match.reading}</span>}
                   </div>
-                  <p className="mt-0.5 text-slate-700">{match.gloss}</p>
+                  <p className="mt-0.5 text-blue-900">{match.gloss}</p>
                 </div>
               ))}
             </div>
@@ -158,7 +158,7 @@ export function PracticeDictionary({ lang, text, onLookup }: Props) {
   }, [lang, text, retry]);
 
   if (result?.lang !== lang || result.text !== text) {
-    return <p role="status" className="py-3 text-sm text-slate-600">Looking up words…</p>;
+    return <p role="status" className="py-3 text-sm text-blue-800">Looking up words…</p>;
   }
   if (!result.words) {
     return (
@@ -171,21 +171,21 @@ export function PracticeDictionary({ lang, text, onLookup }: Props) {
     );
   }
   if (!result.words.length) {
-    return <p role="status" className="py-3 text-sm text-slate-600">No words to look up in this sentence.</p>;
+    return <p role="status" className="py-3 text-sm text-blue-800">No words to look up in this sentence.</p>;
   }
   return (
-    <ol aria-label="Words in sentence order" className="divide-y divide-blue-100">
+    <ol aria-label="Words in sentence order" className="divide-y divide-blue-200">
       {result.words.map(({ word, headword, reading, meaning }, index) => (
         <li key={index}>
           <button type="button" title={`Look up ${headword}`} onClick={() => onLookup(headword)}
-            className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left [overflow-wrap:anywhere] hover:bg-blue-50">
-            <span lang={lang}>
+            className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 rounded-lg p-2 text-left [overflow-wrap:anywhere] hover:bg-yellow-100 focus-visible:bg-yellow-100 focus-visible:ring-inset @min-[390px]:gap-3">
+            <span lang={lang} className="min-w-0">
               <strong className="block text-base text-blue-950">{word}</strong>
-              {reading && reading !== word && <span className="block text-xs text-blue-700">{reading}</span>}
+              {reading && reading !== word && <span className="block text-xs text-blue-800">{reading}</span>}
             </span>
-            <span className="min-w-0 text-sm text-slate-800">
+            <span className="min-w-0 text-sm text-blue-900">
               {headword !== word && <span className="block font-semibold text-blue-800" lang={lang}>{headword}</span>}
-              {meaning ? <span className="line-clamp-2">{meaning}</span> : <span className="text-slate-500">Open dictionary</span>}
+              {meaning ? <span className="line-clamp-2">{meaning}</span> : <span className="text-blue-800">Open dictionary</span>}
             </span>
             <ChevronRight size={15} className="text-blue-500" aria-hidden="true" />
           </button>

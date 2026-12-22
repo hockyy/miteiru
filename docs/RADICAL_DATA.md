@@ -9,7 +9,7 @@ the 102,998 entries of the Unicode 17.0 radical and stroke index.
 
 ## A short study session
 
-Open **Character tree** in Learn or select a character from a word in
+Open **Tools → Characters** in Study or select a character from a word in
 the dictionary. The tree keeps the spelling you chose. Switching between
 Mandarin, Traditional Chinese, Cantonese and Japanese changes which
 readings and regional shapes you see first. Use **Related forms** to

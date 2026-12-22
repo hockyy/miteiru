@@ -14,11 +14,11 @@ export const SentenceList: React.FC<SentenceListProps> = ({sentences, onSentence
         {sentences.map((sentence, index) => {
           const isSelected = sentence === selected;
           return (
-              <li key={index} className="border-b border-gray-200">
+              <li key={index} className="border-b border-blue-100">
                 <button
                     type="button"
                     aria-pressed={isSelected}
-                    className={`w-full cursor-pointer p-2 text-left text-black hover:bg-gray-100 ${isSelected ? "bg-blue-100 font-semibold" : ""}`}
+                    className={`w-full cursor-pointer rounded-lg p-2 text-left text-blue-950 hover:bg-yellow-100 focus-visible:outline-blue-600 [overflow-wrap:anywhere] ${isSelected ? "bg-blue-100 font-semibold" : ""}`}
                     onClick={() => onSentenceClick(sentence)}
                 >
                   {sentence}
