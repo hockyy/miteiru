@@ -7,9 +7,8 @@ import { useUpdateState } from '../../hooks/useUpdateState';
 import { checkForUpdate, installUpdate, UPDATE_SETTING_KEY, updatesSupported, type UpdateState } from '../../platform/updates';
 import { APP_FONT_OPTIONS } from '../../utils/fonts';
 import { MITEIRU_PRIVACY_URL } from '../../utils/constants';
-import type { LanguagePacksState } from '../../hooks/useLanguagePacks';
-import { LanguagesPanel } from './LanguagesPanel';
-import {capabilityRows, ffmpegSetupHint, TOOLS_WITHOUT_NOTE, ytDlpSetupSteps} from '../../utils/toolSetup';
+import { MediaTools, type MediaToolsProps } from './MediaTools';
+import {capabilityRows} from '../../utils/toolSetup';
 import {
   HOME_BODY,
   HOME_INNER_LABEL,
@@ -45,24 +44,16 @@ const StatusPill = ({
   );
 };
 
-interface HomeSystemPanelProps {
+interface HomeSystemPanelProps extends MediaToolsProps {
   /** Windows Live Captions can be used here (shown only where they can). */
   liveCaptionsSupported: boolean;
   toolsCheckOk: number;
   toolsCheckMessage: string;
-  toolsCheckInProgress: boolean;
-  toolsCheckDetails?: Record<string, { available: boolean; isInternal?: boolean }>;
-  isDownloading: string | false;
-  onRefreshTools: () => void;
-  onOpenToolsFolder: () => void;
-  onDownloadTool: (toolName: string) => void;
   isRemovingCache: boolean;
   cacheCheckOk: number;
   cacheCheckMessage: string;
   showCacheStatus: boolean;
   onRemoveDictCaches: () => void;
-  /** The language packs, shared with the main menu. Without them (or without a manifest) there is no Languages section. */
-  packs?: LanguagePacksState;
 }
 
 /** The interface font, for every screen. Subtitle fonts are set per subtitle in the video settings. */
@@ -135,25 +126,17 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
   liveCaptionsSupported,
   toolsCheckOk,
   toolsCheckMessage,
-  toolsCheckInProgress,
-  toolsCheckDetails,
-  isDownloading,
-  onRefreshTools,
-  onOpenToolsFolder,
-  onDownloadTool,
   isRemovingCache,
   cacheCheckOk,
   cacheCheckMessage,
   showCacheStatus,
   onRemoveDictCaches,
-  packs,
+  ...mediaTools
 }) => {
-  const platform = typeof window === 'undefined' ? '' : window.miteiru?.platform ?? '';
+  const {toolsCheckDetails, toolsCheckInProgress} = mediaTools;
   const rows = capabilityRows(toolsCheckDetails);
   const checked = Boolean(toolsCheckDetails);
   const allFound = checked && rows.every((row) => row.found);
-  const ytDlpMissing = checked && !rows[0].found;
-  const ffmpegMissing = checked && !rows[1].found;
   const toolsPillMessage = toolsCheckInProgress
     ? 'Checking tools…'
     : !checked
@@ -166,7 +149,7 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
     <summary className={`${HOME_SECTION_LABEL} flex cursor-pointer list-none items-center justify-between gap-3 rounded-t-3xl [&::-webkit-details-marker]:hidden`}>
       <span>Settings &amp; tools</span>
       <span className="text-[11px] font-semibold normal-case tracking-normal text-blue-800 group-open:hidden">
-        Font · Updates{packs?.packsEnabled ? ' · Languages' : ''} · YouTube and subtitle tools{liveCaptionsSupported ? ' · Live captions' : ''}
+        Font · Updates · YouTube and subtitle tools{liveCaptionsSupported ? ' · Live captions' : ''}
       </span>
       <span className="hidden text-[11px] font-semibold normal-case tracking-normal text-blue-800 group-open:inline">
         Collapse
@@ -190,46 +173,9 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
 
       <UpdatesPanel/>
 
-      {packs?.packsEnabled && <LanguagesPanel packs={packs}/>}
-
       <details className={HOME_INNER_PANEL}>
         <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Optional media tools</summary>
-        <div className="space-y-2 bg-blue-50 px-3 py-2.5 text-sm text-blue-900">
-          <div className="grid gap-1">
-            {rows.map((row) => (
-              <div key={row.id} className="flex items-center justify-between gap-2 rounded-xl border-2 border-blue-300 bg-white px-2 py-1 text-[12px] font-medium text-blue-900">
-                <span>
-                  {checked ? (row.found ? '✅' : '○') : '⏳'} <b>{row.title}</b> · {row.needs} · {checked ? (row.found ? 'Found' : 'Not found') : 'Checking…'}
-                </span>
-                {checked && !row.found && (
-                  <Button
-                    type="link"
-                    size="small"
-                    disabled={isDownloading === row.getTool}
-                    onPress={() => onDownloadTool(row.getTool)}
-                  >
-                    {isDownloading === row.getTool ? '…' : 'Get it'}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {ytDlpMissing && (
-            <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-blue-800">
-              {ytDlpSetupSteps(platform).map((step) => <li key={step}>{step}</li>)}
-            </ul>
-          )}
-          {ffmpegMissing && <p className="text-[12px] text-blue-800">{ffmpegSetupHint(platform)}</p>}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="secondary" size="small" onPress={onOpenToolsFolder}>Open tools folder</Button>
-            <Button type="secondary" size="small" disabled={toolsCheckInProgress} onPress={onRefreshTools}>
-              {toolsCheckInProgress ? 'Checking…' : 'Check again'}
-            </Button>
-          </div>
-          <p className="text-[12px] text-blue-800">{TOOLS_WITHOUT_NOTE}</p>
-        </div>
+        <div className="px-3 py-2.5"><MediaTools {...mediaTools}/></div>
       </details>
 
       <details className={HOME_INNER_PANEL}>

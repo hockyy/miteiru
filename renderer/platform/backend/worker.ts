@@ -185,7 +185,7 @@ const boot = async () => {
   registerCommonHandlers(getTokenizer, packageJson, appDataDirectory);
   registerStartupHandlers(setTokenizer, appDataDirectory);
   registerAnalyzerHandlers({getTokenizer, getToneType});
-  registerAssistantHandlers();
+  const practice = registerAssistantHandlers();
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();
@@ -206,6 +206,7 @@ const boot = async () => {
   const learnerLanguage = async () => (toolDeps.loadedLanguage() ?? await toolDeps.rememberedLanguage())?.code ?? null;
   const tools = createMiteiruTools({
     ...toolDeps,
+    practice,
     language: createLanguageDeps({
       appDataDirectory,
       learnerLanguage,

@@ -10,6 +10,7 @@
  * itself (see the bottom of this file) and writes to dist/language-packs/.
  */
 import crypto from "node:crypto";
+import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -207,7 +208,12 @@ const stageAndBuild = () => {
   try {
     fs.cpSync(source, path.join(stage, "language-assets"), {recursive: true, filter: (name) => !IGNORED_NAMES.has(path.basename(name))});
     compressLanguageAssets(stage);
-    return buildFromArguments(path.join(stage, "language-assets"), path.join(repoRoot, "dist", "language-packs"));
+    const output = path.join(repoRoot, "dist", "language-packs");
+    const manifest = buildFromArguments(path.join(stage, "language-assets"), output);
+    // Release renderer jobs receive this directory, not raw JMdict. The lookup is a
+    // static renderer asset, so it stays outside the list of installable packs.
+    execFileSync(process.execPath, [path.join(__dirname, "buildEnglishLookup.mjs"), output], {stdio: "inherit"});
+    return manifest;
   } finally {
     fs.rmSync(stage, {recursive: true, force: true});
   }

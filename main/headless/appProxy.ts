@@ -2,7 +2,7 @@ import {runningApps, type RunningApp} from "./profile";
 
 /**
  * Tool calls the headless server hands to a running Miteiru (docs/LOCAL_API.md, POST /mcp): open_video,
- * which needs its window, and set_word_levels, so the window shows the change at once. Everything else
+ * the app's practice inbox and set_word_levels, so the window shows the change at once. Everything else
  * the headless server answers itself, with the same code.
  */
 export type ProxyOutcome =

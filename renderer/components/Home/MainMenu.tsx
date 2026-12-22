@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Download, Star } from 'lucide-react';
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
 import { UI_LINK_PILL } from '../UI/miteiruUiTheme';
@@ -8,6 +9,8 @@ import { downloadBytes, formatProgressSize, formatSize, missingPacks } from '../
 import type { LanguageMode } from '../../hooks/useLanguageManager';
 import { ContinueWatchingButton } from '../VideoPlayer/ContinueWatchingButton';
 import type { LastVideo } from '../../utils/continueWatching';
+import { DownloadsDialog, isTranslationPack } from './LanguagesPanel';
+import type { MediaToolsProps } from './MediaTools';
 import {
   HOME_BODY,
   HOME_HEADER,
@@ -43,6 +46,7 @@ interface MainMenuProps {
   onContinue?: () => void;
   /** The language packs (see useLanguagePacks). Without them, or in development, every language just loads. */
   packs?: LanguagePacksState;
+  mediaTools?: MediaToolsProps;
 }
 
 /** A notice with the plain sentence first and the raw reason under "Details". */
@@ -116,7 +120,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   lastVideo = null,
   onContinue,
   packs,
+  mediaTools,
 }) => {
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
   const selected = languageModes.find((mode) => mode.id === tokenizerMode);
   const blocked = !ableToProceedToVideo || isLoadingLanguage;
   const packStatus = packs?.packsEnabled ? packs.status : null;
@@ -145,8 +151,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const percent = active ? Math.round(active.fraction * 100) : 0;
   const downloadSize = formatSize(downloadBytes(selectedMissing));
   const activeName = active
-    ? (languageModes.find((mode) => mode.pluginId === active.pluginId)?.englishName ?? 'the language pack')
+    ? (languageModes.find((mode) => mode.pluginId === active.pluginId)?.englishName
+      ?? packStatus?.packs.find(pack => pack.id === active.packId)?.title ?? 'the pack')
     : '';
+  const updates = packStatus?.packs.filter(pack => pack.state === 'outdated').length ?? 0;
   const cardExtra = (mode: LanguageMode): string | null => {
     if (active && active.pluginId === mode.pluginId) return `${percent}%`;
     const missing = missingFor(mode);
@@ -170,7 +178,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
   return (
     <div className={HOME_SHELL}>
-      <header className={HOME_HEADER}>
+      <header className={`${HOME_HEADER} flex-wrap`}>
         <div className="flex items-center gap-3">
           <div className={HOME_ICON_BADGE}>🐸</div>
           <div>
@@ -178,16 +186,33 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <div className="text-[11px] font-bold text-blue-800">v{miteiruVersion}</div>
           </div>
         </div>
+        {packs && (
+          <button type="button" aria-haspopup="dialog" aria-expanded={downloadsOpen} onClick={() => setDownloadsOpen(true)}
+            className="order-last flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-black text-white shadow-[0_2px_0_0_#1e3a8a] transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 min-[580px]:order-none min-[580px]:ml-auto min-[580px]:w-auto">
+            <Download size={18} strokeWidth={2.5} aria-hidden="true"/>
+            Downloads
+            {active ? (
+              <span className="rounded-md bg-white px-1.5 text-xs tabular-nums text-blue-900">{percent}%</span>
+            ) : updates > 0 ? (
+              <span className="rounded-md bg-yellow-200 px-1.5 text-xs text-blue-950">{updates} {updates === 1 ? 'update' : 'updates'}</span>
+            ) : packStatus?.packs.some(isTranslationPack) && (
+              <span className="hidden border-l border-blue-400 pl-2 text-xs font-semibold text-blue-50 min-[700px]:inline">Translation &amp; dictionaries</span>
+            )}
+          </button>
+        )}
         <button
           type="button"
           className={UI_LINK_PILL}
           title="Open Miteiru on GitHub. A star helps other learners find it"
           onClick={openRepository}
         >
-          <span aria-hidden="true">⭐</span>
+          <Star size={18} className="fill-yellow-400 text-yellow-600" aria-hidden="true"/>
           Star on GitHub
         </button>
       </header>
+      {downloadsOpen && packs && (
+        <DownloadsDialog packs={packs} mediaTools={mediaTools} onClose={() => setDownloadsOpen(false)}/>
+      )}
 
       <div className={HOME_BODY}>
         <section className={HOME_SECTION}>
@@ -238,7 +263,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   {isLoadingLanguage ? `Getting ${languageName} ready…` : '▶  Watch a video'}
                 </Button>
               )}
-              {active && (
+              {active?.pluginId && (
                 <div className="space-y-1">
                   <div
                     role="progressbar"

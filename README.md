@@ -90,7 +90,7 @@ For manual updates, save your work, close Miteiru and install the new version. K
 4. Click any word. **R** repeats the line, **X** opens the settings, **Z** shows the controls and **Ctrl+H** goes home. Every shortcut is listed on the home screen.
 
 > [!TIP]
-> - Miteiru reads common text subtitles in MKV and MP4 files directly. [yt-dlp](https://github.com/yt-dlp/yt-dlp) retrieves YouTube captions. The optional FFmpeg tools prepare YouTube audio clips for transcription and handle extra subtitle formats. Check **Home → Settings & tools → Optional media tools**.
+> - Miteiru reads common text subtitles in MKV and MP4 files directly. [yt-dlp](https://github.com/yt-dlp/yt-dlp) retrieves YouTube captions. The optional FFmpeg tools prepare YouTube audio clips for transcription and handle extra subtitle formats. Check **Home → Downloads → Media tools**.
 > - **Anime subtitles:** many Japanese ones are on [kitsunekko](https://kitsunekko.net/).
 
 ## Languages
@@ -111,15 +111,23 @@ For manual updates, save your work, close Miteiru and install the new version. K
 | Cantonese | 8.1 MB, plus the same hanzi stroke data |
 | Vietnamese | 0.6 MB |
 
-For **offline installation**, copy the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your app version. Select each one under **Home → Settings & tools → Languages → Install from a file…**. A full build with `bun run tauri:build:full` includes the core dictionaries.
+For **offline installation**, copy the `Miteiru-language-<name>.mtrpack` files from the [release](https://github.com/hockyy/miteiru/releases) that matches your app version. Select each one under **Home → Downloads → Install from a file…**. A full build with `bun run tauri:build:full` includes the core dictionaries.
 
 More detail in [README_LANGUAGES.md](README_LANGUAGES.md).
+
+### Translate and practice
+
+Choose Japanese and open **Study a text**. Type an English sentence in the left panel. **Word by word · Offline** shows possible Japanese meanings as you type, including notes for words like “the”.
+
+On Windows x64, get the optional [offline English → Japanese translator](docs/OFFLINE_TRANSLATION.md) from **Home → Downloads → Translation** or directly in Study. Press **Ctrl+Enter** to translate into casual Japanese on your CPU.
+
+For corrections, open **Translation practice**, write a sentence or request one, then try translating it. Mixed-language attempts are welcome. Use the [assistant inbox](docs/TRANSLATION_PRACTICE.md) or OpenRouter to get feedback. Hover over a correction to see which phrases go together, or select it to see why the wording changed.
 
 ### Study a word offline
 
 The [spoken dictionary](docs/SPOKEN_DICTIONARY.md) adds everyday phrases, internet slang and gaming vocabulary to Japanese, Cantonese and Mandarin. These study features work without an API key.
 
-- **My Notes** has optional [study packs](docs/STUDY_PACKS.md) with over 6,000 lessons per language. In **Home → Settings & tools → Languages**, download a pack under **Optional study notes**. Click a word and choose **Edit a copy** to make a lesson your own. **Check for pack updates** lets you update the content separately from the app.
+- **My Notes** has optional [study packs](docs/STUDY_PACKS.md) with over 6,000 lessons per language. In **Home → Downloads**, download a pack under **Optional study notes**. Click a word and choose **Edit a copy** to make a lesson your own. **Check for pack updates** lets you update the content separately from the app.
 - **Learn → Character tree** lets you explore [kanji and hanzi](docs/RADICAL_DATA.md). Compare 清 and 情 to see how 青 contributes a sound clue. Follow the parts, try a word in a sentence or practice identifying radicals.
 - **Learn → Grammar** lets you search Japanese patterns by form, romaji or meaning and filter by JLPT level. When **Grammar in this line** appears, choose **Save line** to practice with that sentence later.
 
@@ -135,7 +143,7 @@ Yes: no account, no ads, no subscription. Miteiru is licensed under [CC BY-NC-SA
 <details>
 <summary><b>Does it need the internet?</b></summary>
 
-After you install a language pack, local videos, subtitles and dictionary lookups work offline. Downloads, YouTube, online translation, lyrics search and optional sync use the internet.
+After you install a language pack, local videos, subtitles and dictionary lookups work offline. The optional English → Japanese pack also translates offline. Downloads, YouTube, OpenRouter, lyrics search and optional sync use the internet.
 
 </details>
 

@@ -38,3 +38,4 @@ resources/live-captions/MiteiruLiveCaptionsBridge*
 # Tauri backend worker build output (scripts/buildBackendWorker.mjs)
 renderer/public/backend-worker.js
 renderer/public/backend-worker.js.map
+renderer/public/english-ja.json

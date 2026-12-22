@@ -21,6 +21,7 @@ import {
   progressFraction,
   recoveredInstallLanguage,
   studyUpdateMessage,
+  TRANSLATION_PACK_ID,
   type LanguagePack,
   type LanguagePackProgress,
   type LanguagePackStatus,
@@ -66,7 +67,7 @@ const languageNameOf = (pluginId: string | null) =>
  * The language packs on this computer: which are installed, and the one install that may run at a
  * time. Home and Settings share one instance so they never disagree.
  */
-export const useLanguagePacks = () => {
+export const useLanguagePacks = (enabled = true) => {
   const [status, setStatus] = useState<LanguagePackStatus | null>(null);
   const [active, setActive] = useState<PackInstallProgress | null>(null);
   const [error, setError] = useState<LanguagePackError | null>(null);
@@ -107,8 +108,8 @@ export const useLanguagePacks = () => {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (enabled) void refresh();
+  }, [enabled, refresh]);
 
   const fail = useCallback((raw: unknown, pluginId: string | null, languageName: string) => {
     const friendly = friendlyPackError(errorText(raw), languageName, statusRef.current?.appVersion);
@@ -195,6 +196,10 @@ export const useLanguagePacks = () => {
         }
         currentPackId.current = packs[index].id;
         report(index, null);
+        if (packs[index].id === TRANSLATION_PACK_ID && packs[index].dir) {
+          await window.backend.invoke('translation:offline-stop');
+          if (cancelledRef.current) { ok = false; break; }
+        }
         await langpackInstall(packs[index].id, (progress) => report(index, progress));
       }
     } catch (raw) {
@@ -301,6 +306,7 @@ export const useLanguagePacks = () => {
     begin();
     const title = statusRef.current?.packs.find(pack => pack.id === id)?.title ?? 'Language pack';
     try {
+      if (id === TRANSLATION_PACK_ID) await window.backend.invoke('translation:offline-stop');
       if (restore) await langpackRollback(id);
       else await langpackRemove(id);
       if (mounted.current) setReadyMessage(restore ? `Restored the previous version of ${title}.` : `Removed ${title}.`);

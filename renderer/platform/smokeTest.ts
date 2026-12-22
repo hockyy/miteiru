@@ -4,12 +4,14 @@
  * subtitles inside an MKV and every language (installing the language packs first when the build ships
  * them), writes the results there and exits (code 1 if a step failed). It also checks, in this OS's
  * webview, how the My words panel holds its scroll position and how AI answers stream.
+ * Also set MITEIRU_SMOKE_TRANSLATION=1 to run only the offline Study panel benchmark.
  * .github/workflows/release.yml runs it on the packaged apps, and desktop-check.yml on debug builds.
  */
 import {mountYoutubeEmbed} from '../utils/youtubePlayer';
 import {Channel, invoke} from '@tauri-apps/api/core';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
+import {TRANSLATION_PACK_ID} from '../utils/languagePacks';
 
 interface StepResult {
   ok: boolean;
@@ -123,17 +125,18 @@ interface PackStatus {
 /** Installs every missing pack and returns the ms each took; null when there is nothing to install from. */
 const installLanguagePacks = async (dir: string | null | undefined) => {
   const before = await invoke<PackStatus>('langpack_status');
-  if (!dir || !before.manifestFound || before.packs.length === 0) return null;
+  if (!dir || !before.manifestFound || !before.packs.some(pack => pack.id !== TRANSLATION_PACK_ID)) return null;
   const separator = dir.includes('\\') ? '\\' : '/';
   // The page cannot read the environment: CI's local server shows as the base URL (a release's is on github.com).
   const localServer = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(before.baseUrl);
   const installMs: Record<string, number> = {};
   const via: Record<string, string> = {};
-  const skipped = new Set<string>();
+  // The independently released translator has its own opt-in download test.
+  const skipped = new Set<string>([TRANSLATION_PACK_ID]);
   const notes: Record<string, number> = {};
   const characterWords: Record<string, string[]> = {};
   for (const pack of before.packs) {
-    if (pack.state !== 'missing') continue;
+    if (skipped.has(pack.id) || pack.state !== 'missing') continue;
     // Core-only distribution checks supply five files. The release job serves all packs.
     if (pack.id.startsWith('notes-') && !localServer &&
         !await invoke('fs_stat', {path: [dir, pack.file].join(separator)})) {
@@ -548,7 +551,7 @@ const checkAiStream = async () => {
   }
 };
 
-export const runSmokeTest = async (outPath: string, userData: string, platform: string) => {
+export const runSmokeTest = async (outPath: string, userData: string, platform: string, translationOnly = false) => {
   const started = Date.now();
   const results: Record<string, StepResult> = {};
   // Written before and after every step, so a crash still shows how far the test got.
@@ -570,13 +573,27 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
     await save();
   };
 
+  const finish = async () => {
+    const failed = Object.values(results).some((result) => !result.ok);
+    await save();
+    await invoke('smoke_test_exit', {code: failed ? 1 : 0});
+  };
+  const backend = () => step('backend', () => window.backend.invoke('getAppVersion'), 60000);
+  if (translationOnly) {
+    await backend();
+    if (results.backend.ok) {
+      await step('translation', async () => (await import('./smokeTranslation')).benchmarkTranslation(), 180000);
+    }
+    return finish();
+  }
+
   await step('page', async () => ({url: location.href, userAgent: navigator.userAgent}), 1000);
   // Tauri's zoom hotkeys invoke this command; core:default does not grant it.
   await step('zoom', async () => {
     await invoke('plugin:webview|set_webview_zoom', {value: 1});
     return 'allowed';
   }, 1000);
-  await step('backend', () => window.backend.invoke('getAppVersion'), 60000);
+  await backend();
   await step('store', async () => {
     await window.miteiruStore.set('smokeTest.value', 42);
     const value = await window.miteiruStore.get('smokeTest.value', 0);
@@ -625,7 +642,5 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
   await step('languages', () => checkLanguages(), 180000);
   // Leave the picture up long enough for the workflow's screenshot.
   await sleep(Math.max(0, 40000 - (Date.now() - started)));
-  const failed = Object.values(results).some((result) => !result.ok);
-  await save();
-  await invoke('smoke_test_exit', {code: failed ? 1 : 0});
+  await finish();
 };

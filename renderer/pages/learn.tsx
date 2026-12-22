@@ -24,6 +24,8 @@ import TranslationDisplay from "../components/Subtitle/TranslationDisplay";
 import useRubyCopy from "../hooks/useRubyCopy";
 import {SentenceList} from "../components/Meaning/SentenceList";
 import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
+import {TranslationPractice, type PracticeView} from "../components/Learn/TranslationPractice";
+import {usePracticeInbox} from "../hooks/usePracticeInbox";
 import {CharacterExplorerPanel, supportsCharacterTree} from "../components/Radicals/CharacterSection";
 import {GrammarInLine} from "../components/Learn/GrammarInLine";
 import dynamic from "next/dynamic";
@@ -108,22 +110,25 @@ function Learn() {
     tokenizerModeLoaded,
   } = useMiteiruTokenizer();
   const hasApiKey = openRouterApiKey.trim() !== '';
-  // The AI tools are folded away until there is a key to use; the learner can open them either way.
+  const [practiceView, setPracticeView] = useState<PracticeView>('closed');
+  const inbox = usePracticeInbox(lang);
+  const practiceOpen = practiceView !== 'closed';
   const [aiToolsChoice, setAiToolsChoice] = useState<boolean | null>(null);
   const aiToolsOpen = aiToolsChoice ?? hasApiKey;
-  // Their column only takes room while it is showing; the text column grows into it otherwise.
+  // The practice inbox and drafting work independently of the AI tools disclosure and key.
+  const [showTranslation, setShowTranslation] = useState(true);
   const [grammar, setGrammar] = useState<GrammarRequest | null>(null);
   const [treeLang, setTreeLang] = useState('');
   const canExplore = tokenizerModeLoaded && supportsCharacterTree(lang);
   const treeOpen = canExplore && treeLang === lang;
   const isJapanese = tokenizerModeLoaded && lang === languageCodes.japanese;
   const openGrammar = useCallback((entry: JpGrammarEntry | null) => {
+    setPracticeView('closed');
     setTreeLang('');
     setGrammar({entry});
     setMeaning('');
   }, [setMeaning]);
   const grammarOpen = !!grammar && isJapanese;
-  const showTranslation = aiToolsOpen && hasApiKey;
   const showStudyColumn = showTranslation || grammarOpen || treeOpen;
   const effectiveLeftWidth = showStudyColumn ? leftColumnWidth : 0;
   const effectiveMiddleWidth = showStudyColumn ? middleColumnWidth : middleColumnWidth + leftColumnWidth;
@@ -353,8 +358,8 @@ function Learn() {
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} 
                       meaning={meaning} 
-                      contextTokens={contextTokens}
-                      contextTranslation={contextTranslation}
+                      contextTokens={practiceOpen ? undefined : contextTokens}
+                      contextTranslation={practiceOpen ? undefined : contextTranslation}
                       onOpenGrammar={openGrammar}
                       setMeaning={setMeaning}
                       tokenizeMiteiru={tokenizeMiteiru}
@@ -367,23 +372,34 @@ function Learn() {
                         right: showSidebar ? RIGHT_SIDEBAR_WIDTH : "0",
                       }}
           />
-          {/* 3-Column Layout */}
-          <div className="flex h-screen w-full relative">
+          <TranslationPractice key={lang} open={practiceOpen} view={practiceView} onView={setPracticeView}
+            lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
+            inbox={inbox} selectedLine={directInput} onLookup={setMeaning} onOpenSettings={openSettings}
+            onClose={() => setPracticeView('closed')}
+            onMoveToAnalyzer={text => { handleMoveToAnalyzer(text); setPracticeView('closed'); }} />
+          {/* Keep Study's inputs and results mounted while practicing. */}
+          <div className={practiceOpen ? "hidden" : "flex h-screen w-full relative"}>
             {/* Keep an AI translation and its input intact while studying a grammar point. */}
-            {showStudyColumn && (<>
             <div
               className="overflow-hidden"
+              hidden={!showStudyColumn}
               style={{ width: `${leftColumnWidth}%` }}
             >
-              {showTranslation && <div className="h-full" hidden={grammarOpen || treeOpen}>
+              <div className="h-full" hidden={grammarOpen || treeOpen}>
                 <LearnStudyPanel
                   lang={lang}
                   languageLoaded={tokenizerModeLoaded}
                   openRouterApiKey={openRouterApiKey}
                   openRouterModel={openRouterModel}
                   onMoveToAnalyzer={handleMoveToAnalyzer}
+                  onLookup={setMeaning}
+                  onPractice={() => setPracticeView('practice')}
+                  onInbox={() => setPracticeView('inbox')}
+                  inboxCount={inbox.items.length}
+                  onOpenSettings={openSettings}
+                  onHide={() => setShowTranslation(false)}
                 />
-              </div>}
+              </div>
               {treeOpen && <div className="h-full overflow-y-auto bg-blue-50 p-3">
                 <CharacterExplorerPanel key={lang} lang={lang} text={directInput || sentenceInput}
                   onLookup={setMeaning} onClose={() => setTreeLang('')} standalone />
@@ -401,7 +417,7 @@ function Learn() {
             </div>
 
             {/* Left Divider */}
-            <div
+            {showStudyColumn && <div
               className="w-1 bg-blue-400 hover:bg-blue-600 cursor-col-resize transition-colors flex-shrink-0 relative group"
               onMouseDown={handleLeftDividerMouseDown}
             >
@@ -411,9 +427,7 @@ function Learn() {
                   ⇄
                 </div>
               </div>
-            </div>
-
-            </>)}
+            </div>}
 
             {/* Middle Column - Main Content */}
             <div 
@@ -425,6 +439,9 @@ function Learn() {
                   <Button type="secondary" size="small" onPress={() => router.push('/home')}>
                     ← Home
                   </Button>
+                  {!showStudyColumn && <Button type="primary" size="small" onPress={() => setShowTranslation(true)}>
+                    Translate &amp; practice
+                  </Button>}
                   {canExplore && <Button type={treeOpen ? "primary" : "secondary"} size="small"
                     title="Explore character components and dictionary radicals offline"
                     onPress={() => setTreeLang(treeOpen ? '' : lang)}>
@@ -553,7 +570,7 @@ function Learn() {
                     {hasApiKey ? (
                       <>
                         <p className={UI_HINT_TEXT}>
-                          Translate with AI, analyze a sentence or turn it into an Anki card.
+                          Check a translation in Practice, analyze a sentence or turn it into an Anki card.
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -577,8 +594,8 @@ function Learn() {
                     ) : (
                       <>
                         <p className={UI_HINT_TEXT}>
-                          Add an OpenRouter key to translate with AI, analyze a sentence and build Anki cards.
-                          Everything above works without one.
+                          Add an OpenRouter key for instant AI feedback, analysis and Anki cards.
+                          You can also practice with a connected assistant through the inbox.
                         </p>
                         <Button type="primary" size="small" onPress={openSettings}>Set up AI…</Button>
                       </>

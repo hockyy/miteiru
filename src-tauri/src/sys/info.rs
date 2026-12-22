@@ -19,6 +19,8 @@ pub struct SysInfo {
   pub pid: u32,
   /// MITEIRU_SMOKE_TEST: where the smoke test writes its results (renderer/platform/smokeTest.ts).
   pub smoke_test: Option<String>,
+  /// MITEIRU_SMOKE_TRANSLATION=1 limits the smoke test to offline translation.
+  pub smoke_translation: bool,
   /// MITEIRU_SMOKE_LANGUAGE_PACKS: a folder of language packs the smoke test installs from files
   /// (renderer/platform/smokeTest.ts).
   pub smoke_language_packs: Option<String>,
@@ -144,6 +146,7 @@ pub async fn sys_info(app: tauri::AppHandle) -> Result<SysInfo, String> {
     is_packaged: !cfg!(debug_assertions),
     pid: std::process::id(),
     smoke_test: std::env::var("MITEIRU_SMOKE_TEST").ok().filter(|p| !p.is_empty()),
+    smoke_translation: std::env::var("MITEIRU_SMOKE_TRANSLATION").as_deref() == Ok("1"),
     smoke_language_packs: std::env::var("MITEIRU_SMOKE_LANGUAGE_PACKS").ok().filter(|p| !p.is_empty()),
     updates: updates_enabled(&app),
     mcp_command: s(mcp_command()),

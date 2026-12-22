@@ -330,9 +330,10 @@ export const installTauriBridge = () => {
   document.addEventListener('keydown', reloadPageOnShortcut);
   document.addEventListener('click', (event) => openLinkExternally(event, host));
   // CI's per-OS self-check (renderer/platform/smokeTest.ts), only when MITEIRU_SMOKE_TEST is set.
-  invoke<{ smokeTest?: string | null; userData: string; platform: string }>('sys_info').then((info) => {
+  invoke<{ smokeTest?: string | null; smokeTranslation: boolean; userData: string; platform: string }>('sys_info').then((info) => {
     if (info.smokeTest) {
-      return import('./smokeTest').then(({runSmokeTest}) => runSmokeTest(info.smokeTest!, info.userData, info.platform));
+      return import('./smokeTest').then(({runSmokeTest}) =>
+        runSmokeTest(info.smokeTest!, info.userData, info.platform, info.smokeTranslation));
     }
   }).catch((error) => console.error('[smoke] failed:', error));
 };

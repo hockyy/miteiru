@@ -4,6 +4,7 @@
 //   bun scripts/buildBackendWorker.mjs            one build
 //   bun scripts/buildBackendWorker.mjs --watch    rebuild on change
 import {build, context} from 'esbuild';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -11,6 +12,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const shim = (name) => path.join(root, 'renderer/platform/backend/shims', `${name}.ts`);
 const watch = process.argv.includes('--watch');
 const production = !watch && process.env.NODE_ENV !== 'development';
+
+// Keep the large JMdict source out of the long-lived watch process.
+execFileSync(process.execPath, [path.join(root, 'scripts/data/buildEnglishLookup.mjs')], {stdio: 'inherit'});
 
 // Node modules main/ imports -> what the worker uses instead.
 const alias = {

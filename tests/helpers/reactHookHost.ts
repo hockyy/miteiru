@@ -69,7 +69,7 @@ export class HookHost {
 }
 
 const compiled = new Map<string, string>();
-export const loadHooks = <T = any>(file: string, host: HookHost): T => {
+export const loadHooks = <T = any>(file: string, host: HookHost, tauriCore: object = {}): T => {
   if (!compiled.has(file)) {
     compiled.set(file, buildSync({
       entryPoints: [path.resolve(file)], bundle: true, write: false,
@@ -80,6 +80,7 @@ export const loadHooks = <T = any>(file: string, host: HookHost): T => {
   const requireMock = (name: string) => {
     if (name === "react") return host.react;
     if (name === "lucide-react") return new Proxy({}, {get: () => () => null});
+    if (name === "@tauri-apps/api/core") return tauriCore;
     if (name.startsWith("@tauri-apps/")) return {};
     return requireFromTest(name);
   };

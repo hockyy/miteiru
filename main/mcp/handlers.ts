@@ -1,5 +1,6 @@
-import {ipcMain} from "../../renderer/platform/backend/shims/desktop";
+import {BrowserWindow, ipcMain} from "../../renderer/platform/backend/shims/desktop";
 import {runtime} from "../../renderer/platform/backend/shims/runtime";
+import {createPracticeInbox} from "./practiceInbox";
 import {declineOpenRequest, takeOpenRequest} from "./windowRequests";
 
 /**
@@ -29,4 +30,12 @@ export const registerAssistantHandlers = () => {
   ipcMain.handle("assistant:decline-open-request", async () => declineOpenRequest());
   // The AppImage path when running from one, else this executable (src-tauri/src/sys/info.rs).
   ipcMain.handle("assistant:connect-info", async () => assistantConnectInfo(runtime.mcpCommand || runtime.exePath));
+
+  const practice = createPracticeInbox(() => {
+    BrowserWindow.getAllWindows().forEach(window => window.webContents.send("practice:changed"));
+  });
+  ipcMain.handle("practice:list", () => practice.list());
+  ipcMain.handle("practice:enqueue", (_event, input) => practice.enqueue(input));
+  ipcMain.handle("practice:remove", (_event, id) => practice.remove(id));
+  return practice;
 };

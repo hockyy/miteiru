@@ -5,6 +5,8 @@
  */
 import {languageModes} from '../languages/manifest';
 
+export const TRANSLATION_PACK_ID = 'translation-en-ja-win-x64';
+
 export type PackState = 'bundled' | 'installed' | 'outdated' | 'missing';
 
 export interface LanguagePack {

@@ -2,7 +2,7 @@
 
 ## Try a lesson
 
-1. Download your usual dictionary in **Home → Settings & tools → Languages**.
+1. Download your usual dictionary in **Home → Downloads → Dictionaries**.
 2. Under **Optional study notes**, choose **Download** beside Japanese,
    Mandarin or Cantonese. Pick just the languages you study. Mandarin includes
    Simplified and Traditional spellings in one download.
@@ -44,7 +44,7 @@ errors, especially where a word has several senses or regional uses.
 
 ## Updates and offline installation
 
-In **Languages**, choose **Check for pack updates** to ask GitHub about
+In **Home → Downloads**, choose **Check for pack updates** to ask GitHub about
 new study revisions. Choose **Update** on the packs you want. Each one is
 a complete replacement for that pack. For example, updating Mandarin notes
 leaves Japanese notes and the Mandarin core dictionary in place. Follow

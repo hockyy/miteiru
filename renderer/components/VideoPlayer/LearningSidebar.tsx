@@ -9,6 +9,7 @@ import {defaultLearningStyling} from "../../utils/CJKStyling";
 import {StylingBox} from "./Sidebar";
 import {SidebarSection, SidebarShell} from "./SidebarShell";
 import {OpenRouterSettings} from "./OpenRouterSettings";
+import {AssistantSettings} from "./AssistantSettings";
 import {useExportAllAnkiCards} from "../../hooks/useExportAllAnkiCards";
 
 export const LearningSidebar = ({
@@ -30,6 +31,7 @@ export const LearningSidebar = ({
       subtitle="Your OpenRouter key for AI tools, and how study subtitles look"
   >
     <OpenRouterSettings/>
+    <AssistantSettings/>
 
     <SidebarSection title="Learning Subtitle">
     <StylingBox subtitleStyling={primaryStyling} setSubtitleStyling={setPrimaryStyling}

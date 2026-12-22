@@ -82,6 +82,14 @@ function Home() {
   }, [handleRemoveCache]);
 
   const showCacheStatus = cacheCheck.ok !== 0 || cacheCheck.message !== '🐸 ゲロゲロ';
+  const mediaTools = {
+    toolsCheckInProgress,
+    toolsCheckDetails: toolsCheck.details,
+    isDownloading,
+    onRefreshTools: () => checkMediaTools(true),
+    onOpenToolsFolder: () => { window.miteiru.openToolsFolder?.(); },
+    onDownloadTool: downloadTool,
+  };
 
   return (
     <React.Fragment>
@@ -107,24 +115,19 @@ function Home() {
             lastVideo={lastVideo}
             onContinue={handleContinueVideo}
             packs={packs}
+            mediaTools={mediaTools}
           />
 
           <HomeSystemPanel
             liveCaptionsSupported={liveCaptionsSupported}
             toolsCheckOk={toolsCheck.ok}
             toolsCheckMessage={toolsCheck.message}
-            toolsCheckInProgress={toolsCheckInProgress}
-            toolsCheckDetails={toolsCheck.details}
-            isDownloading={isDownloading}
-            onRefreshTools={() => checkMediaTools(true)}
-            onOpenToolsFolder={() => { window.miteiru.openToolsFolder?.(); }}
-            onDownloadTool={downloadTool}
+            {...mediaTools}
             isRemovingCache={isRemovingCache}
             cacheCheckOk={cacheCheck.ok}
             cacheCheckMessage={cacheCheck.message}
             showCacheStatus={showCacheStatus}
             onRemoveDictCaches={handleRemoveCacheWithState}
-            packs={packs}
           />
         </div>
         <KeyboardHelp languageName={languageModes.find((mode) => mode.id === tokenizerMode)?.englishName} />

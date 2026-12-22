@@ -48,7 +48,7 @@ export interface HeadlessOptions {
   checkoutData?: string;
   /** Languages to load at start, before any call asks: "learner" (the default), "all" or "none". */
   preload?: "learner" | "all" | "none";
-  /** Hand open_video and set_word_levels to a running Miteiru when there is one (default true). */
+  /** Hand open_video, inbox requests and set_word_levels to a running Miteiru (default true). */
   proxy?: boolean;
   input?: NodeJS.ReadableStream;
   write?: (line: string) => void;
@@ -86,7 +86,7 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
   const version = readVersion(repoRoot);
   log(`profile ${profile.userData}, language packs ${profile.languagePacks}`);
 
-  // The addon and SQLite: a failure here is told to every tool call, while the handshake still works.
+  // The addon and SQLite: a failure here still allows the handshake and the app's practice inbox.
   let setupError: string | null = null;
   // Loaded only now, after the warning filter above, so its "experimental" warning never prints.
   const kv = new KvStore((file) => {
@@ -181,11 +181,16 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
   const tools = createMiteiruTools(deps);
 
   const callTool: ToolCall = async (name, args) => {
-    if (setupError) throw new ToolError(setupError, 503);
-    if (name === "open_video") {
+    const practice = name === "list_practice_requests" || name === "answer_practice_request";
+    if (setupError && !practice) throw new ToolError(setupError, 503);
+    if (name === "open_video" || practice) {
+      if (practice && !proxy) throw new ToolError("The practice inbox needs the running app. Start the server without --no-proxy.", 409);
       const outcome = proxy ? await proxy.call(name, args) : {answered: false as const, reason: "not-open" as const};
-      log(`open_video: ${"reason" in outcome ? `no running Miteiru took it (${outcome.reason})` : "handed to the running Miteiru"}`);
-      if (!outcome.answered) return tools.open_video(args);
+      log(`${name}: ${"reason" in outcome ? `no running Miteiru took it (${outcome.reason})` : "handed to the running Miteiru"}`);
+      if (practice && "reason" in outcome && outcome.reason === "unknown-tool") {
+        throw new ToolError("The running Miteiru needs an update to support the practice inbox.", 409);
+      }
+      if (!outcome.answered) return tools[name](args);
       if (outcome.error) throw new ToolError(outcome.error, 409);
       return outcome.result as object;
     }

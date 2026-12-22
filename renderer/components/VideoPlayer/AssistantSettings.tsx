@@ -71,7 +71,7 @@ export const AssistantSettings = () => {
 
   return <SidebarSection title="AI assistants">
     <Hint>
-      {"Claude and other AI apps can search YouTube for videos in your language, check how many of their words you've saved, and open the one you pick here with subtitles. Miteiru needs to be open while they work."}
+      Connected MCP assistants can answer requests in your practice inbox, find videos in your language and open the one you pick with subtitles. Keep Miteiru open while they work.
     </Hint>
     {info.warning && <div role="alert" className="rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-100">{info.warning}</div>}
     <CopyBox label="Claude Code" text={info.claudeCode}/>

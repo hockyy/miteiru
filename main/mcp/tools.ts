@@ -9,6 +9,7 @@ import {parseYoutubeSearch, type SearchDuration, youtubeSearchUrl} from "./youtu
 import {createLanguageTools, type LanguageToolDeps} from "./languageTools";
 import {isToolLanguage, toolLanguageInfo, type ToolLanguage} from "../language/languages";
 import {languageModes} from "../../renderer/languages/manifest";
+import type {PracticeTools} from "./practiceInbox";
 
 export interface LearningLanguage {
   code: string;
@@ -28,6 +29,8 @@ export interface OpenVideoRequest {
 
 export interface MiteiruToolDeps {
   version: string;
+  /** The open app owns the practice inbox. Headless calls are forwarded to that app. */
+  practice?: PracticeTools;
   /** The language loaded in Miteiru now. */
   loadedLanguage(): LearningLanguage | null;
   /** The language the learner last chose (store `app.lastLanguageMode`). */
@@ -166,6 +169,10 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
   const requireLanguageTools = () => {
     if (!languageTools) throw new ToolError(NO_LANGUAGE_TOOLS, 503);
     return languageTools;
+  };
+  const requirePractice = () => {
+    if (!deps.practice) throw new ToolError("Open Miteiru to use the practice inbox.", 409);
+    return deps.practice;
   };
   /** A language named in the call (its engine loaded), else null to use the learner's. */
   const namedLanguage = async (requested: unknown): Promise<LearningLanguage | null> => {
@@ -533,6 +540,8 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
 
   return {
     get_status, search_videos, rate_video, open_video, analyze_text, list_saved_words,
+    list_practice_requests: async args => requirePractice().pending(args.limit as number),
+    answer_practice_request: async args => requirePractice().answer(args.id as string, args.response as string),
     lookup_word: languageTool("lookup_word"),
     lookup_character: languageTool("lookup_character"),
     readings: languageTool("readings"),
