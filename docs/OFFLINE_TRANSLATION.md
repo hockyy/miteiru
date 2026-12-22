@@ -52,6 +52,8 @@ Miteiru contributors adapted [Satoshi Takahashi’s FuguMT English → Japanese]
 
 The training script filters formal and abrasive phrasing, removes normalized duplicates, and excludes the English prompts from both evaluation files. It uses 15,688 study pairs plus the dialogue repeated eight times per epoch, with another 256 study pairs reserved for validation. Over two epochs, mean validation token cross-entropy fell from 2.0294 to 1.5170. This measures fit to the validation examples. The manual checks above assess meaning and register separately.
 
+The [follow-up experiment](../scripts/nmt/repair/README.md) trains on 69 reviewed mistakes and 424 new variations. It includes separate tests for paraphrases and broader everyday speech. The results apply to a local preview. The revision 1 download above is unchanged.
+
 ### Rebuild
 
 Training and export use Python. The tested environment used Python 3.13.2, PyTorch 2.10.0 with CUDA 13, Transformers 4.57.6, CTranslate2 4.9.4, SentencePiece 0.2.1, sacremoses 0.2.0, huggingface-hub 0.34.4 and NumPy 2.3.0. Choose a PyTorch wheel appropriate for your device. Training also supports CPU. For the Windows worker use CMake 3.24 or newer, Visual Studio C++ build tools for x64, and Bun.
