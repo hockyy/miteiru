@@ -12,7 +12,7 @@ export const isArrayEndsWithMatcher = (path, arrayMatcher) => {
 }
 
 export const isVideo = (path) => {
-  return isArrayEndsWithMatcher(path, videoConstants.supportedVideoFormats);
+  return isArrayEndsWithMatcher(path, videoConstants.supportedVideoFormats) && isLocalPath(path);
 }
 const YOUTUBE_HOSTS = new Set(['youtube.com', 'youtube-nocookie.com']);
 /** A YouTube video id on its own. */
@@ -67,7 +67,7 @@ export const isLocalPath = (url) => {
 
 
 export const isSubtitle = (path) => {
-  return isArrayEndsWithMatcher(path, videoConstants.supportedSubtitleFormats);
+  return isArrayEndsWithMatcher(path, videoConstants.supportedSubtitleFormats) && isLocalPath(path);
 }
 
 export const extractVideoId = (url) => parseYoutubeVideoId(url);

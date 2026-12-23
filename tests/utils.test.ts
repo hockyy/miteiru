@@ -33,6 +33,11 @@ describe("isVideo / isSubtitle", () => {
     assert.equal(isSubtitle("SUBS.SRT"), true);
   });
 
+  it("does not treat web links as local video or subtitle files", () => {
+    assert.equal(isVideo("https://example.com/movie.mp4"), false);
+    assert.equal(isSubtitle("http://example.com/captions.srt"), false);
+  });
+
   it("does not match extension substrings", () => {
     assert.equal(isVideo("movie.mkv.backup"), false);
     assert.equal(isSubtitle("notes.srt.txt"), true); // .txt is a supported subtitle format

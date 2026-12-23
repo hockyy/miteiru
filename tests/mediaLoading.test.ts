@@ -38,6 +38,20 @@ test("loadMediaPaths loads every subtitle when no video is given, one per call",
   assert.deepEqual(await loaded([]), []);
 });
 
+test("Linux drops restore spaces in a YouTube URL decoded by wry and keep local paths intact", async () => {
+  const link = "https://www.youtube.com/watch?v=exampleVid1&ab_channel=Language%20Lessons";
+  const subtitle = "/home/me/Language Lessons.srt";
+  // WebKitGTK's text/uri-list reaches the page as decoded paths, including the web link.
+  assert.deepEqual(await loaded([decodeURIComponent(link)]), [[{path: link}]]);
+  assert.deepEqual(await loaded([subtitle, decodeURIComponent(link)]), [[{path: link}], [{path: subtitle}]]);
+});
+
+test("a native URI list opens the first YouTube video without looking for files beside a URL", async () => {
+  const link = "https://youtu.be/exampleVid1?title=lesson.mp4";
+  assert.deepEqual(await loaded(["https://example.com/cover.jpg", link, "https://youtu.be/exampleVid2"]), [[{path: link}]]);
+  assert.deepEqual(await loaded(["https://example.com/clip.mp4"]), [[{path: "https://example.com/clip.mp4"}]]);
+});
+
 test("loadMediaPaths plays only the first video and loads a file once whatever its case on Windows", async () => {
   withSubtitlesBeside({"C:\\show\\Ep01.mkv": ["C:\\show\\Ep01.srt"]});
   // A second video would replace the first and receive its subtitles.

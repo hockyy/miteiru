@@ -152,18 +152,19 @@ export const loadMediaPaths = async (
   loadFile: (files: { path: string; target?: SubtitleTarget }[]) => unknown,
   appLang?: string
 ) => {
-  // A video dropped with, say, its .nfo file just ignores the .nfo; a drop of nothing usable still reaches
-  // the loader, which says why it can't open it.
-  const usable = paths.filter((filePath) => isVideo(filePath) || isSubtitle(filePath));
-  paths = usable.length > 0 ? usable : paths;
-  const video = paths.find((filePath) => isVideo(filePath));
-  const besideVideo = video ? await window.miteiru.checkSubtitleFile(video) : [];
+  // On Linux wry percent-decodes every URI in the drop, including web links. Restore escaped
+  // whitespace in links before validating them, leaving spaces in local filenames alone.
+  paths = paths.map((path) => /^https?:\/\//i.test(path) ? path.replace(/\s/g, encodeURIComponent) : path);
+  const video = paths.find((path) => isVideo(path) || (looksLikeWebLink(path) && isYoutube(path)));
+  const besideVideo = video && isVideo(video) ? await window.miteiru.checkSubtitleFile(video) : [];
   const routed: RoutedSubtitle[] = !video ? [] : appLang
     ? routeSubtitlesBesideVideo(video, besideVideo, appLang)
     : besideVideo.map((path) => ({path}));
-  const ordered: RoutedSubtitle[] = video
-    ? [{path: video}, ...paths.filter((filePath) => !isVideo(filePath)).map((path) => ({path})), ...routed]
-    : paths.map((path) => ({path}));
+  // Ignore unrelated files unless nothing was usable, in which case the loader explains why.
+  const usable = paths.filter(isSubtitle);
+  if (video) usable.unshift(video);
+  const ordered: RoutedSubtitle[] = (usable.length ? usable : paths).map((path) => ({path}));
+  ordered.push(...routed);
   const seen = new Set<string>();
   for (const {path, target} of ordered) {
     const key = samePathKey(path);
