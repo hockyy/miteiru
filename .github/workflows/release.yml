@@ -111,8 +111,7 @@ jobs:
 
   # The language data, cut into one download per language (scripts/data/buildLanguagePacks.ts). Built
   # once here: the installers carry the manifest and small spoken supplement, and the apps fetch the
-  # packs from this release the first time a language is used. The build jobs also install them from
-  # these files in their smoke test.
+  # matching packs from the releases named in the manifest. Smoke tests always have all the files.
   language-packs:
     needs: select
     runs-on: ubuntu-latest
@@ -163,6 +162,13 @@ jobs:
       - name: Build the language packs
         run: bun run build:language-packs
 
+      # Tags before 8.11.1 have neither this script nor support for per-pack release tags.
+      - name: Find identical packs on previous releases
+        if: ${{ inputs.publish && hashFiles('scripts/releaseLanguagePacks.mjs') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/releaseLanguagePacks.mjs plan "$TAG"
+
       - name: Keep the packs for the build jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -191,13 +197,16 @@ jobs:
               --title "$tag" --generate-notes
           fi
 
-      - name: Upload the packs to the release
+      - name: Upload the manifest and new packs
         if: ${{ inputs.publish }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "$TAG" dist/language-packs/*.mtrpack \
-            --repo "${{ github.repository }}" --clobber
+          if [[ -f scripts/releaseLanguagePacks.mjs ]]; then
+            node scripts/releaseLanguagePacks.mjs upload "$TAG"
+          else
+            gh release upload "$TAG" dist/language-packs/*.mtrpack --repo "$GITHUB_REPOSITORY" --clobber
+          fi
 
   build:
     name: Build ${{ matrix.key }}
@@ -597,6 +606,15 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - name: Retrieve the exact language manifest and packs tested by the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: language-packs
+          path: dist/language-packs
+      - name: Verify all pack sources against the tested manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/releaseLanguagePacks.mjs verify "$TAG"
       - name: Publish latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -611,8 +629,7 @@ jobs:
           version=${TAG#v}
           names=$(gh release view "$TAG" --json assets -q '.assets[] | select(.state=="uploaded") | .name')
           for file in "Miteiru_${version}_x64-setup.exe" "Miteiru_${version}_aarch64.dmg" \
-              "Miteiru_${version}_amd64.deb" "Miteiru_${version}_amd64.AppImage" \
-              Miteiru-language-{japanese,hanzi,mandarin,cantonese,vietnamese,spoken,notes-ja,notes-yue,notes-zh}.mtrpack; do
+              "Miteiru_${version}_amd64.deb" "Miteiru_${version}_amd64.AppImage"; do
             if ! grep -Fxq "$file" <<< "$names"; then
               echo "Missing $file. Leaving the release as it is."
               exit 0

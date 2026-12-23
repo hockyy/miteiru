@@ -1,9 +1,9 @@
 name|What someone or something is called.|Ask “What’s her name?” to identify a person.
-named|Called by a particular name.|“A cat named Pip” means the cat’s name is Pip.
+named|Called by a particular name.|“A café named after a river” takes its name from that river.
 nasty|Very unpleasant, disgusting, or cruel.|A nasty wound looks serious. A nasty remark hurts someone.
 natural|Happening as part of how the world works.|“It’s natural to worry” means worrying is understandable.
 nature|The living world around us, or what something is like.|“By nature” describes someone’s usual character.
-nature's|Belonging to the natural world.|In the game, Nature’s Tongue is the name of an ability.
+nature's|Belonging to the natural world.|“Nature’s way of doing something” describes a process that happens naturally.
 nay|An old way of saying no.|Common in traditional songs and formal votes.
 near|A short distance from something.|Say “near the river” or “close to the river.”
 nearby|Close to where you are.|Both “a nearby shop” and “a shop nearby” work.
@@ -15,24 +15,23 @@ needed|Required or wanted.|“When needed” means whenever the situation calls 
 needle|A thin, sharply pointed object.|A needle can sew cloth or pierce skin.
 needs|Requires something.|Use with a single subject, as in “the village needs water.”
 neither|No member of a pair.|“Neither of us” means both people are excluded.
-nerissa|Nerissa Ravencroft, a performer in the series.|She plays Siliun, an elf rogue.
 nerves|Feelings of worry, or the courage to face danger.|“Steady your nerves” means calm yourself before acting.
 nervous|Worried about what might happen.|A nervous laugh can reveal discomfort.
 nervously|In a way that shows worry.|Describes actions such as smiling or glancing around.
-network|A group of connected people or things.|In the game, Fungril can share information through a network.
+network|A group of connected people or things.|A rail network connects places. A professional network connects people.
 never|At no time, or on no occasion.|“You’ll never guess” builds suspense before a surprise.
 nevertheless|Even so, despite what just happened.|A formal way to introduce an unexpected contrast.
 new|Recently made, discovered, or experienced.|“New to me” means I haven’t seen it before.
 news|Information about recent events.|Use a singular verb, as in “the news is good.”
 next|Immediately following in time or order.|“Who’s next?” asks whose turn it is.
-nice|Pleasant, kind, or enjoyable.|“A nice little spot” sounds warm and approving.
+nice|Pleasant, kind, or enjoyable.|“That was nice of you” thanks someone for something thoughtful.
 night|The dark part of the day.|Say “at night” for a regular nighttime habit.
-nine|The number after eight.|On a die, “a nine” is a result of nine.
+nine|The number after eight.|“Nine to five” often means regular office hours.
 no|A negative answer or refusal.|Before a noun it means zero, as in “no time.”
 nobody|No person at all.|Takes a singular verb, as in “nobody knows.”
 nod|Move your head down and up, or that movement.|A nod often signals agreement or recognition.
 noise|A sound, especially an unexpected or unpleasant one.|“A noise” means one particular sound.
-noises|Several sounds.|In captions, a description like “unsure noises” signals a reaction without clear words.
+noises|Several sounds, often unwanted ones.|“Make all the right noises” means say what people want to hear, sometimes without taking action.
 none|Not a single one, or no amount.|“None of us” includes nobody in the group.
 noon|Twelve o’clock in the middle of the day.|Noon is 12 p.m. Midnight is 12 a.m.
 normal|Usual or expected.|“Back to normal” means the usual situation has returned.
@@ -46,8 +45,7 @@ notice|Become aware of something.|“I noticed him leave” means I saw him go.
 noticed|Saw, heard, or became aware of something.|“Without being noticed” means secretly or unseen.
 notified|Told about something, often officially.|“I’ve been notified” means someone has already informed me.
 notify|Tell someone important information.|Use “notify someone of a change” in formal English.
-novelites|The name for Shiori Novella’s fans.|The series also uses this fan name as a discount code.
-novella|A short novel, or part of a performer’s name.|Here it’s the second part of Shiori Novella’s name.
+novella|A work of fiction shorter than a typical novel.|A novella is usually longer than a short story and often follows a single main plot.
 november|The eleventh month of the year.|Say “in November” for the month and “on November 3” for a date.
 now|At this moment.|At the start of a sentence it can introduce a new topic.
 nowhere|In or from no identifiable place.|“Out of nowhere” suggests something appeared very suddenly.
@@ -62,18 +60,15 @@ occasional|Happening from time to time.|An occasional visitor comes only sometim
 occasionally|Sometimes, with gaps between occasions.|Less frequent than “often.”
 occurrences|Things that happen, especially unusual events.|“Strange occurrences” suggests mysterious incidents.
 ocean|A huge area of salt water.|“The open ocean” means far from land.
-oceanic|Relating to the ocean.|“Oceanic life” means creatures and plants living in the sea.
+oceanic|Relating to the ocean.|Oceanic currents carry warm and cold water around the world.
 oceanside|The area beside the ocean.|An oceanside town is right by the coast.
 octopus|A soft sea creature with eight arms.|The usual English plural is “octopuses.”
 odd|Strange or unexpected.|An odd feeling can suggest that something is wrong.
-odd-angled|Bent or set at unusual angles.|Used to picture buildings with strange sloping sides.
-odessa|A human guardian in the story.|She holds the title of Dawn Banneret and commands other guards.
 of|Shows a connection, belonging, or a part of something.|“Some of us” picks people from a group.
 off|Away from a surface, or removed from a total.|“20% off” reduces the price by one fifth.
-official|Approved by the people in charge.|Official merchandise has the creator’s permission.
+official|Approved by the person or organization in charge.|An official statement gives an organization’s own position on a matter.
 often|Many times or regularly.|“How often?” asks about frequency.
 oh|An exclamation of surprise or understanding.|Tone can also show disappointment or delight.
-oil-gathered|Collected into oily drops or clumps.|An unusual description of the mysterious mist in the story.
 oily|Covered in oil, or slippery like oil.|An oily residue is a greasy layer left behind.
 okay|All right, acceptable, or understood.|A quick “okay” can signal agreement or a change of topic.
 okie-dokie|A playful way to say okay.|Friendly and very informal.
@@ -82,18 +77,16 @@ ominous|Giving the feeling that something bad will happen.|Often describes dark 
 on|Touching a surface, or located in a place.|English uses “on” for an island.
 once|One time, formerly, or as soon as.|“Once we finish” means after we finish.
 once-great|Great or powerful in the past.|Suggests the person or place has lost its former glory.
-once-whole|Previously complete or joined together.|Suggests something has since broken into pieces.
 one|A single person or thing.|“As one” means together, acting like a single group.
-one's|Short for “one is” or “one has,” or showing possession.|“That one’s mine” means that one belongs to me.
-ones|Things already mentioned, or results of one.|Rolling two ones means each die showed one.
+one's|Belonging to someone, or short for “one is” or “one has.”|“Change one’s mind” means decide differently. “That one’s mine” means that one is mine.
+ones|People or things already mentioned.|“I’ll take the red ones” saves repeating the name of the things you want.
 only|Just this, with nobody or nothing else included.|“The one and only” makes an introduction sound special.
 onto|Moving to a position on something.|“You’re onto something” means you may have found a useful clue.
 onward|Forward or farther ahead.|Shouting “Onward!” encourages a group to keep moving.
-oogod|The name of a clan in the story.|Kaz is its last surviving member.
 ooh|A sound of interest, delight, or surprise.|A drawn-out “ooh” can show admiration.
 oops|Something you say after a small mistake.|Often makes an apology feel lighthearted.
-open|Become uncovered, or ready to let something in.|“Keep your ears open” means listen for useful information.
-opened|Became visible or made a gap.|A crack that has opened has grown wide enough to see.
+open|Allow access, or make something available.|A shop opens for business. “Open to suggestions” means willing to consider other ideas.
+opened|Made accessible, or started operating.|“Opened an account” means set one up, often at a bank.
 opening|A gap, hole, or chance to act.|An opening in a wall may let you pass through.
 openings|Gaps or holes in a surface.|Openings in the ground can reveal caves below.
 operates|Works or carries out activities.|“Operates out of” gives a group’s main base.
@@ -104,10 +97,8 @@ or|Connects different choices or possibilities.|“Tea or coffee?” asks you to
 order|A request to buy something, or an organized state.|“Keep order” means prevent chaos.
 orders|Instructions someone expects others to obey.|“Give orders” means tell people what to do.
 origin|The place or cause something comes from.|“Point of origin” means the starting point.
-orven|A name in the title Wardens of Orven.|In the story, this group watches over the wilderness.
-oshi|A favorite performer or character you support.|A Japanese fandom word common among VTuber fans.
 other|Different, additional, or the remaining one.|“The other hand” means the second of two hands.
-other's|Can mean “other is,” “other has,” or ownership.|“The other’s waiting” means the second person is waiting.
+other's|Belonging to the other person or thing.|“Each other’s names” refers to the names that two or more people use for one another.
 others|Additional or different people or things.|“Some stayed, others left” divides a group.
 ouch|A cry of sudden pain.|Also used when a remark hurts someone’s feelings.
 our|Belonging to the speaker and others.|Comes before a noun, as in “our home.”
@@ -128,14 +119,14 @@ oversees|Watches over or directs an activity.|“She oversees training” means 
 ow|A short cry of pain.|Often an immediate reaction to getting hurt.
 own|Belonging specifically to a person or group.|“Our own” emphasizes that something belongs to us.
 pace|The speed at which you move or work.|“Pick up the pace” means go faster.
-pacific|The ocean between Asia and the Americas.|After a time, it indicates the US West Coast time zone.
+pacific|Peaceful or intended to avoid conflict.|This adjective is formal. With a capital P, “the Pacific” is the ocean between Asia and the Americas.
 pain|A feeling of physical or emotional hurt.|A painful memory can bring old feelings back.
 pale|Very light in color.|A pale face may suggest illness or fear.
 panic|Sudden fear that makes clear thinking difficult.|“Don’t panic” asks someone to stay calm.
 panicked|Suddenly very frightened.|Panicked faces show alarm and confusion.
 panicking|Losing your calm because of sudden fear.|Add a k before the ending in “panicked” and “panicking.”
-pants|Breathes in quick, short bursts.|In a caption describing a sound, this is the verb “pant.”
-paper|Thin material used for writing.|In rock, paper, scissors, a flat hand represents paper.
+pants|Trousers in American English, or underwear in British English.|As a verb, “pants” means breathes fast, as a dog does after a run.
+paper|Thin material used for writing, printing, or wrapping.|Say “a sheet of paper” for one piece. “A paper” can mean a newspaper or an essay.
 part|One piece or section of something larger.|“Part of life” describes a normal experience.
 partial|Affecting only some of the whole.|A partial collapse leaves some of the building standing.
 partially|Only to a certain extent.|“Partially hidden” means you can still see some of it.
@@ -143,29 +134,29 @@ particular|One specific thing or person.|“Anything in particular?” asks if y
 partnered|Worked together toward a shared goal.|Say “partnered with” a person or group.
 parts|Sections or pieces of a whole.|“The upper parts” means the sections near the top.
 pass|Go by or move through.|“Pass by” means go past without necessarily stopping.
-passed|Moved beyond a point.|Past tense of “pass.” It sounds like “past.”
+passed|Moved beyond a point, or succeeded in a test.|Past tense of “pass.” It sounds like “past.”
 passing|Moving by, or handing something to another person.|“Passing out supplies” means distributing them.
 past|Beyond a point, or belonging to an earlier time.|“Walk past” describes movement. “Past events” happened earlier.
 pastors|Religious leaders who care for a community.|Usually refers to leaders of Christian churches.
 path|A route you can follow.|“A path forward” can also mean a way to solve a problem.
-patrons|People visiting a business or supporting an activity.|At an inn, patrons are the customers.
+patrons|People visiting a business or supporting an activity.|Library patrons borrow books. A patron of the arts helps fund creative work.
 pause|A short stop, or to stop briefly.|“Give you pause” means make you hesitate or think twice.
 payment|Money or goods given in exchange for something.|“Payment for services” is what someone earns for doing work.
 peace|A state of calm or freedom from fighting.|“Keep the peace” means prevent conflict.
 people|More than one person.|Usually takes a plural verb, as in “people are waiting.”
 peoples|Different communities or groups sharing a culture or history.|The plural emphasizes distinct groups.
-per|For each.|“Once per turn” means once during each turn.
+per|For each.|“Twice per week” means twice each week.
 perfect|Exactly right or as good as possible.|Said alone, it shows enthusiastic agreement.
 performance|A show, or the way someone carries out a task.|Musicians give a performance for an audience.
 perhaps|Maybe.|Slightly more formal than “maybe” and useful for gentle suggestions.
-perimeter|The outer edge of an area.|Guards walk the perimeter to check every side.
-permanently|In a lasting way, without an expected end.|A permanent change continues after the current scene.
+perimeter|The outer edge of an area.|To find the perimeter of a rectangle, add the lengths of all four sides.
+permanently|In a lasting way, without an expected end.|“Permanently closed” means a business has no plans to reopen.
 person|One human being or individual.|The usual plural is “people.”
 persuade|Convince someone to agree or do something.|Use “persuade someone to help.”
 persuaded|Convinced to agree or act.|“Can be persuaded” suggests someone might change their mind.
-perturbed|Worried, disturbed, or annoyed.|A formal word that can sound funny when describing an insect.
+perturbed|Worried, disturbed, or annoyed.|Formal. “She seemed perturbed by the news” suggests the news disturbed her.
 petals|The often colorful parts around a flower’s center.|Petals may curl or fall as a flower fades.
-pets|Gentle strokes with the hand, or animals kept for company.|Here the speaker describes stroking an animal.
+pets|Animals kept for company, or gently strokes an animal.|In “he pets the dog,” the word describes what he does with his hand.
 phantom|Like a ghost, mysterious or unseen.|A phantom voice seems to have no visible speaker.
 phrase|A small group of words used together.|A repeated phrase can form a chant.
 physical|Relating to the body or things you can touch.|A physical copy of a book is printed.
@@ -173,61 +164,61 @@ physically|In a way you can feel in your body.|To physically experience somethin
 pick|Choose or select.|“Pick up” can mean collect, lift, or buy something.
 picks|Chooses or selects.|“Picks up” can also mean notices a faint sound or clue.
 piece|One part of a larger thing.|Use “a piece of” for materials like wood or paper.
-pied|Marked with patches of different colors.|In “Pied Piper,” it describes the character’s colorful clothes.
+pied|Marked with patches of different colors.|A pied bird has patches of two or more colors, often black and white.
 piercing|Very sharp, intense, or hard to ignore.|A piercing gaze feels like someone can see through you.
 pilgrims|People traveling to a place important to their faith.|The journey itself is called a pilgrimage.
 pillars|Tall upright supports, often made of stone.|Pillars can hold up a roof.
 pink|A light red color.|“Light pink” is a softer, paler shade.
-piper|Someone who plays a pipe or flute.|A Pied Piper attracts followers like the musician in the tale.
+piper|Someone who plays a pipe or flute.|A bagpiper plays the bagpipes. A piper can also play other kinds of pipes.
 piss|A rude word for urine or urinating.|British slang “take the piss out of” means make fun of.
 pitch|Throw something or suggest an idea.|“Pitch in” means help with a shared task.
 pity|Sadness for someone else’s trouble.|“Out of pity” means because you feel sorry for someone.
 place|A location or position.|“Take place” means happen.
-places|Puts something somewhere, or several locations.|“She places a hand” means she rests her hand somewhere.
+places|Locations, or puts something in a particular position.|“Places an order” means asks a shop or supplier for something.
 plan|An idea of what to do next.|“Make a plan” means decide how to act.
-plane|A flat or level surface.|Here it describes a stretch of ground broken into layers.
+plane|An aircraft, a flat surface, or a tool for smoothing wood.|“By plane” describes how you travel. “On the same plane” can mean at the same level.
 plans|Things someone intends or has arranged to do.|“Have plans” often means you are already busy.
 platform|An online service or a raised surface.|A streaming platform offers video or audio online.
-platforms|Raised or level surfaces people can stand on.|In a chasm these may be ledges of rock.
+platforms|Raised surfaces or places where people share ideas.|Train platforms run alongside the tracks. Online platforms let people post and share content.
 play|Take part in a game or act a role.|“At play” means active or influencing events.
-players|People taking part in a game.|Each player may control a different character.
-playing|Taking part in a game or acting as someone.|“Playing a healer” means taking that character’s role.
+players|People taking part in a game or performing music.|A “key player” is someone with an important role in an activity or decision.
+playing|Taking part in a game, making music, or acting a part.|Say “playing tennis” for a sport and “playing the violin” for an instrument.
 please|A word that makes a request more polite.|Try “Please sit” or “Sit here, please.”
-plus|Added to, or in addition to.|In a game, “plus two” adds two to the result.
+plus|Added to, or in addition to.|“Two plus three” equals five. “A big plus” is an important advantage.
 pm|The hours from noon until just before midnight.|“7 p.m.” means seven in the evening.
 pockets|Small separate areas, or bags sewn into clothing.|Pockets of cold air are scattered colder spots.
 point|A particular moment, idea, or feature.|“At this point” means at this stage.
 pointed|Ending in a sharp tip.|A pointed object narrows toward one end.
-points|Units used to measure a score or amount.|Damage points measure how hard an attack hits.
+points|Units used to measure a score or amount.|A team can win by two points. You can also earn points for correct answers.
 poisonous|Able to cause illness or death through poison.|Some poisonous mushrooms look safe to eat.
 ponytail|Hair tied together and hanging behind the head.|“Wear your hair in a ponytail” describes the hairstyle.
 poor|Having little money, or deserving sympathy.|“Poor thing!” shows you feel sorry for someone.
-pop|Burst suddenly, often with a small sharp sound.|Like popping a balloon, the attack bursts a creature.
+pop|Burst suddenly, often with a small sharp sound.|A balloon can pop on its own, or you can pop it with a pin.
 populace|All the people living in a place.|A formal word for the local population.
 port|A place where ships stop to load or unload.|A port city usually has busy docks.
-portal|A doorway or entrance.|In fantasy, a portal often leads to another world.
+portal|An entrance or a website giving access to several services.|A patient portal lets you book appointments or read test results online.
 portent|A sign that something important is going to happen.|Often suggests danger ahead.
 portents|Signs of future events.|Strange weather can be read as a series of warnings.
 possible|Able to happen or be done.|“As many as possible” means the greatest number you can manage.
 post-game|Happening after a game.|The prefix “post-” means after.
 potential|Possible in the future.|A potential lead is a clue that might prove useful.
 potentially|Possibly, depending on what happens.|“Potentially dangerous” warns of a risk.
-power|Strength or the ability to make something happen.|In fantasy a staff can hold magical power.
+power|Strength or the ability to make something happen.|A power cut is a loss of electricity. Being in power means having authority.
 prayer|Words or thoughts directed to a god or spirit.|People pray to ask for help or give thanks.
 precarious|Unsteady and likely to become dangerous.|A precarious ledge could collapse under your feet.
 predators|Animals or creatures that hunt others for food.|The animals they hunt are their prey.
 preferably|If possible, as the first choice.|Adds a preference while leaving other choices open.
 premier|Leading or among the best.|A common advertising word for a top brand.
 prepare|Make yourself or something else ready.|Prepare for an event, or prepare to act.
-prepares|Gets ready for something.|“Prepares itself” describes a creature readying its body for action.
+prepares|Gets ready for something.|“She prepares dinner” means she makes the meal. “She prepares for dinner” means she gets ready to eat.
 preparing|Getting ready.|“Preparing for a storm” means taking steps before it arrives.
-presence|Being there, or the impression someone makes.|In Daggerheart, Presence measures how well you influence others.
+presence|Being there, or the impression someone makes.|“In your presence” means while you are there. A strong stage presence holds an audience’s attention.
 press|Push against something with steady force.|“Press through” means push past resistance.
-pressing|Pushing, or needing urgent action.|Here something seems to be forcing the season to end early.
+pressing|Pushing, or needing urgent action.|A pressing problem needs attention soon. Pressing a button can start a machine.
 pretty|Fairly or quite, or pleasant to look at.|Before an adjective, “pretty” often means “quite.”
 previous|Earlier than the present one.|“Previous visitors” are people who came before.
-previously|At an earlier time.|Common in recaps that remind viewers what happened before.
-pro|Short for professional, or someone very skilled.|Also part of the brand name Ultra PRO.
+previously|At an earlier time.|“Previously owned” means someone else owned the item before.
+pro|Short for professional, or a point in favor of something.|“Go pro” means start doing something professionally. “Pros and cons” are advantages and disadvantages.
 prob|An informal shortening of “problem.”|“No prob” means it’s fine or I’m happy to help.
 probably|Very likely, though still uncertain.|Stronger than “possibly.”
 problem|A difficulty that needs a solution.|“A problem for later” is something you put off dealing with.
@@ -238,7 +229,7 @@ project|Stick out or send something outward.|As a verb, stress the second syllab
 promise|Give your word that you will do something.|“Promise me” asks for a firm commitment.
 proof|Evidence that shows something is true.|“As proof” explains why someone kept a piece of evidence.
 propelling|Driving or pushing something forward.|A strong push can send a body through the air.
-propels|Forces something to move.|The force can come from a throw, an engine, or magic.
+propels|Forces something to move.|A motor propels a boat through water. Ambition can propel someone toward a goal.
 protect|Keep someone or something safe.|“Protect someone from danger” names the threat.
 protected|Kept safe from harm.|“Protected by walls” tells you what provided safety.
 protecting|Actively keeping someone or something safe.|“Protecting itself” means acting in its own defense.
@@ -259,10 +250,10 @@ pursue|Follow, chase, or work toward something.|To pursue a dream is to try to m
 push|Use force to move something away.|“Push through” can mean force a way past obstacles.
 pushes|Moves something by applying force.|Wind pushes branches aside.
 pushing|Using force to move forward or move something away.|“Pushing their way” suggests resistance or a crowd.
-put|Move or set something in a position.|“Put up a shield” means raise it for protection.
-putty|Soft material you can shape by hand.|Here it appears to be part of a cave’s name.
-pyramids|Shapes with sides that meet at a single top point.|A four-sided die looks like a triangular pyramid.
-q|The letter that stands for “question” in Q&A.|A Q&A is a question-and-answer session.
+put|Move or set something in a position.|“Put it away” means return it to its usual storage place.
+putty|Soft material used to seal gaps or fill holes.|“Putty in someone’s hands” means easy for that person to influence.
+pyramids|Shapes with a flat base and triangular sides meeting at a point.|A pyramid can have a square base or a triangular one.
+q|The seventeenth letter of the English alphabet.|The Q in “Q&A” stands for “question.” A Q&A is a question-and-answer session.
 quake|A shaking movement, especially in the ground.|Often a short form of “earthquake.”
 qualified|Having the right skills or training.|“More qualified” suggests someone is better prepared for the task.
 quelled|Calmed, stopped, or brought under control.|A strong feeling can be quelled for a while.
@@ -271,35 +262,34 @@ quick|Fast or taking little time.|A quick announcement should be short.
 quickly|At high speed or after little delay.|“Agreed quickly” means the person needed little time to decide.
 quiet|Making little or no sound.|“It went quiet” means the noise stopped.
 quietly|With little noise or attention.|A person can speak quietly or slip away quietly.
-quite|Fairly, very, or completely, depending on context.|“Quite deep” emphasizes how far in something is.
-ragged|Rough, torn, or uneven at the edges.|The Ragged Brim is the broken upper edge of the Undermaw.
+quite|Fairly, very, or completely, depending on context.|In British English, “quite good” can be modest praise. “Quite certain” means completely sure.
+ragged|Rough, torn, or uneven at the edges.|A ragged edge has tears or uneven cuts. Ragged breathing comes in uneven bursts.
 rain|Water falling from clouds in drops.|Heavy rain means a lot falls in a short time.
 random|Chosen by chance or without a specific reason.|“Some random person” informally means someone you don’t know.
-range|The distance something can reach.|In Daggerheart, Far is a specific distance category.
+range|The distance something can reach, or the span between two limits.|“Within range” means close enough. A price range has a low end and a high end.
 rank|Extremely unpleasant, especially in smell.|Said with disgust, “rank” can mean something stinks.
 ranking|Having a particular position in a group.|A higher-ranking officer has more authority.
 rapid|Very fast.|“Rapid movement” describes something moving at high speed.
 rapidly|Very quickly.|“Changing rapidly” means a lot changes in a short time.
 rather|Quite or somewhat.|Before an adjective it can soften a surprising observation.
-ravencroft|The second part of Nerissa Ravencroft’s stage name.|Her character in this game is Siliun.
-ray|A narrow beam of light, or a family name.|Here it’s the surname of performer Marisha Ray.
+ray|A narrow beam of light, or a flat fish with wide fins.|“A ray of hope” is a small sign that things might improve.
 reach|Stretch toward something, or get as far as it.|“Reach out to someone” can mean contact them.
 reached|Got as far as a place or point.|“Reached this far” emphasizes the distance covered.
 reaches|Extends a hand or arrives somewhere.|“Reaches over” suggests stretching across a space.
 reaching|Stretching out toward something.|Reaching roots are roots that spread far from the tree.
 react|Do or feel something in response to an event.|Use “react to” when naming the cause.
-reaction|A response to something that happens.|In Daggerheart, a reaction roll checks how you respond to a threat.
-reactions|Ways people or creatures respond.|A lack of reactions means no obvious response.
-read|Understand writing or work out someone’s meaning.|Reading lips means understanding speech by watching mouth movements.
+reaction|A response to something that happens.|“Her reaction to the news” tells you how she responded when she heard it.
+reactions|Ways people or things respond.|“Mixed reactions” means some people liked something and others disliked it.
+read|Understand writing or work out someone’s meaning.|“I read every day” sounds like “reed.” In “I read it yesterday” and “I’ve read it,” it sounds like “red.”
 ready|Prepared for what comes next.|“Ready to leave” means you can leave now.
 real|Actually existing or happening.|“In real time” means as events happen.
 realize|Become aware of something or understand it suddenly.|“I just realized” introduces a new thought.
 really|Very, truly, or in fact.|“Really cold” means very cold. “Really?” can express surprise.
-realm|A kingdom, world, or area of activity.|In fantasy it often means a separate world or magical land.
+realm|A kingdom or an area of interest or activity.|“Within the realm of possibility” means something could happen.
 reaper|Someone who cuts and gathers crops.|The Grim Reaper is a figure representing death.
 reason|The cause of something or an explanation for it.|“For a good reason” suggests a sensible purpose.
 reasons|Causes, motives, or explanations.|“For what reasons?” is a formal way to ask why.
-reborn|Born again or given a new life.|In fantasy, a soul might return in a new body.
+reborn|Born again or given a new life.|Someone who feels reborn after a holiday feels full of energy again.
 rebuild|Build again after damage or loss.|People can rebuild a town, a community, or trust.
 recall|Remember or bring something back to mind.|“I do recall” adds emphasis to a memory.
 receiving|Getting something sent or given to you.|The receiver gets what the sender passes on.
@@ -308,21 +298,21 @@ reclaim|Take back something lost or out of use.|People can reclaim land and use 
 reclaimed|Taken back or recovered.|Ruins reclaimed by nature have plants growing over them again.
 reclaims|Takes back something previously lost.|“Nature reclaims” pictures plants and wildlife returning to abandoned places.
 recourse|An option for dealing with a problem.|“As a last recourse” means after all other choices fail.
-recover|Get back something lost, or become well again.|In games, recovering hit points restores health.
+recover|Get back something lost, or become well again.|Say “recover from an illness” but “recover a lost file.”
 red|The color of blood or ripe tomatoes.|A red sky can describe the glow near sunrise.
 red-lit|Lit by red light.|Describes the lighting, even if the objects themselves are another color.
 reddish|Somewhat red.|Reddish hair may look brown with a hint of red.
 redo|Do something again to change the result.|Said alone, “Redo!” asks for another try.
-reduce|Make something smaller or less severe.|Armor can reduce the damage from a hit.
+reduce|Make something smaller or less severe.|“Reduce the heat” means turn the stove down.
 reduced|Made smaller or lower.|“Reduced by two” subtracts two. “Reduced to two” leaves two.
-reduction|A decrease in amount or size.|A damage reduction lowers how much harm you take.
+reduction|A decrease in amount or size.|A reduction in rent means you pay less each month.
 reenter|Go into something again.|Also spelled “re-enter.” The prefix “re-” means again.
-reflecting|Thinking back carefully, or sending light back.|“Reflecting on a game” means reviewing what happened.
+reflecting|Thinking back carefully, or sending light back.|“Reflecting on a decision” means thinking it over. A mirror reflects light.
 refuse|Say no or be unwilling to do something.|A door that refuses to open seems stubbornly stuck.
-regards|Looks at or thinks about something carefully.|“He regards the past” means he considers earlier events.
+regards|Considers someone or something, or a polite greeting.|“She regards it as useful” gives her opinion. “Send my regards” means pass on my greetings.
 region|An area of land or part of a larger place.|Usually larger than a neighborhood.
 regroup|Come together again, often to make a new plan.|Teams regroup after splitting up or facing trouble.
-regrowth|Growth that returns after damage or loss.|The Regrowth is also the woodland where Giryn lives.
+regrowth|Growth that returns after damage or loss.|New shoots after a forest fire are a sign of regrowth.
 regular|Usual, ordinary, or happening at steady intervals.|“Regular old” informally emphasizes how ordinary something is.
 reinforced|Made stronger by adding support.|A reinforced wall can withstand more force.
 relatable|Easy to understand through your own experience.|Said alone, it means “I know that feeling.”
@@ -333,13 +323,13 @@ relevant|Directly connected to the matter being discussed.|Use “relevant to”
 relies|Depends on someone or something.|A farm relies on rain to grow crops.
 remain|Stay in place or continue to exist.|“Only two remain” means two are left.
 remaining|Still present or left over.|The remaining supplies are what you still have.
-remains|Stays or continues in the same state.|In the game, keeping the spotlight lets you continue acting.
+remains|Stays or continues in the same state.|“The door remains open” means it is still open. As a noun, “remains” means what is left.
 remember|Bring something from the past back to mind.|“Remember doing” refers to an experience you can recall.
 remembers|Can recall someone or something.|“Remembers fondly” suggests warm, affectionate memories.
 remnants|Small parts left after most of something is gone.|A city’s remnants might include a few old walls.
-rendered|Made or caused to become something.|Here the islands were split away from a larger landmass.
-rep|Represent or publicly show support for.|Informal. Fans rep a favorite performer by wearing their merchandise.
-repair|Fix something damaged.|In the game, repairing armor makes used slots available again.
+rendered|Made or caused to become something.|“The flood rendered the road impassable” means the flood made it impossible to use.
+rep|An informal shortening of “representative” or “repetition.”|A sales rep speaks for a company. To do ten reps, repeat an exercise ten times.
+repair|Fix something damaged.|You can repair a bicycle or repair a relationship after an argument.
 repairing|Fixing damage or restoring something to working order.|“By repairing” introduces how something gets fixed.
 repeat|Say or do something again.|“Repeat someone’s words” means say what they said.
 repeating|Saying or doing something again and again.|Repeating a word can suggest fear or urgency.
@@ -351,48 +341,44 @@ reroll|Roll the dice again.|Usually gives you a new result for the same attempt.
 research|Careful study to find out more.|Say “do research” or “carry out research.”
 reside|Live in a particular place.|A formal alternative to “live.”
 residents|People who live in a place.|Local residents make their homes there.
-residing|Living or staying somewhere.|“Currently residing” asks where you live now.
+residing|Living or staying somewhere.|“Currently residing in” is a formal way to say where someone lives now.
 residue|A small amount left on a surface.|Oily residue feels like a thin greasy film.
 respect|A feeling or sign of honor or consideration.|Bowing can show respect.
 respond|Answer or react.|Use “respond to” a person, question, or event.
 responsibility|A duty to care for someone or something.|“Take responsibility” means accept that something is your duty.
-rest|A break to recover, or what is left.|In games a long rest lets characters recover resources.
+rest|A break to recover, or what is left.|“Get some rest” means relax or sleep. “The rest of the day” means the time left today.
 rested|Stopped to relax or spent time resting.|“Well rested” means refreshed after enough sleep.
 restored|Brought back to an earlier or better condition.|A restored building has been repaired.
 rests|Sits, lies, or is supported somewhere.|A bird resting on your hand is perched there.
 return|Go back, come back, or give something back.|“Return home” needs no “to.”
 returned|Came back or was brought back.|“Returned to safety” means safe again.
-returns|Comes or goes back.|Something that returns to your grasp comes back into your hand.
+returns|Comes or goes back.|A shop that accepts returns lets you bring goods back after purchase.
 reverent|Showing deep respect, often for something sacred.|A reverent ceremony feels solemn and respectful.
 rhythmic|Following a regular pattern of beats or movements.|A rhythmic sound makes it easy to tap along.
-ribbon-cut|Cut into long, narrow strips like ribbons.|An unusual description of the shape of a dress.
 rid|Free from something unwanted.|“Get rid of” means remove or make something go away.
 right|Correct, on one side, or exactly.|“Right there” means precisely there. “All right” can signal agreement.
-righty|Part of the informal expression “all righty.”|A cheerful way of saying okay before moving on.
+righty|An informal word for a right-handed person.|“All righty” is a cheerful way of saying “okay.”
 rim|The edge around an opening or area.|A crater has a rim around its top.
-ripple|Move or spread in small waves.|Goosebumps can seem to travel across the skin like waves.
+ripple|Move or spread in small waves.|A breeze can make water ripple. Laughter can ripple through a crowd.
 rise|Move upward or stand up.|“Rise to a challenge” means face it with determination.
 risk|A chance that something bad will happen.|“At risk” means in danger.
-ritual|A set of actions done in a certain order.|Often part of a religious or magical ceremony.
-ro-a|Syllables sung in a repeated part of a song.|They help carry the tune and rhythm.
-road|A route between places.|In a song, a road can suggest a way forward in life.
+ritual|A set of actions done in a certain order.|A morning ritual can be as simple as making coffee the same way each day.
+road|A route between places.|“Down the road” can mean farther along a street or at some point in the future.
 robe|A long, loose piece of clothing.|Wizards and priests are often pictured wearing robes.
-rock|A stone, or a style of music.|In rock, paper, scissors, a closed fist represents rock.
+rock|A stone, or a style of music.|“Rock the baby” means move the baby gently back and forth.
 rocking|Shaking or moving back and forth.|A quake can set a whole building rocking.
 rocks|Pieces of hard stone.|Small rocks can be carried or thrown.
-rogue|A dishonest or mischievous person.|In fantasy games, a rogue is a character skilled at sneaking and trickery.
-role|A part someone plays or a job they do.|Critical Role is also a tabletop entertainment group.
-role's|Belonging to a role.|Here the apostrophe shows something belongs to the group Critical Role.
+rogue|A dishonest or mischievous person, or someone who acts alone.|“Go rogue” means stop following instructions and act on your own.
+role|A part someone plays or a job they do.|“Play a role in” means take part in something or help bring it about.
 roll|Turn over, or throw dice to get a result.|“Roll for it” lets the dice decide.
 rolled|Threw dice or moved by turning over.|“Rolled a six” means the die showed six.
 rolling|Moving by turning over, or continuing to run.|“Keep the cameras rolling” means continue recording.
-rolls|Throws of dice or their results.|A good roll helps a character succeed.
-room|A space inside a building, or space to move.|“About the room” can mean in the room’s atmosphere.
+rolls|Turns over and over, or small individual pieces of bread.|“The ball rolls downhill” describes movement. “Two bread rolls” refers to food.
+room|A space inside a building, or space to move.|“Make room” means move things or people to free up space.
 root|A plant’s underground part, or the main cause.|The root of a problem is what started it.
 roots|Parts of plants that grow into the ground.|Roots hold plants in place and take in water.
-rotating|Turning around a center.|Can describe creatures circling a target.
-rough|Uneven, difficult, or unpleasant.|A rough roll is an unlucky result on the dice.
-rubbies|Gentle rubs or strokes.|Playful pet talk, like giving a dog a belly rub.
+rotating|Turning around a center.|A rotating shift means your work hours change on a regular schedule.
+rough|Uneven, difficult, or unpleasant.|A rough estimate gives an approximate number. A rough day is a difficult one.
 rugged|Rough, strong, or weathered in appearance.|A rugged face can suggest years outdoors.
 ruined|Badly damaged or spoiled.|An event can ruin a date. Time can ruin a building.
 ruins|What remains of damaged or destroyed buildings.|Ancient ruins show where people once lived.
@@ -406,13 +392,13 @@ rush|Move or act in a hurry.|“Rush over” means go to someone quickly.
 rushes|Moves somewhere very quickly.|“Rushes in” suggests a sudden, hurried entrance.
 rushing|Moving or doing something very quickly.|Rushing a task can mean spending too little time on it.
 rusted|Covered or damaged by the reddish coating that forms on iron.|A rusty taste suggests metal.
-s|A letter often added to show more than one.|In “d6s” it marks several six-sided dice.
+s|The nineteenth letter of the English alphabet.|An s often marks a plural, as in “cats,” or a verb form, as in “she works.”
 sacrifice|Giving up something valuable to help someone or achieve a goal.|A sacrifice can cost someone their life.
 safe|Free from danger or harm.|“Be safe” is a caring way to say goodbye.
 safety|The condition of being out of danger.|“For safety” explains a step taken to prevent harm.
 said|Spoke particular words.|Past tense of “say.” It rhymes with “red.”
 sailing|Traveling over water by boat, often using wind.|A sailing vessel has sails to catch the wind.
-sailor's|Belonging to someone who works on a ship.|A sailor’s warning can signal bad weather at sea.
+sailor's|Belonging to someone who works on a ship.|“A sailor’s bag” belongs to one sailor. “The sailors’ bags” belong to several.
 sailors|People who work or travel on ships.|A ship’s crew may include many sailors.
 salt|The mineral that gives seawater its sharp taste.|A seaside breeze can carry the smell of salt.
 same|Exactly alike, or the very thing already mentioned.|Say “the same size as me” for a comparison.
@@ -421,35 +407,35 @@ save|Rescue, protect, or keep for another time.|“Save it for later” means wa
 saw|Became aware of something through your eyes.|Past tense of “see.”
 say|Speak words or express a thought.|“How to say this?” gives someone time to choose words carefully.
 saying|Speaking or expressing something.|“What I’m saying is” introduces a clearer version of your point.
-says|Speaks or tells something.|Rhymes with “fez” in standard English.
+says|Speaks or gives information.|“Says” rhymes with “fez.” If a sign says “closed,” you can read that word on it.
 scale|The size or extent of something.|“On a huge scale” means involving a very large area or number.
 scar|A mark left after an injury heals.|A scar can also be a lasting emotional hurt.
 scary|Causing fear.|A scary sight makes you feel scared.
 scatter|Move apart quickly in different directions.|A startled crowd may scatter.
 scenario|A situation or one possible way events could unfold.|“Worst-case scenario” means the worst possibility.
-scene|One part of a story or play.|In roleplaying, a scene focuses on a particular moment or place.
+scene|Part of a story or performance, or the place where something happens.|“At the scene of the accident” means where it happened.
 scenes|Parts of a play, movie, or story.|“Behind the scenes” shows how a production is made.
 scent|A smell, often one you can recognize.|A heavy scent is strong and noticeable.
-scissors|A cutting tool with two blades.|In rock, paper, scissors, two fingers represent the blades.
+scissors|A cutting tool with two blades.|Say “a pair of scissors” for one tool. Use “are” in “the scissors are sharp.”
 scooch|Move a little, or a very small movement.|Informal. “Scooch over” asks someone to make room.
 scooting|Moving quickly or sliding a short distance.|“Scooting by” suggests slipping past someone.
 scope|How much something covers or involves.|“Grasp the scope” means understand how big or far-reaching it is.
 scout|Go ahead to check for danger or useful information.|A scout checks the route for the group.
 screaming|Making a very loud, high cry.|Can show fear, excitement, anger, or pain.
 screams|Loud cries, or makes a loud cry.|You can hear screams even when no words are clear.
-screeches|Very high, harsh sounds.|Birds, monsters, and car brakes can all make screeches.
+screeches|Very high, harsh sounds.|Car brakes can screech when a driver stops suddenly.
 scrounging|Searching around for things you need or can use.|Suggests supplies are scarce or hard to find.
 sea|A large body of salt water.|“At sea” means out on the water.
-sealed|Closed tightly or blocked off.|“Sealed away” suggests something dangerous has been trapped.
+sealed|Closed tightly or blocked off.|A sealed envelope stays shut until someone opens it.
 search|Look carefully for someone or something.|Search a room for a key. The room is where you look.
 searching|Trying to find something.|“Searching for answers” describes an effort to understand.
 season|A period of the year with its own weather.|“Out of season” means at an unusual time.
-seasons|Parts of the year marked by changing weather.|A skipped season is missing from the usual cycle.
+seasons|Parts of the year marked by changing weather.|“Change of seasons” means the shift from one part of the year to the next.
 sec|A very short time.|“One sec” is a casual request to wait a moment.
 second|A unit of time, or the position after first.|“For a second” often just means briefly.
 secret|Kept hidden from other people.|A secret plan is known only to a few people.
 secrets|Things people keep hidden.|“Keep a secret” means avoid telling anyone else.
-sections|Separate parts of a larger thing.|Different sections of a building can suffer different damage.
+sections|Separate parts of a larger thing.|A report can be divided into sections with separate headings.
 sects|Smaller groups with their own beliefs or practices.|Often describes branches within a religion or other organization.
 see|Notice with your eyes, or understand.|“I see” can mean “I understand.”
 seeing|Looking at or becoming aware of something.|“Keeps you from seeing” means blocks your view.
@@ -462,7 +448,7 @@ sees|Notices with the eyes or understands.|“She sees him enter” means she wa
 self|A person or thing considered as an individual.|“Your true self” means who you really are.
 self-awareness|Understanding your own behavior and effect on others.|Without it you might miss how others see you.
 send|Make someone or something go somewhere.|“Send someone in” means direct them to enter or take action.
-sending|Making someone or something go somewhere.|You can send a team on a mission or into a cave.
+sending|Making someone or something go somewhere.|In “sending her a letter,” the recipient comes first. You can also say “sending a letter to her.”
 sends|Makes someone or something go somewhere.|“Sends you off” means sets you on your way.
 sensations|Feelings you notice in your body or through your senses.|Tingling and warmth are physical sensations.
 sense|A feeling or an ability to notice something.|“I sense danger” means I feel it nearby.
@@ -471,53 +457,51 @@ sent|Made someone or something go to a destination.|Past tense of “send.”
 series|A group of related episodes or events.|The plural is also “series.”
 serious|Important, worrying, or meant sincerely.|“Are you serious?” can check whether someone is joking.
 service|Help or work done for someone.|“At your service” is a polite or playful way to offer help.
-session|One period spent doing an activity.|In tabletop games, Session Zero usually sets up characters and expectations.
-session's|Belonging to one period of play or work.|A session’s events are the things that happened during it.
-set|A group of things meant to go together.|A set of dice might include several shapes and sizes.
-sets|Places something somewhere.|“Sets a hand on” suggests a careful or gentle touch.
+session|One period spent doing an activity.|A training session lasts for a set period. A court in session is hearing cases.
+session's|Belonging to one period of work, study, or another activity.|“This session’s topic” means what people will discuss during this meeting.
+set|A group of things meant to go together.|A set of keys can open several different doors.
+sets|Places something somewhere.|“Sets the table” means puts out plates, glasses, and cutlery before a meal.
 settle|Come to rest or become calm.|“Settle in” means get comfortable in a place.
 settled|Came to rest or established a place to stay.|“Settled on” can also mean chose after considering options.
 settles|Comes to rest or becomes steady.|A feeling that settles over someone gradually takes hold.
-seven|The number after six.|In a game, “a seven” can be the total of a roll.
-severe|Very serious, harsh, or painful.|In Daggerheart, reaching the Severe damage threshold usually costs three hit points.
+seven|The number after six.|“Half past seven” means 7:30.
+severe|Very serious, harsh, or painful.|Severe weather can disrupt travel. Severe pain can make ordinary tasks difficult.
 shaded|Kept out of direct light.|A shaded path might run beneath trees.
-shadow|A dark shape where light is blocked.|In fantasy, shadow can also be a kind of magic.
+shadow|A dark shape where light is blocked.|You cast a shadow when you block the light.
 shadowed|Darkened or partly hidden by shadows.|Suggests shapes that are hard to see clearly.
 shadows|Dark shapes or places out of the light.|“Shadows of the past” suggests old events still matter today.
 shake|Move quickly back and forth.|Shaking your head can show disagreement or disbelief.
 shaken|Moved violently or deeply upset.|A shaken expression suggests someone has just had a fright.
-shall|Will, or should in a suggestion.|In songs and promises, “shall” can sound formal and determined.
+shall|A formal way to talk about the future or make a suggestion.|“Shall we go?” invites the other person to leave with you.
 shape|The form or outline of something.|“In the shape of” tells you what something looks like.
 shapes|Outlines or forms you can see.|“Moving shapes” suggests the speaker can’t yet identify them.
 shared|Used, owned, or experienced by several people.|A shared house has more than one person living in it.
 sharp|Able to cut, or very intense.|Sharp teeth can bite. A sharp gaze seems to notice everything.
 shatter|Break suddenly into many pieces.|Often used for glass, or figuratively for hopes and dreams.
-shattered|Broken into many pieces or deeply upset.|The title suggests a world broken apart.
+shattered|Broken into many pieces or deeply upset.|“I was shattered by the news” expresses deep distress. In British English, “I’m shattered” can also mean exhausted.
 she|A pronoun often referring to a woman or girl.|“She” usually does the action. “Her” receives it.
 she'll|Short for “she will.”|Used for a prediction, plan, or promise.
 she's|Short for “she is” or “she has.”|“She’s here” means she is here. “She’s gone home” uses “has.”
 sheathed|Put inside a protective cover.|A sheathed sword must be drawn before use.
 shed|Let something fall away or come off.|Trees shed leaves and snakes shed skin.
-sheet|A piece of paper or page of information.|A character sheet tracks abilities, gear, and health.
+sheet|A large, thin, flat piece of material.|A sheet of paper is one piece. A bed sheet covers a mattress.
 shelter|A safe place or protection from danger.|“Take shelter” means get somewhere safe.
 sheltered|Protected from danger or difficult experiences.|A sheltered person may know little about the outside world.
 shelves|Flat surfaces sticking out from a wall or slope.|Rock shelves form natural ledges. The singular is “shelf.”
-shepherd|Someone who guides sheep, or to guide others.|As Tide Shepherd, Florence guides souls to the afterlife.
+shepherd|Someone who looks after sheep, or to guide people.|“Shepherd the children onto the bus” means guide them aboard as a group.
 shh|A sound asking someone to be quiet.|Often whispered when someone is trying to listen.
 shield|A protective barrier, or to guard someone.|“Shield her” means protect her from harm.
 shift|A change, or to move to another position.|A shift in the weather means conditions are changing.
 shifts|Changes or moves something.|“Shifts momentum” means changes which side has the advantage.
-shiori|Shiori Novella, a performer in the series.|She plays a mushroom-like character named Marchen.
-shiorin|A playful nickname for Shiori Novella.|Used here as a cheerful self-introduction.
 ships|Large boats that carry people or goods.|Ships dock at a port.
 shirking|Avoiding work or duties you should do.|“Shirking your duties” suggests deliberately neglecting responsibilities.
 shit|A vulgar word for bodily waste or a strong exclamation.|“Look like shit” means look awful or exhausted.
-shoot|Fire a weapon, or a signal to act.|In rock, paper, scissors, “shoot” signals everyone to reveal their choice.
+shoot|Fire a weapon, take a photograph, or record a video.|If you ask to raise a question and someone replies “Shoot!”, they mean go ahead.
 shooting|Moving very fast or firing something.|“Shooting out” describes a sudden burst of movement.
 shops|Places where people buy things.|A shop can be a physical store or an online business.
 shore|Land along the edge of water.|Waves wash onto the shore.
-short|Small in length, height, or time.|A short staff is a relatively small stick used as a weapon.
-shotgun|A gun, or slang for the front passenger seat.|“Call shotgun” claims the first ride or best seat.
+short|Small in length, height, or time.|“Short of time” means you have less time than you need.
+shotgun|A gun that can fire many small pellets at once, or slang for the front passenger seat.|“I call shotgun!” means I want to sit next to the driver.
 should|Used for advice or an expected result.|Formal “should this happen” means “if this happens.”
 shoulder|Where the upper arm joins the body.|A hand on someone’s shoulder can offer comfort.
 shoulders|The two areas where the arms meet the body.|Hair falling past the shoulders reaches the upper back.
@@ -527,36 +511,33 @@ shouting|Speaking or calling very loudly.|Someone shouting orders wants people t
 shouts|Loud calls, or calls out loudly.|Shouts can be warnings, commands, or cries for help.
 show|A performance, or to let someone see something.|“Give them a show” means do something impressive or entertaining.
 shrieking|Making a sudden, very high cry.|Can express fear, excitement, or outrage.
-shrieks|Gives a sharp high scream.|In captions, describes a sound rather than spoken words.
+shrieks|Gives a high, sharp scream, or several such sounds.|Someone can shriek with delight as well as with fear.
 shrine|A sacred place for worship or remembrance.|A shrine to someone honors that person or spirit.
 shrine's|Belonging to a sacred place.|“The shrine’s entrance” means the entrance to the shrine.
-shroom|A casual shortening of “mushroom.”|Here it’s a playful way to address a little fungus.
-shrooms|A casual word for mushrooms.|Can mean psychedelic mushrooms elsewhere. Here it refers to fungi in the story.
-shroud|A covering that hides something, often a burial cloth.|In the story, Shroud Matron is Dellos’s title.
+shroom|Informal shorthand for “mushroom.”|The shortened form is common in casual speech and can also refer to a psychedelic mushroom.
+shrooms|An informal word for mushrooms.|In conversations about drugs, “shrooms” usually means psychedelic mushrooms.
+shroud|A cloth wrapped around a dead body, or something that hides a view.|“A shroud of fog” suggests a thick layer that makes it difficult to see.
 shrouded|Covered or hidden from view.|“Shrouded in mist” means hard to see through the mist.
 shut|Closed, or to close something.|“Hold it shut” means keep it from opening.
 sick|Ill or unhealthy.|In slang it can also mean impressive. Tone helps distinguish the meanings.
 side|One part, edge, or direction of something.|The western side is the part toward the west.
-side-positioned|Placed along the side.|An unusual way to describe towers along the edges of something.
-sides|Edges or outer surfaces.|The sides of a pit are the walls leading down into it.
+sides|Edges or outer surfaces.|A box has flat sides. “Both sides of an argument” means the two points of view.
 sigh|A long breath out that others can hear.|Can show tiredness, relief, or disappointment.
-sighs|Lets out a long audible breath.|In captions, often signals frustration or weariness.
+sighs|Lets out a long audible breath.|“Sighs with relief” describes the breath someone lets out when a worry passes.
 sight|The ability to see, or what you can see.|“Out of sight” means hidden from view.
 sign|A clue or signal, or to write your name.|“Sign up” means join or register.
 signature|A distinctive feature or handwritten name.|A signature tune is music people recognize you by.
 significant|Important or large enough to matter.|A significant success is a meaningful achievement.
 signs|Clues that something is happening or may happen.|“Signs of trouble” are early warnings.
-sil|A short form of Siliun.|The party uses this nickname for Nerissa’s character.
 silence|An absence of sound or speech.|“In silence” means without speaking.
 silent|Making no sound.|A silent prayer is said in your thoughts.
-silently|Without making a sound.|Moving silently helps a character avoid being heard.
-siliun|An elf rogue in Shattered Legends.|Played by Nerissa Ravencroft and often called Sil.
+silently|Without making a sound.|“Read silently” means read in your head without speaking the words.
 simple|Easy to understand, or having few parts.|“The simple version” leaves out complicated details.
 since|From an earlier time, or because.|“Since Monday” marks time. “Since you asked” can give a reason.
 singer|A person who sings.|A lead singer performs the main vocal part.
 sinkhole|A hole that forms when the ground collapses.|Can appear suddenly when the earth underneath gives way.
 sinuses|Air-filled spaces behind your nose and around your eyes.|A strong smell can irritate them.
-sister|A female sibling or a close companion.|In the story, the Sister Divas are two divine protectors.
+sister|A female sibling or a close companion.|“Older sister” and “younger sister” tell you which sibling was born first.
 sister's|Belonging to a sister, or short for “sister is” or “sister has.”|“My sister’s face” shows possession.
 sisterhood|A close bond among sisters or women.|Can describe friendship as strong as family ties.
 sit|Rest your weight on a seat or other surface.|“Sit down” describes moving into a seated position.
@@ -567,38 +548,38 @@ size|How large something is.|The size of a group is how many members it has.
 skepticism|Doubt about whether something is really true.|The British spelling is “scepticism.”
 skilled|Good at something through practice or training.|Use “skilled at” with an activity, such as bargaining.
 skin|The outer covering of a body.|Goosebumps are tiny raised spots on the skin.
-skipped|Missed or left out something in a sequence.|A skipped season never arrives when expected.
+skipped|Missed or left out something in a sequence.|“Skipped breakfast” means went without the meal. “Skipped a page” means went past it without reading.
 skipping|Leaving something out or jumping over it.|Skipping a step takes you straight to the next one.
 sky|The space you see above the earth.|Changes in sky color can signal weather ahead.
 sleep|Rest with little awareness of your surroundings.|“Get enough sleep” means rest as much as you need.
-slides|Moves smoothly along a surface or slopes downward.|A passage that slides down leads to a lower level.
-sliding|Moving smoothly along a surface.|A sliding motion is a glide rather than a series of steps.
+slides|Moves smoothly along a surface or slopes downward.|“Slides the door open” means moves it along a track.
+sliding|Moving smoothly along a surface.|A sliding door moves sideways along a track.
 slight|Small in amount or barely noticeable.|A slight smell is faint.
 slightly|By a small amount.|“Slightly above” means just a little higher.
 slippery|Hard to grip, stand on, or catch.|A slippery opponent can easily dodge or escape.
 slithering|Moving smoothly with a twisting motion.|Often describes snakes moving along the ground.
-slots|Spaces for particular items or uses.|In Daggerheart, marking an armor slot can reduce incoming damage.
+slots|Spaces for particular items or uses.|A time slot is a period reserved for an appointment or activity.
 slow|Taking a long time or moving at low speed.|Slow decay is damage that builds up gradually.
 slowly|At a low speed or little by little.|“Slowly improving” means getting better over time.
 slug-like|Resembling a soft, shell-less creature related to a snail.|Suggests a soft body or a slow crawling movement.
 slurping|Making a wet sucking sound.|Often heard when someone drinks soup noisily.
 smack|A sudden sharp hit, or to hit something.|“Give it a smack” means hit it.
 smacked|Hit sharply.|Past tense of “smack.” Often suggests a quick, noisy hit.
-smacking|Hitting something sharply.|In a fight it suggests quick blows.
+smacking|Hitting something sharply or making a short, sharp sound.|“Smacking your lips” can show that you enjoyed a taste.
 smacks|Sharp hits, or hits something hard.|“A few smacks” means several blows.
 small|Little in size, amount, or importance.|A small crack is narrow and may be hard to spot.
 smaller|Less large than something else.|Compare two things using “smaller than.”
 smell|Notice through the nose, or a scent.|“Smell a flower” describes an action. “Smell sweet” describes a scent.
 smelly|Having a strong, usually unpleasant smell.|A casual way to say something stinks.
 smile|A happy or friendly expression with raised mouth corners.|A toothy smile shows a lot of teeth.
-sneak|Move quietly to avoid being noticed.|In games, sneaking helps you get past enemies unseen.
-sneaky|Good at avoiding notice, sometimes in a dishonest way.|A sneaky character might slip past a guard.
+sneak|Move quietly to avoid being noticed.|“Sneak out” means leave quietly, often without permission.
+sneaky|Good at avoiding notice, sometimes in a dishonest way.|A sneaky fee is an extra charge that is easy to miss.
 so|Very, therefore, or a way to introduce a new thought.|“So happy” means very happy.
-sobs|Cries with short, broken breaths.|In captions this describes audible crying.
+sobs|Cries with short, broken breaths.|Someone who sobs may struggle to finish a sentence.
 social|Involving people meeting or spending time together.|A social space is somewhere people gather and talk.
 societies|Communities of people with shared ways of living.|The singular is “society.”
 solace|Comfort during sadness or trouble.|“Take solace in” means find comfort in something.
-soldiers|People trained to fight as members of an army.|One soldier belongs to a larger force.
+soldiers|People trained to fight as members of an army.|As a verb, “soldiers on” means keeps going despite difficulty.
 solemn|Serious and respectful.|Often describes ceremonies, prayers, or promises.
 solid|Firm, strong, or dependable.|Informal “do someone a solid” means do them a favor.
 some|An unspecified amount or number.|“Some of” picks out part of a group.
@@ -625,7 +606,7 @@ space|An area, a gap, or room to move.|“A small space” describes a limited a
 spaces|Areas or gaps.|Social spaces are places where people can interact.
 sparse|Spread thinly, with few things or people present.|A sparse crowd has few people and plenty of gaps.
 speak|Say words or have a conversation.|“Speak to someone” means talk with them.
-speaks|Talks or uses a language.|“Speaks Gen Z” jokingly means understands and uses younger people’s slang.
+speaks|Talks or uses a language.|“Speaks highly of you” means says good things about you.
 special|Different from the usual in an important way.|Can suggest something unusually good or personally meaningful.
 specialty|Something a person is particularly good at.|“My specialty” means a task I know well.
 specifically|Exactly, or referring to one particular thing.|Often narrows a general description to a name or detail.
@@ -634,42 +615,40 @@ spectrum|A wide range of different things.|Can describe colors, sounds, or opini
 speeding|Moving very fast.|“Speeding toward” suggests approaching in a rush.
 speeds|Rates at which things move.|At high speeds, something travels a long distance quickly.
 spell|A magical effect, or to name the letters of a word.|“Cast a spell” means perform magic.
-spellcast|The act of using a magic spell.|In Daggerheart, a Spellcast Roll checks whether certain magic works.
-spend|Use up money, time, or a limited resource.|Players can spend Hope to gain certain benefits.
+spend|Use up money, time, or a limited resource.|“Spend money on books” names a purchase. “Spend time reading” names an activity.
 spent|Used up or paid out.|Past tense of “spend.” A spent resource has already been used.
 spicy|Hot-tasting, or exciting and a little bold.|Slang “spicy” can describe a surprising or cheeky comment.
-spiked|Having sharp points sticking out.|Spiked teeth give a smile a sharp, dangerous look.
-spikes|Sharp, pointed objects that stick out.|A helmet might have metal spikes on top.
+spiked|Having sharp points, or rising suddenly.|A spiked fence has pointed tips. If prices spiked, they rose sharply.
+spikes|Sharp points, or sudden increases.|A graph can show spikes in demand during busy hours.
 spin|Turn quickly around a center.|“Spin around” often means turn to face the opposite way.
-spines|Sharp points growing on an animal or plant.|Like the defensive needles on a porcupine.
+spines|Backbones, stiff sharp points, or the bound edges of books.|The spines of books often show their titles on a shelf.
 spins|Turns quickly.|“Spins around” suggests a sudden change of direction.
-spiral|A curve winding around a center.|A spiral crack curls around as it spreads.
+spiral|A curve winding around a center.|A spiral staircase winds around a central post.
 spires|Tall, narrow structures tapering to a point.|Often seen rising above churches or towers.
-spirit|A soul, ghost, or unseen force.|In fantasy, a spirit may be connected to a place or element.
+spirit|A soul, a ghost, or someone’s attitude.|“Team spirit” is the feeling of belonging to and supporting a group.
 spirits|Ghosts or other beings without ordinary physical bodies.|“In good spirits” has a different sense, meaning cheerful.
 splatter|Scatter in wet drops or splash onto a surface.|Often describes liquid hitting something with force.
-splatters|Bursts into drops or splashes across something.|A soft creature might splatter on impact.
+splatters|Bursts into drops or splashes across something.|Hot oil splatters when drops of water hit it.
 splatting|Making a flat, wet sound on impact.|“Splat” imitates the sound of something soft hitting a surface.
-splinter|A small sharp fragment, or to break into pieces.|A crack can splinter outward into smaller branches.
-splinters|Breaks apart or divides into smaller groups.|A party that splinters loses its unity.
+splinter|A small sharp fragment, or to break into pieces.|A splinter of wood can get stuck under your skin.
+splinters|Breaks apart or divides into smaller groups.|As a noun, “splinters” means small sharp pieces of wood or glass.
 spoil|Ruin something enjoyable.|“Spoil the ending” means reveal it before someone gets to see it.
 sponsor|Someone who supports an event or show.|Often provides money or goods in exchange for publicity.
 spooky|Eerie or a little frightening.|Often suggests ghosts, darkness, or unexplained sounds.
 spores|Tiny cells that can grow into new fungi or plants.|Mushrooms release spores into the air.
-spotlight|A bright light or the focus of attention.|In Daggerheart, the spotlight gives you a chance to act.
-spotlight's|Short for “spotlight is” here.|When the spotlight’s back on you, it’s your turn to act again.
+spotlight|A bright light or the focus of attention.|“In the spotlight” means receiving a lot of public attention.
 spreading|Reaching a wider area or more people.|A spreading crack keeps extending across a surface.
 spring|The season between winter and summer.|Often associated with new growth and flowers.
 spurt|A quick burst of activity or growth.|A growth spurt is a short period of growing much taller.
 squeeze|Press something firmly from more than one side.|Squeezing a soft object can change its shape.
 squirrels|Small animals with bushy tails, often found in trees.|The singular is “squirrel.”
-squish|Press or crush something soft.|Also the name of Florence’s ghostly octopus companion.
-st|Letters added to certain numbers to show order.|“21st” reads as “twenty-first,” including in dates.
+squish|Press or crush something soft.|“Squish together” can mean move closer to make room for someone else.
+st|An abbreviation for street or saint.|In an address, “Main St.” means Main Street. In “21st,” the ending marks order.
 stab|Push a pointed weapon into someone or something.|Usually suggests a quick thrust with a knife.
-staff|A long stick used for support, fighting, or magic.|In fantasy a staff can help someone cast spells.
+staff|The people who work for an organization, or a long walking stick.|“A member of staff” means one employee. “Staff meeting” means a meeting for employees.
 stage|A step or period in a longer process.|“A late stage” means close to the end.
 stairways|Sets of stairs connecting different levels.|A winding stairway curves as it climbs.
-stammering|Speaking with broken sounds, pauses, or repeated syllables.|In captions, this can suggest someone is struggling to speak.
+stammering|Speaking with broken sounds, pauses, or repeated syllables.|Nervousness can make someone stammer, and some people stammer in everyday speech.
 stance|How someone stands, or their position on an issue.|A fighting stance helps someone balance and defend themselves.
 stand|Be upright on your feet.|“Stand by the door” means stay on your feet beside it.
 standing|Being upright or still in place.|“Barely standing” suggests extreme tiredness or weakness.
@@ -680,7 +659,7 @@ started|Began.|“Started with two” tells you how many someone had at the begi
 starts|Begins to happen or do something.|Both “starts glowing” and “starts to glow” work.
 starve|Suffer or die from having too little food.|“I’m starving” often just means I’m extremely hungry.
 state|The condition something is in.|“In a state of decay” means gradually falling apart.
-station|A position, rank, or work post.|Appealing to an officer’s station means reminding them of their duties.
+station|A place where trains stop, a work post, or a broadcasting service.|“At the station” often refers to a train station. A radio station broadcasts programs.
 stationed|Assigned to stay and work at a particular place.|Often describes soldiers posted to guard an area.
 statue|A figure shaped from stone, metal, or another material.|A statue of someone shows their likeness.
 statues|Figures sculpted to represent people, animals, or other beings.|Often used to honor important figures.
@@ -693,52 +672,50 @@ step|One movement of a foot, or to move on foot.|“Step out” means go outside
 stepping|Moving by placing one foot after another.|“Stepping forward” describes moving ahead, sometimes to volunteer.
 steps|Moves on foot, or individual movements of the feet.|Someone who steps aside makes room.
 stick|A thin piece of wood, or to stay attached.|A carrot on a stick is a tempting incentive.
-sticks|Stays attached or becomes fixed in place.|A blade that sticks in a wall stays embedded there.
+sticks|Stays attached or becomes fixed in place.|If a nickname sticks, people keep using it.
 still|Continuing up to now, or without moving.|“Still here” means here even after time has passed.
-still-recovering|Continuing to heal or rebuild after trouble.|Suggests an earlier event is still affecting people.
-still-standing|Remaining upright despite damage or danger.|Describes buildings that survived when others fell.
 stings|Causes a sharp burning pain.|A strong smell can sting the inside of your nose.
 stinks|Smells very bad.|“That stinks” can also express sympathy over an unfair situation.
 stocky|Broad and strongly built, often fairly short.|Describes someone’s body shape.
 stone|Hard natural rock used in building.|“A stone” can mean a single small piece of rock.
 stood|Was upright or remained in a place.|Past tense of “stand.” A building can stand for centuries.
 stop|Come to an end or quit an activity.|“Stop talking” means be quiet. “Stop to talk” means pause for a chat.
-stops|Ends or comes to a halt.|When a rumbling sound stops, you no longer hear it.
+stops|Ends or comes to a halt.|“The bus stops here” means this is a place where passengers can get on or off.
 stories|Tales, or the levels of a building.|In American English, “three stories tall” means three floors high.
 storm|Severe weather with strong winds, rain, or lightning.|A coming storm can also suggest trouble ahead.
 stout|Strong and determined, or thick and sturdy.|A stout heart is a brave one.
-straight|Direct, in a line, or properly arranged.|“Get my bearings straight” means figure out where I am.
+straight|Direct, in a line, or properly arranged.|“Get the facts straight” means make sure you understand what really happened.
 strange|Unusual, unfamiliar, or hard to explain.|“I feel strange” suggests something feels wrong.
 strangely|In an unusual or surprising way.|“Strangely quiet” suggests you expected more noise.
 strangeness|The quality of being unusual or hard to explain.|A sense of strangeness suggests something feels unfamiliar.
 streak|A narrow line of a different color.|A gray streak can stand out against darker hair.
 streaming|Playing video or sound over the internet as it arrives.|A streaming service lets you watch shows online.
-street|A road in a town or city.|“Street urchin” is an old term for a poor homeless child.
-streets|Roads through a built-up area.|“Knows the streets” suggests familiarity with the area and local life.
+street|A road in a town or city.|“Across the street” means on the opposite side of the road.
+streets|Roads through a built-up area.|“Take to the streets” often means join a public demonstration.
 strength|Physical power or the ability to withstand difficulty.|“Strength in numbers” means people are stronger together.
-stress|Mental or physical pressure.|In Daggerheart, marking Stress records strain or pays for certain abilities.
-stressed|Under pressure or reaching a limit.|In the game, “stressed out” can mean every Stress slot is marked.
+stress|Mental or physical pressure.|“Under stress” describes someone facing demands that are hard to manage.
+stressed|Feeling worried or under pressure.|“Stressed out” is a casual way to describe feeling overwhelmed.
 striations|Fine lines or narrow bands across a surface.|Often seen in layers of rock or patterns of color.
 strike|Hit or attack, or a single hit.|A sword strike is one blow with a sword.
-strikes|Hits or attacks, or several individual blows.|“Needle strikes” suggests many small, sharp attacks.
+strikes|Hits or attacks, or several individual blows.|“The clock strikes twelve” means it chimes to mark twelve o’clock.
 strolling|Walking slowly in a relaxed way.|Suggests no hurry or immediate danger.
 strong|Powerful, firm, or difficult to break.|Strong morals are deeply held beliefs about right and wrong.
 strongly|With great force or conviction.|“Feel strongly” means have a firm opinion.
 structural|Relating to how something is built or supported.|Structural integrity means the ability to stay standing safely.
 structure|Something built, or the way parts fit together.|A structure can be a building, bridge, or tower.
 structures|Things built from connected parts.|A city’s structures include buildings and other constructions.
-stuck|Unable to move or get out.|“Stuck in a cave” means unable to escape it.
+stuck|Unable to move or get out.|“Stuck in traffic” means unable to keep moving because the road is crowded.
 study|Look at something carefully, or the work of learning about it.|“Study the map” means examine it closely.
 stuff|Things, belongings, or material.|Informal and usually uncountable. “Grab your stuff” means collect your things.
 stunned|Too shocked or surprised to react.|“Stunned into silence” means too surprised to speak.
-sturdily|In a strong, solid way.|Here it suggests thick, tough gloves protecting someone’s hands.
+sturdily|In a strong, solid way.|A sturdily built chair can support a lot of weight.
 subconsciously|Without being fully aware of what you’re doing.|A nervous habit can happen subconsciously.
 substance|A material or type of matter.|“An oily substance” describes the texture when the material is unknown.
 subterranean|Located or happening underground.|A formal word often used for caves, tunnels, or hidden worlds.
-success|Achieving what you wanted.|In Daggerheart, a success with Fear works but can bring trouble.
-successfully|In a way that achieves the intended result.|Casting successfully means the magic worked.
+success|Achieving what you wanted.|“A success” is a particular achievement. “Much success” refers to achievement in general.
+successfully|In a way that achieves the intended result.|“Successfully completed” means the task is finished and met its goal.
 such|Of that kind, or to a high degree.|“Such a surprise” emphasizes how surprising something is.
-sucker|Something that draws liquid in by sucking.|A bloodsucker feeds on blood, like a mosquito.
+sucker|A person easily tricked, or a part of an animal that grips by suction.|“I’m a sucker for chocolate” means I find chocolate hard to resist.
 suddenly|Quickly and without warning.|Often introduces an unexpected change in a story.
 suffered|Went through something painful or damaging.|A city can suffer damage during a disaster.
 suggesting|Proposing an idea or hinting at something.|“What are you suggesting?” can ask someone to explain a hint.
@@ -746,11 +723,11 @@ sulfurous|Containing sulfur or having a sharp sulfur-like smell.|Think of a stru
 sulking|Showing unhappiness by staying quiet or apart.|Often suggests someone is upset about not getting their way.
 summer|The season between spring and autumn.|Usually the warmest time of year.
 summer's|Short for “summer is” or “summer has,” or showing possession.|“Summer’s coming” means summer is coming.
-sundering|A violent splitting or separation.|The Sundering is the disaster that broke the city in the story.
+sundering|A forceful split or separation.|A literary word. “The sundering of a friendship” describes a painful break between friends.
 super|Very or extremely.|Informal before an adjective, as in “super excited.”
 supplies|Things needed for a task or trip.|Travel supplies might include food, water, and rope.
 support|Help, encouragement, or something that holds weight.|Emotional support helps someone cope with difficult feelings.
-suppose|Think something is likely or accept it with some doubt.|“I suppose” can signal hesitant agreement.
+suppose|Think something is likely, or imagine a possibility.|“I suppose” can signal hesitant agreement. “Suppose we leave now” invites you to consider a plan.
 supposed|Expected or meant to do something.|“What am I supposed to do?” asks what someone expects of you.
 sure|Certain or confident.|“Be sure to” is a friendly reminder. “Sure!” can mean yes.
 surface|The top or outer layer of something.|Reaching the surface from underground means coming up to ground level.
@@ -758,20 +735,20 @@ surrender|Give up fighting or hand something over.|“Surrender to” names the 
 surround|Be or move all around something.|People can surround a building and block every exit.
 surrounding|Located all around a place or person.|“Surrounding areas” means the places nearby.
 surrounds|Forms a ring around or exists on every side.|A forest can surround a village.
-survivalist|Someone skilled at staying alive with limited resources.|In the game, Survivalist names a character’s area of experience.
+survivalist|Someone who prepares to live through emergencies with limited supplies.|A survivalist might store food and learn how to find safe drinking water.
 survived|Stayed alive through danger or difficulty.|“We survived” means we made it through.
 surviving|Still living or remaining after danger or loss.|“Last surviving member” means the only one still alive.
 swallows|Pulls something down the throat or engulfs it.|“Swallows whole” means takes it in without breaking it up.
 swarm|A large moving group, especially of insects, or to gather in one.|Bees swarm around a hive.
 swarmed|Surrounded or overwhelmed by a large moving group.|“Got swarmed” suggests many attackers arrived at once.
 swat|Hit with a quick movement, usually at an insect.|Swat a fly with your hand or a flyswatter.
-swath|A wide strip or spread of something.|A swath of creatures stretches across a wide area.
+swath|A wide strip or spread of something.|A swath of farmland is a broad stretch of fields.
 swatting|Making quick swings to hit or drive something away.|“Swatting at” describes the attempt, even if you miss.
 swear|Make a serious promise, insist something is true, or use rude words.|“I swear!” often emphasizes honesty.
 sweaty|Damp with sweat.|Exercise, heat, or fear can make someone sweaty.
 sweep|A broad, smooth movement in an arc.|“In one sweep” means with one wide motion.
 sweet|Sugary, pleasant, or kind.|Before someone’s name, it can express affection.
-swiping|Swinging a hand, claw, or weapon quickly across something.|A swiping attack moves sideways in a broad stroke.
+swiping|Moving a finger across a screen, swinging at something, or stealing.|Swiping left means sliding a finger across the screen toward the left.
 switch|Change from one thing or direction to another.|Two people who switch places exchange positions.
 swollen|Larger or puffier than usual.|An injury or a bite can make skin swell.
 swoop|Move quickly downward in a smooth curve.|A bird might swoop down to catch prey.

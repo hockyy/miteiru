@@ -1,5 +1,5 @@
 a|One unspecified thing or person.|Use before a consonant sound, as in “a hero.”
-ability|A skill or power.|In a game, a special move your character can use.
+ability|A skill or power.|“The ability to listen” means being good at listening.
 able|Having the skill or chance to do something.|“Be able to” means “can.”
 abodes|Homes or places to live.|An old-fashioned, grand way to say “houses.”
 about|On the subject of something.|“About to” means something will happen very soon.
@@ -7,32 +7,32 @@ above|Higher than something else.|“From above” describes the view looking do
 abruptly|Suddenly, with little warning.|A story that ends abruptly feels cut short.
 absolutely|Completely or definitely.|On its own, an enthusiastic “yes.”
 access|A way or permission to enter or use something.|Say “access to” a place or service.
-accessories|Extra items that go with something.|A dice tray is a gaming accessory.
+accessories|Extra items that go with something.|Belts, scarves and bags are common clothing accessories.
 accompanies|Goes or happens together with.|A sound can accompany a movement.
-according|As someone says or believes.|“According to Sam” tells you the source of the information.
+according|As someone says or believes.|“According to the report” tells you where the information came from.
 acrid|Sharp and unpleasant to smell or taste.|Often describes smoke that stings your nose.
 across|From one side to the other.|“Ten feet across” tells you how wide something is.
-act|Perform a role or do something.|To voice act is to play a character using your voice.
-action|Something someone does.|In Daggerheart, an action roll tests whether a risky move succeeds.
-activate|Make something start working.|You might activate a power by spending a point.
-activating|Putting something into use.|Activating a spell starts its effect.
+act|Perform a role or do something.|To act on advice is to do what someone suggests.
+action|Something someone does.|“Take action” means do something to deal with a problem.
+activate|Make something start working.|You may need to activate a new bank card before using it.
+activating|Putting something into use.|“Activating the alarm” means switching it on.
 actor|Someone who plays a role.|A voice actor performs the spoken part of a character.
 acts|Does something or behaves a certain way.|“Acts as” means “serves the purpose of.”
 actually|In fact or really.|Often signals a gentle correction in conversation.
 add|Put something extra in.|“Add three to five” gives eight.
 addition|Something extra.|“In addition to” means “as well as.”
 additional|Extra or more.|More formal than “extra” before a noun.
-adds|Puts in something more.|If a bonus adds two, your total goes up by two.
+adds|Puts in something more.|“That adds up” means the numbers or details make sense together.
 adheres|Sticks to something closely.|To adhere to a belief is to follow it faithfully.
 admirers|People who like or respect someone.|Can mean fans or people with romantic feelings.
 ado|Fuss or delay.|“Without further ado” means “let’s get straight to it.”
 adorned|Decorated or dressed up.|“Adorned with jewels” means wearing jewels as decoration.
 adorns|Decorates something.|A statue can adorn a building.
-adrift|Floating without being tied down.|An island adrift can move freely.
-advantage|Something that improves your chances.|In Daggerheart, usually an extra die added to a roll.
+adrift|Floating without being tied down.|A boat can be adrift at sea. A person who feels adrift lacks direction.
+advantage|Something that improves your chances.|Say “an advantage over” someone you’re competing with.
 adventure|An exciting, sometimes risky experience.|Say “go on an adventure.”
-adventurers|People who set out to explore or face danger.|Often the heroes in a fantasy game.
-adventures|Exciting experiences or journeys.|Can refer to separate stories involving the same heroes.
+adventurers|People who set out to explore or face danger.|A person who enjoys taking risks can also be called an adventurer.
+adventures|Exciting experiences or journeys.|“The adventures of” often introduces stories about someone’s travels.
 affecting|Having an effect on something.|“Affect” is usually the verb and “effect” the result.
 affix|Fasten one thing to another.|More formal than “attach.” Say “affix it to the wall.”
 afford|Have enough money or resources for something.|“Can’t afford to lose” means losing would cost too much.
@@ -50,12 +50,12 @@ agreed|Accepted a suggestion or shared an opinion.|“Agreed!” is a quick way 
 ah|A sound of recognition or emotion.|Tone can suggest surprise, affection or relief.
 ahead|Farther forward.|“Go ahead” gives permission or encourages someone to start.
 air|The gas we breathe.|A smell can hang in the air.
-alight|Lit up or burning.|The speaker uses it here to mean “light up” an area.
+alight|Lit up or burning.|“Set something alight” means make it catch fire.
 alive|Still living.|“Make it out alive” means survive and escape.
 all|The whole amount or everyone.|“All around” can mean in every way.
 alleys|Narrow streets between buildings.|An alley often runs behind shops or houses.
 allied|Joined together on the same side.|Allied groups cooperate or support each other.
-allies|People or groups on your side.|The plural of “ally.” In games, these include teammates.
+allies|People or groups on your side.|The singular is “ally.” Countries can be allies, too.
 allows|Lets someone do something.|Use “allows someone to” before a verb.
 ally|Someone who supports or fights alongside you.|An ally can be a friend or a temporary partner.
 almost|Very nearly.|“Almost finished” means a little work remains.
@@ -68,7 +68,6 @@ altogether|Completely or entirely.|“Something else altogether” emphasizes ho
 always|Every time or throughout a period.|“Was always going to” makes an outcome sound inevitable.
 am|The present form of “be” used with “I.”|“I am” often becomes “I’m” in speech.
 amazing|Surprisingly good or impressive.|Also used alone to praise someone’s idea.
-amberbanks|The port district in the story.|“The Amberbanks” is a place name. Think docks and ships.
 amongst|In the middle of a group.|Means “among” and can sound more literary.
 an|One unspecified thing or person.|Use before a vowel sound, as in “an hour.”
 ancestor|A family member from an earlier generation.|A great-grandparent is an ancestor.
@@ -81,17 +80,13 @@ announcements|Public messages giving news.|Often used for updates before a show 
 another|One more or a different one.|“Yet another” stresses how many there have been.
 answer|A reply or a solution.|An answer to a question can settle a mystery.
 answers|Replies or explanations.|“Looking for answers” often means trying to discover the truth.
-anti-winter|Opposed to winter or its effects.|A playful invention using “anti-” to mean “against.”
 anxiety|A strong feeling of worry or unease.|Often about something that might happen.
-any|One or more, without specifying which.|“Any ally” lets you choose freely.
+any|One or more, without specifying which.|“Pick any book” means you’re free to choose.
 anybody|Any person.|A casual alternative to “anyone.” Takes a singular verb.
 anyone|Any person at all.|Common in questions such as “Is anyone home?”
-anything|Any thing or action.|“Anything else?” asks if there is more.
+anything|An object, event or action of any kind.|“Anything else?” asks if there is more.
 anywhere|In or to any place.|“Could be anywhere” means the location is unknown.
-aoruua|One of the two Sister Divas in the story.|Her image is carved on a locket.
 apologies|Expressions of regret.|“My apologies” is a polite way to say “I’m sorry.”
-apparates|Appears suddenly by magic.|A fantasy verb. In everyday speech, use “appears.”
-apparating|Appearing or moving by magic.|Fantasy language for something suddenly becoming visible elsewhere.
 apparel|Clothing.|Often used by shops selling shirts and other clothes.
 apparently|From what someone has heard or seen.|Suggests the speaker hasn’t confirmed it personally.
 appeal|Make a request or try to persuade.|“Appeal to someone’s better nature” asks them to be kind.
@@ -103,9 +98,9 @@ approached|Came closer.|The past of “approach.” A ship can approach a port.
 approaches|Moves nearer.|Use with one person or thing in the present.
 approaching|Coming closer.|Can describe an event getting nearer in time.
 arc|A curved line or path.|As a verb, to travel in a curve.
-arcane|Mysterious or understood by very few people.|In fantasy, often means magical.
+arcane|Mysterious or understood by very few people.|“Arcane rules” are rules so complicated or obscure that few people know them.
 architecture|The design and structure of buildings.|Can describe the buildings of a whole city.
-archiver|Someone who collects and preserves records.|A character title here. “Archivist” is the usual job name.
+archiver|A tool or person that stores files or records.|An archiver can bundle several files together. A professional who cares for historical records is an archivist.
 are|A present form of “be.”|Use with “you,” “we,” “they” and plural nouns.
 area|A place or part of a larger space.|“In the area” means nearby.
 areas|Parts of a place or subject.|Can refer to several separate regions.
@@ -120,17 +115,16 @@ ask|Request something or put a question to someone.|Ask someone for help or ask 
 asking|Making a request or raising a question.|“Just asking” softens a question that surprised someone.
 assault|Attack someone violently.|Stronger and more formal than “hit.”
 at|Points to a place, time or target.|“At your service” politely offers help.
-attack|Try to harm someone.|In a game, an attack roll checks whether you hit.
+attack|Try to harm someone.|An attack on an idea is strong criticism of it.
 attacked|Tried to harm or strike someone.|“Was attacked” describes the person on the receiving end.
 attacking|Trying to cause harm right now.|Can describe an ongoing fight.
-attacky|A playful way to refer to an attack.|Made-up baby talk, often for comic effect.
 attempt|An effort to do something.|“My attempt at” can sound modest or joking.
 attention|What you focus on.|If something catches your attention, you notice it.
 attracted|Drawn toward something.|“Attracted to light” means wanting to move toward it.
 attuned|Especially sensitive or connected to something.|“Attuned to” suggests noticing subtle changes.
 aunt|A parent’s sister or a similar family relation.|Can be an affectionate title for a family friend.
 aunts|More than one aunt.|Sometimes used for trusted older women outside the family.
-aura|A feeling someone or something gives off.|In fantasy, sometimes a visible field of energy.
+aura|A feeling someone or something gives off.|“An aura of mystery” means a quality that makes someone seem intriguing.
 autumn|The season between summer and winter.|Americans often call it “fall.”
 available|Ready to get, use or meet.|“Available for order” means you can buy it now.
 average|Typical or in the middle of a range.|“Average height” means neither especially tall nor short.
@@ -140,42 +134,41 @@ away|Farther from a place or person.|“Take it away” invites someone else to 
 awesome|Very good or impressive.|Common informal praise in conversation.
 awful|Very bad or unpleasant.|“An awful lot” instead means a very large amount.
 axe|A tool or weapon with a heavy cutting blade.|Also spelled “ax,” especially in American English.
-babbling|Speaking quickly in a way that’s hard to understand.|A caption often uses this for indistinct speech.
-baby|A very young child.|At the end of a shout, an excited way to address someone.
+babbling|Speaking quickly in a way that’s hard to understand.|A babbling brook is a small stream that makes a gentle bubbling sound.
+baby|A very young child.|“Baby” can also be an affectionate way to address a partner.
 baby's|Belonging to a baby.|“Baby’s first…” jokingly celebrates someone trying something new.
 back|Toward an earlier place or state.|“Draw back” can mean retreat.
 backs|The rear or outer sides of things.|The back of your hand is opposite your palm.
 backside|The rear part of something.|Can also mean someone’s bottom in casual speech.
 bad|Harmful, wrong or unpleasant.|“My bad” is a casual way to admit a mistake.
-bag|A flexible container for carrying things.|A dice bag keeps game dice together.
-bait|Tempt someone into a trap or action.|To bait an enemy away is to lure them elsewhere.
+bag|A flexible container for carrying things.|“A bag of rice” describes both the container and what’s inside.
+bait|Tempt someone into a trap or action.|A fisher uses bait to attract fish to a hook.
 balance|A stable mix of different things.|“Keep the balance” means prevent one side from taking over.
 ball|A round object or shape.|“Curl into a ball” means pull your knees close to your chest.
 banks|Land along the edge of water.|Compare a riverbank with a bank that holds money.
-banner|A flag or sign representing a group.|Here, part of the name of an order of knights.
-banneret|A knight entitled to lead troops under a banner.|A leadership title in the story.
-banners|Flags representing a group.|The Gilded Banners are the story’s protectors and lawkeepers.
+banner|A flag or sign representing a group.|“Under the banner of” means working together for a cause.
+banneret|A knight entitled to lead troops under a banner.|A historical title. A knight banneret could fight under a personal flag.
+banners|Large flags or signs that display a message.|People often carry banners in parades or protests.
 bar|A counter or place where drinks are served.|A tavern may have a bar inside.
-bard|A poet or musician who tells stories.|In fantasy games, a performer who can use magic.
+bard|A poet or musician who tells stories.|A literary word. A bard might tell a story through song.
 barely|Only just or almost not at all.|“Barely standing” suggests someone is exhausted or hurt.
 bargaining|Negotiating for a better deal.|Often involves trying to lower a price.
-barrage|Many things hitting or arriving all at once.|Can describe attacks, questions or even insects.
+barrage|Many things hitting or arriving all at once.|“A barrage of questions” means many questions asked in quick succession.
 bartender|Someone who makes and serves drinks.|Works behind the bar in a pub or tavern.
 base|The bottom or supporting part.|“At the base of” means near the bottom.
-bash|A hard hit.|A body bash uses your body to strike someone.
+bash|A hard hit.|In casual speech, a big party can also be called a bash.
 basically|In simple terms.|Often introduces a quick summary in conversation.
 basis|The main idea or reason behind something.|“On the basis of” means “based on.”
 battening|Fastening something securely.|“Batten down” means prepare for a storm or trouble.
-battings|Repeated flapping movements.|“Wingbeats” is the usual word for the sound or movement of wings.
 bay|Water partly surrounded by land.|A bay can shelter boats from rough seas.
 be|Exist or have a certain state.|“Going to be” describes a future state.
 beach|Sandy or rocky land beside water.|Say “on the beach” for the shore itself.
 beachside|Next to a beach.|Often goes before a noun, as in “beachside café.”
-beacon|A guiding light or signal.|Here, Beacon is the name of a streaming service.
+beacon|A guiding light or signal.|“A beacon of hope” is someone or something that gives people hope.
 beams|Narrow lines of light.|Light beams can shine from a single source.
 beard|Hair growing on the chin and cheeks.|A mustache grows above the lip.
 bearings|A sense of where you are.|“Get your bearings” means figure out your surroundings or situation.
-beasts|Animals, especially large or dangerous ones.|In fantasy, often wild creatures or monsters.
+beasts|Animals, especially large or dangerous ones.|“A beast of a job” is a very difficult task.
 beat|Hit repeatedly or defeat.|“Get beat up” is casual speech for being physically attacked.
 beautiful|Very pleasing to see or hear.|Can also praise a kind act or a clever move.
 beauty|The quality of being pleasing or lovely.|“Its own beauty” suggests a special kind of appeal.
@@ -187,7 +180,7 @@ been|A form of “be” used after have, has or had.|“I’ve been waiting” c
 before|Earlier than something else.|Can refer to a time or an event.
 begin|Start doing something.|“Begin to speak” and “begin speaking” both work.
 beginning|The start or the act of starting.|“Beginning to fade” means just starting to disappear.
-begins|Starts or gets underway.|“The game begins” signals the start of play.
+begins|Starts or gets underway.|“The concert begins at eight” tells you the start time.
 begun|Started.|Use after “have,” “has” or “had.” Use “began” on its own.
 behest|A request or order.|“At her behest” is a formal way to say “because she asked.”
 behind|At the back of something.|“Behind the scenes” means out of public view.
@@ -195,28 +188,27 @@ being|Existing or having a quality.|“Being careful” describes the act of tak
 belief|An idea accepted as true.|“Belief in” can express faith or trust.
 beliefs|Ideas or principles someone accepts.|Often used for religious or personal views.
 believe|Think something is true.|“I believe” can soften a statement of opinion.
-bellablarne|A man mentioned in the story.|A personal name. Someone is seeking information about him.
 below|Lower down.|A “link below” is usually in a video description.
 bend|Curve or lean over.|“Bend down” means lower your upper body.
-beneath|Under or lower than.|“Beneath your breath” means very quietly.
+beneath|Under or lower than.|“Beneath the surface” can mean hidden from view or hard to notice at first.
 beset|Trouble or surround someone.|Literary. “Beset by problems” means facing many difficulties.
 besets|Causes trouble for someone or something.|“What besets you?” means “What’s troubling you?”
 best|Better than all the others.|The highest degree of “good” or “well.”
 betray|Give away something hidden or break someone’s trust.|A look can betray feelings you meant to hide.
-better|More good, useful or suitable.|“Someone’s better nature” means their kinder side.
+better|Of higher quality or more suitable.|“Someone’s better nature” means their kinder side.
 between|In the space separating things.|“Between us” can also mean privately.
 beyond|On the farther side of something.|Can also mean more than a limit.
 big|Large in size, amount or importance.|“Too big” means larger than needed.
 bit|A small piece or amount.|“A bit tired” means a little tired.
 bits|Small parts or pieces.|“Bits and pieces” means various small things.
 black|The darkest color.|“Jet black” means deeply black.
-blades|The cutting parts of weapons or tools.|Can stand for whole swords or knives in fantasy.
+blades|The cutting parts of weapons or tools.|A fan’s blades are the flat parts that turn to move air.
 blares|Makes a sudden loud sound.|Often describes horns, alarms or loud music.
-blessed|Made holy or given special favor.|In fantasy, a blessed item may have sacred power.
+blessed|Made holy or given special favor.|“Blessed with good health” means fortunate enough to be healthy.
 blink|Close and open your eyes quickly.|Lights that “blink out” suddenly go dark.
-blockading|Blocking a route or opening.|Blocking windows with objects is also called barricading them.
+blockading|Preventing people or supplies from entering or leaving a place.|Ships can blockade a port. Protesters can blockade a road.
 blocked|Stopped or kept from passing.|A blocked view means something is in the way.
-blood|The red liquid moving through your body.|A bloodsucker feeds on blood.
+blood|The red liquid moving through your body.|“It runs in the blood” suggests a trait is common in a family.
 bloom|The period when flowers open.|“In bloom” means flowering.
 blossoms|Flowers, especially on trees.|Often suggests new growth in spring.
 blow|Move air or send something flying.|“Blow someone away” can mean impress them greatly.
@@ -230,7 +222,7 @@ bonds|Strong connections between people.|Often describes ties of friendship or f
 bone|A hard part of the skeleton.|“Feel it in your bones” suggests a deep instinct.
 bone-deep|Felt very deeply throughout the body.|Adds intensity to feelings like fear or exhaustion.
 bone-white|Pale white like dry bone.|A descriptive color, often slightly creamy or gray.
-bonus|Something extra or helpful.|In games, often points added to a roll.
+bonus|An extra payment or benefit.|“An added bonus” is something good you get on top of what you expected.
 borrow|Take and use something temporarily.|You borrow from someone. They lend it to you.
 bosom|The chest or a loving embrace.|“Return to someone’s bosom” poetically suggests safety and closeness.
 both|The two together.|“Both of us” includes the speaker and one other person.
@@ -259,24 +251,24 @@ bridges|Structures connecting two sides of a gap.|Can cross water or empty space
 brief|Lasting only a short time.|“For a brief moment” means for a few seconds.
 bright|Full of light or vivid color.|Bright eyes can suggest excitement and curiosity.
 brilliant|Very bright or extremely good.|Said alone, it often means “Excellent!”
-brim|The top edge of something.|The Ragged Brim is the edge of a great opening in the story.
+brim|The top edge of something.|“Filled to the brim” means full right up to the edge.
 bring|Carry or take something toward someone.|“Bring along” means take with you.
 brings|Carries, causes or delivers.|A change of season can bring colder weather.
 bro|A casual word for a brother or friend.|Also used to express surprise or disbelief.
-broadsword|A sword with a wide blade.|A weapon often carried by fantasy warriors.
-broken|Damaged or split apart.|A broken city may be ruined or divided.
+broadsword|A sword with a wide blade.|The broad part is the blade’s width, which makes it useful for cutting.
+broken|Damaged or split apart.|A broken promise is a promise someone failed to keep.
 brother|A male sibling.|Also used for a close friend or fellow group member.
 brought|Carried, caused or delivered.|The past of “bring.” “Brought to life” means made alive or vivid.
 brow|The forehead or eyebrow area.|A wrinkled brow often shows worry.
 brown|The color of earth or wood.|Leaves turning brown can suggest that they’re dying.
 buddy|A friend or companion.|An informal way to address someone directly.
-buggy|Related to bugs or full of them.|Used playfully for insects here. Software can also be buggy.
+buggy|Full of insects or software errors.|“The app is buggy” means it often behaves in unexpected ways.
 bugs|Small insects or similar creatures.|In everyday speech, also errors in software.
 building|A structure or the act of making one.|“Building houses” describes construction in progress.
 buildings|Structures such as homes, shops and towers.|Often refers to the built parts of a town.
 built|Made or constructed.|The past of “build.” “Built of stone” names the material.
 bunch|A group or collection.|“A bunch of” informally means several or many.
-burgeoning|Starting to grow or develop quickly.|Can describe emerging horns or a growing talent.
+burgeoning|Starting to grow or develop quickly.|A burgeoning industry is one that’s growing fast.
 burial|Putting a dead body in the ground.|Often includes a ceremony to honor the dead.
 burns|Feels painfully hot or stings.|Smoke can make your eyes burn without a flame touching them.
 burst|A sudden short rush of something.|“A burst of laughter” starts quickly and ends soon.
@@ -292,14 +284,12 @@ buzz|A low, continuous vibrating sound.|Often made by insects flying nearby.
 buzzing|Making a steady vibrating sound.|A swarm can be heard buzzing before you see it.
 by|Near something or through someone’s action.|“Made by” identifies the maker.
 bye|A short way to say goodbye.|Casual and friendly when leaving.
-bye-ya|A playful goodbye.|An informal twist on “bye.”
 bygones|Past troubles or disagreements.|“Let bygones be bygones” means stop resenting old hurts.
 cacophonous|Loud, harsh and unpleasant to hear.|Usually describes several clashing sounds at once.
 call|Name, describe or get someone’s attention.|“Call a place home” means live there and belong there.
-called|Named, announced or shouted.|In a game, calling a choice means saying it aloud.
-calli|A nickname for Calliope.|The other players use this shorter name at the table.
+called|Named, announced or shouted.|“They called off the meeting” means they canceled it.
 calling|Naming or addressing someone.|“Stop calling me that” objects to a nickname or label.
-calliope|A player’s name in this show.|Mori Calliope plays Kaz, the young bard.
+calliope|A musical instrument that plays tunes through a set of whistles.|The loud, bright sound was once common at circuses and on steamboats.
 calls|Names someone or speaks out loudly.|“Calls you a friend” means describes you as a friend.
 calm|Peaceful and free of strong emotion.|“Calm down” means become less upset or excited.
 calms|Becomes or makes someone more relaxed.|“Calms down” often follows a scare.
@@ -307,8 +297,6 @@ came|Arrived or moved toward a place.|The past of “come.” Use “has come”
 cameras|Devices that record images or video.|“Keep the cameras rolling” means continue filming.
 can|Have the ability or permission to do something.|Follow with a plain verb, as in “can swim.”
 can't|Short for “cannot.”|Can express inability, refusal or disbelief.
-candleheart|A member of a group in the story.|The group studies the great opening called the Undermaw.
-candlehearts|The group investigating the Undermaw.|A fantasy organization that sends teams into the depths.
 candor|Open, honest speech.|Thanking someone for their candor means appreciating a frank answer.
 cannot|Be unable or forbidden to do something.|Usually one word. More emphatic than “can’t.”
 canopies|Layers of branches and leaves overhead.|A tree canopy forms a natural roof.
@@ -324,12 +312,12 @@ carry|Hold something while moving it.|Can also describe supporting another perso
 carts|Vehicles with wheels used to move goods.|Often pulled by people or animals.
 carving|An image cut into a hard material.|A carving of someone shows their likeness.
 case|A situation or example.|“If that’s the case” means “if that’s true.”
-cast|The performers in a show.|In fantasy, “cast a spell” means use magic.
-casualness|A relaxed or unconcerned manner.|Can suggest someone is taking a danger too lightly.
+cast|The performers in a show.|As a verb, “cast someone as” means choose them to play a role.
+casualness|A relaxed or unconcerned manner.|“With studied casualness” suggests a deliberate effort to seem relaxed.
 catch|Grab, capture or notice.|“Catch your attention” means make you notice something.
 cathedral|A large church that serves as a bishop’s seat.|Often suggests a tall, grand building.
 cathedral-like|Resembling a grand church.|The ending “-like” means similar in appearance or character.
-caught|Captured, discovered or trapped.|The past of “catch.” Someone caught in a blast is hit by it.
+caught|Captured, discovered or trapped.|The past of “catch.” “Caught in traffic” means delayed by heavy traffic.
 cause|A reason for something.|“Cause for concern” means a reason to worry.
 caused|Made something happen.|“What caused it?” asks how the problem started.
 cave|A natural hollow in rock.|Often has an entrance in a cliff or hillside.
@@ -344,36 +332,36 @@ chamber|An enclosed room or space.|Can mean a room inside a cave.
 chance|An opportunity or possibility.|“Have a chance to” means get an opportunity to do something.
 change|Make or become different.|“Change the world” suggests a powerful, lasting effect.
 changed|Became different or made something different.|“Changed over time” suggests a gradual process.
-chant-like|Sounding like repeated rhythmic speech.|Often describes the sound of a ritual or spell.
+chant-like|Sounding like repeated rhythmic speech.|A chant-like tune often repeats the same few notes.
 chanted|Repeated words in a steady rhythm.|Often done by a group speaking together.
 chaos|Complete confusion or disorder.|“Chaos ensued” means things became wildly disorganized afterward.
-character|A person in a story or game.|Players act and make choices as their characters.
+character|A person in a story, film or game.|It can also mean someone’s personality, as in “That’s out of character for her.”
 charge|A responsibility or duty.|“Their charge” can mean the task they must carry out.
 charges|People or things someone must look after.|A guardian’s charges are under their protection.
 charismatic|Good at attracting people’s attention and affection.|Suggests a strong, appealing personality.
-charm|A quality that makes someone pleasant or appealing.|A “charm point” is an especially endearing feature.
-chasm|A deep, wide gap in the ground.|Pronounced “KAZ-um.” Also used for a huge difference in opinions.
+charm|A quality that makes someone pleasant or appealing.|“Turn on the charm” means make a special effort to win someone over.
+chasm|A deep, wide gap in the ground.|The “ch” sounds like k. A chasm between two groups is a major difference of opinion.
 chat|An informal conversation.|A fireside chat suggests a relaxed, friendly discussion.
 check|Look at or examine something.|“Check out” means take a look at something interesting.
 checked|Examined or verified.|Someone who has “checked out” mentally has stopped paying attention.
 checkout|The step where you pay for a purchase.|Enter a discount code at checkout.
 children|Young people or someone’s sons and daughters.|The irregular plural of “child.”
-chill|Relaxed and easy to get along with.|Informal. Can also mean a feeling of cold.
+chill|Relaxed and easy to get along with.|Informal. “Let’s chill” means let’s relax or spend time together.
 chillier|A little colder.|Often describes an uncomfortable change in temperature.
 chin|The part of the face below the mouth.|“Chin up” encourages someone to stay positive.
 choose|Pick one of several options.|“Choose between” introduces the alternatives.
 chooses|Selects an option.|The present form used with “he,” “she” or “it.”
 chose|Picked or decided on something.|The past of “choose.” Rhymes with “rose.”
-chosen|Selected from several possibilities.|“The chosen ones” often have a special destiny in stories.
+chosen|Selected from several possibilities.|Use after “have,” “has” or “had,” as in “We’ve chosen a date.”
 chuckle|Laugh softly.|Usually quieter and shorter than a full laugh.
-chuckles|Gives a small, quiet laugh.|In captions, this marks a sound the speaker makes.
+chuckles|Gives a small, quiet laugh.|“He chuckles to himself” means he laughs quietly about a private thought.
 chuckling|Laughing quietly.|Often shows mild amusement or affection.
-cinder|A small piece of partly burned material.|In a spell name, it hints at fire or heat.
+cinder|A small piece of partly burned material.|Cinders can stay hot long after the flames die down.
 circle|A round shape or path.|“In a circle” describes moving around a center.
 circles|Round shapes or marks.|Dark circles under the eyes often suggest tiredness.
 circling|Moving around someone or something.|Opponents may circle each other while waiting to strike.
 circumstance|A fact or condition affecting a situation.|Often plural in “under these circumstances.”
-citizens|Members of a city or country.|In the story, the townspeople whom guards protect.
+citizens|Members of a city or country.|Citizens of a country usually have rights such as voting in its elections.
 city|A large town or urban area.|A city can contain many different districts.
 city's|Belonging to a city.|“The city’s past” means the history of that city.
 cityscape|The view or shape of a city.|Like “landscape,” but focused on streets and buildings.
@@ -381,17 +369,17 @@ civilian|Someone outside the armed forces.|Before a noun, it describes an ordina
 civilians|People who are outside the fighting forces.|Often contrasted with soldiers or armed guards.
 claimed|Said something was true.|Can suggest that the statement hasn’t been proven.
 clamber|Climb awkwardly with hands and feet.|Suggests effort and an uneven surface.
-clambering|Scrambling up or over something.|Useful for picturing creatures climbing rough walls.
-clan|A group linked by family or ancestry.|Often a named family group in fantasy.
+clambering|Scrambling up or over something.|Say “clambering over rocks” or “clambering up a steep bank.”
+clan|A group linked by family or ancestry.|“The whole clan” can mean everyone in a large family.
 clanking|Making heavy metallic sounds.|Armor clanks as its metal parts knock together.
 claps|Hits the hands together.|Often signals approval after a performance.
-class|A group or type.|In role-playing games, a character’s role and set of abilities.
+class|A group or type.|“A class of its own” means something stands out as unusually good.
 clattering|Making several quick, hard knocking sounds.|Hooves or loose objects often clatter.
 claustrophobic|Afraid of being in tight, enclosed places.|A cramped tunnel can also feel claustrophobic.
 clawed|Having sharp, curved nails.|A clawed hand has claws on its fingers.
 claws|Sharp, curved nails on an animal’s feet.|Used for gripping, climbing or tearing.
-clear|Remove something or make it easy to see.|In the game, clear stress by removing marks.
-cleared|Removed or made free of something.|Cleared damage or stress no longer counts against a character.
+clear|Easy to understand or see.|“Make it clear” means explain something so there’s no doubt.
+cleared|Removed or made free of something.|“The sky cleared” means the clouds went away.
 clearing|An open space among trees.|Often a patch of light in a forest.
 clearly|Obviously or in an easy-to-understand way.|At the start of a sentence, it can sound sarcastic.
 cliff|A steep, high face of rock.|The cliff edge is where the ground drops away.
@@ -399,11 +387,11 @@ climb|Move up or down using hands and feet.|“Climb down” means descend caref
 climbing|Moving up or along a steep surface.|Rock climbing involves gripping small holds.
 cling|Hold on tightly or stay very close.|“Cling to the shadows” means stay hidden in dark places.
 cloak|A loose outer garment worn over the shoulders.|Often fastened at the neck like a cape.
-cloaked|Covered or hidden from view.|In the game, a rogue can use this feature to stay unseen.
+cloaked|Covered or hidden from view.|“Cloaked in secrecy” means deliberately kept private.
 clocking|Noticing or spotting something.|Informal. “Did you clock that?” asks whether you noticed.
 close|Near in distance or strongly connected.|A close friend is someone you trust.
 closely|With little distance or great attention.|“Watch closely” means pay careful attention.
-closer|Nearer in space, time or relationship.|“Growing closer” can suggest a storm approaching.
+closer|Nearer in space, time or relationship.|When two people grow closer, their relationship becomes stronger.
 closes|Shuts or brings together.|“Closes her eyes” means shuts her eyelids.
 closest|Nearest of all.|“Closest to” identifies the shortest distance.
 cloth|Woven material or fabric.|A piece of cloth can be used as a covering.
@@ -414,33 +402,33 @@ cluster|A group of things close together.|A cluster is usually smaller and tight
 clustered|Grouped closely together.|“Clustered around” means gathered near a central point.
 clusters|Several tight groups.|“In clusters” describes how things are arranged.
 cobblestone|A rounded stone used to pave streets.|Cobblestone streets have a rough, uneven surface.
-cocked|Tilted at an angle.|A cocked die hasn’t landed flat, so players often roll it again.
+cocked|Tilted at an angle.|“She cocked her head” means she tilted it to one side.
 cocooned|Wrapped tightly or enclosed on all sides.|Like an insect inside a protective covering.
 code|A set of letters or numbers with a purpose.|At checkout, a code may give a discount.
 cold|Low in temperature.|A cold response can also mean an unfriendly one.
-coldness|A low temperature or lack of warmth.|“Pockets of coldness” means small, unusually cold areas.
+coldness|A low temperature or lack of warmth.|Coldness in someone’s voice can make them sound unfriendly.
 collapse|Fall down or give way.|Can be a noun, as in “a tunnel collapse.”
 collapsed|Fell down or gave way.|A collapsed roof has fallen in.
 collapsing|Falling apart or giving way.|Suggests the danger is still developing.
-collect|Gather items together.|Someone may collect dice as a hobby.
+collect|Gather items together.|To collect someone from the station is to go there and pick them up.
 coloration|The color or pattern of colors something has.|More descriptive and formal than “color.”
 com|A common ending for website addresses.|Read “.com” aloud as “dot com.”
 come|Move toward someone or arrive.|“Come with me” invites someone to join you.
 comes|Arrives or moves closer.|“Comes out at” can introduce a release time or total.
 comfortable|Feeling relaxed or physically at ease.|Can describe both a person and their surroundings.
-coming|Moving nearer or about to happen.|“Winter is coming” means the season is approaching.
-commands|Orders that someone expects others to follow.|A muffled command is hard to hear clearly.
+coming|Moving nearer or about to happen.|“In the coming weeks” means over the next few weeks.
+commands|Orders that someone expects others to follow.|“Give a command” means tell someone what to do.
 committed|Dedicated or firmly involved.|“Committed to” suggests serious effort toward a goal.
 commonly|Often or in many cases.|“Commonly seen” means easy to encounter.
-commune|Share a deep connection or communicate spiritually.|In the game, an ability for asking spirits for guidance.
-communicating|Exchanging messages or information.|Can happen through words, signs or magic.
+commune|Share a deep connection or communicate spiritually.|Use “commune with” when describing a sense of closeness to nature.
+communicating|Exchanging messages or information.|You can communicate through speech, gestures or writing.
 communing|Connecting deeply or spiritually.|“Communing with nature” suggests quiet, focused contact.
 communities|Groups sharing a place or common interests.|Each neighborhood may have its own community.
 community|People connected by a place or interest.|A community hall is a shared meeting space.
 complete|Whole, finished or without limits.|“Complete access” means no part is off limits.
 completely|Totally or in every way.|“Completely ruined” leaves little hope of repair.
 compliment|A remark expressing praise.|“Pay someone a compliment” means say something nice about them.
-concept|An idea or general plan.|Often describes the basic idea behind a character.
+concept|An idea or general plan.|“Grasp a concept” means understand an idea.
 concern|Worry or something that matters.|“A look of concern” means a worried expression.
 concerned|Worried or involved.|“Concerned about” usually introduces the source of worry.
 concerning|Giving a reason to worry.|Before a topic, it can also mean “about.”
@@ -449,11 +437,11 @@ condensed|Packed into a smaller space.|Can describe tightly grouped shapes or a 
 confidently|In a way that shows self-belief.|Someone walking confidently seems sure of where they’re going.
 confused|Unsure what is happening or what something means.|A confused person needs an explanation.
 conjure|Make something appear by magic.|“Conjure up” can also mean bring an image to mind.
-conjured|Created or brought into view by magic.|A conjured hand is a magical creation.
-conjuring|Making something appear through magic.|Can refer to the act of casting a spell.
+conjured|Made something appear or brought it to mind.|“The smell conjured up memories” means the smell reminded someone of the past.
+conjuring|Making something appear through magic.|A conjuring trick is a performance that creates an illusion.
 connect|Join things or form a link.|“Connect to” a network means gain access to it.
 connected|Linked or related.|Two events may be connected even if they happen far apart.
-connection|A link or relationship.|A strong connection can be emotional or magical.
+connection|A link or relationship.|“Make a connection” can mean notice how two ideas fit together.
 conquer|Defeat or gain control over something.|Can also mean overcome a fear.
 conscience|Your inner sense of right and wrong.|A clear conscience means you feel no guilt.
 conscious|Awake or aware of something.|“Conscious of” means aware of.
@@ -461,9 +449,9 @@ consciousness|Awareness of yourself and your surroundings.|“Lose consciousness
 conscripted|Forced to join military service.|A conscript is a soldier who had to serve.
 considered|Thought about or regarded as.|“Is considered safe” means people judge it to be safe.
 consume|Eat, use up or destroy completely.|A fire can consume an entire building.
-consumed|Used up or eaten.|In games, a consumed item disappears after use.
+consumed|Used up or eaten.|“Consumed by worry” means so worried that it’s hard to think about anything else.
 contact|Touch or communication.|“Make eye contact” means look directly into someone’s eyes.
-content|Material people watch, read or listen to.|Here the stress is on the first syllable.
+content|Material people watch, read or listen to.|Stress the first syllable for this noun and the second for the adjective meaning “satisfied.”
 continent|A very large area of land.|A continent can contain many countries.
 continue|Keep doing something or start again.|Both “continue walking” and “continue to walk” work.
 continues|Keeps going or stretches farther.|A path can continue beyond what you see.
@@ -472,14 +460,14 @@ conversing|Talking with someone.|A slightly formal way to say “chatting.”
 convince|Make someone believe something or agree to act.|Try “convince them to stay.”
 convinced|Sure that something is true.|“Not convinced” politely expresses doubt.
 cool|Slightly cold or make less hot.|Also casual praise for something impressive.
-cooldown|A period of settling down after activity.|Here, the title of a discussion after the game.
+cooldown|A period of settling down after activity.|Gentle stretches can be part of a cooldown after exercise.
 cooler|Less warm.|Can also mean more impressive in casual speech.
 copy|One example of a book, game or recording.|A physical copy is something you can hold.
-core|The central or most important part.|A core set contains the basic game materials.
+core|The central or most important part.|“At its core” introduces the main idea behind something.
 corner|A place where sides or streets meet.|“Around the corner” can mean very near.
 corpse|A dead body.|A direct word often used in crime or fantasy stories.
 correct|Right or accurate.|“Is that correct?” asks someone to confirm a fact.
-cost|What you give up to get something.|Game abilities can cost points instead of money.
+cost|What you give up to get something.|“At the cost of” introduces a sacrifice, such as time or privacy.
 could|Expresses possibility, past ability or a polite request.|“Could it be?” suggests uncertainty.
 could've|Short for “could have.”|Use before a past participle, as in “could’ve gone.”
 couldn't|Short for “could not.”|Can express inability or a strong doubt.
@@ -496,15 +484,15 @@ cracked|Split along lines without fully separating.|Cracked walls may still be s
 cracks|Narrow breaks or gaps.|Cracks in the ground can signal movement below.
 craftsmanship|Skill shown in making something by hand.|Fine detail is a sign of good craftsmanship.
 crawling|Moving low along a surface.|Insects and people can both crawl.
-creation|The act of making something new.|Character creation includes choosing a role and abilities.
-creature|A living being.|In fantasy, often a strange animal or monster.
-creatures|Living beings or imagined monsters.|Useful when the speaker doesn’t know the species.
+creation|The act of making something new.|“The creation of new jobs” means making more work opportunities available.
+creature|A living being.|“A creature of habit” is someone who likes to follow a routine.
+creatures|Living beings, especially animals.|“Sea creatures” includes animals such as fish, crabs and octopuses.
 creepy|Making you feel uneasy or frightened.|Informal. Often describes strange places or unsettling behavior.
 cries|Loud calls or shouts.|“Cries of pain” are sounds made when hurt.
 crimson|A rich, deep red.|A literary color word often associated with blood.
-crit|Short for a critical success.|In Daggerheart, rolling matching numbers on the two Duality Dice.
+crit|In games, an informal name for a critical hit.|A crit usually does more damage than an ordinary hit.
 critic|Someone who judges or reviews things.|“Everyone’s a critic” jokes about people finding fault.
-critical|Extremely important or serious.|Critical Role is the name of the group producing the show.
+critical|Extremely important or serious.|“Critical of” someone means expressing disapproval of them.
 crooked|Bent or uneven.|A crooked path changes direction instead of running straight.
 crop|Plants grown for food or another use.|Can mean a whole season’s harvest.
 crops|Plants grown on farms.|Early frost can harm crops before harvest.
@@ -514,7 +502,7 @@ crown|A headpiece showing royal rank or honor.|Can also mean the top of the head
 crumble|Break into small pieces.|Old stone may crumble under pressure.
 crumbled|Broken into small pieces.|Crumbled walls have fallen apart.
 cry|Shed tears or call out loudly.|“Cry out” usually means shout suddenly.
-crystal|A clear solid with a regular structure.|A crystal ball is used in stories to see distant events.
+crystal|A solid whose atoms form a repeating pattern.|“Crystal clear” means very easy to see or understand.
 curling|Bending into a rounded shape.|Flower petals can curl as they dry.
 curls|Bends or twists around.|“Curls up” can describe pulling the body into a ball.
 current|A flow of air or water.|As an adjective, it also means happening now.
@@ -527,27 +515,26 @@ cut|Divide or remove with something sharp.|“Cut off” can also mean interrupt
 cute|Appealing in a sweet or attractive way.|“Kind of cute” makes the praise sound less direct.
 cycle|A series of events that repeats.|The seasons form a yearly cycle.
 cycles|Repeated series of changes.|Moon cycles run through the phases of the moon.
-d|The divider in dice notation.|In “2d8,” roll two dice with eight sides each.
-da|A playful spelling of “the.”|Used in a nickname here to imitate informal speech.
+d|The fourth letter of the English alphabet.|In music, D is the note between C and E.
+da|An informal word for a father.|“My da” means “my dad” in parts of Ireland and Scotland.
 dagger|A short, sharp knife used as a weapon.|Usually smaller than a sword.
-daggerheart|The tabletop role-playing game used in the show.|Players describe actions and roll dice to see what happens.
 daily|Every day or happening each day.|“Daily routine” means the things you regularly do each day.
-damage|Harm done to someone or something.|In games, damage points measure the force of a hit.
+damage|Harm done to someone or something.|Say “damage to the roof” or “the storm damaged the roof.”
 damaged|Harmed or partly broken.|“Heavily damaged” means badly hurt or broken.
-dance|Move to a rhythm.|Can describe a graceful sequence of movements during a fight.
+dance|Move to a rhythm.|“Dance around a question” means avoid answering it directly.
 danger|The possibility of harm.|“In danger” means at risk of being hurt.
 dangerous|Likely to cause harm.|A dangerous journey involves serious risks.
-dark|Without much light.|In fantasy, can also suggest danger or evil.
+dark|Without much light.|“Keep someone in the dark” means avoid telling them what’s happening.
 darkness|Lack of light.|Often suggests mystery, fear or a threatening force.
 darlings|People you feel affection for.|A warm, sometimes theatrical way to greet an audience.
 darts|Moves very quickly and suddenly.|Something darting toward you can be hard to dodge.
-date|A romantic meeting or the person you meet.|“My date” can refer to the person.
+date|A day on the calendar or a romantic meeting.|“Set a date” means choose a day for something to happen.
 dates|Romantic outings or days on a calendar.|“Go on dates” usually refers to romance.
-dawn|The time when daylight first appears.|Here, part of a knight’s title.
+dawn|The time when daylight first appears.|“It dawned on me” means I suddenly realized something.
 day|A period of 24 hours or the hours of daylight.|“How’s your day going?” is a friendly check-in.
 days|Periods of 24 hours.|“For seven days” means for one week.
 dead|No longer alive.|The adjective for someone or something that has died.
-deadbeats|People who avoid paying what they owe.|Here, a playful name for Mori Calliope’s fans.
+deadbeats|People who avoid paying what they owe.|Informal and insulting. It can also describe people who avoid work or responsibility.
 dear|Loved or valued.|“My dear” can sound affectionate or old-fashioned.
 dearest|Most loved.|An especially warm way to address someone by name.
 death|The end of life.|“Die” is the verb and “dead” describes the state.
@@ -559,19 +546,17 @@ decide|Make a choice.|“Decide to leave” means choose to go.
 decided|Made a choice.|“Have decided” tells us the choice has already been made.
 decides|Chooses what to do.|“Decides against” means chooses to avoid an option.
 deciphering|Working out something hard to understand.|Can mean reading a code or interpreting someone’s words.
-dedicated|Strongly committed to a purpose.|In this game, Dedicated Upbringing can change which Hope die you roll.
+dedicated|Strongly committed to a purpose.|Use “dedicated to” with a noun or an -ing form, as in “dedicated to helping others.”
 deeds|Things someone does.|“Good deeds” are kind or helpful actions.
-deep|Far below a surface or far inside something.|“The deep” suggests a vast, mysterious lower region.
+deep|Far below a surface or far inside something.|“In deep water” can mean in serious trouble.
 deeper|Farther down or farther inside.|“Deeper into” describes moving away from an entrance.
 deeply|Very strongly or far down.|“Deeply concerned” means seriously worried.
-deepmaw|A dark place below the city in the story.|“Maw” suggests a huge open mouth.
 defend|Protect from an attack or danger.|Defend someone against a threat.
 defiant|Openly refusing to give in.|Suggests bold resistance even when facing bad odds.
 definitely|For sure or without doubt.|“Definitely not” is a strong no.
 deflect|Make something turn aside.|A shield can deflect a blow away from you.
 deity|A god or goddess.|A formal word often used when discussing religion or fantasy.
 delicious|Very pleasant to taste.|“Something delicious” means a tasty food or drink.
-dellos|The name of a senior figure in the story.|Matron Dellos offers Giryn guidance.
 delved|Explored deeply or dug into something.|“Delved into” can describe exploring a cave or researching a mystery.
 demigods|Beings with some divine power.|In many myths, a demigod has one human and one divine parent.
 demise|Death or an ending.|“Meet your demise” is a dramatic way to say “die.”
@@ -579,27 +564,26 @@ denizens|People or creatures living in a place.|A literary alternative to “inh
 dense|Packed closely together.|A dense forest has little space between trees.
 densely|With very little space between things.|“Densely packed” means crowded tightly together.
 denying|Refusing someone something or saying something is untrue.|“Denying me” can mean repeatedly turning down my requests.
-depending|Changing according to something else.|“Depending on the roll” means the dice determine the result.
+depending|Changing according to something else.|“Depending on the weather” means the weather will influence what happens.
 depicted|Shown in a picture or described in words.|“Depicted as” tells you how someone is portrayed.
 depth|How far down something goes.|The depth of a hole runs from top to bottom.
 depths|The deepest parts of something.|“In the depths of winter” means during its coldest period.
 descend|Move downward.|More formal than “go down.” The opposite is “ascend.”
-descends|Goes downward.|Can describe a creature moving down or a tunnel sloping down.
+descends|Goes downward.|“The road descends to the coast” means it slopes downhill.
 describe|Say what something is like.|Describe a scene to someone by giving details.
 describing|Giving details about someone or something.|Often answers “What does it look like?”
 deserve|Have earned or be worthy of something.|“Deserve better” means someone should be treated more kindly.
 despair|A feeling that all hope is gone.|“Fall into despair” means lose hope.
 destined|Seemingly certain to happen.|“Destined to” suggests a future already decided by fate.
-destroyed|Ruined completely or put out of action.|In combat, it can mean an enemy has been defeated.
+destroyed|Ruined completely or put out of action.|“The fire destroyed the building” suggests there was little left to repair.
 destruction|The act or result of ruining something.|Often describes damage on a large scale.
 details|Small pieces of information.|“Give me the details” asks for a fuller explanation.
-devilish|Mischievous or like a devil.|Can be playful, especially as part of a performer’s title.
+devilish|Mischievous or like a devil.|A devilish grin suggests someone is planning a prank.
 dew|Tiny drops of water that form on cool surfaces.|Often seen on grass early in the morning.
-diamond-y|Somewhat like a diamond in shape or appearance.|A playful description of a die. “Diamond-shaped” is more standard.
 dice|Small objects with numbered sides used in games.|One is traditionally a die. Roll dice to get a random result.
 did|The past of “do.”|In past questions, say “Did you go?” using the plain verb.
 didn't|Short for “did not.”|Use with a plain verb, as in “didn’t see.”
-die|Stop living, or a single numbered game piece.|A Hope die is one of the dice used in Daggerheart.
+die|To stop living.|As a noun, a die is one of the numbered pieces you roll in a game.
 died|Stopped living.|The past of “die.” “Has died” reports a death.
 dies|Stops living.|Used with a singular subject, as in “the plant dies.”
 different|Unlike something else.|“Different from” is a common way to compare things.
@@ -622,11 +606,11 @@ disseminate|Spread information among many people.|Formal. In conversation, “sp
 dissipates|Spreads out and fades away.|Mist, smoke or tension can dissipate.
 distance|The space between two things.|“Quite a distance” means a fairly long way.
 distant|Far away in space or time.|A distant sound comes from far off.
-distract|Take someone’s attention away from something.|A distraction can help someone sneak past guards.
+distract|Take someone’s attention away from something.|Use “distract someone from” to name the task that lost their attention.
 distracted|Unable to focus because something else has your attention.|“Distracted by noise” names what interrupted you.
 disturb|Interrupt, bother or upset something.|“Disturb the peace” means break the calm.
 diva|A famous or talented female singer.|Can be praise or a joke about demanding behavior.
-divas|Celebrated female singers or performers.|The Sister Divas are legendary figures in this story.
+divas|Celebrated female singers or performers.|Calling people divas can suggest they expect special treatment.
 dizziness|A feeling of spinning or being unsteady.|You might feel dizziness after standing up too quickly.
 do|Perform an action or help form a question.|In “we do have,” it adds emphasis.
 docked|Brought a ship into a port and secured it.|A docked ship is tied up beside land.
@@ -643,7 +627,7 @@ door|A movable barrier across an entrance.|A door swings on hinges.
 doors|Movable panels that open and close entrances.|“Indoors” means inside a building.
 doorway|An opening where a door fits.|You can stand in a doorway while the door is open.
 down|Toward a lower position.|“Wind down” means gradually relax or finish an activity.
-downtime|Time away from work or action.|In Daggerheart, a rest period when characters can recover or prepare.
+downtime|Time when you can relax or when a system is out of service.|“Scheduled downtime” is a planned pause, usually for maintenance.
 dozen|A group of twelve.|“A dozen or so” means roughly twelve.
 dozens|Many groups of twelve.|“Dozens of” often means a lot, without an exact count.
 drama|Exciting events or personal conflict.|In casual talk, often means arguments or gossip.
@@ -664,7 +648,7 @@ dusty|Covered in fine dirt or muted in color.|“Dusty red” is a softer, less 
 duties|Tasks someone is responsible for.|Often tied to a job or role.
 duty|A responsibility or moral obligation.|“Have a duty to” means feel required to act.
 dying|In the process of losing life.|The -ing form of “die.” A dying plant may wilt.
-each|Every one considered separately.|“Each player” focuses on the players one at a time.
+each|Every one considered separately.|“Each student” focuses on the students one at a time.
 earlier|Before now or another point in time.|“Earlier today” means at a previous time today.
 early|Near the beginning or before the expected time.|An early winter arrives sooner than usual.
 ears|The body parts used to hear.|“Keep your ears open” means listen for useful information.
@@ -675,10 +659,10 @@ easy|Requiring little effort or skill.|“Take it easy” means relax or slow do
 eat|Take food into your body.|The past is “ate.” Use “eaten” after “have.”
 edge|The outer limit of something.|Standing at the edge of a cliff means near the drop.
 edges|Outer lines or borders.|“Around the edges” means near the outside of something.
-effect|A result or change caused by something.|A spell’s effect is what happens when it works.
+effect|A result or change caused by something.|Say “have an effect on,” as in “Sleep has an effect on memory.”
 effects|Results or changes caused by something.|“Lasting effects” continue after the original event.
 egregious|Extremely and obviously bad.|A strong, formal criticism, often of a mistake or lie.
-eidolons|Spirits or ghostlike beings.|In this story, people seek guidance from them.
+eidolons|Ghostly images or idealized versions of things.|The plural of “eidolon,” a rare literary word for a phantom or ideal image.
 eight|The number 8.|Sounds like “ate,” the past of “eat.”
 either|One or the other of two choices.|“Either… or…” introduces alternatives.
 elbow|The joint where your arm bends.|It connects the upper arm to the forearm.
@@ -693,25 +677,25 @@ emerge|Come out or become visible.|Something can emerge from shadow into light.
 emerges|Comes out into view.|“Emerges from” tells you where something was hidden.
 emerging|Coming out or starting to appear.|Suggests something is still coming into view.
 emotional|Related to strong feelings.|“Emotional support” means comfort or encouragement.
-emphasize|Draw attention to something or give it extra force.|Here the player adds impact to a move.
+emphasize|Draw attention to something or give it extra force.|Speakers often emphasize a word by saying it more loudly or slowly.
 empire|Several lands under one ruling power.|Often ruled by an emperor or empress.
 encampments|Temporary places where groups live in tents.|Often used for soldiers or travelers.
-encircle|Form a ring around someone or something.|Enemies may encircle a target to block escape.
+encircle|Form a ring around someone or something.|A ring of trees can encircle a pond.
 enclave|A small, distinct community within a larger area.|Can suggest a sheltered group or settlement.
 encountering|Coming across someone or something.|Often suggests an unexpected meeting or problem.
 end|The final part or stopping point.|“The end of spring” means the last part of that season.
 ending|Coming to a stop.|Also the final part of a story.
 ends|Finishes or stops.|“Ends up” introduces what finally happens, often unexpectedly.
-enemies|People or creatures acting against you.|The plural of “enemy.” In combat, your opponents.
-energy|Power that makes things happen.|In fantasy, often a force behind magic.
+enemies|People or groups who oppose or want to harm someone.|“Make enemies” means do something that turns people against you.
+energy|The strength to be active or the power to do work.|“I’m out of energy” means I’m too tired to keep going.
 enough|As much as needed.|Before nouns but after adjectives, as in “enough time” and “fast enough.”
 ensue|Happen afterward as a result.|“Chaos ensues” means the situation then becomes a mess.
 enter|Go into a place.|“Enter the room” means “go into the room.”
-enters|Goes into a place.|A storyteller may use this to introduce a character.
+enters|Goes into a place.|“The train enters the tunnel” means it goes into the tunnel.
 entire|Whole or complete.|“The entire group” includes every member.
-entities|Separate beings or things.|A useful word for creatures whose nature is still unknown.
-entity|A distinct thing or being.|In fantasy, often a mysterious creature or spirit.
-entranced|So fascinated that you barely notice anything else.|Can suggest the spell of music or actual magic.
+entities|Things or organizations that exist separately.|Two companies can share an owner and still be separate legal entities.
+entity|A distinct thing or organization.|“As a single entity” means as one unit.
+entranced|So fascinated that you barely notice anything else.|“Entranced by the music” describes someone listening with complete attention.
 entrances|Ways into a place.|A side entrance lets you avoid the main door.
 entry|The act or means of going in.|“Gain entry” means get inside.
 entryway|An opening or small area leading inside.|Often the space just inside a front door.
@@ -724,12 +708,11 @@ error|A mistake.|“The error of their ways” means what they’ve been doing w
 erupt|Burst out suddenly and forcefully.|Volcanoes erupt, and crowds can erupt in cheers.
 erupting|Bursting out with force.|Suggests a sudden, powerful release.
 especially|More than usual or in particular.|“Especially here” singles out one place.
-essence|The most basic nature or a concentrated substance.|In fantasy, it can be a substance carrying magical power.
-evasion|The act of avoiding something.|In Daggerheart, the number an attack must reach to hit you.
-evasion's|Short for “evasion is” here.|The player is giving their defense score.
-even|Highlights something surprising or unexpected.|“Even the guards ran” suggests you expected them to stay.
+essence|The basic nature of something or a concentrated flavoring.|“In essence” introduces the main point of an idea.
+evasion|The act of avoiding something.|“Tax evasion” means illegally avoiding taxes you owe.
+even|Highlights something surprising or unexpected.|“Even the experts were puzzled” suggests the problem was unusually hard.
 eventually|In the end, after some time.|Often suggests a wait or a series of events.
-every|All members of a group, one by one.|Use a singular noun, as in “every player.”
+every|All members of a group, one by one.|Use a singular noun, as in “every morning.”
 everybody|All the people in a group.|Use a singular verb, as in “everybody knows.”
 everyone|All the people involved.|Means “everybody.” Use “everyone is” even for a large group.
 everyone's|Short for “everyone is” or “everyone has.”|Can also show ownership, as in “everyone’s turn.”
@@ -741,7 +724,7 @@ exactly|Precisely or completely correctly.|On its own, it means “That’s just
 excited|Feeling eager and happy about something.|A person feels excited about an exciting event.
 excitement|A strong feeling of eagerness or thrill.|“Full of excitement” suggests someone can hardly wait.
 exciting|Making someone feel eager or thrilled.|Use for the thing causing the feeling, like exciting news.
-exclaims|Speaks suddenly with strong feeling.|In captions, it may mark a shout of surprise.
+exclaims|Speaks suddenly with strong feeling.|“She exclaims in surprise” means she cries out because something unexpected happened.
 existing|Already present or in use.|“Existing buildings” means ones that are already there.
 exit|Leave a place or a way out.|An exit sign points toward a way out.
 expand|Grow larger or spread farther.|A city can expand into nearby land.
@@ -749,16 +732,15 @@ expanding|Growing in size or range.|An expanding gap is getting wider.
 expanse|A wide, open stretch of something.|Often describes land, sky or water extending far away.
 expedition|An organized journey with a purpose.|Often undertaken to explore or investigate.
 expeditions|Planned journeys to explore or investigate.|“Send expeditions” means send groups on those journeys.
-experience|Something you live through or knowledge gained by doing.|In Daggerheart, a relevant background skill can boost a roll.
+experience|Something you live through or knowledge gained by doing.|“Work experience” describes what you’ve learned on the job. “An experience” is an event.
 expiring|Coming to an end or dying.|For living creatures, a formal way to say “dying.”
 explain|Make something easier to understand.|Say “explain it to me” when you need help.
 express|Show or communicate a thought or feeling.|Words, gestures and facial expressions can all do this.
 expression|A look on someone’s face or a way of saying something.|A shaken expression shows distress.
-extend|Reach out or make something longer.|“Extend your awareness” means try to sense things farther away.
-extending|Reaching outward or stretching farther.|“Extending toward” suggests a connection forming across a distance.
+extend|Reach out or make something longer.|“Extend a deadline” means allow more time to finish something.
+extending|Reaching outward or stretching farther.|“Extending a stay” means staying longer than planned.
 extension|Something that adds reach or continues another thing.|A tool can act as an extension of your hand.
 exterior|The outside of a place or object.|The opposite is “interior.”
-external-causing|Coming from an outside source.|An improvised phrase. “An external cause” sounds more natural.
 extras|Additional things included with something.|For a show, often bonus footage or interviews.
 extremely|To a very high degree.|Stronger than “very,” as in “extremely dangerous.”
 eye|The body part used for seeing.|“Make eye contact” means look directly into another person’s eyes.

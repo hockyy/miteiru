@@ -153,7 +153,7 @@ mod tests {
 
   fn manifest() -> Manifest {
     let pack = |id: &str| ManifestPack {
-      id: id.into(), title: id.into(), file: format!("Miteiru-language-{id}.mtrpack"),
+      id: id.into(), title: id.into(), file: format!("Miteiru-language-{id}.mtrpack"), release_tag: None,
       bytes: 100, sha256: "a".repeat(64), plugins: vec![], languages: vec![], revision: Some(1), terms: Some(6100),
     };
     Manifest { base_url: "https://example.test/".into(), app_version: "1".into(),

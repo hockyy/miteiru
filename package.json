@@ -2,7 +2,7 @@
   "private": true,
   "name": "miteiru",
   "description": "Miteiru",
-  "version": "8.11.0",
+  "version": "8.11.1",
   "author": "Hocky Yudhiono <hocky.yudhiono@gmail.com>",
   "homepage": "https://miteiru.hocky.id",
   "imports": {
@@ -38,6 +38,7 @@
     "lint:smells": "bun scripts/lint-smells.js",
     "lint:eslint": "eslint .",
     "build:language-packs": "bun scripts/data/buildLanguagePacks.ts",
+    "build:english-pack": "bun scripts/data/buildEnglishPack.ts",
     "build:study-packs": "bun scripts/data/buildStudyPacks.ts",
     "check:study-packs": "bun scripts/eval/spokenCoverage.ts --notes",
     "stage:study-updates": "bun scripts/data/stageStudyUpdates.ts",

@@ -2,12 +2,12 @@ face|The front of your head.|Your face can show your feelings.
 faces|The fronts of people's heads, or their expressions.|Panicked faces show fear.
 facing|Turned toward someone or something.|Two people facing each other can make eye contact.
 fact|Something known to be true.|“In fact” adds a detail that may surprise you.
-faction|A group with its own goals inside a larger community.|Rival factions often compete for power.
-factional|Connected with a particular group or side.|Factional allies support the same side.
-factions|Groups with different goals or beliefs.|Several factions can share one city.
-faerie|A magical being, often with wings.|A fantasy spelling of “fairy.”
-fails|Doesn't succeed.|In a game, a roll fails if the result falls short of the target.
-failure|An attempt that doesn't succeed.|A failure with Fear gives the game master an advantage.
+faction|A group with its own goals inside a larger community.|A faction can form within a political party when some members disagree with its leaders.
+factional|Connected with a particular group or side.|“Factional disputes” are arguments between groups within a party or organization.
+factions|Groups with different goals or beliefs.|“Rival factions” are groups competing for influence within an organization.
+faerie|A magical being, often with wings.|An older spelling of “fairy,” common in poetry and fantasy.
+fails|Doesn't succeed.|“If all else fails” introduces a last option to try.
+failure|An attempt that doesn't succeed.|“A failure to act” means someone didn’t do what was needed.
 faint|Hard to notice.|A faint sound is quiet. A faint movement is small.
 faintest|The weakest or smallest you can notice.|“The faintest hint” means barely a sign.
 fair|Reasonable or acceptable.|“That's fair” acknowledges someone's point.
@@ -21,15 +21,14 @@ familiar|Recognizable from past experience.|A familiar voice belongs to someone 
 fan|Spread out from one point.|People who “fan out” move in different directions.
 fantastic|Extremely good.|An enthusiastic way to praise something.
 fantasy|An imagined world of magic or impossible things.|Also a genre of stories and games.
-far|A long way away.|In Daggerheart, Far is a distance category.
-faun-like|Looking like a mythical being with goat features.|A faun has human features too. A fawn is a young deer.
+far|A long way away.|“So far” can mean up to this point in time.
 favor|Give someone help or an advantage.|If luck favors you, things go your way.
 favorite|The one you like most.|British spelling is “favourite.”
-fear|The feeling of being afraid.|In Daggerheart, Fear is also a resource the game master spends.
-fearless|Showing no fear.|The game ability Fearless can change a roll from Fear to Hope.
-fears|Things that scare you.|In game talk, these can be individual Fear tokens.
-feature|A distinct part or quality.|A class feature is a special ability your character gets.
-features|Different qualities or abilities.|In a game, these can be powers a character can use.
+fear|The feeling of being afraid.|“For fear of” introduces the thing someone wants to avoid.
+fearless|Showing no fear.|“A fearless critic” speaks openly despite the risk of upsetting people.
+fears|Things that scare you.|“Face your fears” means deal directly with what scares you.
+feature|A distinct part or quality.|A useful feature of a phone might be its long battery life.
+features|Distinctive parts or qualities.|“Facial features” are parts of the face, such as the eyes and nose.
 feed|Eat or take in energy.|“Feed off” names the source of food or energy.
 feel|Notice something through your body or emotions.|“I feel like” can introduce a guess.
 feeling|Experiencing a sensation or emotion.|“I'm feeling cold” describes how you are right now.
@@ -42,46 +41,42 @@ female|Relating to women, girls, or female animals.|A female figure has the appe
 feral|Wild and untamed.|Jokingly describes someone acting on instinct with little self-control.
 fetch|Go get something and bring it back.|Dogs play fetch by returning a thrown object.
 few|A small number.|“A few” means some. “Few” alone suggests hardly any.
-fight|Battle someone or struggle hard.|“Fight to stay awake” describes effort.
+fight|Battle someone or struggle hard.|“Fight to stay awake” means try very hard to avoid falling asleep.
 fighters|People who fight.|Can mean trained warriors or people who keep struggling.
-fighting|Battling or struggling.|“Fighting for purchase” means struggling to get a firm grip.
+fighting|Battling or struggling.|“Fighting back tears” means trying hard to keep from crying.
 figure|Think or conclude.|“I figure” casually introduces a guess or opinion.
 figures|People seen mainly as shapes.|Often used when faces are hard to see.
 fill|Put enough inside to use up the space.|Use “fill something with” to name the contents.
 fills|Makes something full.|“Fills me with joy” means makes me very happy.
 filter|Pass through gradually or in small amounts.|Light can filter through leaves.
 filtering|Moving through or out little by little.|“Filtering out” can describe a crowd slowly leaving.
-final|Last in a series.|A final blow can end a fight.
+final|Last in a series.|“The final straw” is the last problem you can tolerate before taking action.
 finally|After some time or effort.|Often conveys relief or impatience.
 find|Discover or locate.|“Find yourself somewhere” means realize you're there, sometimes unexpectedly.
 fine|Acceptable or all right.|A sharp “Fine!” can signal reluctant agreement.
-finesse|Skill and careful control.|A Finesse roll tests precise actions in Daggerheart.
+finesse|Skill and careful control.|“Handle it with finesse” means deal with a delicate situation smoothly and tactfully.
 fingers|The long, movable parts of your hand.|Crossing them can mean hoping for luck or secretly breaking a promise.
-finish|Bring something to an end.|“Finish someone off” can mean deal the last blow.
-finishes|Brings something to an end.|In game talk, ending your spotlight lets someone else act.
+finish|Bring something to an end.|Use an -ing form after “finish,” as in “finish reading.”
+finishes|Brings something to an end.|“She finishes work at five” tells you when her workday ends.
 finishing|Completing the last part of something.|“Finishing off” stresses doing what remains.
-fire|Shoot or launch something.|A weapon can fire arrows, bullets, or magical energy.
+fire|Shoot or launch something.|As a noun, fire is the heat and light produced when something burns.
 fired|Made to leave a job.|“Get fired” means the employer decides to dismiss you.
 fireflies|Small flying insects that glow.|Also called lightning bugs.
 fireside|The warm area by a fireplace.|A fireside chat is a relaxed, informal talk.
 first|Before anyone or anything else.|“But first” introduces something to do before the main event.
 fish|An animal that lives in water and has gills.|“Fish” is also the usual plural.
 fist-sized|About as big as a closed hand.|Describes size by comparison.
-fister|A joking name for someone who punches.|Gigi's nickname can sound crude outside this context.
 fit|Be the right size for a space.|“Fit through” means be small enough to pass.
 five|The number 5.|“Plus five” means add 5.
-flabber|The start of “flabbergasted,” meaning very surprised.|The speaker cuts the word short.
 flame|The bright, burning part of a fire.|A single fire can have many flames.
 flank|Stand or move on either side of someone.|Guards often flank the person they protect.
-flash|Shine or appear very briefly.|Eyes can flash with anger or magic.
+flash|Shine or appear very briefly.|“In a flash” means in a very short time.
 flee|Run away from danger.|More dramatic than “leave.” The past tense is “fled.”
 flickers|Appears briefly, then fades.|A feeling can flicker across someone's face like a little flame.
 float|Stay up in water or air without sinking.|“Float down” suggests a slow, gentle descent.
 floating|Resting or moving on water or in air.|A floating object may drift with the current.
 floats|Stays up or moves gently in air or water.|“Floats above” suggests no visible support.
 floor|The surface you stand on, or one level of a building.|A lower floor is closer to the ground.
-florence|A given name.|In Shattered Legends, Florence is a witch called the Tide Shepherd.
-florence's|Belonging to Florence.|The apostrophe and s show whose item it is.
 flow|Steady movement in one direction.|“Go with the flow” means adapt to what happens.
 flower|The part of a plant that blooms.|A flower can attract insects with color or scent.
 flung|Thrown suddenly or forcefully.|Past form of “fling.” “Got flung” suggests someone lost control.
@@ -98,7 +93,7 @@ fondly|With warmth or affection.|Remembering someone fondly means having good me
 foot|A body part or a length of about 30 cm.|In “a ten-foot wall,” foot stays singular.
 footing|A stable place to put your feet.|Lose your footing and you may slip.
 for|Shows who benefits or what something is meant to do.|“For an hour” gives a duration.
-force|Power or strength.|“Life force” is the energy imagined to keep someone alive.
+force|Power or strength.|“By force” means using physical strength or threats to make something happen.
 forest|A large area full of trees.|A clearing is an open space within it.
 forests|Large areas covered in trees.|Dense forests have trees growing close together.
 forever|For all time.|In casual speech, “took forever” means took a very long time.
@@ -106,22 +101,22 @@ forged|Made or shaped with effort.|A smith forges metal. People can forge a frie
 forget|Fail to remember.|“Forget about it” can also mean stop worrying about it.
 forgiveness|A decision to stop blaming someone.|“Ask for forgiveness” is a serious way to apologize.
 forgot|Failed to remember.|“Forgot to call” means the call slipped your mind.
-forgotten|No longer remembered.|In poetry, “gods forgotten” means “forgotten gods.”
+forgotten|No longer remembered.|Use after “have,” “has” or “had,” as in “I’ve forgotten my password.”
 form|A shape or appearance.|As a verb, it means take shape or come together.
-forth|Forward or out.|“Go forth” sounds formal, like a command in a quest.
+forth|Forward or out.|“Back and forth” describes repeated movement between two places.
 fortune|Luck or a large amount of money.|“Good fortune” means good luck.
 forward|Toward the front or the future.|“Look forward to” means feel excited about something coming up.
 found|Located or discovered.|Past form of “find.”
 four|The number 4.|“Plus four” adds 4 to a total.
-four-sided|Having four faces or sides.|A four-sided die is called a d4.
-franchise|A group of related stories, games, or products.|They often share a world and characters.
+four-sided|Having four faces or sides.|A square is a four-sided shape with sides of equal length.
+franchise|A business run under another company’s brand, or a series of related works.|A fast-food franchise uses a shared name and menu. A film franchise has related movies.
 free|Costing nothing or allowed to act.|“Free to leave” means you may go.
 freshness|The quality of seeming new, clean, or lively.|Often describes the smell of plants or air.
 frick|A milder replacement for a swear word.|Adds emphasis, especially when someone is annoyed.
 friend|Someone you like and trust.|“A friend of ours” means someone in our circle.
 friend's|Belonging to a friend, or short for “friend is.”|“My friend's here” means my friend is here.
 friendly|Kind and welcoming.|“Overly friendly” suggests more warmth than feels comfortable.
-friends|People you know and like.|A host may call the audience “friends” as a warm greeting.
+friends|People you know and like.|“Make friends with” means begin a friendship with someone.
 friendship|The bond between friends.|“Build a friendship” suggests growing close over time.
 from|Shows a starting point or source.|Can refer to a place, person, or time.
 front|The part or position facing ahead.|“In front of” means ahead of someone or something.
@@ -132,17 +127,15 @@ fully|Completely.|“Fully healed” means recovered from all injuries.
 fume|Strong vapor or gas, often unpleasant.|Usually plural in everyday English, as in “toxic fumes.”
 fun|Enjoyment, or enjoyable.|“A ton of fun” means very enjoyable.
 fungal|Related to fungi such as mushrooms.|Fungal threads can form underground networks.
-fungril|A mushroom-like being in Daggerheart.|The name sounds like “fun girl,” a joke in the introduction.
 furiously|With great anger, speed, or energy.|“Writing furiously” can simply mean writing very fast.
 further|More, additional, or farther away.|“Without further ado” means let's get started.
-furthering|Helping something move forward.|Usually used with a goal. Here it describes going farther down.
+furthering|Helping something move forward.|“Furthering your education” means continuing to learn or study.
 future|The time after now.|“Future me” playfully refers to yourself at a later time.
 gain|Get or acquire something.|“Gain a sense of” means start to understand or feel something.
-gained|Got something you didn't have before.|In games, points gained are added to your total.
-galleon-like|Resembling a large, old sailing ship.|Picture a tall wooden ship with several masts.
+gained|Got something you didn't have before.|“Gained confidence” means became more sure of yourself.
 game|An activity with rules, played for fun.|In a role-playing game, players act as characters.
 gaming|Playing games as a hobby.|Tabletop gaming includes board games and role-playing games.
-garden|A space where people grow plants.|A lotus garden usually includes water.
+garden|A space where people grow plants.|“A vegetable garden” is a place where people grow food.
 gardener|A person who takes care of plants.|A gardener can work for pay or for pleasure.
 gardens|Places where people grow flowers or other plants.|“Lush gardens” have thick, healthy greenery.
 gargantuan|Extremely large.|Stronger and more dramatic than “huge.”
@@ -154,25 +147,22 @@ gathers|Collects or brings together.|Someone gathering herbs picks them to use l
 gave|Handed over or offered.|“Gave their lives” means died for someone or something.
 gaze|A steady, lasting look.|A piercing gaze feels intense.
 gelatinous|Soft and wobbly like jelly.|Describes texture, even when there's no actual gelatin.
-gen|Short for “generation.”|“Speaks Gen Z” jokingly means uses slang popular with that age group.
-general|A senior military officer.|A general can command many soldiers.
+gen|Short for “generation.”|“Next-gen” describes a newer stage of a product or technology.
+general|Affecting most people or things, or covering a topic broadly.|As a noun, a general is a senior military officer.
 generally|Usually or in most cases.|Allows for exceptions.
 gentle|Soft, mild, or careful.|A gentle breeze moves the air only slightly.
 gently|With little force or in a soft way.|“Glows gently” describes a soft light.
 get|Receive, become, or reach.|“Get through” a task means finish it.
 gets|Becomes, receives, or reaches.|“Gets thrown” means someone or something throws it.
 getting|Becoming or obtaining.|“Know what you're getting into” means understand the risks before starting.
-geyser|A powerful jet rising from the ground.|Usually hot water, but the image also works for gas.
+geyser|A hot spring that shoots water and steam into the air.|Geysers erupt when pressure builds underground.
 ghostly|Like a spirit, pale or hard to see.|Often suggests something eerie.
-ghosts|Spirits of people who have died.|In fantasy stories, ghosts may still speak or act.
-gi|A short or interrupted form of Gigi's name here.|She repeats her introduction with her full name.
+ghosts|Spirits of people who have died.|“Give up the ghost” can mean stop working, especially for a machine.
+gi|A uniform worn for martial arts such as judo or karate.|A gi usually includes a jacket, trousers and a belt.
 giant|Extremely large.|A giant can also be a huge person in a story.
 giggling|Laughing in short, light bursts.|Often suggests amusement, nerves, or embarrassment.
-gigi|A given name or nickname.|Gigi Murin plays Giryn in Shattered Legends.
-gilded|Covered with a thin layer of gold.|The Gilded Banners are a group that protects communities.
-girl|A female child or young woman.|“Fun girl” sounds like the fantasy name “fungril.”
-giryn|A character name in Shattered Legends.|Gigi plays this faerie and jokes about their similar names.
-giryn's|Belonging to or connected with Giryn.|The ending shows whose face, expression, or action is described.
+gilded|Covered with a thin layer of gold.|“A gilded cage” is a comfortable life with little freedom.
+girl|A female child or young woman.|“Little girl” usually means a young child. For an adult, “woman” is more respectful.
 give|Hand over, offer, or allow.|“Give someone a heads-up” means warn or tell them in advance.
 gives|Offers, hands over, or performs.|“Gives a nod” means nods once.
 giving|Offering, handing over, or delivering.|“Giving commands” means telling people what to do.
@@ -182,7 +172,7 @@ glanced|Took a quick look.|Someone who glanced back looked briefly behind them.
 glides|Moves smoothly with little effort.|Often suggests quiet, graceful movement.
 glimmers|Small, faint flashes of light.|A “glimmer of hope” is a small reason to hope.
 glob|A soft, rounded lump.|Often describes a blob of something sticky or thick.
-glorious|Magnificent or wonderful.|Can be playful praise for something hilariously messy.
+glorious|Magnificent or wonderful.|“Glorious weather” means especially pleasant weather.
 glory|Great honor or fame.|“Win glory” means earn admiration through achievement.
 gloved|Wearing or covered by gloves.|“Gloved hands” tells you the person has gloves on.
 glow|Give off soft, steady light.|A glow lasts longer than a flash.
@@ -190,7 +180,7 @@ glowing|Shining steadily.|“Glowing with” can describe light or an obvious em
 go|Move, leave, or begin.|“Go ahead” can invite someone to start.
 god|A being worshipped for supernatural power.|“Oh God!” often expresses surprise or worry.
 goddess|A female divine being.|A goddess may be linked with nature, the sea, or another power.
-gods|Divine beings people worship.|One story may have many gods with different powers.
+gods|Divine beings people worship.|The singular is “god.” Many cultures have stories about gods and goddesses.
 goes|Moves or travels.|“Goes back to” an activity means starts doing it again.
 going|Moving or heading somewhere.|“Going to” before a verb often describes a plan or prediction.
 gold|A valuable yellow metal or its color.|Gold trim is decoration along an edge.
@@ -204,17 +194,16 @@ gossip|Informal news about other people's lives.|It may be true or just rumor.
 got|Received or obtained.|“I've got” means I have. “I've got to” means I must.
 gothic|Dark and mysterious, or built with pointed arches and tall towers.|Often describes dramatic old buildings.
 grab|Take hold of something quickly.|“Grab a seat” casually means sit down.
-grant|Give or allow something.|A game item may grant a bonus when used.
+grant|Give or allow something.|“Grant permission” means officially allow someone to do something.
 grasp|A firm hold.|“Within her grasp” can mean in her hand or within reach.
 gravity|The force that pulls objects toward each other.|On Earth, it pulls things toward the ground.
 gray|A color between black and white.|Also spelled “grey.”
 great|Very good, large, or important.|Before a title, it can show respect.
-greatest|Highest in degree or best.|“Greatest haste” means as quickly as possible.
+greatest|Highest in degree or best.|“Her greatest achievement” is the thing she’s most proud of accomplishing.
 green|The color of fresh leaves.|“Deep green” means dark, rich green.
 greeted|Welcomed or met.|“Greeted by a sight” means it was the first thing someone saw.
-grems|The fan community of Gigi Murin.|Here the group name doubles as a checkout code.
 grew|Became larger or developed.|“Grew up” describes the time someone spent becoming an adult.
-grim|Serious, dark, or frightening.|The Grim Reaper is a figure representing death.
+grim|Serious, dark, or frightening.|“A grim outlook” means things are likely to go badly.
 grips|Holds tightly.|A tight grip can suggest tension or strong emotion.
 groans|Makes a low sound of pain or annoyance.|People also groan at a bad joke.
 gross|Disgusting or unpleasant.|A casual reaction to something that makes you feel sick.
@@ -230,13 +219,13 @@ grows|Gets bigger or increases.|A sound that grows is becoming louder.
 growth|The process of getting larger or developing.|A growth spurt is a sudden increase in size.
 grumpy|Easily annoyed or in a bad mood.|Informal, often a little playful.
 grunts|Makes short, low sounds.|A grunt can signal physical effort or pain.
-guardian|Someone who protects others.|In Daggerheart, Guardian is also a character class.
+guardian|Someone who protects others.|A legal guardian has responsibility for another person’s care.
 guards|People who watch over a place or person.|Guards may keep others from entering.
 guess|Make a judgment without knowing for sure.|“I guess” can soften an opinion.
 guessed|Worked out or predicted without certainty.|“I never would've guessed” can express surprise or playful sarcasm.
 guidance|Advice about what to do.|“Ask for guidance” is a respectful way to seek help.
 guided|Showed the way or helped direct someone.|Can refer to a journey or a decision.
-guides|Leads or directs.|Magic that guides a strike helps it hit its target.
+guides|Leads or directs.|“She guides visitors through the museum” means she shows them the way and explains what they see.
 gushing|Pouring or shooting out quickly.|Usually describes a strong flow of liquid or gas.
 gusts|Sudden bursts of wind.|As a verb, it means blows in short bursts.
 guttural|Low and rough, as if coming from deep in the throat.|Often describes a growl or voice.
@@ -246,12 +235,12 @@ hacked|Cut with repeated hard blows.|“Hacked through” suggests forcing a pat
 had|Owned, experienced, or got.|“Had left” places the departure before another past event.
 hair|The strands that grow on your head or body.|Use “hair” for the whole mass and “hairs” for individual strands.
 half|One of two equal parts.|“Half or more” means at least 50 percent.
-hall|A large room or public building.|A formal name like “Hall of Glory” can refer to a headquarters.
-hallowed|Holy or deeply respected.|A hallowed weapon may have a sacred blessing.
+hall|A large room or public building.|A town hall is often where local government offices are based.
+hallowed|Holy or deeply respected.|“Hallowed ground” is a place people treat with deep respect.
 halls|Large rooms or buildings for gatherings.|Community halls are shared spaces for local events.
 halt|Stop moving.|“Halt!” is a firm command, often from a guard.
 hand|The body part at the end of your arm.|As a verb, it means pass something to someone.
-handbook|A short guide to how something works.|Taking a page from someone's handbook means copying their approach.
+handbook|A short guide to how something works.|An employee handbook explains workplace rules and benefits.
 handful|A small number or amount.|“A handful of people” means a few people.
 hands|The parts of your body used to hold things.|The back of a hand is opposite the palm.
 hang|Be suspended or stay somewhere.|“Hang on” asks someone to wait a moment.
@@ -266,11 +255,11 @@ harvest|Crops gathered when ready to eat or use.|Can also mean the act of gather
 harvests|Crops collected at different times or places.|Poor harvests can lead to food shortages.
 has|Owns or experiences.|Also helps form “has happened,” linking a past event to now.
 haste|Great speed or hurry.|“With haste” is a formal way to say quickly.
-hat|Something worn on your head.|A mushroom cap may look like a hat.
+hat|Something worn on your head.|“Take my hat off to someone” means express respect for what they’ve done.
 hate|Dislike very strongly.|“Hate doing something” describes an activity you find unpleasant.
 hats|Head coverings.|“Wear many hats” also means do several different jobs.
 have|Own, hold, or experience.|“Have to” before a verb expresses a need or duty.
-haven't|Short for “have not.”|“Haven't seen” means up to now.
+haven't|Short for “have not.”|“I haven’t seen it yet” leaves open the possibility of seeing it later.
 having|Experiencing or holding something.|“Having a hard time” means struggling.
 he|A pronoun for a male person or character.|Use “he” as the subject, as in “he knows.”
 he'd|Short for “he would” or “he had.”|“He'd go” means he would go. “He'd gone” means he had gone.
@@ -279,9 +268,9 @@ he's|Short for “he is” or “he has.”|“He's ready” means he is ready. 
 head|The body part above your neck.|As a verb, “head to” means go toward a destination.
 heading|Going in a particular direction.|“Heading home” means on the way home.
 heads|The parts of people's bodies above their necks.|“A heads-up” means a warning in advance.
-heal|Recover from an injury or help someone recover.|In games, healing restores lost health.
-healed|Recovered or made well again.|In a game, “fully healed” means back to full health.
-health|How well someone or something is doing.|The health of land describes how well it supports life.
+heal|Recover from an injury or help someone recover.|A cut can heal on its own. Time can also help heal emotional pain.
+healed|Recovered or made well again.|“The wound has healed” means the damaged tissue has recovered.
+health|The condition of someone’s body or mind.|Say “in good health” when someone is generally well.
 hear|Notice a sound or learn something from others.|“I hear” can introduce news or a rumor.
 heard|Noticed a sound or received news.|“I heard that” can signal secondhand information.
 hearing|Noticing sounds or receiving information.|“We've been hearing” suggests repeated reports over time.
@@ -289,10 +278,9 @@ heart|The organ that pumps blood, or the center of your feelings.|“Take to hea
 hearts|The organs that pump blood, or people's inner feelings.|“Stout hearts” means brave people.
 heat|Warmth or high temperature.|“Feel the heat” can also mean experience pressure.
 heavens|The sky or the realm of gods.|“Oh heavens!” expresses mild shock or concern.
-heavier|Weighing more or having more protection.|Heavier armor usually covers more or uses thicker material.
+heavier|Weighing more or greater in amount.|“Heavier traffic” means more vehicles on the road.
 heavily|To a great degree or with great weight.|“Heavily damaged” means badly damaged.
 heavy|Weighing a lot, thick, or intense.|Heavy rain falls in large amounts.
-heavy-looking|Appearing to weigh a lot.|The speaker is judging by sight.
 heck|A mild substitute for “hell.”|“Heck yeah!” expresses enthusiastic agreement.
 height|How tall something is.|“Of average height” means about as tall as most others.
 hell|A place of punishment in some religions.|“What the hell” makes a question more forceful and informal.
@@ -305,38 +293,35 @@ helps|Makes something easier or better.|“If it helps” introduces a possible 
 her|Refers to a female person or something belonging to her.|Compare “I saw her” and “her bag.”
 here|In or at this place.|“Over here” directs attention to the speaker's location.
 here's|Short for “here is.”|Often introduces something the speaker wants to share.
-heritage|Traditions, history, or traits passed down through generations.|In fantasy games, this can include a character's ancestry.
+heritage|Traditions, history, or traits passed down through generations.|A community’s cultural heritage includes its music, traditions and historic buildings.
 hero|Someone admired for brave or impressive actions.|“My hero” can be sincere or teasing.
 herself|Refers back to the same female person.|“The queen herself” emphasizes the queen's personal involvement.
 hey|An informal greeting or call for attention.|Tone can make it sound friendly or annoyed.
 hi|A casual greeting.|Often used with friends or when introducing yourself.
-hidden|Kept out of sight.|In a game, enemies may have trouble targeting a hidden character.
+hidden|Kept out of sight.|“Hidden costs” are extra charges you may not notice at first.
 hide|Make yourself or something hard to see.|Past forms are “hid” and “hidden.”
 higher|Farther up or greater in value.|A higher score means a larger number.
 highly|Very or to a great degree.|“Highly skilled” means very good at something.
 him|Refers to a male person receiving an action.|Use after a verb or preposition, as in “with him.”
 himself|Refers back to the same male person.|“He said it himself” stresses the source.
 hinges|Joints that let a door swing open and shut.|A door still on its hinges remains attached.
-hip|The joint where your leg meets your body.|In the original captions, “hip points” likely means “hit points,” a measure of health.
+hip|The joint where your leg meets your body.|As an informal adjective, “hip” means fashionable or aware of the latest trends.
 his|Belonging to a male person.|Use before a noun or alone, as in “it's his.”
 history|Events in the past or their recorded story.|A city's history can include both records and legends.
-hit|Strike, reach, or affect.|In a game, a hit is a successful attack.
-hits|Strikes or reaches a target.|An attack hits when it meets the game's target number.
+hit|Strike, reach, or affect.|“Hit the road” means leave or start a journey.
+hits|Strikes or reaches a target.|“The temperature hits 30 degrees” means it reaches that level.
 hitting|Striking or making contact.|Also describes a strong sensation arriving suddenly.
 hiya|A cheerful, casual greeting.|A playful version of “hi.”
 hold|Keep something in your hand or in place.|“Hold on to” can mean keep or preserve something valuable.
 holding|Keeping something in your grip.|“Holding on” often suggests a risk of slipping.
 holds|Keeps or carries something.|“Holds it close” suggests care or attachment.
 hollow|Empty inside.|A hollow sound has a deep, echoing quality.
-hololive|A group of performers who use virtual characters.|Written with a lowercase h in the brand name.
-hololive's|Belonging to or associated with hololive.|Often introduces a performer's title or role.
 home|The place where someone lives or belongs.|“Home to” introduces the people or creatures living there.
 homesteads|Homes with their surrounding land and buildings.|Often suggests family farms in the countryside.
 hoofs|The hard feet of animals such as horses or goats.|“Hooves” is another common plural of “hoof.”
 hooked|Curved at the tip like a hook.|A hooked claw can catch and hold things.
-hope|A wish or belief that something good may happen.|In Daggerheart, players spend Hope to help themselves or others.
-horde|A large crowd moving together.|Often suggests danger or chaos. In a game it may count as one enemy.
-horde's|Belonging to a large group.|A horde's hit points measure the group's health in the game.
+hope|A wish or belief that something good may happen.|“I hope so” means I want what you just said to be true.
+horde|A large crowd moving together.|“Horde” means a crowd. A “hoard” is a hidden supply of something valuable.
 hordes|Large groups or swarms.|“Hordes of” stresses the overwhelming number.
 horizon|The line where land or sea seems to meet the sky.|“On the horizon” also means coming soon.
 horns|Hard, pointed growths on an animal's head.|Horns can curve or grow straight.
@@ -347,17 +332,16 @@ hour|A period of 60 minutes.|The h is silent, so say “an hour.”
 hours|Periods of 60 minutes.|“A few hours back” means a few hours ago.
 house|A building where people live.|A shared house has several people living together.
 hovering|Staying in the air or near a particular level.|“Hovering around” a number means staying close to it.
-hovers|Floats in one place.|A creature that hovers can stay above the ground without moving forward.
+hovers|Floats in one place.|A helicopter hovers when it stays in one spot in the air.
 how|Asks about the way something happens or its degree.|“How do I put this?” buys time to find words.
 how's|Short for “how is” or “how has.”|“How's everyone?” asks how people are doing.
 however|Introduces a different or unexpected point.|A more formal way to say “but.”
-hp|Short for hit points or health points.|In games, HP tracks how much damage you can take.
+hp|Short for horsepower, or for hit points in games.|For an engine, hp indicates power. In games, HP often measures how much damage a character can take.
 hubris|Pride so great it leads to bad decisions.|Often describes overconfidence that brings about a downfall.
 huge|Very large.|A huge thank-you expresses strong gratitude.
 huh|A sound showing surprise or asking for confirmation.|At the end of a sentence, it can mean “right?”
-human|A person or something related to people.|In fantasy, human can name one ancestry among many.
+human|A person or something related to people.|“Only human” reminds us that everyone makes mistakes.
 human-like|Similar in appearance or behavior to a person.|The resemblance may be only partial.
-humanoid-shaped|Having the general shape of a human body.|Usually suggests a head, torso, two arms, and two legs.
 humidity|The amount of moisture in the air.|High humidity can make heat feel sticky.
 hundreds|Several groups of a hundred.|“Hundreds of” gives a rough idea of a large number.
 hungry|Wanting or needing food.|“Hungry for” something can also mean eager to get it.
@@ -379,7 +363,7 @@ immediately|Right away.|“Immediately after” leaves almost no time between ev
 impact|A strong effect or the force of a collision.|As a verb, it means affect something.
 important|Mattering a lot or needing attention.|“Important to me” expresses personal value.
 impress|Make someone admire you.|“Try to impress” suggests wanting someone's approval.
-improved|Made better.|In a game, improved equipment may give extra bonuses.
+improved|Made better.|“Much improved” means noticeably better than before.
 in|Inside a place, time period, or situation.|“In real time” means as events happen.
 inch|A unit of length equal to 2.54 cm.|Twelve inches make one foot.
 inches|Units of length, each about 2.5 cm.|Eighteen inches is about 46 cm.
@@ -392,19 +376,18 @@ indicator|A sign that tells you something.|Smoke can be an indicator of fire.
 indignantly|With anger at being treated unfairly.|Suggests the person feels offended.
 individuals|People considered separately.|A formal alternative to “people.”
 indoors|Inside a building.|“Go indoors” means go inside.
-infirnis|A horned fantasy ancestry in Daggerheart.|The game usually spells this “infernis.”
 info|Short for “information.”|Casual in conversation, especially when asking for details.
 information|Facts or details about something.|Say “some information” or “a piece of information.”
 information-wise|In terms of useful facts or details.|Informal. Adding “-wise” sets the topic.
 injured|Physically hurt.|Often describes the result of an accident or attack.
 innocent|Free from guilt or bad intentions.|“Innocent wonder” suggests open, childlike curiosity.
 insect|A small animal with six legs.|Mosquitoes and ants are insects.
-insectoid|Looking like an insect.|In fantasy, an insectoid may have a human body with insect features.
+insectoid|Looking like an insect.|The ending “-oid” means resembling something in shape or appearance.
 inside|The inner part of something.|“Inside you” can refer to your body or inner feelings.
 instance|One particular example or occasion.|“For instance” means for example.
 instead|As a replacement or alternative.|“Instead of” introduces the option being replaced.
 instill|Gradually plant an idea or feeling in someone.|You can instill confidence in a child.
-instinct|A natural sense of what to do.|In Daggerheart, an Instinct roll can test awareness or intuition.
+instinct|A natural sense of what to do.|“Trust your instincts” means follow your first feeling about what to do.
 instrument|A tool, especially one used to make music.|A flute is a musical instrument.
 integrity|The quality of being sound and whole.|Structural integrity means a building can stay safely together.
 intense|Very strong or powerful.|Can describe a feeling, sound, or experience.
@@ -423,20 +406,19 @@ investigate|Look carefully for facts or an explanation.|“Investigate a noise�
 inward|Toward the inside or center.|A wall collapsing inward falls into the building.
 iron|A strong, common metal.|An iron taste is metallic, like the taste of blood.
 is|A present form of “be.”|Use with he, she, it, or one person or thing.
-island|Land surrounded by water.|Fantasy islands may also float in the sky.
+island|Land surrounded by water.|The s is silent. Say “on an island” when talking about location.
 islands|Separate areas of land surrounded by water.|A group of islands is an archipelago.
 isn't|Short for “is not.”|“Isn't long for this world” suggests someone may die soon.
 it|Refers to something already known.|Also fills the subject position in “it's raining.”
 it'd|Short for “it would” or “it had.”|“It'd be” describes a possible result.
 it'll|Short for “it will.”|Often predicts what something will do.
 it's|Short for “it is” or “it has.”|“It's gone” can mean it has disappeared.
-item|One object in a collection.|A game item is something a character can carry or use.
+item|One object in a collection.|An item on a shopping list is one thing you plan to buy.
 its|Belonging to something already mentioned.|The possessive “its” has no apostrophe.
 itself|Refers back to the same thing.|After a name, it emphasizes the actual thing being discussed.
-ivorymoss|A magical white moss in Shattered Legends.|Using it once gives a character Hope and uses up the moss.
 ivy-covered|With climbing ivy plants growing over it.|Suggests a surface partly hidden by leaves.
-jailbirds|People who have spent time in prison.|Here, Jailbirds is the name of Nerissa's fans.
-japan|An island country in East Asia.|“In Japan” can indicate which local time someone means.
+jailbirds|People who have spent time in prison.|Informal and often insulting, especially when used to label someone.
+japan|An island country in East Asia.|Use “Japanese” for the language or to describe something from Japan.
 jaunty|Cheerful, lively, and confident.|A jaunty tune has a light, bouncy rhythm.
 jaws|The upper and lower parts of a mouth that hold teeth.|“Sharp jaws” suggests a dangerous bite.
 job|Work, a paid position, or a particular task.|“You had one job” jokingly criticizes a simple mistake.
@@ -451,8 +433,6 @@ judge|Someone who makes a decision.|“I'll be the judge” means I'll decide fo
 jump|Spring off the ground.|“Jump in” can also mean join an activity immediately.
 just|Only, exactly, or a moment ago.|“Just a child” emphasizes how young someone is.
 justice|Fair treatment or punishment for wrongdoing.|“For justice” gives fairness as the reason for acting.
-kaz|A character name in Shattered Legends.|Kaz is a young bard played by Calliope.
-kaz's|Belonging to or connected with Kaz.|“Against Kaz's will” means without his agreement.
 kazoo|A small instrument that buzzes when you hum into it.|Its sound is often used for comic effect.
 keep|Continue, hold on to, or maintain.|“Keep something from falling” means prevent the fall.
 keeping|Continuing or maintaining something.|“Keeping tabs on” means watching closely or tracking.
@@ -461,7 +441,7 @@ kept|Held, maintained, or prevented.|Past tense of “keep.”
 kick|Strike with your foot.|“Kick someone out” means force them to leave.
 kid|An informal word for a child.|As a verb, “kid” means joke or tease.
 kid's|Belonging to a child, or short for “kid is.”|“The kid's running” means the child is running.
-kill|Cause a living thing to die.|In a game, this may mean defeating an enemy completely.
+kill|Cause a living thing to die.|“Kill time” means find something to do while you wait.
 killed|Caused someone or something to die.|“Killed off” often describes eliminating members of a group.
 killing|Causing death.|Can describe the act itself, as in “a ban on killing.”
 kind|A type of thing, or caring toward others.|“Kind of” often softens a statement to mean somewhat.
@@ -471,36 +451,33 @@ knight's|Belonging to a knight.|An apostrophe before s usually points to one kni
 knights|Warriors traditionally associated with armor and service.|Pronounced the same as “nights.”
 know|Understand or be familiar with something.|“Let me know” means tell me when you find out.
 knowing|Being aware of something.|“Knowing that” can explain why someone acted.
-knowledge|Facts and understanding gained through learning.|A Knowledge roll in Daggerheart can test what a character remembers.
+knowledge|Facts and understanding gained through learning.|Usually uncountable. Say “some knowledge of” a subject or “a good knowledge of” it.
 known|Recognized or understood.|“Known as” introduces a name or title.
 knows|Is aware of or familiar with.|“Knows the streets” suggests someone can find their way around.
 la|A syllable used for singing a tune.|Can stand in for words you don't know.
-la-la|Two sung sounds without a specific meaning.|Repeating “la” carries the melody.
 lack|An absence or shortage of something.|“A lack of sleep” means too little sleep.
 lad|A boy or young man.|Common in British English and old-fashioned storytelling.
 ladies|Women, addressed politely or as a group.|Saying “Ladies?” can invite a response.
-lady|A woman, sometimes one of high rank.|“My lady” is a respectful form of address in fantasy.
+lady|A woman, sometimes one of high rank.|“Ladies and gentlemen” is a formal way to greet an audience.
 land|The ground or a region.|“Live off the land” means survive on what nature provides.
 lands|Regions or territories.|Often sounds grand or poetic in adventure stories.
-landscape|The natural features of an area.|Can include hills, forests, rivers, and fields.
-language|A system of words or signs for communicating.|Can also describe the way creatures communicate.
+landscape|The natural features of an area.|“The political landscape” means the current mix of political groups and ideas.
+language|A system of words or signs for communicating.|“Body language” means the feelings or ideas you communicate through gestures and posture.
 lantern|A lamp inside a protective case.|Often carried by a handle or hung from above.
 large|Big in size or amount.|“Large” sounds a little more formal than “big.”
-large-looking|Appearing big.|“Looking” shows the speaker is estimating by sight.
 largely|Mostly or mainly.|Leaves room for other smaller influences.
 larger|Bigger in size or amount.|Use “larger than” to compare two things.
-larger-than-natural|Bigger than would normally occur in nature.|Suggests something strange or supernatural.
 last|Final or most recent.|“Last seen” refers to the most recent sighting.
 late|Near the end of a period, or after the expected time.|“Late teens” usually means about 17 to 19.
 lately|Recently, especially over the past few days or weeks.|“How have you been lately?” asks about recent life.
 later|After now or after another event.|“Years later” tells how much time passed.
 laugh|Make a sound because something is funny.|People sometimes laugh when nervous too.
-laughs|Makes sounds of amusement.|In parentheses, this describes a speaker's reaction.
+laughs|Makes sounds of amusement.|“For laughs” means for fun or to amuse people.
 laughter|The sound or act of laughing.|“A burst of laughter” is sudden and brief.
 law|A rule enforced by a community or government.|“The law” can mean the whole system of rules.
 laws|Official rules people must follow.|“Uphold the laws” means make sure people follow them.
-layers|Levels or sheets on top of each other.|An old city may have ruins beneath newer streets.
-lays|Puts something down.|Here the speaker means “lies,” as in resting still in one place.
+layers|Levels or sheets on top of each other.|Wearing clothes in layers lets you add or remove items as the temperature changes.
+lays|Puts something down.|“She lays the book down” describes placing it somewhere. “The book lies there” describes its position.
 lazily|With little energy or effort.|Can suggest a relaxed pace or a lack of care.
 lead|A clue worth following.|Pronounced “leed” in this sense. A lead can guide an investigation.
 leaders|People in charge of groups.|A group may have more than one leader.
@@ -519,14 +496,13 @@ less|A smaller amount or degree.|“More or less” means roughly or almost.
 lesser|Lower in rank, power, or importance.|Common before a noun, as in “a lesser threat.”
 let|Allow something to happen.|“Let us know” means tell us.
 let's|Short for “let us.”|Invites others to do something together.
-level|A stage, height, or degree.|In a game, a character's level often indicates progress.
+level|A stage, height, or degree.|“At eye level” means at the same height as your eyes.
 levels|Different heights, floors, or stages.|A building's upper levels are its higher floors.
 lie|A statement someone knows is untrue.|“Tell a lie” means deliberately say something false.
 lies|Is located or can be found.|“Beyond the hill lies a lake” is a storytelling word order.
 life|Being alive, or time spent alive.|“Bring to life” means make something seem real or alive.
 lift|Raise something or someone.|“Lift off” means rise from the ground.
 light|What lets you see.|“Light up” means start shining or make something brighter.
-lightfoot|A game ability for moving quietly.|The name suggests someone whose footsteps make very little sound.
 like|Similar to, or enjoy.|In conversation, “like” can also introduce an example or imitation.
 liked|Enjoyed or felt positively about.|Past tense of “like.”
 likely|Probably true or expected to happen.|“Likely to” introduces an expected action.
@@ -534,15 +510,13 @@ limbs|Arms or legs.|Can also refer to large tree branches.
 limp|Loose and without strength.|“Go limp” means suddenly stop holding any tension.
 line|A long mark, row, or boundary.|A line of buildings can mark the edge of a neighborhood.
 link|A connection or clickable web address.|“The link below” points to an address under a video or post.
-liopé|The name of a goddess in Shattered Legends.|Giryn worships Mother Liopé, who is associated with life and death.
-liopé's|Belonging to or coming from Liopé.|The apostrophe and s can mark the source of someone's words.
 lip|One of the soft edges of the mouth.|To read lips is to understand speech by watching mouth movements.
 listen|Pay attention to a sound.|Use “listen to” before the person or thing making it.
 literally|Exactly as described.|In casual speech, people also use it for emphasis or exaggeration.
 little|Small in size or amount.|“A little bit” means a small amount.
 live|Reside somewhere, or happen in real time.|“Live here” rhymes with “give.” “Live show” rhymes with “five.”
 lived|Was alive, survived, or made a home somewhere.|“We lived!” can express relief after danger.
-lives|The plural of “life.”|“Gave their lives” means died for a cause. Here “lives” rhymes with “dives.”
+lives|The plural of “life.”|As a noun it rhymes with “dives.” As a verb, as in “she lives nearby,” it rhymes with “gives.”
 living|Being alive or spending your life a certain way.|“Living in the moment” means focusing on now.
 lob|Throw something in a high curve.|Often suggests tossing it over an obstacle.
 local|From or near this area.|Local wildlife consists of animals that live nearby.
@@ -552,12 +526,11 @@ locket|A small piece of jewelry that opens.|Often holds a photo or keepsake insi
 locking|Securing something with a lock.|“Locking yourself in” means staying inside behind a locked door.
 lonely|Unhappy because you lack company.|Can also describe a single isolated creature or object.
 long|Extending far in space or time.|“How long?” asks about length or duration.
-long-ago-rocked|Shaken by a powerful event far in the past.|An unusual description of land disturbed long ago.
 longer|Greater in length or duration.|“No longer” means something has stopped being true.
 look|Direct your eyes toward something.|“Look forward to” means happily expect a future event.
 looking|Directing your eyes or appearing a certain way.|“Looking for” means searching.
 looks|Appears or directs attention.|“Looks like” introduces a resemblance or guess.
-lose|Stop having something or fail to win.|“Lose a spell” may mean you can no longer use it.
+lose|Stop having something or fail to win.|“Lose track of time” means get so involved in something that you forget to check the time.
 loser|Someone who loses a contest.|Calling someone a loser is usually an insult.
 loses|Fails to win or stops having something.|“Whoever loses” means the person who doesn't win.
 losing|Falling behind or being deprived of something.|Losing a loved one often means they died.
@@ -567,20 +540,20 @@ lotus|A water plant with large, showy flowers.|Lotuses often grow in ponds.
 louder|Making more sound.|“Louder and louder” suggests a steady increase in volume.
 love|Feel deep affection for or enjoy very much.|“Love it!” is enthusiastic approval.
 lower|Closer to the ground or smaller in amount.|A lower floor is beneath another floor.
-lowered|Moved down or reduced.|Lowered damage means an attack hurts less in the game.
+lowered|Moved down or reduced.|“She lowered her voice” means she spoke more quietly.
 luck|The effect of chance on what happens.|“Good luck!” wishes someone a favorable result.
 lush|Rich in thick, healthy plant growth.|Often describes greenery after plenty of rain.
 luxurious|Expensive, comfortable, or richly decorated.|Can suggest wealth beyond everyday needs.
 lying|Saying something you know is false.|The same spelling can also mean resting flat.
 mad|Angry or upset.|“Mad at someone” is common in American English.
 made|Created, caused, or formed.|“Made friends with” means became friendly with someone.
-magic|Power that makes impossible things happen.|In fantasy games, magic often works through spells.
-magical|Related to magic or filled with wonder.|A magical ability lets a character do something supernatural.
+magic|Power that makes impossible things happen.|“It worked like magic” means it solved a problem quickly and easily.
+magical|Related to magic or filled with wonder.|A magical evening feels wonderful and special.
 magics|Different forms of magical power.|Fantasy stories sometimes use this plural. Everyday English usually uses “magic.”
 maintain|Keep something in its current state.|“Maintain peace” means prevent conflict from breaking out.
 majestic|Grand, beautiful, and impressive.|Often describes mountains, buildings, or powerful rulers.
-major|Large, serious, or important.|In Daggerheart, Major damage falls between Minor and Severe.
-make|Create, cause, or perform.|“Make a roll” in a game means roll the dice.
+major|Large, serious, or important.|A major change has an important effect on what happens next.
+make|Create, cause, or perform.|“Make a decision” means choose what to do.
 makes|Creates or causes.|“Makes up for” means compensates for a weakness or loss.
 making|Creating or causing something.|“Making me nervous” means causing me to feel nervous.
 malevolent|Wanting to cause harm.|A malevolent presence seems actively evil.
@@ -592,31 +565,28 @@ manner|The way something is done.|“All manner of” means many different kinds
 many|A large number.|Use with countable things, as in “many islands.”
 map|A drawing that shows where places are.|A map can help a group plan a route.
 marble|A smooth stone often used in buildings or statues.|It frequently has thin streaks of another color.
-march|Walk in steady, regular steps.|Here March is also short for Marchen, Shiori's character.
-marchen|A character name in Shattered Legends.|Shiori plays Marchen, a mushroom-like fungril nicknamed March.
-marisha|A given name.|Marisha Ray plays Florence in Shattered Legends.
-mark|Make a visible sign or record something.|In a game, mark a box to track damage or stress.
-marked|Recorded or indicated with a sign.|A marked hit point records damage on a character sheet.
+march|Walk in steady, regular steps.|With a capital M, March is the third month of the year.
+mark|Make a visible sign or record something.|“Mark the date on your calendar” means add a reminder for that day.
+marked|Recorded or indicated with a sign.|As an adjective meaning “noticeable,” it has two syllables, as in “a marked improvement.”
 marketplace|A place where people buy and sell goods.|Often an open area with stalls.
 marketplaces|Places where trading happens.|A town may have different marketplaces for different goods.
 marks|Shows where something is or records a change.|A tree can mark a boundary.
 masses|Large amounts or groups without clear individual shapes.|Often describes something seen from a distance.
 massive|Extremely large or heavy.|Suggests impressive size or weight.
 matches|Goes well with or is the same as something.|Colors match when they're alike or look good together.
-matron|A woman in charge of a group or institution.|In Shattered Legends, Shroud Matron is a religious title.
-matrons|Women who hold positions of authority.|The Shroud Matrons share religious responsibilities in this story.
-matt|A short form of the name Matthew.|Matt Mercer guides the story as game master.
-matt's|Belonging to or connected with Matt.|Before a noun, the ending usually shows possession.
-maw|A large, frightening mouth or opening.|Here the Maw is a shortened name for the Undermaw, a huge pit.
+matron|A woman in charge of a group or institution.|In British English, a matron can be a senior nurse who manages a hospital department.
+matrons|Women who hold positions of authority.|“Matrons of honor” are married women who support a bride at a wedding.
+matt|Having a dull surface that reflects little light.|A British spelling of “matte,” often used for paint or paper.
+maw|A large, frightening mouth or opening.|A dramatic word. A tunnel entrance can look like the open mouth of a beast.
 may|Expresses possibility or permission.|“May you succeed” expresses a wish or blessing.
 maybe|Perhaps or possibly.|“Maybe we could” offers a suggestion without pushing.
-mayhaps|Perhaps or maybe.|An old-fashioned word often used playfully in fantasy dialogue.
+mayhaps|Perhaps or maybe.|An old-fashioned way to say “perhaps,” often used playfully.
 me|The speaker as the receiver of an action.|Use after a preposition too, as in “with me.”
 mean|Intend or express something.|“I mean” often introduces a clarification. As an adjective, “mean” can mean unkind.
 means|Expresses a meaning or leads to a result.|“That means” often introduces a conclusion.
 meditation|Quiet time spent calming or focusing the mind.|Someone may meditate by paying attention to their breathing.
 meeting|A gathering to discuss something.|“Pulled from a meeting” means asked to leave it for another task.
-melee|Fighting at very close range.|A melee weapon, such as a dagger, is used up close.
+melee|A confused fight or a crowd of people pushing against one another.|“Caught in the melee” means swept up in a disorderly struggle.
 member|A person who belongs to a group.|A cast member performs in a show.
 members|People who belong to a group.|“Members of” introduces the group they belong to.
 membership|The status of belonging to a group or service.|Paid membership can give access to special content.
@@ -625,41 +595,38 @@ mention|Refer to something briefly.|“Now that you mention it” introduces a t
 mentioned|Spoke or wrote briefly about something.|“As mentioned earlier” refers back to a previous point.
 merch|Short for merchandise.|Often means branded shirts, posters, or collectibles for fans.
 merchandise|Products offered for sale.|Official merchandise is approved by the brand or creator.
-merchants|People who buy and sell goods.|Common in fantasy stories for traders or shopkeepers.
+merchants|People who buy and sell goods.|Online merchants sell their goods through websites or apps.
 merge|Come together to form one thing.|Different sounds can merge into a single chord.
 messed|Made a mistake or caused disorder.|“That's messed up” means something seems disturbing, unfair, or wrong.
 messy|Untidy or tangled.|Messy hair looks uncombed.
 met|Encountered someone or something.|“Met their demise” is a dramatic way to say they died.
 metal|A material such as iron, copper, or gold.|A taste like metal is called metallic.
 metropolis|A large, important city.|Often the main center of trade, culture, or government.
-mid-dance|In the middle of dancing.|The prefix “mid-” shows an action is still underway.
-mid-ritual|Partway through a ceremony.|Someone arriving mid-ritual arrives before it ends.
 midday|The middle of the day.|Usually around noon.
 middle|The central part or point.|“In the middle of” can describe a place or an unfinished activity.
-midnight|Twelve o'clock at night.|In fantasy, midnight can suggest darkness or secret magic.
+midnight|Twelve o'clock at night.|Say “at midnight” for the moment one day ends and the next begins.
 might|Expresses a possibility.|“It might happen” leaves the outcome uncertain.
 migrating|Moving from one region to another.|Animals often migrate to find food or better weather.
 migration|Movement from one region to another.|Seasonal migration happens at particular times of year.
-mina-san|Japanese for “everyone.”|A polite way to address a group, often in a greeting.
 mind|Your thoughts or awareness.|“Would you mind?” asks politely. “Mind the step” means watch out.
 mine|Belonging to me.|“A friend of mine” means one of my friends.
 miniseries|A show with a limited number of episodes.|Usually tells one story across those episodes.
-minor|Small or less serious.|In Daggerheart, Minor is the lowest named damage category.
+minor|Small or less serious.|A minor injury usually heals without much treatment.
 minus|Subtracting or below zero.|“Minus one” can mean subtract 1 or the number −1.
 minute|A period of 60 seconds.|“It's been a minute” informally means quite some time has passed.
 minutes|Periods of 60 seconds.|“A few minutes” usually means a short wait.
 misguided|Based on a mistaken idea or poor judgment.|A misguided person may still have good intentions.
-misplace|Put something in the wrong place.|Here it means placing your foot badly and risking a slip.
+misplace|Put something in the wrong place.|“I’ve misplaced my keys” suggests you expect to find them again.
 miss|Fail to hit or notice something.|“Can't miss him” means he's easy to spot.
-missing|Absent or lacking something.|Missing two HP means being two points below full health.
-mission|An important task or assignment.|In adventures, a mission gives the group a shared goal.
+missing|Absent or lacking something.|“Missing from the list” means left out of it.
+mission|An important task or assignment.|“On a mission” often suggests someone is determined to achieve a goal.
 mist|A thin cloud of tiny drops in the air.|It can blur shapes and make seeing difficult.
 mist-shrouded|Hidden or partly covered by mist.|“Shrouded” suggests a covering like a veil.
 mists|Patches or layers of mist.|Often sounds more poetic than the singular “mist.”
 mm-hmm|A sound of agreement or acknowledgment.|It can mean “yes” or simply “I'm listening.”
 moans|Makes a low, drawn-out sound.|Can express pain, discomfort, or disappointment.
 mode|A particular way of acting or operating.|“Survival mode” means concentrating on staying safe.
-modifier|A value that changes a result.|In a game, add or subtract it from a dice roll.
+modifier|Something that changes another thing’s meaning or effect.|In “very tall,” the word “very” is a modifier that strengthens “tall.”
 moment|A short period of time.|“For a moment” means briefly.
 momentary|Lasting only a very short time.|A momentary pause ends quickly.
 moments|Short periods or particular points in time.|“A few moments” suggests a brief wait.
@@ -670,33 +637,30 @@ moon|The natural object that orbits Earth.|The moon's phases are its changing vi
 moonlight|Light from the moon.|Often described as pale or silvery.
 morals|Beliefs about right and wrong.|Strong morals can guide someone through difficult choices.
 more|A greater or additional amount.|“A bit more” asks for a small increase.
-mori|Part of the performer's name, Mori Calliope.|She also introduces herself with the names reversed.
 morning|The early part of the day before noon.|“This very morning” emphasizes that it happened today.
 mosquito|A small flying insect that can bite and draw blood.|Its high buzzing sound is easy to recognize.
-mosquitoes|Small flying insects known for itchy bites.|In the episode, magical versions attack in groups.
+mosquitoes|Small flying insects known for itchy bites.|The plural of “mosquito.” The spelling “mosquitos” is also accepted.
 moss|A small, soft plant growing in thick patches.|Often found on damp rocks or tree bark.
 most|The largest amount or the majority.|“Most of us” means more than half the group.
 moth|A winged insect related to butterflies.|Many moths are active at night.
 moth-like|Resembling a moth.|Can suggest soft, feathery features or fluttering movement.
-mother|A female parent.|Also a respectful religious title, as in Mother Liopé.
-mountain-crowned|Topped with mountain peaks.|A poetic image comparing a row of peaks to a crown.
+mother|A female parent.|“Mother tongue” means the language someone first learned as a child.
 mounting|Growing stronger or increasing.|A mounting storm is building in force.
 mouth|The opening used for eating and speaking.|Also the entrance to a cave or tunnel.
 move|Change position or take action.|“Move on” means continue to the next place or topic.
-moves|Changes position, or actions someone takes.|In Daggerheart, downtime moves are activities characters choose during a rest.
+moves|Changes position or takes action.|“She moves quickly” can describe how fast she walks or how soon she acts.
 moving|Changing position or traveling.|“Moving away from” means increasing the distance.
 much|A large amount or degree.|“So much” adds emphasis, especially when thanking someone.
 muffled|Made quieter or less clear by something in the way.|A voice through a thick door sounds muffled.
-multi-tiered|Arranged in several levels or layers.|Can describe several parts of a performance working together.
+multi-tiered|Arranged in several levels or layers.|A multi-tiered cake has several layers stacked one above another.
 multiple|More than one.|“Multiple times” means on several occasions.
-murin|Part of the performer Gigi Murin's name.|Her character Giryn has a similar-sounding name.
 muscular|Having strong, well-developed muscles.|Describes a person's build.
 muse|Think about something slowly and thoughtfully.|“Muse about” introduces the subject of reflection.
 mushroom|The visible, often umbrella-shaped part of a fungus.|The wide top is called a cap.
 mushrooms|Fungi with visible growths, often caps on stems.|Some are edible and others are poisonous.
 music|Sounds arranged into rhythms, tunes, or harmonies.|“Play music” can mean perform it or start a recording.
 musical|Connected with music or skilled at it.|A musical instrument is used to make music.
-musician|Someone who plays or makes music.|In this game, musical experience can give Kaz a bonus.
+musician|Someone who plays or makes music.|The ending “-ian” describes a person who works in a field, as in “musician” or “historian.”
 must|Shows necessity or a strong conclusion.|“We must go” expresses duty. “She must know” expresses a confident guess.
 muttering|Speaking quietly and unclearly.|Often suggests annoyance or an attempt to keep words private.
 mutters|Says something in a low, unclear voice.|“Under her breath” means barely loud enough to hear.
@@ -704,5 +668,4 @@ my|Belonging to or connected with me.|Use before a noun, as in “my turn.”
 mycelium|A network of fine threads that makes up much of a fungus.|Think of threads spreading through soil beneath mushrooms.
 myself|Refers back to the speaker or adds emphasis.|“I did it myself” stresses who did the work.
 mysteries|Things that are hard to explain or understand.|“Solve a mystery” means discover the explanation.
-myth's|Belonging to a myth or to something named Myth.|Here Myth is Calliope's group in hololive.
 mythological|Connected with traditional stories about gods or heroes.|Mythological figures often have supernatural powers.

@@ -30,7 +30,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version) || plugins.updater.pubkey) {
 }
 const manifest = readJson(path.join(tauri, 'resources/language-packs.json'));
 if (manifest.appVersion !== version || manifest.baseUrl !== `https://github.com/hockyy/miteiru/releases/download/v${version}/`
-    || !['japanese', 'hanzi', 'mandarin', 'cantonese', 'vietnamese', 'spoken', 'notes-ja', 'notes-yue', 'notes-zh']
+    || !['japanese', 'hanzi', 'mandarin', 'cantonese', 'vietnamese', 'spoken', 'notes-ja', 'notes-yue', 'notes-zh', 'notes-en']
       .every(id => manifest.packs.some(p => p.id === id))) {
   throw new Error('The staged language packs must match the GitHub release for this version.');
 }

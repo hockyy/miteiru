@@ -188,11 +188,11 @@ describe("friendlyPackError", () => {
   it("names the pack and the version for a pack of a different version", () => {
     const rust = (id: string) => `EVERSION: old.mtrpack is the ${id} language pack, but not the version Miteiru 8.0.1 expects; download the matching one.`;
     assert.equal(friendlyPackError(rust("japanese"), "Chinese", "8.0.1")?.message,
-      "That file is the Japanese pack for a different version of Miteiru. Download the one for v8.0.1 from its release page.");
+      "That file is the Japanese pack for a different version of Miteiru. Download the one for v8.0.1 in Home → Downloads.");
     assert.equal(friendlyPackError(rust("hanzi"), "x", "v8.0.1")?.message,
-      "That file is the Chinese character strokes pack for a different version of Miteiru. Download the one for v8.0.1 from its release page.");
+      "That file is the Chinese character strokes pack for a different version of Miteiru. Download the one for v8.0.1 in Home → Downloads.");
     assert.equal(friendlyPackError("EVERSION: ", "Japanese")?.message,
-      "That file is the Japanese pack for a different version of Miteiru. Download the one for this version from its release page.");
+      "That file is the Japanese pack for a different version of Miteiru. Download the one for this version in Home → Downloads.");
   });
 
   it("says a bad file is not a language pack", () => {

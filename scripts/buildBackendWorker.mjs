@@ -15,7 +15,6 @@ const production = !watch && process.env.NODE_ENV !== 'development';
 
 // Keep the large JMdict source out of the long-lived watch process.
 execFileSync(process.execPath, [path.join(root, 'scripts/data/buildEnglishLookup.mjs')], {stdio: 'inherit'});
-execFileSync(process.execPath, [path.join(root, 'scripts/data/buildEnglishDefinitions.mjs')], {stdio: 'inherit'});
 
 // Node modules main/ imports -> what the worker uses instead.
 const alias = {

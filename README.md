@@ -23,7 +23,7 @@ Click a word to look it up, replay the line and save a sentence to Anki.
 ## Why Miteiru?
 
 - **Stay with the scene.** When you see 天気 in a Japanese subtitle, click it to read てんき and see “weather”. Press **R** to hear the whole line again. You can open 気 to see how to write it, then watch for it in another word like 元気.
-- **Look up English, too.** Choose English as the Translation track and click a word for its English definition. Click another word in the same line or add your own note. Lookup works offline with WordNet 3.1 and includes plain-English explanations for *Shattered Legends* episode 1.
+- **Look up English, too.** Choose English as the **Translation** track and click a word. Download **English dictionary and notes** once to look up words offline, explore related forms like *write*, *wrote* and *written*, and save personal notes. You can also find the pack in **Home → Downloads → Study notes**.
 - **Your videos, your subtitles.** Drop in local files (MKV, MP4, HEVC, AV1, multiple audio tracks: anything [mpv](https://mpv.io) plays, with no converting) with `.srt`, `.ass`, `.vtt` or `.lrc` subtitles, or paste a YouTube link and pick one of its caption tracks.
 - **Dictionaries stay on your computer.** JMdict, KANJIDIC, CC-CEDICT, CantoDict and VNEDict work offline once a language is downloaded. No account, no subscription, no server.
 - **Learn with two subtitle tracks.** Keep a translation underneath the dialogue. Mark words you recognize, review them with flashcards or [send a sentence to Anki](https://miteiru.hocky.id/sentence-mining).

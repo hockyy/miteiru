@@ -1,0 +1,250 @@
+account|A personal space you sign in to on a website or app.|“I got locked out of my account” means the service won’t let me sign in.
+activism|Organized efforts to bring about social or political change.|Joining a campaign for safer streets is a form of local activism.
+activist|Someone who works to change a policy or a social condition.|A housing activist might campaign for lower rents.
+activity|Something a person does, or a record of what they’ve done.|An app’s “activity stream” lists recent actions, such as comments or new photos.
+ad|A short message meant to sell or promote something.|Short for “advertisement.” An ad break interrupts a show for commercials.
+admin|A person who manages access to a group or computer system.|“Ask an admin” often means you need someone with permission to change a setting.
+affordable|Within someone’s budget.|“Affordable housing” usually refers to homes people on modest incomes can pay for.
+afk|Away from the keyboard for a while.|“AFK for five” tells other players you’ll be back in about five minutes.
+ai|Artificial intelligence, the ability of computers to do tasks like recognizing speech.|An AI-generated picture can start with a few words describing a scene.
+algorithm|A series of steps a computer follows to do a job.|“The algorithm keeps showing me dogs” refers to the system choosing posts for you.
+app|A program you use on a phone, tablet, or computer.|Short for “application.” You install an app, then open it to use it.
+asap|As soon as possible.|“Send it ASAP” sounds urgent and can feel demanding in a work message.
+avatar|A picture or character that represents you online.|You might use a photo in a chat and a custom character in a game.
+awkward|Uncomfortable or hard to handle.|An awkward silence is a pause when nobody knows what to say.
+backup|An extra copy, a spare, or someone who can help.|Write “back up” as two words for the action. “Back up your photos before you switch phones.”
+bandwidth|How much data a connection can carry at once.|“I don’t have the bandwidth” can also mean you’re too busy or tired to take on more work.
+battery|The part of a device that stores electrical energy.|“My battery’s dying” usually means your phone needs charging soon.
+binge|Do a lot of something in a short time.|“I binged the whole season” means you watched the episodes one after another.
+binge-watch|Watch several episodes in a row.|You can binge-watch a series over a weekend or binge-watch six episodes in a night.
+bio|A short description of someone’s life or interests.|“Link in bio” directs you to the short introduction on someone’s profile.
+biodegradable|Able to break down naturally with the help of living things like bacteria.|Some biodegradable packaging needs the heat of a commercial composting facility.
+biodiversity|The variety of living things in a place.|A garden with many kinds of insects, birds, and plants has rich biodiversity.
+biometric|Using a physical trait to recognize a person.|Fingerprint and face scans are common forms of biometric identification.
+block|Stop a person from contacting you through a service.|Blocking someone usually limits contact more than muting them does.
+blog|A website or page with regularly published posts.|A travel blog might include a new entry for each place the writer visits.
+blogger|Someone who writes posts for a blog.|A food blogger might share recipes or review restaurants.
+bookmark|Save a page or post so you can find it again.|A browser bookmark saves the address. The page may still change later.
+bot|A program that performs tasks automatically.|A bot in a chat room might welcome new members or answer common questions.
+boycott|Refuse to buy or take part in something as a protest.|“Call for a boycott” means urge other people to join the protest.
+brb|Be right back.|Type “BRB” in a chat when you’re stepping away briefly.
+browser|An app for opening websites.|A browser tab lets you keep one page open while you visit another.
+btw|By the way.|“BTW, I found your keys” adds a side thought to a conversation.
+buffering|Loading some audio or video ahead of playback.|If a video keeps stopping to buffer, your connection may be struggling to keep up.
+burnout|Lasting exhaustion caused by too much pressure over time.|“I’m burned out” is a common way to describe how it feels.
+cancel|Call off a plan or stop a service.|“Cancel my subscription” usually means stop charging me when the current period ends.
+caption|Text under a picture or words on a video screen.|Video captions can include sounds such as “door slams” as well as speech.
+carbon|An element found in living things and many fuels.|“Cut carbon” usually means reduce emissions of gases that warm the planet.
+casual|Relaxed or informal, with few expectations.|A casual dress code might allow jeans. A casual date suggests little pressure to commit.
+catfish|Pretend to be someone else online to trick another person.|“I got catfished” often describes a fake identity on a dating app.
+charger|A device that puts power back into a battery.|“Can I borrow your charger?” usually refers to a phone charger.
+chatbot|A program that answers people in conversation.|On a support page, a chatbot may answer before a human agent joins the chat.
+check-in|The process of registering your arrival, or a brief talk about how things are going.|Write the verb as two words. “We can check in at three.”
+click|Press and release a mouse button, or suddenly make sense.|“It finally clicked” means you suddenly understood something.
+clickbait|A headline or picture designed to make you click, often by exaggerating.|A headline that promises a huge surprise but hides basic facts may be clickbait.
+climate|The usual weather patterns of a place over many years.|A cold day describes the weather. A long shift in average temperatures can signal climate change.
+collab|A project made by two or more people working together.|Short for “collaboration.” “Want to collab?” is an informal invitation to work together.
+comment|A remark, often a reply under a post or video.|“Check the comments” means read what other people have written below the post.
+commute|Travel regularly between home and work or school.|“My commute is an hour each way” means two hours of travel a day.
+compost|Decayed plant or food waste used to improve soil.|You can compost fruit peels and dry leaves together.
+contactless|Working without a card or device having to touch a reader.|“Do you take contactless?” asks whether you can tap a card or phone to pay.
+cope|Manage a difficult situation or strong feeling.|Use “cope with” before the problem, as in “cope with a sudden change.”
+cringe|Pull back or feel embarrassed by something.|“That’s so cringe” is a blunt, informal way to call something embarrassing.
+cringey|So embarrassing that it makes you uncomfortable.|“My old videos are cringey” is a playful way to look back at an awkward stage.
+crowdfunding|Raising small amounts of money from many people, usually online.|A crowdfunding campaign might help a band pay to record an album.
+crush|A strong romantic attraction, or the person you feel it for.|“I have a crush on her” means I like her romantically, though she may have no idea.
+crypto|An informal name for digital currencies that use cryptography.|“Invest in crypto” refers to buying digital assets whose value can change quickly.
+cyberbullying|Repeatedly hurting or humiliating someone through digital messages or posts.|Sharing cruel rumors in a class group chat can be cyberbullying.
+dashboard|A screen that puts key information or controls in one place.|A creator’s dashboard might show views, comments, and earnings.
+data|Information stored or processed by a computer.|“I’m out of data” usually means you’ve used up your mobile internet allowance.
+deadline|The latest time something can be finished or submitted.|You meet a deadline by finishing on time and miss it by finishing late.
+deepfake|A realistic but fabricated recording or image made with AI.|A video can be a deepfake even if only the speaker’s mouth or voice was changed.
+delete|Remove a file, message, or other stored item.|“Delete for me” may leave the message visible to everyone else in the chat.
+device|A piece of equipment, especially an electronic one.|“Sign out of all devices” ends sessions on your phone, laptop, and other computers.
+digital|Using electronic information stored as numbers.|A digital ticket can be a code on your phone that staff scan at the door.
+disability|A condition that can affect how someone moves, learns, senses, or takes part in daily life.|Many disabilities are invisible, so you may have no way to tell by looking.
+discrimination|Unfair treatment based on a trait such as age, race, or gender.|“Discrimination against older workers” identifies the people treated unfairly.
+dm|A private message sent directly to someone online.|“DM me the details” asks you to send the information privately.
+doomscroll|Keep scrolling through upsetting news even when it makes you feel worse.|“I was doomscrolling until two” describes getting stuck in that habit late at night.
+download|Copy data from the internet to your device.|Downloading a video for offline use lets you watch it later without a connection.
+drone|An aircraft that flies without a pilot aboard.|A “drone shot” is a view filmed from the air, often moving over a scene.
+drought|A long period with too little rain.|A team’s “scoring drought” is a long stretch without a goal or point.
+dude|An informal way to refer to or address someone, often a man.|“Dude, seriously?” can sound surprised or annoyed, depending on the tone.
+e-bike|A bicycle with an electric motor that helps you ride.|An e-bike can make a steep uphill commute easier.
+eco-friendly|Designed to cause less harm to the environment.|A refillable bottle can be an eco-friendly choice if you reuse it often.
+ecosystem|A community of living things and the surroundings they depend on.|A pond is an ecosystem that includes plants, fish, and tiny organisms in the water.
+edit|Change text, sound, or pictures to improve or shorten them.|“They edited that part out” means they removed it from the final version.
+email|An electronic message sent to an address over the internet.|“Check your email” can mean look in your inbox for a particular message.
+emissions|Gases or other substances released into the air.|“Zero tailpipe emissions” means the vehicle releases no exhaust as you drive it.
+emoji|A small picture used in a digital message to express a feeling or idea.|A laughing emoji can help show that a teasing remark is a joke.
+empathy|The ability to understand how another person feels.|Listening without rushing to give advice can be a way to show empathy.
+encrypted|Changed into a form that needs the right key to read.|With end-to-end encryption, even the service carrying the messages generally can’t read them.
+entitled|Acting as though you deserve special treatment.|“Entitled to a refund” has a different meaning. It says you have the right to get your money back.
+epic|Very impressive or large in scale.|An “epic fail” is a spectacular mistake, often one people find funny.
+equality|Having the same rights, opportunities, or status.|“Pay equality” usually refers to people receiving equal pay for work of equal value.
+eta|Estimated time of arrival.|“What’s your ETA?” asks when you expect to get there.
+fake|Made to look real, or pretending to feel something.|“Fake it till you make it” means act confident while you build the skill.
+fandom|The community of people who love a particular work, team, or performer.|“I joined the fandom” suggests getting involved with other fans.
+faq|A list of questions people often ask, with answers.|Short for “frequently asked questions.” A site’s FAQ may explain its return policy.
+fast-forward|Move quickly ahead in a recording.|“Fast-forward ten years” can also jump ahead in a story someone is telling.
+feedback|Comments about how something went and what could improve.|Usually uncountable. Say “some feedback” or “a piece of feedback.”
+flex|Show off something you have or can do.|“Weird flex” playfully questions why someone is bragging about that particular thing.
+flop|Something that fails to attract interest or make money.|A movie can flop at the box office even if critics love it.
+follower|Someone who chooses to receive updates from a person or account.|A follower count measures the number of accounts following you.
+fomo|Fear of missing out on something enjoyable.|“I only went because of FOMO” suggests you worried everyone else would have fun without you.
+footage|Recorded video of an event or scene.|Usually uncountable. Say “some footage” or “two hours of footage.”
+fundraiser|An event or person that helps collect money for a cause.|A school might hold a fundraiser to pay for a class trip.
+fyi|For your information.|“FYI, the train’s late” passes along news without asking for a reply.
+gamer|Someone who plays video games.|A casual gamer might play for a few minutes at a time on a phone.
+gaslighting|Manipulating someone so they start to doubt their own memory or judgment.|It can involve repeatedly denying events that the other person clearly remembers.
+geek|Someone with a strong interest in a particular subject.|“Geek out over cameras” means get excited about all the technical details.
+gender|A person’s sense of being a woman, a man, both, neither, or something else.|A gender-neutral term such as “sibling” can apply to people of any gender.
+ghosting|Suddenly cutting off all contact with someone without explanation.|“I think he’s ghosting me” suggests someone you used to hear from has stopped replying.
+gif|An image file often used to share a short looping animation.|A reaction GIF can show a facial expression instead of spelling out how you feel.
+gig|A short paid job or a live performance.|“Side gig” means work you do for extra income alongside your main job.
+global|Affecting or involving the whole world.|“Global warming” means a long-term rise in Earth’s average surface temperature.
+gluten-free|Made without gluten, a protein found in grains such as wheat.|Rice is naturally gluten-free. Ordinary wheat bread contains gluten.
+greenwashing|Making something seem better for the environment than it really is.|A company might advertise recyclable packaging while hiding major pollution problems.
+handle|A name that identifies someone on an online service.|“What’s your handle?” asks which name to search for, often the one after @.
+harassment|Unwanted behavior that intimidates, upsets, or humiliates someone.|Repeatedly sending threatening messages is a form of online harassment.
+hashtag|A word or phrase written after # to label a topic online.|Write a multiword hashtag without spaces, as in #StreetFood.
+headphones|A pair of small speakers worn on or over your ears.|Use the plural even for one set. “Where are my headphones?”
+heatwave|A stretch of unusually hot weather.|What counts as a heatwave depends on the usual temperatures in that area.
+hilarious|Extremely funny.|“You’re hilarious” can be sincere or sarcastic. Listen for a dry, flat tone.
+hoodie|A sweatshirt with a hood.|A zip-up hoodie opens down the front. A pullover goes on over your head.
+hotspot|A place or device that gives you wireless internet access.|“Can I use your hotspot?” often asks to share your phone’s data connection.
+hybrid|Combining two different ways of doing something.|A hybrid job splits work between home and the office.
+hype|Excitement and attention around something, often before it comes out.|“It lived up to the hype” means it was as good as people said.
+idk|I don’t know.|In a text, “IDK yet” leaves open the possibility of deciding later.
+imo|In my opinion.|“The first one was better, IMO” marks the statement as your personal view.
+inbox|The place where new messages arrive.|“My inbox is full” can mean you’ve run out of space or simply have too much to answer.
+inclusion|Making sure people can join in and feel welcome.|Providing captions at an event is one way to improve inclusion.
+inflation|A general rise in prices over time.|When inflation slows, prices may still rise, just more gradually.
+influencer|Someone whose online audience pays attention to their advice or choices.|An influencer may earn money by showing a product in a sponsored post.
+insomnia|Persistent trouble falling asleep or staying asleep.|“A bout of insomnia” describes a period when someone repeatedly struggles to sleep.
+internet|The worldwide network that connects computers and other devices.|“The internet’s down” usually means your local connection has stopped working.
+introvert|Someone who tends to recharge by spending time alone or in quiet settings.|An introvert may enjoy a big party and still need quiet time afterward.
+irl|In real life, especially in person.|“We finally met IRL” suggests you knew each other online first.
+karaoke|Singing along to recorded music while reading the lyrics.|At a karaoke bar, you can usually choose a song and wait your turn.
+keyboard|A set of keys for typing or playing music.|A keyboard shortcut lets you do something quickly by pressing a few keys together.
+kinda|A casual spelling of “kind of,” meaning somewhat.|“I’m kinda hungry” sounds less definite than “I’m hungry.”
+landlord|A person or company you rent a home or other property from.|The person who pays rent to the landlord is the tenant.
+laptop|A portable computer with a screen and keyboard that fold together.|“My laptop died” may mean the battery ran out or the computer stopped working.
+legit|Genuine, trustworthy, or genuinely impressive.|“Is this site legit?” asks whether you can trust it. “That was legit scary” means really scary.
+livestream|A live broadcast over the internet.|You can join a livestream while it’s happening or watch a recording later.
+lmao|Laughing my ass off.|A very informal, mildly vulgar way to say something made you laugh hard.
+login|The name or details you use to enter an account.|Write the verb as two words. “I can’t log in without my login details.”
+lol|Laughing out loud.|People also use “lol” to soften an awkward comment or show they’re joking.
+low-key|Quiet and relaxed, without much fuss.|A low-key birthday might mean dinner at home with a few friends.
+lowkey|An informal way to say “kind of” or “secretly.”|“I lowkey love this song” suggests you’re a little reluctant to admit it.
+lurk|Read or watch an online discussion without joining in.|“I mostly lurk” means you rarely post, even if you visit often.
+mainstream|Widely known or accepted by most people.|“It went mainstream” means something once enjoyed by a small group became popular.
+meetup|An informal gathering, often for people who share an interest.|Use two words for the verb. “Let’s meet up after work.”
+meme|A joke, picture, or idea that people copy and change as they share it.|A meme template is the original format people fill in with their own jokes.
+mental|Related to the mind, thoughts, or feelings.|“Make a mental note” means try to remember something without writing it down.
+mentor|A more experienced person who guides someone as they learn or grow.|A mentor can give career advice even if they don’t work at your company.
+message|A short piece of information sent to someone.|“Message me when you get home” asks for a text or chat reply.
+messaging|Sending and receiving short written or recorded messages.|A messaging app may let you send voice notes as well as text.
+microplastics|Tiny pieces of plastic less than five millimeters across.|Some come from larger plastic items breaking down. Others are fibers shed by clothing.
+mindfulness|Paying close attention to what you’re experiencing right now.|A short mindfulness exercise might involve noticing each breath as it happens.
+misinformation|False or misleading information, even when shared by mistake.|“Disinformation” usually means false material spread on purpose.
+mobile|Easy to move around, or related to a phone you can carry.|In British English, “Call my mobile” means call my cell phone.
+moderator|Someone who guides a discussion or enforces a group’s rules.|In a live chat, a moderator can remove spam and warn people who break the rules.
+multitask|Work on more than one thing at a time.|Answering email during a meeting is a common example of multitasking.
+mute|Turn off sound or silence alerts.|“You’re on mute” tells someone in a call that the others can’t hear their microphone.
+nah|A casual way to say no.|“Nah, I’m good” often means “No, thanks, I don’t need anything.”
+nerd|Someone deeply interested in a subject, often its technical details.|“I’m a history nerd” can express pride. Calling someone else a nerd can sound insulting.
+ngl|Short for “not gonna lie,” meaning “to be honest.”|“NGL, that hurt” introduces a candid reaction in a casual message.
+notification|A short alert about a new message, event, or change.|Turning off notifications usually stops the alerts while messages still arrive.
+obsessed|Unable to stop thinking about someone or something.|“I’m obsessed with this song” often just means you love it and play it constantly.
+offline|Disconnected from the internet.|“Let’s take this offline” in a meeting means discuss it separately afterward.
+omg|An exclamation of surprise, excitement, or alarm.|Usually short for “oh my God.” Some people read it as “oh my gosh.”
+online|Connected to the internet or available through it.|“She’s online” suggests her account is active, though she may be away from the screen.
+oof|A sound of pain, effort, or sympathy.|“Oof, that’s rough” acknowledges that someone’s had a difficult experience.
+open-source|Describing software whose code anyone can inspect, change, and share under its license.|A company can charge money for open-source software.
+overwhelmed|Feeling that there’s more to handle than you can manage.|You can be overwhelmed by work or by a strong emotion such as gratitude.
+pandemic|An outbreak of disease that spreads across many countries or continents.|The term describes how widely a disease spreads, regardless of how severe individual cases are.
+password|A secret word or string of characters used to prove you can access an account.|You reset a forgotten password by choosing a new one.
+paycheck|The money you receive from a job on payday.|“Living paycheck to paycheck” means having little or no money left before the next payday.
+peer|Someone of roughly your age, position, or experience.|Peer pressure is the pull to behave like others in your group.
+phishing|A trick that uses fake messages or websites to steal private information.|An unexpected message asking you to confirm a password can be a phishing attempt.
+pin|Keep a message or post in a prominent place.|A pinned comment stays near the top even when newer replies arrive.
+playlist|A collection of songs or videos arranged for playback.|“Put the playlist on shuffle” means play the items in a random order.
+podcast|A series of recorded shows you can listen to or watch on demand.|A podcast is the whole series. An episode is one installment.
+post|Publish something online, or the item you publish.|You can post a photo and later edit the words in the post.
+privacy|Control over who can see your personal information or share your space.|Privacy settings let you choose who can view parts of your profile.
+privilege|A benefit or advantage that some people have and others lack.|“It was a privilege to meet you” uses a different sense, meaning a special honor.
+profile|A page that presents information about a person or account.|Your profile picture may be visible to people who can’t see your private posts.
+pronouns|Words such as “I,” “she,” and “they” that can stand in for names or nouns.|A person listing “she/her” is telling you which words to use when talking about her.
+protest|A public expression of disagreement or opposition.|People can protest against a policy by marching or holding up signs.
+quarantine|A period of staying apart after possible exposure to an infectious disease.|You can be asked to quarantine even if you feel well.
+queer|A term some people use for a sexual orientation or gender identity outside traditional expectations.|It has also been used as a slur. Follow the person’s own choice of words.
+rant|Speak or write at length about something that makes you angry.|“Can I rant for a minute?” often asks for a sympathetic listener.
+recyclable|Able to be processed into material for another use.|A recyclable container may still need a special collection point in your area.
+recycling|Turning used materials into new materials or products.|“Take out the recycling” means carry the items collected for recycling outside.
+reel|A short video online, or a collection of clips.|An actor’s demo reel shows selected scenes from several performances.
+refresh|Load a page again to see the latest version.|“Try refreshing” is a common suggestion when a website still shows old information.
+remote|Far away, or done from a different location.|A remote worker may join meetings from home instead of commuting to an office.
+renewable|Naturally replaced quickly enough to be used again and again.|Wind and sunlight are renewable sources of energy.
+repost|Share something online that was already posted.|A repost can bring an older message to a new audience.
+representation|The way a person or group is included or portrayed.|“Better representation on screen” can mean a wider range of characters and more realistic roles.
+reset|Return something to a starting state or set it again.|A factory reset usually erases personal data and restores the device’s original settings.
+review|An opinion about a product, performance, or experience.|A “mixed review” mentions both good and bad points.
+roommate|Someone you share a room or home with.|In American English, roommates can have separate bedrooms in the same apartment.
+salty|Annoyed or resentful, often after a setback.|“Still salty about losing?” is teasing and might annoy the listener even more.
+scam|A dishonest trick meant to get money or private information.|“I got scammed” means someone deceived you, often in a deal or purchase.
+screenshot|A still image of what’s on a screen.|“Take a screenshot” asks you to save the current screen as a picture.
+scroll|Move through text or pictures on a screen.|“Scroll back up” means move toward the earlier part of the page or conversation.
+selfie|A photo you take of yourself, often with a phone.|“Let’s take a selfie” can include everyone gathered around the camera.
+server|A computer or program that supplies data or services to other devices.|“The server is down” means the service is unavailable, even if your internet works.
+share|Let other people see or use something.|“Share your screen” lets others in a call see what’s displayed on your device.
+shipping|Sending goods to a customer, or the cost of delivery.|In fan discussions, “shipping” can also mean hoping two characters become a couple.
+skip|Leave something out or move past it.|“Skip the intro” jumps straight to the main part of an episode.
+smartphone|A mobile phone that runs apps and connects to the internet.|A smartphone can double as a camera, map, or payment card.
+smh|Shaking my head, often in disappointment or disbelief.|“Forgot my keys again, SMH” can express frustration with yourself.
+solidarity|Support for people who share a struggle or cause.|“In solidarity with” explains whose cause you’re supporting.
+spam|Unwanted messages sent in large numbers.|“Don’t spam the chat” asks someone to stop posting repeated messages.
+spoiler|Information that gives away a surprise in a story.|A spoiler warning gives you time to stop reading before a plot twist is revealed.
+startup|A young business trying to develop and grow a new product or service.|In computing, “on startup” means when a device or program first starts.
+status|A current condition or a short update about what someone is doing.|“Set your status to busy” tells others you may be slow to reply.
+story|A short photo or video update that often disappears after a day.|“I saw it on your story” refers to a temporary post on your profile.
+stream|Play or broadcast audio or video over the internet.|“I’m watching a stream” usually means watching a live online broadcast.
+streamer|A person who broadcasts live over the internet.|A streamer might play a game, make art, or answer questions from viewers.
+subscribe|Sign up to receive updates or regular access to something.|Say “subscribe to a channel.” Some subscriptions are free, and others charge a recurring fee.
+subscriber|Someone who signs up for a service or regular updates.|A channel’s subscriber count can be much higher than the number watching live.
+subscription|An arrangement for continued access or regular deliveries.|An annual subscription that renews automatically may charge you again after a year.
+subtitles|Words on a screen showing what people say, often in another language.|“Turn on subtitles” asks to show the dialogue as text during playback.
+sustainable|Able to continue over time without using up resources or causing lasting harm.|A sustainable work schedule is one you can keep up without burning out.
+swipe|Slide a finger across a screen in one motion.|“Swipe left” tells you to move your finger toward the left edge of the screen.
+sync|Keep two things matched in time or up to date with each other.|If the sound is out of sync, the voices and the speakers’ mouths don’t match.
+takeout|Food prepared by a restaurant for you to eat somewhere else.|Common in North America. In Britain, people often call it “takeaway.”
+tbh|To be honest.|“TBH, I’d rather stay home” introduces a frank opinion in a casual message.
+tech|A short way to say technology or the technology industry.|“I work in tech” can cover many jobs, from designing apps to managing computer systems.
+therapy|Treatment that helps someone recover or manage a difficulty.|“I’m in therapy” often means meeting regularly with a mental health professional.
+thread|A series of connected online messages or replies.|“Read the whole thread” asks you to look at the full conversation for context.
+timeline|A sequence of events or a list of updates on a screen.|A project timeline shows what needs to happen and when.
+toxic|Poisonous, or harmful to someone’s well-being.|A toxic workplace might tolerate constant insults or pressure people to work unreasonable hours.
+trend|A change in a particular direction, or something growing in popularity.|“Jump on a trend” means join in with something many others have started doing.
+trending|Getting a lot of attention online right now.|A topic can be trending because people are criticizing it.
+troll|Someone who deliberately tries to upset others online.|“Don’t feed the trolls” means avoid giving them the reaction they want.
+ttyl|Talk to you later.|A casual way to end a text conversation without setting a specific time to talk again.
+typo|A small mistake made while typing.|“Sorry, typo” signals that the previous message came out differently from what you meant.
+unfollow|Stop receiving someone’s updates in your regular feed.|You can often unfollow a person and still visit their profile.
+unfriend|Remove someone from your list of online friends.|You may still be able to exchange messages after you unfriend someone.
+unmute|Turn sound or alerts back on.|“Can you unmute yourself?” asks you to switch your microphone on so others can hear you.
+update|Bring something up to date or share the latest information.|“Keep me updated” asks someone to tell you as the situation changes.
+upload|Send a file from your device to an online service.|You upload a photo to a shared album. A friend can then download it.
+username|The name that identifies your account on a service.|Your username may have to be unique even if people can share the same display name.
+vaccine|A preparation that trains the immune system to recognize and fight a disease.|A booster is an extra dose given to strengthen or renew protection.
+viral|Spreading very quickly from one person to another.|“The clip went viral” means many people shared it in a short time.
+vlog|A video in which someone shares experiences or thoughts with an audience.|Short for “video blog.” A travel vlog might follow someone through a day in a new city.
+vlogger|Someone who makes and shares video blogs.|A daily vlogger may film throughout the day and edit the clips into one episode.
+voiceover|Recorded speech heard over images, often from a narrator you can’t see.|“Add a voiceover” means record commentary to play alongside the video.
+vpn|A virtual private network, a secure connection to another network over the internet.|A work VPN can give you access to office files from home.
+waitlist|A list of people waiting for a place or service to become available.|Joining a waitlist for a class gives you a chance to get in if someone drops out.
+warming|A rise in temperature over time.|“A warming planet” refers to the long-term increase in Earth’s average temperature.
+webcam|A camera connected to a computer for video calls or online broadcasts.|A built-in webcam is usually just above the laptop screen.
+webinar|A seminar or presentation held over the internet.|Many webinars include a question period when viewers can type questions for the speaker.
+website|A collection of pages you can visit at one internet address.|A website’s home page is often the starting point for finding its other pages.
+wellness|The state of being healthy and the habits that help you stay well.|A workplace wellness program might offer exercise classes or help with stress.
+yikes|An informal reaction to something alarming, embarrassing, or unpleasant.|“Yikes, that’s expensive!” expresses surprise at an unexpectedly high price.

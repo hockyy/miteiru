@@ -86,9 +86,9 @@ jobs:
           TAG: ${{ github.event.inputs.release_tag }}
         run: |
           file=Miteiru-language-vietnamese.mtrpack
-          asset=$(gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$file\")")
-          if [ -z "$asset" ]; then echo "$TAG has no $file"; exit 1; fi
-          export MITEIRU_REAL_DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$file"
+          asset=$(node ../scripts/releaseLanguagePacks.mjs asset "$TAG" "$file")
+          owner=$(jq -er .tag <<<"$asset")
+          export MITEIRU_REAL_DOWNLOAD_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$owner/$file"
           MITEIRU_REAL_DOWNLOAD_BYTES=$(jq -er .size <<<"$asset")
           MITEIRU_REAL_DOWNLOAD_SHA256=$(jq -er '.digest | sub("^sha256:"; "")' <<<"$asset")
           export MITEIRU_REAL_DOWNLOAD_BYTES MITEIRU_REAL_DOWNLOAD_SHA256
@@ -153,13 +153,17 @@ jobs:
       matrix:
         image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12"]
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
       - name: Download the release's .deb and language packs
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.release_tag }}
         run: |
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir deb
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mtrpack' --dir packs
+          node scripts/releaseLanguagePacks.mjs download "$TAG" packs
           ls -l deb packs
       - name: Install it and run the self-test in ${{ matrix.image }}
         run: |

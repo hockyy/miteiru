@@ -39,4 +39,3 @@ resources/live-captions/MiteiruLiveCaptionsBridge*
 renderer/public/backend-worker.js
 renderer/public/backend-worker.js.map
 renderer/public/english-ja.json
-renderer/public/wordnet/

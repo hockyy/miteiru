@@ -207,6 +207,9 @@ export const friendlyPackError = (message: string, languageName: string, appVers
     case 'ESIZE':
       return {message: 'The download was damaged on the way. Try again.', details: raw};
     case 'EVERSION': {
+      if (/notes-en\b/i.test(detail)) {
+        return {message: 'This English dictionary belongs to another version. Download the matching one in Home → Downloads → Study notes.', details: raw};
+      }
       if (/study|notes-|spoken/i.test(detail)) {
         return {message: 'That study pack revision is unavailable or incompatible. Check for pack updates first.', details: raw};
       }
@@ -217,8 +220,8 @@ export const friendlyPackError = (message: string, languageName: string, appVers
       }
       const packName = PACK_NAMES[packId.toLowerCase()] ?? languageName;
       const release = appVersion
-        ? `Download the one for v${appVersion.replace(/^v/, '')} from its release page.`
-        : 'Download the one for this version from its release page.';
+        ? `Download the one for v${appVersion.replace(/^v/, '')} in Home → Downloads.`
+        : 'Download the one for this version in Home → Downloads.';
       return {message: `That file is the ${packName} pack for a different version of Miteiru. ${release}`, details: raw};
     }
     case 'EBADPACK':
@@ -269,6 +272,7 @@ const joinNames = (names: string[]): string =>
 export const installedMessage = (status: LanguagePackStatus | null | undefined, installed: Pick<LanguagePack, 'id' | 'title'>): string => {
   const pack = status?.packs.find((candidate) => candidate.id === installed.id);
   const title = pack?.title ?? installed.title;
+  if (installed.id === 'notes-en') return 'English dictionary ready. Click a word in the English translation to look it up.';
   if (installed.id.startsWith('notes-')) return `${title} are ready. Open a word to see examples in My Notes.`;
   const ready: string[] = [];
   const waiting: string[] = [];

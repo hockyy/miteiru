@@ -164,7 +164,10 @@ export function LanguagesPanel({packs, mediaTools}: DownloadsProps) {
     {
       label: 'Study notes', title: 'Optional study notes', icon: NotebookPen,
       content: notes.length > 0 && <>
-        <p>See grammar, usage and translated examples in <b>My Notes</b>. Your own notes always appear first.</p>
+        {notes.some(pack => pack.id === 'notes-en') &&
+          <p>Choose <b>English dictionary and notes</b> to click words in English translations and explore meanings, tenses and related words offline.</p>}
+        {notes.some(pack => pack.id !== 'notes-en') &&
+          <p>Japanese, Mandarin and Cantonese notes add grammar, usage and translated examples to <b>My Notes</b>. Your own notes always appear first.</p>}
         {list(notes)}
         <p>AI-assisted examples can contain mistakes. You can edit and save your own copy.</p>
       </>,

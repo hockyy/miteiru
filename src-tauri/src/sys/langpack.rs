@@ -120,6 +120,7 @@ struct ManifestPack {
   id: String,
   title: String,
   file: String,
+  release_tag: Option<String>,
   bytes: u64,
   sha256: String,
   plugins: Vec<String>,
@@ -284,7 +285,22 @@ fn pack_download_url(manifest: &Manifest, pack: &ManifestPack) -> String {
     };
     return format!("{TRANSLATION_RELEASES}{tag}/{}", pin.pack.file);
   }
-  study::download_url(pack).unwrap_or_else(|| format!("{}{}", base_url(Some(manifest)), pack.file))
+  study::download_url(pack).unwrap_or_else(|| asset_url(manifest, pack, &base_url(Some(manifest))))
+}
+
+// Reuse a verified asset on an earlier release. A local mirror (including
+// the release smoke test) supplies all files in a single directory.
+fn asset_url(manifest: &Manifest, pack: &ManifestPack, base: &str) -> String {
+  if let Some(tag) = pack.release_tag.as_deref() {
+    let version: Vec<_> = tag.strip_prefix('v').unwrap_or("").split('.').collect();
+    let suffix = format!("/releases/download/v{}/", manifest.app_version);
+    if version.len() == 3 && version.iter().all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())) {
+      if let Some(repo) = base.strip_suffix(&suffix).filter(|_| base == manifest.base_url) {
+        return format!("{repo}/releases/download/{tag}/{}", pack.file);
+      }
+    }
+  }
+  format!("{base}{}", pack.file)
 }
 
 fn require_manifest(env: &Env) -> Result<Manifest, String> {
@@ -1150,6 +1166,7 @@ mod tests {
       id: id.into(),
       title: id.into(),
       file: format!("Miteiru-language-{id}.mtrpack"),
+      release_tag: None,
       bytes: bytes.len() as u64,
       sha256: sha(bytes),
       plugins: vec![id.into()],
@@ -1956,6 +1973,23 @@ mod tests {
   }
 
   #[test]
+  fn individual_assets_reuse_releases_without_changing_the_host_or_local_mirror() {
+    let manifest = Manifest { app_version: "8.11.1".into(),
+      base_url: "https://github.com/example/app/releases/download/v8.11.1/".into(), packs: vec![] };
+    let mut pack = manifest_pack("japanese", b"test");
+    let current = format!("{}{}", manifest.base_url, pack.file);
+    assert_eq!(asset_url(&manifest, &pack, &manifest.base_url), current);
+    pack.release_tag = Some("v8.10.0".into());
+    assert_eq!(asset_url(&manifest, &pack, &manifest.base_url),
+      "https://github.com/example/app/releases/download/v8.10.0/Miteiru-language-japanese.mtrpack");
+    assert_eq!(asset_url(&manifest, &pack, "http://localhost:8765/"), "http://localhost:8765/Miteiru-language-japanese.mtrpack");
+    for invalid in ["", "v8..0", "v1.0", "../v1.0.0", "v1.0.0?query", "https://example.org/"] {
+      pack.release_tag = Some(invalid.into());
+      assert_eq!(asset_url(&manifest, &pack, &manifest.base_url), current);
+    }
+  }
+
+  #[test]
   fn the_base_url_ends_with_a_slash() {
     let manifest = Manifest { app_version: "1".into(), base_url: "https://example.test/dl".into(), packs: vec![] };
     // MITEIRU_LANGUAGE_PACK_URL is not set in the test run; the manifest's URL gets its slash.
@@ -2063,6 +2097,7 @@ mod tests {
       id: "real".into(),
       title: "real".into(),
       file: "real".into(),
+      release_tag: None,
       bytes,
       sha256: sha256.to_lowercase(),
       plugins: Vec::new(),

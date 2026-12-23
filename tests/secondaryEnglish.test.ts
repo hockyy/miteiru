@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
-import {mkdtempSync, readFileSync, rmSync} from "node:fs";
+import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {test} from "node:test";
@@ -9,8 +8,11 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {parseAssScript} from "../main/helpers/assSubtitles";
 import {assText} from "../renderer/components/Subtitle/AssSubtitle";
 import {englishCaption} from "../renderer/components/Subtitle/EnglishSubtitle";
+import {addEnglishNotes, writeEnglishPack} from "../scripts/data/buildEnglishPack";
+import {addWebster, wordNet, type Lexeme} from "../scripts/data/englishSources";
+import {get, tableHeader} from "../main/helpers/dataTable";
 import {
-  englishDefinition, englishKey, englishWords, hasEnglishTranslation, parseEnglishNotes, type EnglishSelection
+  englishDefinition, englishKey, englishWords, hasEnglishTranslation, resolveEnglish, type EnglishSelection
 } from "../renderer/utils/englishDefinitions";
 
 function buttons(node: React.ReactNode): React.ReactElement<any>[] {
@@ -22,7 +24,7 @@ function buttons(node: React.ReactNode): React.ReactElement<any>[] {
 
 test("a translation uses its own language tag, including on a player configured for Japanese", () => {
   for (const name of ["film.en.ass", "en.ass", "clip.EN-us.srt", "clip_english.sdh.vtt", "film.eng.ssa"]) {
-    assert.ok(hasEnglishTranslation(name, [{text: "Ubradar!"}]), name);
+    assert.ok(hasEnglishTranslation(name, [{text: "Welcome!"}]), name);
   }
   for (const name of ["clip.id.ass", "id.ass", "clip_vi.srt", "clip-en.zh-Hans.ass"]) {
     assert.equal(hasEnglishTranslation(name, [{text: "The credits"}]), false, name);
@@ -32,9 +34,9 @@ test("a translation uses its own language tag, including on a player configured 
 });
 
 test("clicks preserve repeated words, accents, contractions, dice, and compounds", () => {
-  const text = "♪ Liopé’s mist‑shrouded sea… Roll 2d8, d6s or 3d6s. Roll!";
+  const text = "♪ Café’s mist‑shrouded sea… Roll 2d8, d6s or 3d6s. Roll!";
   const words = englishWords(text);
-  assert.deepEqual(words.map(word => englishKey(word.surface)), ["liopé's", "mist-shrouded", "sea", "roll", "2d8", "d6s", "or", "3d6s", "roll"]);
+  assert.deepEqual(words.map(word => englishKey(word.surface)), ["café's", "mist-shrouded", "sea", "roll", "2d8", "d6s", "or", "3d6s", "roll"]);
   for (const word of words) assert.equal(text.slice(word.start, word.end), word.surface);
   assert.equal(words.at(-1).start, text.lastIndexOf("Roll"));
 });
@@ -72,51 +74,87 @@ test("one English ASS word spanning styles opens one lookup with its original co
   assert.equal(renderToStaticMarkup(React.createElement("div", {}, children)).replace(/<[^>]+>/g, ""), event.text);
 });
 
-test("all four English note files contain unique, complete entries with normalized keys", () => {
-  const keys = new Set<string>();
-  for (const group of ["a-e", "f-m", "n-s", "t-z"]) {
-    const source = readFileSync("renderer/public/english-notes/" + group + ".txt", "utf8");
-    const notes = parseEnglishNotes(source);
-    assert.equal(notes.size, source.trim().split(/\r?\n/).length);
-    for (const [word, {definition, note}] of notes) {
-      assert.equal(englishKey(word), word);
-      assert.ok(word[0] >= group[0] && word[0] <= group[2], word);
-      assert.ok(definition.trim() && note.trim() && definition !== note, word);
-      assert.ok(!keys.has(word), word);
-      keys.add(word);
-    }
+test("the English pack includes general meanings, lessons, relationships and source credits", async t => {
+  const entries = new Map<string, Lexeme>();
+  assert.ok(addEnglishNotes(entries) >= 2500);
+  for (const [word, entry] of entries) {
+    assert.equal(englishKey(word), word);
+    assert.ok(entry.note?.definition.trim() && entry.note.note.trim() && entry.note.definition !== entry.note.note, word);
   }
-  assert.ok(keys.size >= 2669);
+  assert.match(entries.get("tenuous")!.note!.note, /peace/);
+  assert.match(entries.get("shattered")!.note!.note, /news/);
+  const wordnet = wordNet();
+  assert.ok(wordnet.entries.size > 82_000);
+  assert.ok(wordnet.relations.get("happy")?.has("happiness"));
+  const rows = new Map<string, Lexeme>([["happy", wordnet.entries.get("happy")!], ["tenuous", entries.get("tenuous")!]]);
+  addWebster(rows, JSON.stringify({edition: "0.7", licence: "CC0-1.0", pages: [
+    ["happy", "Happy", [["a.", [[null, "Older sense."]]]]],
+    ["tumpline", "Tumpline", [["n.", [[null, "A carrying strap."]]]]],
+  ]}));
+  assert.equal(rows.get("happy")!.source, "WordNet");
+  assert.equal(rows.get("tumpline")!.source, "Webster");
+  const dir = mkdtempSync(join(tmpdir(), "miteiru-english-"));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const pack = writeEnglishPack(rows, dir);
+  const file = join(dir, pack.file);
+  assert.equal(pack.id, "notes-en");
+  assert.deepEqual(pack.languages, []);
+  assert.equal((await tableHeader(file)).dataset, "language-pack/notes-en");
+  const notice = (await get(file, "notes-en/NOTICE.txt"))!.toString();
+  for (const name of ["WordNet 3.1 Copyright", "Webster", "Brad Jascob", "Kevin Atkinson"]) assert.ok(notice.includes(name));
+  const inner = join(dir, "dictionary.mtrpack");
+  writeFileSync(inner, (await get(file, "notes-en/dictionary.mtrpack"))!);
+  for (const [key, original] of rows) assert.deepEqual(JSON.parse((await get(inner, key))!.toString()), original);
 });
 
-test("offline glossary, number notes and WordNet senses load by letter and recover after failures", async t => {
-  const directory = mkdtempSync(join(tmpdir(), "miteiru-wordnet-"));
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; rmSync(directory, {recursive: true, force: true}); });
-  execFileSync(process.execPath, ["scripts/data/buildEnglishDefinitions.mjs", directory]);
-  const requests: string[] = [];
-  globalThis.fetch = (async (url: string) => {
-    requests.push(url);
-    if (url === "/wordnet/t.json" && requests.filter(path => path === url).length === 1) return new Response(null, {status: 404});
-    const path = url.startsWith("/wordnet/") ? join(directory, url.slice(9)) : "renderer/public" + url;
-    return new Response(readFileSync(path));
-  }) as typeof fetch;
-  assert.match((await englishDefinition("2d8")).note.definition, /two dice with 8 sides/);
-  assert.match((await englishDefinition("21st")).note.definition, /twenty-first/);
-  assert.match((await englishDefinition("20th")).note.definition, /twentieth/);
-  assert.match((await englishDefinition("15th")).note.definition, /fifteenth/);
-  assert.equal(requests.length, 0);
-  assert.match((await englishDefinition("tenuous")).note.note, /peace/);
-  const [first, second] = await Promise.all([englishDefinition("TENUOUS"), englishDefinition("tutelage")]);
-  assert.equal(first.senses[0][0], "adj");
-  assert.match(second.note.definition, /guidance/);
-  assert.equal(requests.filter(path => path === "/wordnet/t.json").length, 2);
-  assert.equal(requests.filter(path => path === "/english-notes/t-z.txt").length, 1);
-  assert.equal((await englishDefinition("bargained")).headword, "bargain");
-  assert.match((await englishDefinition("inscrutable")).senses[0][1], /obscure/);
-  assert.match((await englishDefinition("Yawnings")).note.definition, /Undermaw/);
-  assert.match((await englishDefinition("Liopé’s")).note.definition, /Liopé|goddess/i);
-  assert.deepEqual((await englishDefinition("constructorxyz")).senses, []);
-  assert.ok(requests.every(path => /^\/(wordnet\/[a-z]\.json|english-notes\/[a-z]-[a-z]\.txt)$/.test(path)));
-  assert.match(JSON.parse(readFileSync(join(directory, "t.json"), "utf8")).license, /WordNet 3.1 Copyright/);
+test("lookup follows a form to the right part of speech and keeps alternative paths", async () => {
+  const rows = new Map<string, Lexeme>([
+    ["does", {senses: [], related: [{word: "doe", label: "plural of"}, {word: "do", label: "third-person singular of"}]}],
+    ["doe", {senses: [["noun", "a female deer"]]}],
+    ["do", {senses: [["verb", "perform", "do a task"]], related: [{word: "does", label: "third-person singular"}, {word: "did", label: "past tense"}]}],
+    ["bargain", {senses: [["verb", "negotiate"]]}],
+    ["child", {senses: [["noun", "a young person"]]}],
+  ]);
+  const read = async (keys: string[]) => keys.map(key => rows.get(key) ?? null);
+  const entry = await resolveEnglish("does", read);
+  assert.equal(entry.headword, "do");
+  assert.match(entry.note!.note, /do a task/);
+  assert.deepEqual(entry.related!.map(item => item.word).sort(), ["did", "do", "doe"]);
+  assert.equal((await resolveEnglish("bargained", read)).headword, "bargain");
+  assert.equal((await resolveEnglish("child's", read)).headword, "child");
+  assert.deepEqual(await resolveEnglish("constructorxyz", read), {senses: []});
+});
+
+test("lookup uses only installed data, closes handles on failure and notices reinstall without a restart", async t => {
+  const globals = globalThis as unknown as {window?: unknown};
+  const previous = globals.window;
+  t.after(() => { if (previous === undefined) delete globals.window; else globals.window = previous; });
+  let dir = "";
+  let opened = 0, closed = 0;
+  globals.window = {__TAURI_INTERNALS__: {invoke: async (cmd: string, args: any) => {
+    if (cmd === "langpack_status") return {packs: [{id: "notes-en", state: dir ? "installed" : "missing", dir}]};
+    if (cmd === "table_open") {
+      assert.equal(args.path, dir + "\\language-assets\\notes-en\\dictionary.mtrpack");
+      return ++opened;
+    }
+    if (cmd === "table_close") { closed++; return; }
+    if (cmd === "table_get_many") {
+      if (opened === 1) throw new Error("Read failed");
+      return args.keys.map((key: string) => key === "gracious" ? JSON.stringify({senses: [["adj", "kind and courteous"]]}) : null);
+    }
+    throw new Error(cmd);
+  }}};
+  assert.match((await englishDefinition("2d8")).note!.definition, /two dice with 8 sides/);
+  assert.match((await englishDefinition("21st")).note!.definition, /twenty-first/);
+  assert.match((await englishDefinition("20th")).note!.definition, /twentieth/);
+  assert.equal((await englishDefinition("gracious")).packMissing, true);
+  assert.equal(opened, 0);
+  dir = "C:\\data\\pack";
+  assert.equal((await englishDefinition("gracious")).unavailable, true);
+  dir = "C:\\data\\new-pack";
+  assert.equal((await englishDefinition("GRACIOUS")).note!.definition, "kind and courteous");
+  assert.equal(opened, 2);
+  assert.equal(closed, 2);
+  dir = "";
+  assert.equal((await englishDefinition("gracious")).packMissing, true);
 });

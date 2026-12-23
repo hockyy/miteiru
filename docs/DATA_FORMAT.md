@@ -189,7 +189,24 @@ A core pack is an MTRPACK2 table with codec `file`. Each key is a file's path un
 
 Japanese pitch accents and the grammar catalogue stay in the app: the page fetches them from its own export. `main/language/studyData.ts` reads the pitch accents too, for the language tools (from disk under `renderer/public` in a checkout, else from the page's own origin), with the HSK levels and the Japanese JLPT levels and word frequencies in `study-data/`. A language needs every pack that serves it: Mandarin needs `mandarin` and `hanzi`.
 
-`PACKS` and `EXCLUDED` in `scripts/data/buildLanguagePacks.ts` list what each pack takes. The build fails when a staged file is in no pack and not excluded, so new data cannot be left out without anyone noticing (`.DS_Store` is skipped). `bun run build:language-packs` stages and compresses `renderer/public/language-assets` in a temporary folder the way `stageTauriResources.mjs` does, and writes the packs and the manifest to `dist/language-packs/`. The release workflow does this in its own `language-packs` job, uploads the `.mtrpack` files to the release and hands the folder to the build jobs.
+`PACKS` and `EXCLUDED` in `scripts/data/buildLanguagePacks.ts` list what each pack takes. The build fails when a staged file is in no pack and not excluded, so new data cannot be left out without anyone noticing (`.DS_Store` is skipped). `bun run build:language-packs` stages and compresses `renderer/public/language-assets` in a temporary folder the way `stageTauriResources.mjs` does, and writes the packs and the manifest to `dist/language-packs/`. The release workflow does this in its own `language-packs` job, uploads new or changed files and the complete manifest, and hands the full folder to the build jobs.
+
+### English dictionary
+
+The [English pack builder](../scripts/data/buildEnglishPack.ts) combines WordNet
+3.1, supplemental entries from Webster’s 1913 dictionary, edited notes and
+verified word forms. See the [source notices](../main/dictionary/english-notes/NOTICE.txt).
+Run `bun run build:english-pack` for this pack alone. The first run downloads
+the pinned W1913, LemmInflect and English Speller Database data to
+`dist/dictionary-sources`. The builder checks all three hashes on every run.
+
+`Miteiru-language-notes-en.mtrpack` is a file pack with dataset
+`language-pack/notes-en`. It holds the source notices and a compressed
+`notes-en/dictionary.mtrpack` table. Each lowercase key maps to a JSON record
+with meanings, optional usage guidance and links to forms. Inflections can
+refer to a base word for its meanings. The renderer reads matching blocks
+through the native table reader. The pack has no required language plugin
+and `terms` counts all indexed spellings, including inflections.
 
 ### Study packs
 
@@ -211,6 +228,12 @@ The renderer loads the [character data](RADICAL_DATA.md) and Japanese
 grammar catalogue from the app export independently of these tables.
 
 ### The manifest
+
+The release workflow checks older public desktop releases for identical pack
+names, byte counts and hashes. For each match, it adds a `releaseTag` to that
+pack's row. The app substitutes this tag for the version in `baseUrl`. A
+local mirror set with `MITEIRU_LANGUAGE_PACK_URL` serves all packs directly.
+The app never needs to query GitHub for the location of a reused pack.
 
 `language-packs.json` is bundled into each installer (`MITEIRU_LANGUAGE_PACKS_DIR=<folder>` makes `stageTauriResources.mjs` copy it from the build's output; without it the script builds the packs itself):
 

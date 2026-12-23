@@ -1,11 +1,22 @@
+import {invoke} from "@tauri-apps/api/core";
+import {langpackStatus} from "../platform/languagePacks";
 import {englishBaseForms} from "./englishLookup";
 
 export type EnglishSelection = {text: string; start: number; end: number};
 export type EnglishLookup = (word: EnglishSelection) => void;
 export type EnglishNote = {definition: string; note: string};
 type Sense = [part: string, meaning: string, example?: string];
-type Index = Record<string, Sense[]>;
-export type EnglishEntry = {note?: EnglishNote; headword?: string; senses: Sense[]; unavailable?: boolean};
+export type EnglishEntry = {
+  note?: EnglishNote;
+  headword?: string;
+  senses: Sense[];
+  source?: "WordNet" | "Webster";
+  unchanged?: {word: string; label: string};
+  related?: Array<{word: string; label: string}>;
+  unavailable?: boolean;
+  packMissing?: boolean;
+};
+type Row = EnglishEntry & {hint?: string; unchangedTenses?: string};
 
 export const englishKey = (word: string) =>
   word.normalize("NFC").toLowerCase().replace(/[’‘]/g, "'").replace(/[‐‑]/g, "-");
@@ -30,15 +41,6 @@ export function hasEnglishTranslation(path: string, lines: {text: string}[]) {
   const sample = lines.slice(0, 50).map(line => line.text.slice(0, 180)).join(" ").replace(/<[^>]*>/g, "");
   if (/\b(?:the|there|this|that|are|and|you|your|we|with|have|what|it's|from|just|but|they)\b/i.test(sample)) return true;
   return lines.length < 10 && /[a-z]/i.test(sample) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample);
-}
-
-export function parseEnglishNotes(source: string) {
-  const notes = new Map<string, EnglishNote>();
-  for (const line of source.split(/\r?\n/)) {
-    const [key, definition, note] = line.split("|");
-    if (key && definition && note) notes.set(key, {definition, note});
-  }
-  return notes;
 }
 
 const SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
@@ -73,51 +75,101 @@ function numberNote(key: string): EnglishNote | undefined {
   if (/^\d/.test(key)) {
     const [whole, fraction] = key.split(".");
     const reading = readNumber(whole) + (fraction ? " point " + [...fraction].map(readNumber).join(" ") : "");
-    return {definition: "Read “" + reading + ".”", note: fraction ? "In a dollar price, two digits after the point give the cents." : "In a game, this can be your roll or the score you need to reach."};
+    return {definition: "Read “" + reading + ".”", note: fraction ? "In a dollar price, two digits after the point give the cents." : "A whole number can tell you how many things there are."};
   }
 }
 
-const notes = new Map<string, Promise<Map<string, EnglishNote>>>();
-const dictionaries = new Map<string, Promise<Index>>();
+type ReadRows = (keys: string[]) => Promise<Array<Row | null>>;
 
-async function localFile(path: string) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error("English dictionary file unavailable");
-  return response;
+function usage(word: string, row: Row): EnglishNote | undefined {
+  if (row.note) return row.note;
+  const [first] = row.senses;
+  if (!first) return;
+  const [part, definition, example] = first;
+  if (example) return {definition, note: "“" + example + "”"};
+  if (row.hint) return {definition, note: row.hint};
+  const link = row.related?.find(item => !item.label.startsWith("without ") && !/^(prefix|suffix) /.test(item.label));
+  if (link) return {definition, note: link.label.endsWith(" of")
+    ? "“" + word + "” is the " + link.label + " “" + link.word + "”."
+    : "The " + link.label + " is “" + link.word + "”."};
+  const pattern = {
+    adj: "An adjective describing a person, place or thing.",
+    adv: "An adverb. Look for the action or quality it modifies.",
+    noun: "A noun. Look for the words around it that tell you which one or how many.",
+    verb: "A verb. The subject tells you who or what performs the action.",
+  }[part];
+  return {definition, note: pattern ?? "This is a historical use of “" + word + "”. Modern usage may differ."};
 }
 
-function loadNotes(letter: string) {
-  const group = letter <= "e" ? "a-e" : letter <= "m" ? "f-m" : letter <= "s" ? "n-s" : "t-z";
-  if (!notes.has(group)) {
-    notes.set(group, localFile("/english-notes/" + group + ".txt")
-      .then(response => response.text()).then(parseEnglishNotes));
-  }
-  return notes.get(group)!.catch(() => { notes.delete(group); return null; });
+function forForm(lemma: Row, label: string): Row {
+  // A verb form such as “shone” needs the verb sense of “shine”, ahead of
+  // unrelated noun senses. Its example or hint must match that sense too.
+  const part = /tense|participle|person|plural present/.test(label) ? "verb" :
+    label.includes("plural") ? "noun" : "adj";
+  const first = lemma.senses.findIndex(sense => sense[0] === part);
+  if (first <= 0) return lemma;
+  const senses = [...lemma.senses].sort((a, b) => Number(b[0] === part) - Number(a[0] === part));
+  return {...lemma, hint: undefined, senses};
 }
 
-function loadDictionary(letter: string) {
-  if (!dictionaries.has(letter)) {
-    // Keep only a few letters resident, even after a long viewing session.
-    if (dictionaries.size >= 3) dictionaries.delete(dictionaries.keys().next().value);
-    dictionaries.set(letter, localFile("/wordnet/" + letter + ".json")
-      .then(response => response.json()).then(data => data.entries));
+// Prefer definitions of the word itself. A spelling such as “saw” can be both
+// an independent word and the past of “see”. Keep both paths available.
+export async function resolveEnglish(key: string, read: ReadRows): Promise<EnglishEntry> {
+  const plain = key.replace(/'s$/, "");
+  const keys = [...new Set([key, plain, ...englishBaseForms(plain)])];
+  const rows = await read(keys);
+  const index = rows.findIndex(Boolean);
+  if (index < 0) return {senses: []};
+  const exact = rows[index]!;
+  const bases = (exact.related ?? []).filter(item => item.label.endsWith(" of"));
+  // “Does” is usually from “do”, even though it can be the plural of “doe”.
+  const auxiliary = (word: string) => Number(/^(do|have|be)$/.test(word));
+  bases.sort((a, b) => auxiliary(b.word) - auxiliary(a.word));
+  const missing = bases.map(link => link.word).filter(word => !keys.includes(word));
+  const lemmas = missing.length ? await read(missing) : [];
+  const found = new Map([...keys, ...missing].map((word, i) => [word, i < rows.length ? rows[i] : lemmas[i - rows.length]]));
+  const base = bases.find(link => found.get(link.word)?.senses.length || found.get(link.word)?.note);
+  const lemma = base && forForm(found.get(base.word)!, base.label);
+  const finiteVerb = base && /past tense|person|plural present/.test(base.label);
+  const inherit = lemma && (!exact.senses.length || (!exact.note && lemma.source === "WordNet" &&
+    (exact.source === "Webster" || finiteVerb)));
+  const headword = inherit ? base.word : keys[index];
+  const main = inherit ? lemma : exact;
+  const related = [...bases, ...(exact.related ?? []).filter(item => !item.label.endsWith(" of"))];
+  if (index > 0) related.unshift({word: keys[index], label: key.endsWith("'s") ? "possessive of" : "base form"});
+  if (lemma) {
+    for (const link of lemma.related ?? []) {
+      if (!link.label.endsWith(" of") && link.word !== key && !related.some(item => item.word === link.word)) related.push(link);
+    }
   }
-  return dictionaries.get(letter)!.catch(() => { dictionaries.delete(letter); return null; });
+  const senses = inherit && exact.source === main.source ? [...main.senses, ...exact.senses] : main.senses;
+  const unchanged = exact.unchangedTenses ? {word: keys[index], label: exact.unchangedTenses}
+    : lemma?.unchangedTenses ? {word: base.word, label: lemma.unchangedTenses} : undefined;
+  return {
+    headword, note: exact.note ?? usage(headword, main), source: main.source,
+    senses, unchanged, related: related.filter(item => item.word !== key),
+  };
 }
 
 export async function englishDefinition(word: string): Promise<EnglishEntry> {
   const key = englishKey(word);
   const numeric = numberNote(key);
   if (numeric) return {note: numeric, senses: []};
-  if (!/^[a-z]/.test(key)) return {senses: []};
-  const [glossary, dictionary] = await Promise.all([loadNotes(key[0]), loadDictionary(key[0])]);
-  const candidates = [key, key.replace(/'s$/, ""), ...englishBaseForms(key)];
-  const note = glossary?.get(key);
-  for (const candidate of new Set(candidates)) {
-    const index = candidate[0] === key[0] ? dictionary : await loadDictionary(candidate[0]);
-    if (index && Object.hasOwn(index, candidate)) {
-      return {note, headword: candidate, senses: index[candidate]};
+  if (!/^[a-z]/.test(key) || key.length > 128) return {senses: []};
+  try {
+    const pack = (await langpackStatus()).packs.find(item => item.id === "notes-en");
+    if (!pack?.dir || pack.state === "missing") return {senses: [], packMissing: true};
+    const path = [pack.dir, "language-assets", "notes-en", "dictionary.mtrpack"].join(pack.dir.includes("\\") ? "\\" : "/");
+    const handle = await invoke<number>("table_open", {path});
+    try {
+      return await resolveEnglish(key, async keys => {
+        const values = await invoke<(string | null)[]>("table_get_many", {handle, keys});
+        return values.map(raw => raw ? JSON.parse(raw) : null);
+      });
+    } finally {
+      await invoke("table_close", {handle});
     }
+  } catch {
+    return {senses: [], unavailable: true};
   }
-  return {note, senses: [], unavailable: !dictionary || !glossary};
 }

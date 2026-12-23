@@ -8,11 +8,24 @@ gh workflow run release.yml --ref main -f tag=vX.Y.Z -f platform=all -f publish=
 
 - It builds NSIS (Windows), DMG (macOS) and deb plus AppImage (Linux).
 - It tests the Windows installer, the Linux AppImage and the macOS DMG. Windows also tests uninstalling.
-- The command above creates or updates a draft. Check the installers, five core packs, spoken dictionary, three notes packs and smoke reports, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
+- The command above creates or updates a draft. Check the installers, smoke reports and ten pack sources, then run `gh release edit vX.Y.Z --verify-tag --draft=false --latest`. Omit `-f draft=true` for automatic publication after all installers and packs are present.
 - `-f publish=false` keeps test builds as workflow artifacts and skips Developer ID, Authenticode and GitHub attestations.
 - `-f platform=windows` (or `macos`, `linux`) rebuilds one platform.
 
 Keep a copy of the complete `language-packs.json` from the build artifacts.
+Starting with 8.11.1, the release includes this manifest and only new or changed
+packs. Keep earlier public releases available. The installer fetches each reused
+pack from its recorded `releaseTag` and checks its size and SHA-256. The workflow
+artifact still contains every pack for offline testing, including `notes-en`.
+
+Run `node scripts/releaseLanguagePacks.mjs verify vX.Y.Z <artifact-directory>`
+before publishing a draft. To reconstruct the pack collection on another machine,
+use `node scripts/releaseLanguagePacks.mjs download vX.Y.Z <empty-directory>`.
+For a local installer targeting a public release, set `MITEIRU_LANGUAGE_PACKS_DIR`
+to the complete workflow artifact. To prepare a new release locally, run
+`node scripts/releaseLanguagePacks.mjs plan vX.Y.Z dist/language-packs` after
+building the packs and use the resulting directory.
+
 For compatible vocabulary or lesson changes, use the
 [study pack revision process](STUDY_PACKS.md#prepare-a-data-only-update).
 Review changed revisions against the latest published manifest before

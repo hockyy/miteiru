@@ -573,3 +573,19 @@ test("the Languages panel separates optional notes, shows revisions and never re
   assert.equal(packSize(35 * 1024), "35 KB");
   assert.deepEqual(missingPacks({...status, packs: [{...pack, state: "missing"}]}, "japanese-kuromoji"), []);
 });
+
+test("English notes are optional for every study language and point to the translation track", () => {
+  const pack: LanguagePackStatus["packs"][number] = {
+    id: "notes-en", title: "English dictionary and notes", file: "Miteiru-language-notes-en.mtrpack",
+    bytes: 7777000, sha256: "hash", installedSha256: null, languages: [], plugins: [], dir: null, state: "missing",
+  };
+  const status = {manifestFound: true, appVersion: "1", baseUrl: "", root: "", running: [], packs: [pack]};
+  const html = renderToStaticMarkup(React.createElement(LanguagesPanel, {packs: {status} as LanguagePacksState}));
+  assert.match(html, /Download English dictionary and notes/);
+  assert.match(html, /English translations/);
+  assert.doesNotMatch(html, /My Notes/);
+  assert.match(installedMessage(status, pack), /English translation/);
+  for (const lang of ["japanese-kuromoji", "cantonese-jieba", "mandarin-jieba", "vietnamese"]) {
+    assert.deepEqual(missingPacks(status, lang), []);
+  }
+});

@@ -51,8 +51,10 @@ leaves Japanese notes and the Mandarin core dictionary in place. Follow
 **Reload now** after a spoken dictionary change so the page and the
 tokenizer use the same revision.
 
-For a machine without internet access, copy the matching
-`Miteiru-language-<id>.mtrpack` files from the app release and choose
+For a machine without internet access, open the app release’s
+`language-packs.json`. If a pack lists a `releaseTag`, get the file from
+that earlier release. Otherwise use the current release. Copy the matching
+`Miteiru-language-<id>.mtrpack` files to the offline computer and choose
 **Install from a file…** for each one. The file must match a checksum the
 app recognizes. A standalone revision published after the app requires an
 online update check to learn its checksum in that session.
@@ -62,6 +64,19 @@ locally. It discards the active downloaded revision. The app retains its
 original spoken dictionary as a fallback. **Remove** on an optional notes
 pack removes its downloaded revisions. Updates, restoration and removal
 leave your saved notes and personal dictionary alone.
+
+## English subtitle lookups
+
+Choose **English dictionary and notes** in **Home → Downloads → Study notes**,
+or click a word in an English translation track to download the pack in the player.
+Click a form like *written* to find *write* and explore its other tenses. Choose
+*happy* to see words built with prefixes and suffixes. Names, recent slang and
+specialized words may have no entry. Personal notes stay on your device if you
+remove the dictionary.
+
+The optional `notes-en` pack has a separate dictionary format. It updates
+through the desktop manifest. The four revisioned study packs below continue
+to support independent updates.
 
 ## What ships where
 

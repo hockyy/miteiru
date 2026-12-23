@@ -145,7 +145,7 @@ const installLanguagePacks = async (dir: string | null | undefined) => {
     }
     const onProgress = new Channel<unknown>();
     const t0 = Date.now();
-    if ((pack.id === 'vietnamese' || pack.id === 'notes-zh') && localServer) {
+    if (['vietnamese', 'notes-zh', 'notes-en'].includes(pack.id) && localServer) {
       await invoke('langpack_install', {id: pack.id, onProgress});
       via[pack.id] = 'download';
     } else {
@@ -654,22 +654,29 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
   }), 45000);
 
   await step('mkv', () => checkMkv(), 15000);
+  await step('scrollWindow', () => checkScrollWindow(), 10000);
+  await step('aiStream', () => checkAiStream(), 20000);
+  await step('languages', () => checkLanguages(), 180000);
   await step('englishSubtitles', async () => {
+    const {packs} = await invoke<PackStatus>('langpack_status');
+    const english = packs.find(pack => pack.id === 'notes-en');
+    if (!english) return 'skipped: no English pack in this build';
+    if (english.state !== 'installed') throw new Error('English pack was not installed');
     const {englishDefinition} = await import('../utils/englishDefinitions');
     const senses: Record<string, number> = {};
-    // Check one word in each bundled glossary file and its WordNet entry.
-    for (const word of ['chasm', 'harvest', 'shattered', 'tenuous']) {
+    for (const word of ['chasm', 'harvest', 'inscrutable', 'tenuous']) {
       const entry = await englishDefinition(word);
       if (!entry.note?.definition || !entry.note.note || !entry.senses.length) {
         throw new Error(`Incomplete offline English entry for ${word}`);
       }
       senses[word] = entry.senses.length;
     }
-    return senses;
+    for (const [word, target] of [['went', 'go'], ['happy', 'unhappy'], ['happiness', 'happy'], ['children', 'child']]) {
+      const entry = await englishDefinition(word);
+      if (!entry.related?.some(link => link.word === target)) throw new Error(`Missing link from ${word} to ${target}`);
+    }
+    return {senses, wordFamilies: true};
   }, 15000);
-  await step('scrollWindow', () => checkScrollWindow(), 10000);
-  await step('aiStream', () => checkAiStream(), 20000);
-  await step('languages', () => checkLanguages(), 180000);
   // Leave the picture up long enough for the workflow's screenshot.
   await sleep(Math.max(0, 40000 - (Date.now() - started)));
   await finish();
