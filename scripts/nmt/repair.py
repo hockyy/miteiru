@@ -1,15 +1,19 @@
-"""Continue the casual FuguMT checkpoint on reviewed mistakes. Never overwrite the input run."""
+"""Continue a local Marian checkpoint on reviewed mistakes. Never overwrite the input run."""
 import argparse
 import copy
 import hashlib
 import json
 import math
 import random
+import re
+import shutil
 import unicodedata
 from pathlib import Path
 
 import train as base
+from profiles import PROFILES, SCRIPTS
 from train import MarianMTModel, MarianTokenizer, torch
+from weights import verify_metadata, write_metadata
 
 DATA = Path(__file__).with_name("repair")
 SOURCES = ["corrections", "everyday", "intent", "idioms", "requests"]
@@ -51,7 +55,65 @@ def datasets(tokenizer):
     return valid, groups["dev"], focus, replay
 
 
-def export(model, tokenizer, directory, continual=False):
+def chinese_datasets(profile, tokenizer):
+    """Use the correct target tokenizer and keep the seed's validation split out of replay."""
+    excluded = {base.normalize(line.split("\t")[0]) for line in profile.regression() + profile.anchors()}
+    inputs = [profile.notes, profile.sentence_map, *base.PROMPTS]
+    rng = random.Random(base.SEED)
+    if profile.lang == "yue":
+        from yue.train import DIALOGUE, PROMPTS, examples
+        valid, pool, dialogue, _ = examples(rng)
+        pool += dialogue
+        inputs += [*DIALOGUE, PROMPTS[0]]
+    else:
+        inputs.append(SCRIPTS / "zh-CN/anchors.tsv")
+        seen = excluded | {base.normalize(s) for p in base.PROMPTS for s in p.read_text("utf-8").splitlines()}
+        pool = []
+        for line in profile.notes.read_text("utf-8").splitlines():
+            for example in json.loads(line)["examples"]:
+                en, target = example["meaning"].strip(), example["sentence"].strip()
+                key = base.normalize(en)
+                if key and key not in seen and 2 <= len(en.split()) <= 25 and not re.search("[ぁ-ヿ㐀-鿿𠀀-𯿿]", en):
+                    seen.add(key)
+                    pool.append((en, target))
+        rng.shuffle(pool)
+        valid, pool = pool[:384], pool[384:]
+
+    def usable(en, target):
+        src = tokenizer.spm_source.encode(en, out_type=str)
+        tgt = tokenizer.spm_target.encode(target, out_type=str)
+        return (base.normalize(en) not in excluded and 1 <= len(src) <= 40 and 1 <= len(tgt) <= 40
+                and all(piece in tokenizer.encoder for piece in src + tgt)
+                and tokenizer.spm_target.decode(tgt) == unicodedata.normalize("NFKC", target))
+
+    general, dev, replay = [[row for row in group if usable(*row)]
+                            for group in (valid[:320], valid[320:], pool)]
+    if not general or not dev or not replay:
+        raise ValueError("Empty validation or replay data")
+    return general, dev, replay, inputs
+
+
+def chinese_notice(profile, output):
+    seed = profile.seed / "model"
+    notice = (seed / "NOTICE.txt").read_text("utf-8")
+    if profile.lang == "yue":
+        if "Tatoeba.tsv" in notice or (seed / "Tatoeba.tsv").exists():
+            shutil.copyfile(seed / "Tatoeba.tsv", output / "Tatoeba.tsv")
+    else:
+        notice = notice.replace("This baseline uses the original vocabulary and has no additional fine-tuning.",
+                                "This adaptation retains the original vocabulary.")
+    notice += f"""
+Miteiru contributors adapted this model through additional training on
+reviewed English to {profile.name} corrections, with guidance from the
+seed checkpoint. AI-assisted study examples and dialogue by Miteiru
+contributors are included in main/dictionary/notes/{profile.notes.name}
+and scripts/nmt/{profile.lang}/. The additions and adapted weights use CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+"""
+    (output / "NOTICE.txt").write_text(notice, encoding="utf-8")
+
+
+def export(model, tokenizer, directory, profile, continual=False):
     # Unknown source pieces still have their usual embedding. Suppress only
     # decoder output of the unknown token, which SentencePiece renders as ⁇.
     with torch.no_grad():
@@ -62,6 +124,11 @@ def export(model, tokenizer, directory, continual=False):
         bias[tokenizer.unk_token_id] = old
     tokenizer.save_pretrained(directory / "checkpoint")
     output = directory / "model"
+    if profile.tag:
+        base.TransformersConverter(str(directory / "checkpoint"), copy_files=["source.spm", "target.spm"]).convert(
+            str(output), quantization="int8")
+        chinese_notice(profile, output)
+        return
     base.convert(directory / "checkpoint", output)
     notice = base.NOTICE + """
 Miteiru contributors continued training on reviewed corrections and original
@@ -81,8 +148,20 @@ examples and adapted weights are also available under CC BY-SA 4.0.
     (output / "NOTICE.txt").write_text(notice, encoding="utf-8")
 
 
+def tokenize_batch(rows, profile, tokenizer):
+    en, target = zip(*rows)
+    source = [f"{profile.tag} {s}" for s in en] if profile.tag else list(en)
+    batch = tokenizer(source, text_target=list(target), padding=True, return_tensors="pt")
+    if profile.tag and (not batch.input_ids[:, 0].eq(tokenizer.encoder[profile.tag]).all()
+                        or batch.labels.eq(tokenizer.unk_token_id).any()):
+        raise ValueError(f"Invalid {profile.name} tag or unrepresentable target")
+    batch.labels[batch.labels == tokenizer.pad_token_id] = -100
+    return batch
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lang", choices=PROFILES, default="ja")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=6)
@@ -90,8 +169,19 @@ def main():
     parser.add_argument("--round-data", type=Path, help="Verified fixes and previous corrections from continual.py")
     parser.add_argument("--teacher", type=Path, help="Stable reference for the original training distribution")
     args = parser.parse_args()
+    profile = PROFILES[args.lang]
+    if profile.tag and (not args.round_data or not args.teacher):
+        parser.error("For Chinese targets, use a reviewed round from continual.py.")
     if args.epochs < 1 or not 0 < args.lr < 1 or args.out.exists():
         parser.error("Use a new output folder, positive epochs and a learning rate in (0,1).")
+    if args.round_data:
+        state = json.loads((args.round_data / "state.json").read_text("utf-8"))
+        if state.get("lang", "ja") != profile.lang or state["stage"] != "review":
+            parser.error("Expected a reviewed round for the selected language.")
+        if profile.tag:
+            verify_metadata(args.checkpoint, args.checkpoint.parent / "model", profile.lang)
+            if args.teacher.resolve() != (profile.seed / "checkpoint").resolve():
+                parser.error("Expected the frozen teacher for the selected language.")
     rng = random.Random(SEED)
     torch.manual_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -99,7 +189,12 @@ def main():
         torch.cuda.set_per_process_memory_fraction(1450 * 1024**2 / torch.cuda.get_device_properties(0).total_memory)
     torch.set_float32_matmul_precision("high")
     tokenizer = MarianTokenizer.from_pretrained(args.checkpoint, local_files_only=True)
-    general, dev, focus, pool = datasets(tokenizer)
+    if profile.tag:
+        general, dev, pool, sources = chinese_datasets(profile, tokenizer)
+    else:
+        general, dev, focus, pool = datasets(tokenizer)
+        sources = [*base.DIALOGUE, *base.PROMPTS, base.NOTES,
+                   *(DATA / f"{name}.tsv" for name in [*SOURCES, "dev", *TESTS])]
     files = []
     if args.round_data:
         files = [args.round_data / f for f in ("fixes.tsv", "prior.tsv")]
@@ -115,15 +210,20 @@ def main():
 
         if any(reserved(en) for en, _ in fixes + prior):
             parser.error("Held-out prompt in corrections")
-        pool = [(en, ja) for en, ja in pool if not reserved(en)]
+        general = [(en, target) for en, target in general if not reserved(en)]
+        dev = [(en, target) for en, target in dev if not reserved(en)]
+        pool = [(en, target) for en, target in pool if not reserved(en)]
         # Rehearse earlier corrections while focusing on this batch's actual failures.
         focus = fixes * 8 + prior
         if device != "cuda":
-            parser.error("No CUDA device available for scheduled training.")
+            parser.error("No CUDA device available for this training round.")
     model = MarianMTModel.from_pretrained(args.checkpoint, local_files_only=True).to(device)
     if tokenizer.pad_token_id != model.config.vocab_size - 1:
-        raise ValueError("Expected FuguMT with the final padding row")
+        raise ValueError("Expected a Marian model with the final padding row")
     model.model.shared.requires_grad_(False)
+    if profile.tag:
+        for layer in model.model.encoder.layers[:4]:
+            layer.requires_grad_(False)
     model.config.use_cache = False
     model.final_logits_bias[0, tokenizer.pad_token_id] = -1e4
     model.final_logits_bias[0, tokenizer.unk_token_id] = 0
@@ -134,11 +234,11 @@ def main():
     teacher.final_logits_bias.copy_(model.final_logits_bias)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, fused=device == "cuda", weight_decay=0.01)
-    batch_size = 8
+    # Bound the logits and teacher tensors for the larger OPUS vocabulary.
+    batch_size = 3 if profile.tag else 8
     args.out.mkdir(parents=True)
-    inputs = [args.checkpoint / "model.safetensors", *base.DIALOGUE, *base.PROMPTS, base.NOTES, *files,
-              *(DATA / f"{name}.tsv" for name in [*SOURCES, "dev", *TESTS])]
-    log = dict(seed=SEED, batch=batch_size, lr=args.lr, epochs=args.epochs, focus=len(focus),
+    inputs = [args.checkpoint / "model.safetensors", *sources, *files]
+    log = dict(lang=profile.lang, seed=SEED, batch=batch_size, lr=args.lr, epochs=args.epochs, focus=len(focus),
                replay=len(focus), validation=len(general), dev=len(dev), losses=[],
                sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs})
     if args.teacher:
@@ -146,18 +246,15 @@ def main():
 
     def batches(rows):
         for i in range(0, len(rows), batch_size):
-            en, ja = zip(*rows[i:i + batch_size])
-            batch = tokenizer(list(en), text_target=list(ja), padding=True, return_tensors="pt")
-            batch.labels[batch.labels == tokenizer.pad_token_id] = -100
-            yield batch.to(device)
+            yield tokenize_batch(rows[i:i + batch_size], profile, tokenizer).to(device)
 
     @torch.inference_mode()
-    def evaluate(rows):
-        model.eval()
+    def evaluate(rows, network=model):
+        network.eval()
         total, count = 0., 0
         for batch in batches(rows):
             n = int((batch.labels != -100).sum())
-            total += float(model(**batch).loss) * n
+            total += float(network(**batch).loss) * n
             count += n
         return total / count
 
@@ -171,6 +268,8 @@ def main():
         (args.out / "training.json").write_text(json.dumps(log, indent=2) + "\n", "utf-8")
 
     print(device, "weighted repairs and replay per epoch:", len(focus), "each", flush=True)
+    if profile.tag:
+        log["seed_loss"] = dict(general=evaluate(general, teacher), dev=evaluate(dev, teacher))
     record(0)
     steps = args.epochs * math.ceil(len(focus) / batch_size)
     step = 0
@@ -198,7 +297,11 @@ def main():
             optimizer.zero_grad(set_to_none=True)
         record(epoch)
         if epoch % 2 == 0 or epoch == args.epochs:
-            export(model, tokenizer, args.out / f"epoch-{epoch}", continual=bool(args.round_data))
+            folder = args.out / f"epoch-{epoch}"
+            export(model, tokenizer, folder, profile, continual=bool(args.round_data))
+            number = int(args.round_data.name.split("-")[-1]) if args.round_data else 0
+            write_metadata(folder / "checkpoint", folder / "model", profile.lang, epoch=epoch,
+                           round_number=number, parent=args.checkpoint)
 
 
 if __name__ == "__main__":

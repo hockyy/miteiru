@@ -1,4 +1,6 @@
-# Offline English → Japanese
+# Offline translation from English
+
+## Japanese
 
 Use Miteiru 8.9.0 or later on Windows x64. The optional [revision 1 pack](https://github.com/hockyy/miteiru/releases/tag/translation-en-ja-v1) is 50.7 MiB.
 
@@ -9,7 +11,35 @@ Use Miteiru 8.9.0 or later on Windows x64. The optional [revision 1 pack](https:
 
 The model runs on the CPU. Focusing the English field starts loading it without submitting a draft. The worker exits after 45 seconds of inactivity. Offline translation never falls back to a network service. OpenRouter, Google Translate and the [practice inbox](TRANSLATION_PRACTICE.md) are separate actions.
 
-### Translate as I type (next update)
+## Cantonese and Mandarin preview
+
+The local Windows x64 preview supports two more optional packs. They have no public download. Keep the `translation-packs` folder beside the preview executable. Choose **Home → Downloads → Translation → Install**, or choose **Cantonese** or **Chinese** on Home and install the translator in **Study a text → Tools → Translate**. You can also import a matching archive with **Install from a file**. Each pack works independently.
+
+| Target | Local pack | “Do you want to get coffee after work?” |
+| --- | --- | --- |
+| Hong Kong Cantonese | 68.4 MiB | 你放工想唔想飲咖啡呀？ |
+| Mandarin, Simplified | 68.3 MiB | 下班后想喝咖啡吗？ |
+| Mandarin, Traditional | Same Mandarin pack | 下班後想喝咖啡嗎？ |
+
+In Mandarin, choose **Simplified 简体** or **Traditional 繁體** above the translation controls. Study starts from your subtitle preference and leaves it unchanged. The two modes use different OPUS language tokens and normalize the result with local OpenCC. [Cantonese](../scripts/nmt/yue/README.md) uses an adapted checkpoint. Mandarin uses the [original OPUS-MT model](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255) converted to INT8. Both can lose meaning, especially quantities and context. Both interpreted “Is there a table for three?” as a request for three tables. Put separate sentences on separate lines.
+
+Four launches of the Windows preview on an Intel Core Ultra 7 265K measured the time to the first rendered frame. The first click includes worker startup. Live edits include the 120 ms typing delay. All figures are medians for short English inputs with the app open and the pack installed.
+
+| Target | First click | Next five clicks | Uncached live edit | Cached backspace |
+| --- | ---: | ---: | ---: | ---: |
+| Cantonese | 191 ms | 58 ms | 167 ms | 5 ms |
+| Mandarin, Simplified | 184 ms | 55 ms | 156 ms | 3 ms |
+| Mandarin, Traditional | 197 ms | 49 ms | 160 ms | 2 ms |
+
+## Model versions
+
+Find the version beside the translator in **Downloads** or on the **Translate as I type** row in Study. Hover over the Study version to see the full SHA-256 of the inference weights. The original Japanese pack is labeled `v1` by its verified archive digest.
+
+New exports place a matching `weights.json` next to the training checkpoint and the native weights. For example, `r2-e4-bc431e0b` means correction round 2, epoch 4, with the first eight digits of the INT8 model hash. Initial fine-tunes omit the round and unmodified models start with `base-`. The file also records the target, upstream revision, parent checkpoint hash when applicable, full weight hashes, tokenizer, vocabulary and runtime configuration hashes. Changing the worker or repacking the same model leaves the weight version alone. The archive and executable have their own checksums.
+
+[Manual correction rounds](../scripts/nmt/CONTINUAL.md) keep Japanese, Cantonese and Mandarin histories separate. Installing a pack or translating a draft never starts training. Reviewing a candidate and accepting it for future training does not update installed packs.
+
+## Translate as I type (next update)
 
 With the pack installed, **Translate as I type** is on by default. Turn it off for manual translation. The app remembers the setting. **Ctrl+Enter** and **Translate offline** skip the typing delay.
 

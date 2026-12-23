@@ -6,6 +6,17 @@
 import {languageModes} from '../languages/manifest';
 
 export const TRANSLATION_PACK_ID = 'translation-en-ja-win-x64';
+const CANTONESE_PACK_ID = 'translation-en-yue-win-x64';
+const MANDARIN_PACK_ID = 'translation-en-zh-win-x64';
+
+export function translationPackId(lang: string) {
+  if (lang === 'ja') return TRANSLATION_PACK_ID;
+  if (lang === 'yue') return CANTONESE_PACK_ID;
+  if (lang === 'zh-CN' || lang === 'zh-TW') return MANDARIN_PACK_ID;
+}
+
+export const isTranslationPack = (id: string) =>
+  id === TRANSLATION_PACK_ID || id === CANTONESE_PACK_ID || id === MANDARIN_PACK_ID;
 
 export type PackState = 'bundled' | 'installed' | 'outdated' | 'missing';
 
@@ -20,6 +31,7 @@ export interface LanguagePack {
   state: PackState;
   dir: string | null;
   installedSha256: string | null;
+  weightVersion?: string | null;
   revision?: number | null;
   installedRevision?: number | null;
   terms?: number | null;

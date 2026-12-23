@@ -10,10 +10,12 @@ import threading
 import time
 import unicodedata
 
-DATA = Path(__file__).with_name("repair")
+from profiles import PROFILES, REPAIR as DATA
 
 
-def prompts(final):
+def prompts(final, profile=PROFILES["ja"]):
+    if profile.lang != "ja":
+        return {"regression": profile.regression()} if final else {"anchors": profile.anchors()}
     if final:
         rows = (DATA / "unseen.tsv").read_text("utf-8").splitlines()
         paraphrases = (DATA / "paraphrases.tsv").read_text("utf-8").splitlines()
@@ -23,7 +25,7 @@ def prompts(final):
 
 
 def chrf(rows):
-    """Corpus chrF2 on Japanese characters, orders 1–6, NFKC without spaces."""
+    """Corpus chrF2 on characters, orders 1–6, NFKC without spaces."""
     def grams(text, n):
         text = "".join(unicodedata.normalize("NFKC", text).split())
         return collections.Counter(text[i:i+n] for i in range(len(text)-n+1))
@@ -44,9 +46,10 @@ def chrf(rows):
 
 
 @contextmanager
-def worker_process(worker, root):
-    with subprocess.Popen([worker.resolve()], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-        # A blocked readline must not leave a GPU job or scheduled session hanging.
+def worker_process(worker, root, profile):
+    with subprocess.Popen([worker.resolve(), *profile.worker_args], cwd=root,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        # A blocked readline must not leave an evaluation hanging.
         timeout = threading.Timer(180, proc.kill)
         timeout.start()
         try:
@@ -57,10 +60,10 @@ def worker_process(worker, root):
                 proc.kill()
 
 
-def run(worker, root, groups):
+def run(worker, root, groups, profile=PROFILES["ja"]):
     results = {}
     start = time.perf_counter()
-    with worker_process(worker, root) as proc:
+    with worker_process(worker, root, profile) as proc:
         for name, lines in groups.items():
             rows = []
             for line in lines:
@@ -87,6 +90,7 @@ def run(worker, root, groups):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lang", choices=PROFILES, default="ja")
     parser.add_argument("--worker", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--final", action="store_true", help="Use only after choosing one candidate")
@@ -96,7 +100,8 @@ def main():
         parser.error("Supply the baseline and one selected candidate")
     if len({root.name for root in args.roots}) != len(args.roots):
         parser.error("Choose distinct model directory names")
-    results = {root.name: run(args.worker, root, prompts(args.final)) for root in args.roots}
+    profile = PROFILES[args.lang]
+    results = {root.name: run(args.worker, root, prompts(args.final, profile), profile) for root in args.roots}
     args.out.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

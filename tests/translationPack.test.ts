@@ -63,3 +63,51 @@ test("the Windows translation download contains only the native files, model and
   assert.throws(() => buildTranslationPack(runtime, invalid), /NOTICE\.txt/);
   assert.equal(existsSync(invalid), false);
 });
+
+for (const [lang, pair] of [["yue", "en-yue"], ["zh-CN", "en-zh"]]) {
+  test(`${lang} pins the weight version, both tokenizers and required credits`, async t => {
+    const root = mkdtempSync(join(tmpdir(), "miteiru-nmt-pack-"));
+    t.after(() => {
+      clearTableCaches();
+      rmSync(root, {recursive: true, force: true});
+    });
+    const model = join(root, "model");
+    const output = join(root, "pack");
+    const digests: Record<string, string> = {};
+    for (const file of [...files, "model/target.spm", "model/training.json"]) {
+      mkdirSync(dirname(join(root, file)), {recursive: true});
+      writeFileSync(join(root, file), file);
+      if (file.startsWith("model/") && !/NOTICE|training/.test(file)) {
+        digests[file.substring(6)] = createHash("sha256").update(file).digest("hex");
+      }
+    }
+    const modelSha256 = digests["model.bin"];
+    const version = "r1-e2-" + modelSha256.slice(0, 8);
+    const info = {schemaVersion: 1, source: "en", target: lang, version, modelSha256, files: digests,
+      epoch: 2, round: 1, format: "CTranslate2", quantization: "int8", checkpointSha256: "a".repeat(64),
+      upstream: {repo: "Helsinki-NLP/opus-mt-en-zh", revision: "c".repeat(40)}, parentCheckpointSha256: "b".repeat(64)};
+    const build = () => buildTranslationPack(root, output, lang);
+    assert.throws(build, /weights.json/);
+    writeFileSync(join(model, "weights.json"), JSON.stringify(info));
+    if (lang === "yue") {
+      writeFileSync(join(model, "NOTICE.txt"), "Credits in Tatoeba.tsv.");
+      assert.throws(build, /Tatoeba.tsv/);
+      writeFileSync(join(model, "Tatoeba.tsv"), "credits");
+    }
+    const pack = build();
+    assert.equal(pack.id, `translation-${pair}-win-x64`);
+    assert.equal(pack.modelSha256, modelSha256);
+    assert.equal(pack.version, version);
+    const entries = new Map(await scan(join(output, pack.file)));
+    const prefix = "translation/" + pair + "/model/";
+    assert.deepEqual(JSON.parse(entries.get(prefix + "weights.json").toString()), info);
+    assert.equal(entries.get(prefix + "target.spm").toString(), "model/target.spm");
+    assert.equal(entries.has(prefix + "Tatoeba.tsv"), lang === "yue");
+    assert.ok(!entries.has(prefix + "training.json"));
+    assert.throws(() => buildTranslationPack(root, output, lang === "yue" ? "zh-CN" : "yue"), /metadata/);
+    writeFileSync(join(model, "target.spm"), "changed tokenizer");
+    assert.throws(build, /mismatch for target.spm/);
+    writeFileSync(join(model, "model.bin"), "changed weights");
+    assert.throws(build, /mismatch for model.bin/);
+  });
+}

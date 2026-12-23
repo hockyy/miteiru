@@ -31,6 +31,8 @@ pub mod study;
 
 const MANIFEST_FILE: &str = "language-packs.json";
 const TRANSLATION_ID: &str = "translation-en-ja-win-x64";
+const CANTONESE_ID: &str = "translation-en-yue-win-x64";
+const MANDARIN_ID: &str = "translation-en-zh-win-x64";
 const TRANSLATION_RELEASE: &str = "https://github.com/hockyy/miteiru/releases/download/translation-en-ja-v1/";
 const HAS_TRANSLATION: bool = cfg!(all(target_os = "windows", target_arch = "x86_64"));
 const PACK_JSON: &str = "pack.json";
@@ -73,6 +75,8 @@ pub struct LanguagePack {
   pub installed_sha256: Option<String>,
   pub revision: Option<u32>,
   pub installed_revision: Option<u32>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub weight_version: Option<String>,
   pub terms: Option<u64>,
   pub can_rollback: bool,
 }
@@ -189,46 +193,94 @@ fn disk_manifest(resources: &Path) -> Option<Manifest> {
 // This pack contains executable code. Pin both the archive and the extracted
 // worker in the application, independently of the language data release.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct TranslationPack {
   #[serde(flatten)]
   pack: ManifestPack,
-  #[serde(rename = "workerSha256")]
   worker_sha256: String,
+  version: String,
+  model_sha256: String,
 }
 
-fn translation_pack() -> &'static TranslationPack {
-  static PIN: std::sync::OnceLock<TranslationPack> = std::sync::OnceLock::new();
-  PIN.get_or_init(|| serde_json::from_str(include_str!("../../../scripts/nmt/translation-pack.json"))
-    .expect("invalid embedded translation pack"))
+fn translation_packs() -> &'static [TranslationPack; 3] {
+  static PINS: std::sync::OnceLock<[TranslationPack; 3]> = std::sync::OnceLock::new();
+  PINS.get_or_init(|| [
+    include_str!("../../../scripts/nmt/translation-pack.json"),
+    include_str!("../../../scripts/nmt/yue-pack.json"),
+    include_str!("../../../scripts/nmt/zh-pack.json"),
+  ].map(|raw| serde_json::from_str(raw).expect("invalid embedded translation pack")))
+}
+
+fn translation_pin(id: &str) -> Option<&'static TranslationPack> {
+  translation_packs().iter().find(|pin| pin.pack.id == id)
+}
+
+impl TranslationPack {
+  // Only the Japanese archive is published. Portable previews carry the other
+  // archives beside the app and install them on demand, without a network URL.
+  fn local_archive(&self, env: &Env) -> Option<PathBuf> {
+    (self.pack.id != TRANSLATION_ID).then(|| env.resources.join("translation-packs").join(&self.pack.file))
+  }
+
+  fn intact(&self, dir: &Path, verify_model: bool) -> bool {
+    let (folder, target) = match self.pack.id.as_str() {
+      TRANSLATION_ID => ("en-ja", "ja"),
+      CANTONESE_ID => ("en-yue", "yue"),
+      MANDARIN_ID => ("en-zh", "zh-CN"),
+      _ => return false,
+    };
+    let root = dir.join(ASSETS_DIR).join("translation").join(folder);
+    let model = root.join("model");
+    let matches = |path: &Path, expected: &str| {
+      hash_file(path, &self.pack.id, &Reporter::new(|_| {})).is_ok_and(|sha| sha == expected)
+    };
+    if !["config.json", "model.bin", "shared_vocabulary.json", "source.spm"].iter().all(|name| model.join(name).is_file())
+      || !matches(&root.join("miteiru-translate.exe"), &self.worker_sha256) {
+      return false;
+    }
+    // Hash the large model at installation only, never during a status probe.
+    if verify_model && !matches(&model.join("model.bin"), &self.model_sha256) {
+      return false;
+    }
+    if self.pack.id == TRANSLATION_ID && self.version == "v1" {
+      return true; // The original published archive predates weight metadata.
+    }
+    let Some(info) = fs::read(model.join("weights.json")).ok()
+      .and_then(|raw| serde_json::from_slice::<serde_json::Value>(&raw).ok()) else { return false };
+    (target == "ja" || model.join("target.spm").is_file())
+      && info["schemaVersion"] == 1 && info["source"] == "en" && info["target"] == target
+      && info["version"] == self.version && info["modelSha256"] == self.model_sha256
+  }
 }
 
 fn read_manifest(resources: &Path) -> Option<Manifest> {
   let mut manifest = disk_manifest(resources);
   if let Some(data) = &mut manifest {
-    data.packs.retain(|pack| pack.id != TRANSLATION_ID);
+    data.packs.retain(|pack| !pack.id.starts_with("translation-"));
   }
   if HAS_TRANSLATION {
     let data = manifest.get_or_insert_with(|| Manifest {
       app_version: env!("CARGO_PKG_VERSION").into(), base_url: String::new(), packs: Vec::new(),
     });
-    data.packs.push(translation_pack().pack.clone());
+    data.packs.extend(translation_packs().iter().map(|pin| pin.pack.clone()));
   }
   manifest
 }
 
-fn download_url(manifest: &Manifest, pack: &ManifestPack) -> String {
-  if pack.id == TRANSLATION_ID {
-    return format!("{TRANSLATION_RELEASE}{}", translation_pack().pack.file);
-  }
-  study::download_url(pack).unwrap_or_else(|| format!("{}{}", base_url(Some(manifest)), pack.file))
+#[derive(Debug, PartialEq)]
+enum InstallSource {
+  Archive(PathBuf),
+  Download(String),
 }
 
-fn translation_intact(dir: &Path) -> bool {
-  let root = dir.join(ASSETS_DIR).join("translation/en-ja");
-  let exe = root.join("miteiru-translate.exe");
-  let model = root.join("model");
-  ["config.json", "model.bin", "shared_vocabulary.json", "source.spm"].iter().all(|name| model.join(name).is_file())
-    && hash_file(&exe, TRANSLATION_ID, &Reporter::new(|_| {})).is_ok_and(|sha| sha == translation_pack().worker_sha256)
+fn install_source(env: &Env, manifest: &Manifest, pack: &ManifestPack) -> InstallSource {
+  if let Some(pin) = translation_pin(&pack.id) {
+    return match pin.local_archive(env) {
+      Some(file) => InstallSource::Archive(file),
+      None => InstallSource::Download(format!("{TRANSLATION_RELEASE}{}", pin.pack.file)),
+    };
+  }
+  InstallSource::Download(study::download_url(pack).unwrap_or_else(|| format!("{}{}", base_url(Some(manifest)), pack.file)))
 }
 
 fn require_manifest(env: &Env) -> Result<Manifest, String> {
@@ -279,6 +331,7 @@ fn is_bundled(env: &Env, pack: &ManifestPack) -> bool {
 }
 
 fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
+  let pin = translation_pin(&pack.id);
   let mut installed_revision = None;
   let mut can_rollback = false;
   let mut terms = pack.terms;
@@ -306,7 +359,7 @@ fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
   } else if is_bundled(env, pack) {
     (PackState::Bundled, None, None)
   } else if let Some(found) = newest_install(&env.root, &pack.id) {
-    let current = found.info.sha256 == pack.sha256 && (pack.id != TRANSLATION_ID || translation_intact(&found.dir));
+    let current = found.info.sha256 == pack.sha256 && pin.is_none_or(|pin| pin.intact(&found.dir, false));
     let state = if current { PackState::Installed } else { PackState::Outdated };
     (state, Some(found.dir.to_string_lossy().into_owned()), Some(found.info.sha256))
   } else {
@@ -325,6 +378,7 @@ fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
     installed_sha256,
     revision: pack.revision,
     installed_revision,
+    weight_version: pin.map(|pin| pin.version.clone()),
     terms,
     can_rollback,
   }
@@ -337,7 +391,12 @@ fn status_of(env: &Env, app_version: &str) -> LanguagePackStatus {
     root: env.root.to_string_lossy().into_owned(),
     base_url: base_url(manifest.as_ref()),
     app_version: manifest.as_ref().map_or_else(|| app_version.to_string(), |m| m.app_version.clone()),
-    packs: manifest.as_ref().map_or_else(Vec::new, |m| m.packs.iter().map(|p| view(env, p)).collect()),
+    // File imports can match every compatible pin. Only offer a local install
+    // button when the archive is present, and keep installed packs removable.
+    packs: manifest.as_ref().map_or_else(Vec::new, |m| m.packs.iter().map(|p| view(env, p))
+      .filter(|p| p.state != PackState::Missing ||
+        translation_pin(&p.id).and_then(|pin| pin.local_archive(env)).is_none_or(|file| file.is_file()))
+      .collect()),
     running: Vec::new(),
   }
 }
@@ -637,6 +696,11 @@ fn install_blocking(
     } else {
       extract(file, &pack.id, &partial, cancel, reporter)?
     };
+    if let Some(pin) = translation_pin(&pack.id) {
+      if pack.sha256 != pin.pack.sha256 || !pin.intact(&partial, true) {
+        return Err(err("ECHECKSUM", "the translator or its weights do not match this build"));
+      }
+    }
     let mut installed_at = unix_secs();
     if let Some(previous) = newest_install(root, &pack.id) {
       installed_at = installed_at.max(previous.info.installed_at.saturating_add(1));
@@ -728,6 +792,21 @@ fn install_file_blocking(
     return Ok(view(env, pack));
   }
   install_blocking(&env.root, pack, path, &slot.job.cancel, reporter)?;
+  Ok(view(env, pack))
+}
+
+fn install_local_archive(
+  env: &Env,
+  pack: &ManifestPack,
+  path: &Path,
+  cancel: &AtomicBool,
+  reporter: &Reporter,
+) -> Result<LanguagePack, String> {
+  let sha = hash_file(path, &pack.id, reporter)?;
+  if sha != pack.sha256 {
+    return Err(err("ECHECKSUM", format!("the local {} archive does not match this build", pack.id)));
+  }
+  install_blocking(&env.root, pack, path, cancel, reporter)?;
   Ok(view(env, pack))
 }
 
@@ -926,19 +1005,27 @@ pub async fn langpack_install(
   if slot.job.cancel.load(Ordering::SeqCst) {
     return Err(err("ECANCELED", "the install was cancelled"));
   }
-  let url = download_url(&manifest, &pack);
+  let reporter = Reporter::new({
+    let job = slot.job.clone();
+    move |progress| {
+      *job.progress.lock().unwrap() = Some(progress.clone());
+      let _ = on_progress.send(progress);
+    }
+  });
+  let url = match install_source(&env, &manifest, &pack) {
+    InstallSource::Download(url) => url,
+    InstallSource::Archive(path) => {
+      return tauri::async_runtime::spawn_blocking(move || {
+        install_local_archive(&env, &pack, &path, &slot.job.cancel, &reporter)
+      }).await.map_err(|e| err("EIO", format!("the install task failed: {e}")))?;
+    }
+  };
   let task = tauri::async_runtime::spawn(download_and_install(
     env.clone(),
     pack.clone(),
     url,
     slot.job.cancel.clone(),
-    Reporter::new({
-      let job = slot.job.clone();
-      move |progress| {
-        *job.progress.lock().unwrap() = Some(progress.clone());
-        let _ = on_progress.send(progress);
-      }
-    }),
+    reporter,
   ));
   let handle = task.inner().abort_handle();
   *slot.job.abort.lock().unwrap() = Some(Box::new(move || handle.abort()));
@@ -1656,17 +1743,19 @@ mod tests {
     let temp = Temp::new("translation");
     let (env, _) = env_in(&temp, &[manifest_pack(TRANSLATION_ID, b"wrong")]);
     let manifest = require_manifest(&env).unwrap();
-    let pin = translation_pack();
+    let pin = translation_pin(TRANSLATION_ID).unwrap();
     assert_eq!(pin.pack.id, TRANSLATION_ID);
     assert!(pin.pack.languages.is_empty() && pin.pack.plugins.is_empty());
     assert_eq!(pin.pack.file, format!("Miteiru-language-{TRANSLATION_ID}.mtrpack"));
     for sha in [&pin.pack.sha256, &pin.worker_sha256] {
       assert!(sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_hexdigit()));
     }
-    assert_eq!(download_url(&manifest, &pin.pack), format!("{TRANSLATION_RELEASE}{}", pin.pack.file));
-    assert_eq!(manifest.packs.len(), usize::from(HAS_TRANSLATION));
+    assert_eq!(install_source(&env, &manifest, &pin.pack),
+      InstallSource::Download(format!("{TRANSLATION_RELEASE}{}", pin.pack.file)));
+    assert_eq!(manifest.packs.iter().filter(|p| p.id == TRANSLATION_ID).count(), usize::from(HAS_TRANSLATION));
     if HAS_TRANSLATION {
       assert_eq!(manifest.packs[0].sha256, pin.pack.sha256);
+      assert_eq!(view(&env, &pin.pack).weight_version.as_deref(), Some("v1"));
     }
     let dir = env.root.join("installed");
     let runtime = dir.join(ASSETS_DIR).join("translation/en-ja");
@@ -1677,6 +1766,107 @@ mod tests {
     let info = PackInfo {id: pin.pack.id.clone(), sha256: pin.pack.sha256.clone(), installed_at: 1, bytes: pin.pack.bytes, version: "1".into()};
     fs::write(dir.join(PACK_JSON), serde_json::to_vec(&info).unwrap()).unwrap();
     assert_eq!(view(&env, &pin.pack).state, PackState::Outdated);
+  }
+
+  #[test]
+  fn local_translators_ignore_manifest_overrides_and_never_use_a_download_url() {
+    let temp = Temp::new("local-translators");
+    let (env, _) = env_in(&temp, &[
+      manifest_pack(CANTONESE_ID, b"wrong"), manifest_pack(MANDARIN_ID, b"wrong"),
+      manifest_pack("translation-unknown", b"wrong"),
+    ]);
+    let manifest = require_manifest(&env).unwrap();
+    let offered = || status_of(&env, "9.9.9").packs.into_iter().filter(|p| p.id != TRANSLATION_ID).collect::<Vec<_>>();
+    assert!(offered().is_empty());
+    assert_eq!(manifest.packs.len(), if HAS_TRANSLATION { 3 } else { 0 });
+    for id in [CANTONESE_ID, MANDARIN_ID] {
+      let pin = translation_pin(id).unwrap();
+      assert!(pin.pack.plugins.is_empty() && pin.pack.languages.is_empty());
+      let path = env.resources.join("translation-packs").join(&pin.pack.file);
+      assert_eq!(install_source(&env, &manifest, &pin.pack), InstallSource::Archive(path.clone()));
+      fs::create_dir_all(path.parent().unwrap()).unwrap();
+      fs::write(&path, b"wrong").unwrap();
+      if HAS_TRANSLATION {
+        let rows = offered();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].sha256, pin.pack.sha256);
+        assert_eq!(rows[0].weight_version.as_ref(), Some(&pin.version));
+        assert_eq!(rows[0].state, PackState::Missing);
+        let error = install_local_archive(&env, &pin.pack, &path, &no_cancel(), &quiet()).unwrap_err();
+        assert!(error.starts_with("ECHECKSUM"), "{error}");
+        assert!(install_file_blocking(&env, &manifest, &path, &Installs::default(), &quiet()).is_err());
+        assert!(installs(&env.root).is_empty());
+      } else {
+        assert!(offered().is_empty());
+      }
+      fs::remove_file(path).unwrap();
+    }
+  }
+
+  #[test]
+  fn a_translator_requires_the_right_worker_tokenizers_and_weight_metadata() {
+    let temp = Temp::new("translation-metadata");
+    let pin = TranslationPack {
+      pack: manifest_pack(MANDARIN_ID, b"archive"),
+      worker_sha256: sha(b"worker"), model_sha256: sha(b"weights"), version: "test".into(),
+    };
+    let runtime = temp.path().join(ASSETS_DIR).join("translation/en-zh");
+    let model = runtime.join("model");
+    fs::create_dir_all(&model).unwrap();
+    for file in ["config.json", "shared_vocabulary.json", "source.spm", "target.spm"] {
+      fs::write(model.join(file), b"file").unwrap();
+    }
+    fs::write(runtime.join("miteiru-translate.exe"), b"worker").unwrap();
+    fs::write(model.join("model.bin"), b"weights").unwrap();
+    assert!(!pin.intact(temp.path(), false));
+    let metadata = serde_json::json!({
+      "schemaVersion": 1, "source": "en", "target": "zh-CN", "version": "test", "modelSha256": sha(b"weights")
+    });
+    let write = |value: &serde_json::Value| fs::write(model.join("weights.json"), serde_json::to_vec(value).unwrap()).unwrap();
+    for field in ["source", "target", "version", "modelSha256"] {
+      let mut wrong = metadata.clone();
+      wrong[field] = "wrong".into();
+      write(&wrong);
+      assert!(!pin.intact(temp.path(), false), "{field}");
+    }
+    write(&metadata);
+    assert!(pin.intact(temp.path(), true));
+    fs::write(model.join("model.bin"), b"changed").unwrap();
+    assert!(!pin.intact(temp.path(), true));
+    fs::remove_file(model.join("target.spm")).unwrap();
+    assert!(!pin.intact(temp.path(), false));
+    fs::write(model.join("target.spm"), b"file").unwrap();
+    fs::write(runtime.join("miteiru-translate.exe"), b"changed").unwrap();
+    assert!(!pin.intact(temp.path(), false));
+  }
+
+  /// Run with the locally prepared previews in dist/nmt/seeds on Windows x64.
+  #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+  #[test]
+  #[ignore]
+  fn installs_real_translation_archives_by_file_and_local_button() {
+    let temp = Temp::new("translation-archives");
+    let (env, _) = env_in(&temp, &[]);
+    let manifest = require_manifest(&env).unwrap();
+    for (id, lang) in [(CANTONESE_ID, "yue"), (MANDARIN_ID, "zh-CN")] {
+      let pin = translation_pin(id).unwrap();
+      let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist/nmt/seeds").join(lang).join("pack").join(&pin.pack.file);
+      let row = || status_of(&env, "9.9.9").packs.into_iter().find(|p| p.id == id);
+      assert!(row().is_none());
+      let imported = install_file_blocking(&env, &manifest, &file, &Installs::default(), &quiet()).unwrap();
+      assert_eq!(imported.state, PackState::Installed);
+      assert_eq!(row().unwrap().weight_version.as_ref(), Some(&pin.version));
+      remove_pack(&env.root, id);
+      assert!(row().is_none());
+      let archive = pin.local_archive(&env).unwrap();
+      fs::create_dir_all(archive.parent().unwrap()).unwrap();
+      fs::copy(&file, &archive).unwrap();
+      assert_eq!(row().unwrap().state, PackState::Missing);
+      let installed = install_local_archive(&env, &pin.pack, &archive, &no_cancel(), &quiet()).unwrap();
+      assert_eq!(installed.state, PackState::Installed);
+      fs::remove_file(&archive).unwrap();
+      assert_eq!(row().unwrap().state, PackState::Installed);
+    }
   }
 
   #[test]
@@ -1870,12 +2060,12 @@ mod tests {
     let manifest = require_manifest(&env).unwrap();
     let installs = Installs::default();
     for pack in &manifest.packs {
-      if pack.id == TRANSLATION_ID && !source.join(&pack.file).is_file() { continue; }
+      if translation_pin(&pack.id).is_some() && !source.join(&pack.file).is_file() { continue; }
       let started = Instant::now();
       let installed = install_file_blocking(&env, &manifest, &source.join(&pack.file), &installs, &quiet()).unwrap();
       println!("{}: {:?} in {} ms -> {}", pack.id, installed.state, started.elapsed().as_millis(), installed.dir.clone().unwrap());
       assert_eq!(installed.state, PackState::Installed);
     }
-    assert!(status_of(&env, "9.9.9").packs.iter().all(|p| p.id == TRANSLATION_ID || p.state == PackState::Installed));
+    assert!(status_of(&env, "9.9.9").packs.iter().all(|p| translation_pin(&p.id).is_some() || p.state == PackState::Installed));
   }
 }

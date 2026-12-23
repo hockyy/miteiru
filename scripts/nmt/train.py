@@ -13,12 +13,13 @@ import torch
 from ctranslate2.converters import TransformersConverter
 from huggingface_hub import snapshot_download
 from transformers import MarianMTModel, MarianTokenizer
+from weights import FUGU, write_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = ROOT / "main/dictionary/notes/ja.jsonl"
 PROMPTS = [Path(__file__).with_name(name) for name in ("eval.en.txt", "holdout.en.txt")]
 DIALOGUE = [Path(__file__).with_name(name) for name in ("context.tsv", "conversation.tsv")]
-REVISION = "fbb91252110cf97d90291eb808629ab0b10f7928"
+REVISION = FUGU[1]
 SEED = 433
 NOTICE = f"""Miteiru casual English to Japanese translation model
 
@@ -104,7 +105,7 @@ def main():
     torch.manual_seed(SEED)
     rng = random.Random(SEED)
     valid, train, extra = training_data(rng, args.repeats)
-    source = snapshot_download("staka/fugumt-en-ja", revision=REVISION, token=False,
+    source = snapshot_download(FUGU[0], revision=REVISION, token=False,
                                local_dir=ROOT / "dist/nmt/fugumt-en-ja")
     # Training is separate from translation, which always runs on the CPU.
     if torch.cuda.is_available():
@@ -179,6 +180,7 @@ def main():
     if not metrics["best_epoch"]:
         raise SystemExit("Validation did not improve. No model exported.")
     convert(args.out / "best", args.out / "casual-int8")
+    write_metadata(args.out / "best", args.out / "casual-int8", "ja", epoch=metrics["best_epoch"])
     if not (args.out / "base-int8").exists():
         TransformersConverter(source, copy_files=["source.spm", "target.spm"]).convert(
             str(args.out / "base-int8"), quantization="int8")

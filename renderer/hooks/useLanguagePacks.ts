@@ -22,11 +22,21 @@ import {
   recoveredInstallLanguage,
   studyUpdateMessage,
   TRANSLATION_PACK_ID,
+  translationPackId,
+  isTranslationPack,
   type LanguagePack,
   type LanguagePackProgress,
   type LanguagePackStatus,
   type PackError,
 } from '../utils/languagePacks';
+
+async function stopTranslation(id: string) {
+  if (id === TRANSLATION_PACK_ID) await window.backend.invoke('translation:offline-stop');
+  if (id === translationPackId('yue')) await window.backend.invoke('translation:offline-stop', 'yue');
+  if (id === translationPackId('zh-CN')) {
+    await Promise.all(['zh-CN', 'zh-TW'].map(lang => window.backend.invoke('translation:offline-stop', lang)));
+  }
+}
 
 export interface PackInstallProgress {
   /** Set before the first network progress event so a stalled request can be cancelled. */
@@ -196,8 +206,8 @@ export const useLanguagePacks = (enabled = true) => {
         }
         currentPackId.current = packs[index].id;
         report(index, null);
-        if (packs[index].id === TRANSLATION_PACK_ID && packs[index].dir) {
-          await window.backend.invoke('translation:offline-stop');
+        if (isTranslationPack(packs[index].id) && packs[index].dir) {
+          await stopTranslation(packs[index].id);
           if (cancelledRef.current) { ok = false; break; }
         }
         await langpackInstall(packs[index].id, (progress) => report(index, progress));
@@ -306,7 +316,7 @@ export const useLanguagePacks = (enabled = true) => {
     begin();
     const title = statusRef.current?.packs.find(pack => pack.id === id)?.title ?? 'Language pack';
     try {
-      if (id === TRANSLATION_PACK_ID) await window.backend.invoke('translation:offline-stop');
+      await stopTranslation(id);
       if (restore) await langpackRollback(id);
       else await langpackRemove(id);
       if (mounted.current) setReadyMessage(restore ? `Restored the previous version of ${title}.` : `Removed ${title}.`);

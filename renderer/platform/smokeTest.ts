@@ -11,7 +11,7 @@ import {mountYoutubeEmbed} from '../utils/youtubePlayer';
 import {Channel, invoke} from '@tauri-apps/api/core';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
-import {TRANSLATION_PACK_ID} from '../utils/languagePacks';
+import {isTranslationPack, translationPackId} from '../utils/languagePacks';
 
 interface StepResult {
   ok: boolean;
@@ -125,14 +125,14 @@ interface PackStatus {
 /** Installs every missing pack and returns the ms each took; null when there is nothing to install from. */
 const installLanguagePacks = async (dir: string | null | undefined) => {
   const before = await invoke<PackStatus>('langpack_status');
-  if (!dir || !before.manifestFound || !before.packs.some(pack => pack.id !== TRANSLATION_PACK_ID)) return null;
+  if (!dir || !before.manifestFound || !before.packs.some(pack => !isTranslationPack(pack.id))) return null;
   const separator = dir.includes('\\') ? '\\' : '/';
   // The page cannot read the environment: CI's local server shows as the base URL (a release's is on github.com).
   const localServer = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(before.baseUrl);
   const installMs: Record<string, number> = {};
   const via: Record<string, string> = {};
-  // The independently released translator has its own opt-in download test.
-  const skipped = new Set<string>([TRANSLATION_PACK_ID]);
+  // Optional translators have their own opt-in installation tests.
+  const skipped = new Set(before.packs.filter(pack => isTranslationPack(pack.id)).map(pack => pack.id));
   const notes: Record<string, number> = {};
   const characterWords: Record<string, string[]> = {};
   for (const pack of before.packs) {
@@ -583,6 +583,14 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
     await backend();
     if (results.backend.ok) {
       await step('translation', async () => (await import('./smokeTranslation')).benchmarkTranslation(), 180000);
+      const {packs} = await invoke<PackStatus>('langpack_status');
+      for (const [lang, name] of [
+        ['yue', 'cantoneseTranslation'], ['zh-CN', 'mandarinTranslation'], ['zh-TW', 'traditionalMandarinTranslation'],
+      ] as const) {
+        if (packs.some(pack => pack.id === translationPackId(lang)) || await window.backend.invoke('translation:offline-ready', lang)) {
+          await step(name, async () => (await import('./smokeTranslation')).benchmarkTranslation(lang), 180000);
+        }
+      }
     }
     return finish();
   }

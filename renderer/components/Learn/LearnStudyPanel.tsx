@@ -7,9 +7,10 @@ import { CopyButton } from '../Utils/CopyButton';
 import { useAiTranslation } from '../../hooks/useAiTranslation';
 import { useOfflineTranslation } from '../../hooks/useOfflineTranslation';
 import { useLanguagePacks } from '../../hooks/useLanguagePacks';
-import { packSize, TRANSLATION_PACK_ID } from '../../utils/languagePacks';
+import { packSize, translationPackId } from '../../utils/languagePacks';
 import { useStoreData } from '../../hooks/useStoreData';
 import { getLanguageDisplayName, languageCodes } from '../../languages/manifest';
+import { defaultPrimarySubtitleStyling } from '../../utils/CJKStyling';
 import { MITEIRU_REPO_URL } from '../../utils/constants';
 import { openRouterMessages } from '../../utils/openRouterClient';
 import { formatKeys, hasCtrlModifier } from '../../utils/platform';
@@ -64,11 +65,20 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   const [live, setLive, liveLoaded] = useStoreData('learn.translation.live', true);
   const [composing, setComposing] = useState(false);
   const japanese = languageLoaded && lang === languageCodes.japanese;
-  const packs = useLanguagePacks(japanese);
-  const pack = packs.status?.packs.find(item => item.id === TRANSLATION_PACK_ID);
-  const download = packs.active?.packId === TRANSLATION_PACK_ID ? packs.active : null;
-  const offline = useOfflineTranslation(japanese, sourceInput, pack && pack.state === 'installed',
-    liveLoaded && live && !composing);
+  const cantonese = languageLoaded && lang === languageCodes.cantonese;
+  const mandarin = languageLoaded && lang === languageCodes.mandarin;
+  // Start from the subtitle preference. Switching a translation never changes video settings.
+  const [subtitleStyle, , styleLoaded] = useStoreData('user.styling.primary', defaultPrimarySubtitleStyling);
+  const [script, setScript] = useState<'zh-CN' | 'zh-TW' | null>(null);
+  const mandarinScript = script ?? (subtitleStyle?.forceSimplified === false ? 'zh-TW' : 'zh-CN');
+  const offlineLang = japanese ? 'ja' : cantonese ? 'yue' : mandarin ? mandarinScript : null;
+  const packs = useLanguagePacks(!!offlineLang);
+  const packId = offlineLang && translationPackId(offlineLang);
+  const pack = packs.status?.packs.find(item => item.id === packId);
+  const download = packs.active?.packId === packId ? packs.active : null;
+  const offline = useOfflineTranslation(offlineLang, sourceInput,
+    pack && pack.state === 'installed', liveLoaded && live && !composing && (!mandarin || styleLoaded));
+  const englishInput = japanese || !!pack || offline.ready === true;
   const local = offline.result;
   const [storedDetailOptions, setStoredDetailOptions, detailOptionsLoaded] = useStoreData(
     'learn.translation.details',
@@ -116,7 +126,9 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
     });
   }, [detailOptions, enabledRegisterCount, setStoredDetailOptions]);
 
-  const heading = japanese ? 'English → Japanese' : targetLang ? `Translate into ${getLanguageDisplayName(lang)}` : 'Translation';
+  const offlineName = mandarin ? 'Mandarin' : getLanguageDisplayName(lang);
+  const heading = englishInput ? `English → ${offlineName}`
+    : targetLang ? `Translate into ${getLanguageDisplayName(lang)}` : 'Translation';
   const keyStatus = missingApiKey ? 'No API key' : missingModel ? 'Select model' : 'Key added';
 
   return (
@@ -125,10 +137,10 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <h2 className="text-sm font-bold">{heading}</h2>
-            {offline.ready && <span className="text-xs font-semibold text-blue-700">Casual · Offline</span>}
+            {offline.ready && <span className="text-xs font-semibold text-blue-700">{japanese ? 'Casual · Offline' : 'Offline · Preview'}</span>}
           </div>
           {unsupportedLang && <p className={hint}>{getUnsupportedLangMessage(lang)}</p>}
-          {(!missingApiKey || japanese) && (
+          {(!missingApiKey || englishInput) && (
             <textarea
               className={`${UI_FIELD_INPUT} block min-h-24 resize-y leading-relaxed`}
               rows={4}
@@ -138,7 +150,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
               onCompositionEnd={() => setComposing(false)}
               value={sourceInput}
               onChange={e => setSourceInput(e.target.value)}
-              placeholder={japanese ? 'Type or paste an English sentence…' : 'Enter one sentence per line…'}
+              placeholder={englishInput ? 'Type or paste an English sentence…' : 'Enter one sentence per line…'}
               onKeyDown={e => {
                 if (offline.ready && e.key === 'Enter' && hasCtrlModifier(e) && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                   e.preventDefault();
@@ -148,11 +160,26 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
             />
           )}
           {offline.ready && <>
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-blue-900">
-              <input type="checkbox" checked={live} disabled={!liveLoaded} className="size-4 accent-blue-700"
-                onChange={e => void setLive(e.currentTarget.checked)} />
-              Translate as I type
-            </label>
+            {mandarin && (
+              <div role="group" aria-label="Offline Mandarin script" className="flex flex-wrap gap-1.5">
+                {(['zh-CN', 'zh-TW'] as const).map(code => (
+                  <button key={code} type="button" aria-pressed={mandarinScript === code}
+                    onClick={() => setScript(code)}
+                    className="flex-1 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs font-semibold text-blue-800 hover:border-blue-300 aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100">
+                    {code === 'zh-CN' ? 'Simplified' : 'Traditional'} <span lang={code}>{code === 'zh-CN' ? '简体' : '繁體'}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-blue-900">
+                <input type="checkbox" checked={live} disabled={!liveLoaded} className="size-4 accent-blue-700"
+                  onChange={e => void setLive(e.currentTarget.checked)} />
+                Translate as I type
+              </label>
+              {offline.info && <span className="select-text text-xs tabular-nums text-blue-700"
+                title={`Weights SHA-256 · ${offline.info.modelSha256}`}>Model {offline.info.version}</span>}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button className="flex-1" disabled={!offline.canTranslate} onPress={offline.translate}>
                 {offline.busy ? 'Translating offline…' : 'Translate offline'}
@@ -165,7 +192,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
             {local?.status === 'error' && <p role="alert" className="text-sm text-red-800">{local.message}</p>}
             {local?.status === 'done' && (
               <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
-                <p role="status" lang="ja" className="select-text whitespace-pre-wrap text-lg leading-relaxed text-blue-950">{local.text}</p>
+                <p role="status" lang={offlineLang} className="select-text whitespace-pre-wrap text-lg leading-relaxed text-blue-950">{local.text}</p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <CopyButton text={local.text} className="border-blue-200 bg-white text-blue-800 hover:bg-blue-50"/>
                   <button type="button" className={UI_ACTION_BTN}
@@ -177,32 +204,36 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
               </div>
             )}
           </>}
-          {japanese && offline.ready === false && (pack ? (
+          {offline.ready === false && pack && (
             <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-2.5">
-              <h3 className="text-sm font-bold">Offline translator</h3>
+              <div className="flex flex-wrap items-baseline justify-between gap-1">
+                <h3 className="text-sm font-bold">Offline translator</h3>
+                {pack.weightVersion && <span className="text-xs tabular-nums text-blue-700">Model {pack.weightVersion}</span>}
+              </div>
               {download ? <div className="flex items-center gap-2">
                 <progress className="h-2 min-w-0 flex-1 accent-blue-700" aria-label="Offline translator" max={1} value={download.fraction}/>
-                <span role="status" className="text-xs tabular-nums">{download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
+                <span role="status" className="text-xs tabular-nums">{!japanese || download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
                 {download.cancelable && <Button size="small" type="link" onPress={packs.cancel}>Cancel</Button>}
               </div> : <>
-                <p className={hint}>Translate into casual Japanese on this computer without an API key.</p>
+                <p className={hint}>Translate into {japanese ? 'casual Japanese' : offlineName} on this computer without an API key.</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="small" disabled={packs.busy} aria-label="Download offline translator"
+                  <Button size="small" disabled={packs.busy} aria-label={japanese ? 'Download offline translator' : 'Install offline translator'}
                     onPress={() => packs.installPack(pack.id)}>
                     <Download size={14} aria-hidden="true"/>
-                    {pack.state === 'outdated' ? 'Update' : 'Download'} · {packSize(pack.bytes)}
+                    {pack.state === 'outdated' ? 'Update' : japanese ? 'Download' : 'Install'} · {packSize(pack.bytes)}
                   </Button>
-                  <Button size="small" type="link" className="text-blue-700" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>
+                  {japanese && <Button size="small" type="link" className="text-blue-700" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>}
                 </div>
               </>}
               {packs.error && <p role="alert" className="text-xs text-red-800">{packs.error.message}</p>}
             </div>
-          ) : (
+          )}
+          {japanese && offline.ready === false && !pack && (
             <a className="block text-xs font-semibold text-blue-700 underline underline-offset-2"
               href={`${MITEIRU_REPO_URL}/blob/main/docs/OFFLINE_TRANSLATION.md`} target="_blank" rel="noreferrer">
               Set up offline English → Japanese translation
             </a>
-          ))}
+          )}
         </div>
 
         {japanese && <EnglishDictionary text={sourceInput} onLookup={onLookup}/>}
@@ -216,7 +247,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
             {missingModel ? <p className={hint}>{openRouterMessages.missingModel}</p>
               : sourceSentences.length > 1 && <p className={hint}>{sourceSentences.length} lines · Translated separately</p>}
           </>}
-          <details className="group" open={(!japanese && missingApiKey) || (!missingApiKey && missingModel)}>
+          <details className="group" open={(!englishInput && missingApiKey) || (!missingApiKey && missingModel)}>
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md py-1 text-xs font-bold text-blue-900 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
               <SlidersHorizontal size={14} aria-hidden="true"/>
               OpenRouter

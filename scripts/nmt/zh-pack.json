@@ -1,0 +1,12 @@
+{
+  "id": "translation-en-zh-win-x64",
+  "title": "English → Mandarin",
+  "file": "Miteiru-language-translation-en-zh-win-x64.mtrpack",
+  "bytes": 71580911,
+  "sha256": "31bdfd8e1e85bfa31afe9fca0353a3e7c6ab6b69abd2e99deb8780dfd154926c",
+  "workerSha256": "8f99d8da2d8d6907b8f76d0489c95267d5b29388a8f12f5e8940a2146f8345f8",
+  "plugins": [],
+  "languages": [],
+  "version": "base-327584c2",
+  "modelSha256": "327584c20bb83c7e89d595bcfa30b6ef3771c10816f707e892c4bbb1f808a8fb"
+}

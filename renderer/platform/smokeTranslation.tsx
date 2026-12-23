@@ -1,7 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {invoke} from '@tauri-apps/api/core';
 import {langpackInstallFile, langpackStatus} from './languagePacks';
-import {TRANSLATION_PACK_ID} from '../utils/languagePacks';
+import {translationPackId} from '../utils/languagePacks';
 import {LearnStudyPanel} from '../components/Learn/LearnStudyPanel';
 
 const sentences = [
@@ -47,12 +47,13 @@ function nextFrameMs(started: number) {
   });
 }
 
-export async function benchmarkTranslation() {
-  const pack = (await langpackStatus()).packs.find(p => p.id === TRANSLATION_PACK_ID);
+export async function benchmarkTranslation(lang: 'ja' | 'yue' | 'zh-CN' | 'zh-TW' = 'ja') {
+  const pack = (await langpackStatus()).packs.find(p => p.id === translationPackId(lang));
   const {smokeLanguagePacks} = await invoke<{smokeLanguagePacks?: string}>('sys_info');
   let installation = 'existing';
   if (pack && pack.state !== 'installed') {
-    if (smokeLanguagePacks) {
+    if (lang !== 'ja') installation = 'local';
+    else if (smokeLanguagePacks) {
       await langpackInstallFile([smokeLanguagePacks, pack.file].join('/'));
       installation = 'file';
     } else installation = 'download';
@@ -63,20 +64,27 @@ export async function benchmarkTranslation() {
   const root = createRoot(mount);
   const noop = () => undefined;
   try {
-    root.render(<LearnStudyPanel lang="ja" languageLoaded openRouterApiKey="" openRouterModel=""
+    root.render(<LearnStudyPanel lang={lang === 'zh-TW' ? 'zh-CN' : lang} languageLoaded openRouterApiKey="" openRouterModel=""
       onMoveToAnalyzer={noop} onLookup={noop} onOpenSettings={noop} />);
     const input = await waitFor(mount, 'the Study panel', () =>
       mount.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text to translate"]'));
-    if (installation === 'download') {
-      const button = await waitFor(mount, 'Download offline translator', () =>
-        mount.querySelector<HTMLButtonElement>('button[aria-label="Download offline translator"]:enabled'));
+    if (installation === 'download' || installation === 'local') {
+      const label = installation === 'local' ? 'Install offline translator' : 'Download offline translator';
+      const button = await waitFor(mount, label, () =>
+        mount.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]:enabled`));
       button.click();
-      const finished = await waitFor(mount, 'the downloaded pack', () => mount.querySelector('[role="alert"]') ??
+      const finished = await waitFor(mount, 'the installed pack', () => mount.querySelector('[role="alert"]') ??
         Array.from(mount.querySelectorAll('button')).find(b => b.textContent === 'Translate offline'), 135000);
-      if (finished.matches('[role="alert"]')) throw new Error(finished.textContent ?? 'Download failed');
+      if (finished.matches('[role="alert"]')) throw new Error(finished.textContent ?? 'Installation failed');
     }
-    if (!await window.backend.invoke('translation:offline-ready')) throw new Error('Offline translator is not installed.');
-    const result = 'p[role="status"][lang="ja"]';
+    if (!await window.backend.invoke('translation:offline-ready', lang)) throw new Error('Offline translator is not installed.');
+    if (lang === 'zh-CN' || lang === 'zh-TW') {
+      const script = await waitFor(mount, lang, () =>
+        mount.querySelector(`[aria-label="Offline Mandarin script"] span[lang="${lang}"]`)?.closest('button'));
+      script.click();
+      await waitFor(mount, 'the selected script', () => script.getAttribute('aria-pressed') === 'true' ? script : null);
+    }
+    const result = `p[role="status"][lang="${lang}"]`;
     const samples = [];
     const edit = (source: string) => {
       // Use the native setter so React sees the subsequent input event as a change.
@@ -92,21 +100,27 @@ export async function benchmarkTranslation() {
       const output = await waitFor(mount, source, () => mount.querySelector(`${result}, p[role="alert"]`));
       const text = output.textContent?.trim() ?? '';
       if (!output.matches(result) || !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text)
-        || !output.getBoundingClientRect().height) throw new Error(`No Japanese result for "${source}": ${text}`);
+        || !output.getBoundingClientRect().height) throw new Error(`No ${lang} result for "${source}": ${text}`);
       const layoutMs = Math.round(performance.now() - started);
       samples.push({source, text, layoutMs, frameMs: await nextFrameMs(started)});
     }
     const [cold, ...warm] = samples;
-    const dictionary = Array.from(mount.querySelectorAll('button')).find(b => b.textContent?.includes('Word by word'));
-    if (!dictionary) throw new Error('Word by word unavailable');
-    dictionary.click();
-    const list = await waitFor(mount, 'offline dictionary', () =>
-      mount.querySelector('ol[aria-label="English to Japanese dictionary"], [role="alert"]'));
-    const words = list.querySelectorAll('li').length;
-    if (words !== sentences.at(-1)!.split(' ').length || !list.textContent?.includes('ペンギン')) {
-      throw new Error(`Unexpected word list: ${list.textContent}`);
+    let words: number | undefined;
+    if (lang === 'ja') {
+      const dictionary = Array.from(mount.querySelectorAll('button')).find(b => b.textContent?.includes('Word by word'));
+      if (!dictionary) throw new Error('Word by word unavailable');
+      dictionary.click();
+      const list = await waitFor(mount, 'offline dictionary', () =>
+        mount.querySelector('ol[aria-label="English to Japanese dictionary"], [role="alert"]'));
+      words = list.querySelectorAll('li').length;
+      if (words !== sentences.at(-1)!.split(' ').length || !list.textContent?.includes('ペンギン')) {
+        throw new Error(`Unexpected word list: ${list.textContent}`);
+      }
+      dictionary.click();
+    } else {
+      const markers = {yue: /[啲咗嘅佢哋喺唔聽]/, 'zh-CN': /[见们车伞么吗该]/, 'zh-TW': /[見們車傘麼嗎該]/};
+      if (!samples.some(s => markers[lang].test(s.text))) throw new Error(`No ${lang} markers in translated samples.`);
     }
-    dictionary.click();
     // Include the typing delay and first rendered frame, then erase a character to revisit a cached draft.
     const live = [];
     for (const source of ['Are you free', 'Are you free?', 'Are you free']) {
@@ -124,9 +138,12 @@ export async function benchmarkTranslation() {
     if (!live[0].text || live[0].text !== live[2].text || !live[2].cached || live[1].cached) {
       throw new Error('Live backspace did not reuse the previous translation.');
     }
+    const model = await window.backend.invoke('translation:offline-info', lang);
+    if ((pack?.weightVersion && pack.weightVersion !== model?.version)
+      || (model && !mount.textContent.includes(`Model ${model.version}`))) throw new Error('Incorrect model version in Study.');
     const median = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length / 2)];
     return {
-      installation, words, cold, warm, live,
+      installation, model, words, cold, warm, live,
       warmMedianLayoutMs: median(warm.map(s => s.layoutMs)),
       warmMedianFrameMs: warm.some(s => s.frameMs === null) ? null : median(warm.map(s => s.frameMs!)),
     };

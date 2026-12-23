@@ -4,11 +4,11 @@ import {spokenRevision} from '../../../main/dictionary/studyPacks';
 import {useDialogFocus} from '../../hooks/useDialogFocus';
 import type {LanguagePacksState} from '../../hooks/useLanguagePacks';
 import {openFolder} from '../../platform/languagePacks';
-import {formatProgressSize, packRevisionLabel, packSize, packStateLabel, TRANSLATION_PACK_ID, type LanguagePack} from '../../utils/languagePacks';
+import {formatProgressSize, isTranslationPack as isTranslationId, packRevisionLabel, packSize, packStateLabel, TRANSLATION_PACK_ID, type LanguagePack} from '../../utils/languagePacks';
 import {Button} from '../Utils/Button';
 import {MediaTools, type MediaToolsProps} from './MediaTools';
 
-export const isTranslationPack = (pack: LanguagePack) => pack.id === TRANSLATION_PACK_ID;
+export const isTranslationPack = (pack: LanguagePack) => isTranslationId(pack.id);
 
 interface DownloadsProps {
   packs: LanguagePacksState;
@@ -39,12 +39,14 @@ export function DownloadsDialog({onClose, ...props}: DownloadsProps & {onClose: 
 
 function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState}) {
   const outdated = pack.state === 'outdated';
+  const local = isTranslationPack(pack) && pack.id !== TRANSLATION_PACK_ID;
+  const action = outdated ? 'Update' : local ? 'Install' : 'Download';
   const installed = pack.state === 'installed' || outdated;
   const canRemove = installed && !!pack.dir;
   const downloading = packs.active?.packId === pack.id;
   const confirmRemove = () => {
     const detail = pack.id.startsWith('notes-') ? 'Your saved notes will stay on this device.'
-      : isTranslationPack(pack) ? 'Offline translation will be unavailable until you download it again.'
+      : isTranslationPack(pack) ? 'Offline translation will be unavailable until you reinstall it.'
         : 'You can download it again any time.';
     if (window.confirm(`Remove ${pack.title}? ${detail}`)) void packs.remove(pack.id);
   };
@@ -58,10 +60,10 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <b className="text-sm text-blue-950">{pack.title}</b>
-          <span className="font-medium text-blue-700">{packRevisionLabel(pack)}</span>
+          <span className="font-medium text-blue-700">{pack.weightVersion ?? packRevisionLabel(pack)}</span>
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
-          {downloading ? <span className="font-bold text-blue-700">{packs.active.installing ? 'Installing…' : 'Downloading…'}</span>
+          {downloading ? <span className="font-bold text-blue-700">{local || packs.active.installing ? 'Installing…' : 'Downloading…'}</span>
             : <span className={outdated ? 'font-bold text-amber-800' : pack.state === 'missing' ? '' : 'inline-flex items-center gap-1 font-semibold text-emerald-700'}>
               {(pack.state === 'installed' || pack.state === 'bundled') && <CircleCheck size={13} aria-hidden="true"/>}
               {packStateLabel(pack.state)}
@@ -73,10 +75,10 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
       <div className="flex flex-wrap items-center gap-2">
         {!downloading && (pack.state === 'missing' || outdated) && (
           <Button type={outdated || isTranslationPack(pack) ? 'primary' : 'secondary'} size="small" disabled={packs.busy}
-                  aria-label={`${outdated ? 'Update' : 'Download'} ${pack.title}`}
+                  aria-label={`${action} ${pack.title}`}
                   onPress={() => packs.installPack(pack.id)}>
             {outdated ? <RefreshCw size={14} aria-hidden="true"/> : <Download size={14} aria-hidden="true"/>}
-            {outdated ? 'Update' : 'Download'}
+            {action}
           </Button>
         )}
         {pack.canRollback && (
@@ -99,14 +101,15 @@ function DownloadStatus({packs}: {packs: LanguagePacksState}) {
   const {active, status, error, readyMessage} = packs;
   if (active) {
     const name = status?.packs.find(pack => pack.id === active.packId)?.title ?? 'pack';
-    const phase = active.progress?.phase === 'verify' ? 'Verifying' : active.installing ? 'Installing' : 'Downloading';
+    const local = isTranslationId(active.packId) && active.packId !== TRANSLATION_PACK_ID;
+    const phase = active.progress?.phase === 'verify' ? 'Verifying' : active.installing || local ? 'Installing' : 'Downloading';
     const percent = Math.round(active.fraction * 100);
     return <div className="flex items-center gap-3 bg-blue-100 px-4 py-3 text-xs sm:px-6">
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
           <b role="status">{phase} {name}{active.packCount > 1 && ` · ${active.packIndex + 1} of ${active.packCount}`}</b>
           <span className="tabular-nums">
-            {!active.installing && active.totalBytes > 0 && `${formatProgressSize(active.doneBytes, active.totalBytes)} · `}{percent}%
+            {!local && !active.installing && active.totalBytes > 0 && `${formatProgressSize(active.doneBytes, active.totalBytes)} · `}{percent}%
           </span>
         </div>
         <div role="progressbar" aria-label={`${phase} ${name}`} aria-valuenow={percent}
@@ -114,7 +117,7 @@ function DownloadStatus({packs}: {packs: LanguagePacksState}) {
           <div className="h-full rounded-full bg-blue-700 transition-[width]" style={{width: `${percent}%`}}/>
         </div>
       </div>
-      {active.cancelable && <Button type="secondary" size="small" aria-label={`Cancel ${name} download`} onPress={packs.cancel}>Cancel</Button>}
+      {active.cancelable && <Button type="secondary" size="small" aria-label={`Cancel ${name} ${local ? 'installation' : 'download'}`} onPress={packs.cancel}>Cancel</Button>}
     </div>;
   }
   if (error) return <div className="flex items-center justify-between gap-2 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800 sm:px-6">
@@ -143,7 +146,7 @@ export function LanguagesPanel({packs, mediaTools}: DownloadsProps) {
     {
       label: 'Translation', title: 'Offline translation', icon: Languages,
       content: translation.length > 0 && <>
-        <p>Translate English into casual Japanese in <b>Study a text</b>. This optional pack runs on your CPU. Your text stays on this computer, with no API key needed.</p>
+        <p>Translate English in <b>Study a text</b>. Each optional translator runs on your CPU. Your text stays on this computer, with no API key needed.</p>
         {list(translation)}
       </>,
     },

@@ -99,3 +99,14 @@ test('the translator follows the normal update and removal flow and only appears
   assert.match(html(), /Optional media tools.*Open tools folder/);
   assert.doesNotMatch(html(), /Install from a file|Download Japanese notes/);
 });
+
+test('Downloads shows versions and uses local installation for the two Chinese translators', () => {
+  const packs = packState({weightVersion: 'v1'});
+  packs.status.packs.push(
+    {...translation, id: 'translation-en-yue-win-x64', title: 'English → Cantonese', weightVersion: 'e3-e4a51aa8'},
+    {...translation, id: 'translation-en-zh-win-x64', title: 'English → Mandarin', weightVersion: 'base-327584c2'},
+  );
+  const html = renderToStaticMarkup(React.createElement(DownloadsDialog, {packs, onClose: noop}));
+  assert.match(html, /English → Japanese.*v1.*Download English → Japanese.*e3-e4a51aa8.*Install English → Cantonese.*base-327584c2.*Install English → Mandarin.*Dictionaries/);
+  assert.doesNotMatch(html, /Download English → (Cantonese|Mandarin)/);
+});

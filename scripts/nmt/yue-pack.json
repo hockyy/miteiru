@@ -1,0 +1,12 @@
+{
+  "id": "translation-en-yue-win-x64",
+  "title": "English → Cantonese",
+  "file": "Miteiru-language-translation-en-yue-win-x64.mtrpack",
+  "bytes": 71721257,
+  "sha256": "b906fd2d3bf2c7e9324b228c83e032475eb05aade0622b059b405f8ff9d881b7",
+  "workerSha256": "8f99d8da2d8d6907b8f76d0489c95267d5b29388a8f12f5e8940a2146f8345f8",
+  "plugins": [],
+  "languages": [],
+  "version": "e3-e4a51aa8",
+  "modelSha256": "e4a51aa8d808c578cdd969ea567ef2b7cb6348ebfb40265deb026fe294826356"
+}

@@ -25,14 +25,21 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
   const globals = globalThis as Record<string, any>;
   const previous = globals.window;
   const calls: unknown[][] = [];
+  const infoCalls: unknown[][] = [];
+  const info: Record<string, unknown> = {};
+  const settings: Record<string, unknown> = {};
   let frame: () => void;
   globals.window = {
-    miteiruStore: { get: async (_key: string, fallback: unknown) => fallback, set: async () => {} },
+    miteiruStore: {
+      get: async (key: string, fallback: unknown) => settings[key] ?? fallback,
+      set: async (key: string, value: unknown) => { settings[key] = value; },
+    },
     requestAnimationFrame: (callback: () => void) => { frame = callback; return 1; },
     cancelAnimationFrame: () => {},
     backend: { invoke: async (...args: unknown[]) => {
-      calls.push(args);
-      const reply = replies.shift();
+      const metadata = args[0] === 'translation:offline-info';
+      (metadata ? infoCalls : calls).push(args);
+      const reply = metadata ? info[String(args[1] ?? 'ja')] : replies.shift();
       if (reply instanceof Error) throw reply;
       return reply;
     } },
@@ -57,17 +64,21 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
     assert.ok(button && !button.props.disabled, `Expected an enabled ${label} button`);
     return button.props.onPress();
   };
+  const switchScript = (code: 'zh-CN' | 'zh-TW') => {
+    const button = elements(read(), 'button').find(item => elements(item, 'span').some(el => el.props.lang === code));
+    assert.ok(button, `No ${code} script option`);
+    button.props.onClick();
+  };
   const edit = (value: string) => field().onChange({ target: { value } });
   const enter = (isComposing = false) => field().onKeyDown({
     key: 'Enter', ctrlKey: true, nativeEvent: { isComposing }, preventDefault: noop,
   });
-  return { props, calls, analyzed, read, html, field, edit, enter, press, paint: () => frame() };
+  return { props, calls, info, infoCalls, settings, analyzed, read, html, field, edit, enter, press, switchScript, paint: () => frame() };
 }
 
 // Hold the native command open while the real pack hook and panel process progress events.
-function downloadablePanel(t: TestContext) {
-  const id = TRANSLATION_PACK_ID;
-  const pack = {id, title: 'English → Japanese', bytes: 85 * 1024 * 1024, languages: [], plugins: []};
+function downloadablePanel(t: TestContext, id = TRANSLATION_PACK_ID, answer = 'また明日。') {
+  const pack = {id, title: id, bytes: 85 * 1024 * 1024, languages: [], plugins: [], weightVersion: 'e3-30ebe73f'};
   const requests: string[][] = [];
   let installed = false;
   let job: ReturnType<typeof deferred<void>>;
@@ -93,7 +104,7 @@ function downloadablePanel(t: TestContext) {
     },
   };
   return {
-    ...studyPanel(t, core, false, 'また明日。'),
+    ...studyPanel(t, core, false, answer),
     requests,
     progress: (phase: LanguagePackProgress['phase']) => report({id, phase, done: 1, total: 2}),
     finish: () => job.resolve(),
@@ -284,9 +295,9 @@ test('shared AI input retains long text and an older offline reply cannot replac
   assert.doesNotMatch(ui.html(), /古い。/);
 });
 
-test('only Japanese checks for the optional installation and missing files show setup instructions', async t => {
+test('other languages skip local runtime checks and only Japanese shows setup instructions', async t => {
   const ui = panel(t, false);
-  ui.props.lang = 'yue';
+  ui.props.lang = 'vi';
   assert.doesNotMatch(ui.html(), /Translate offline|OFFLINE_TRANSLATION/);
   assert.equal(ui.calls.length, 0);
   ui.props.lang = 'ja';
@@ -295,6 +306,180 @@ test('only Japanese checks for the optional installation and missing files show 
   assert.match(ui.html(), /docs\/OFFLINE_TRANSLATION\.md/);
   assert.doesNotMatch(ui.html(), /Translate offline/);
   assert.match(ui.html(), /textarea.*Word by word · Offline/);
+});
+
+test('a local Cantonese preview warms without text and translates into Read without an API key', async t => {
+  const ui = panel(t, true, undefined, '聽日見。');
+  ui.props.lang = 'yue';
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /English → Cantonese.*Offline · Preview.*Translate offline/);
+  assert.doesNotMatch(ui.html(), /Japanese|Word by word|Download offline translator|OFFLINE_TRANSLATION/);
+  ui.edit(' See you tomorrow. ');
+  elements(ui.read(), 'textarea')[0].props.onFocus();
+  ui.enter(true);
+  assert.deepEqual(ui.calls, [['translation:offline-ready', 'yue'], ['translation:offline-warm', 'yue']]);
+  ui.enter();
+  await flushPromises();
+  assert.deepEqual(ui.calls[2], ['translation:offline', 'See you tomorrow.', 'yue']);
+  assert.match(ui.html(), /role="status" lang="yue"[^>]*>聽日見。.*Copy.*Open in Read/);
+  ui.paint();
+  assert.match(ui.html(), /\d+ ms/);
+  elements(ui.read(), 'button').find(button => button.props.children === 'Open in Read')!.props.onClick();
+  assert.deepEqual(ui.analyzed, ['聽日見。']);
+});
+
+for (const [lang, name, id, answer] of [
+  ['zh-CN', 'Mandarin', 'translation-en-zh-win-x64', '明天见。'],
+  ['yue', 'Cantonese', 'translation-en-yue-win-x64', '聽日見。'],
+]) {
+  test(`Study installs the local ${name} archive and translates the existing draft without a key`, async t => {
+    const ui = downloadablePanel(t, id, answer);
+    ui.props.lang = lang;
+    ui.info[lang] = { version: 'e3-30ebe73f', modelSha256: '30ebe73f'.repeat(8) };
+    ui.read();
+    await flushPromises();
+    ui.edit('See you tomorrow.');
+    assert.match(ui.html(), new RegExp(`English → ${name}.*Model e3-30ebe73f.*Install offline translator.*85 MB`));
+    assert.doesNotMatch(ui.html(), /Download offline translator|Install from file|Japanese|Word by word/);
+    assert.deepEqual(ui.infoCalls, []);
+    const pending = ui.press('Install offline translator');
+    assert.deepEqual(ui.requests, [['langpack_install', id]]);
+    ui.progress('install');
+    assert.match(ui.html(), /Installing…/);
+    ui.finish();
+    await pending;
+    await ui.press('Translate offline');
+    assert.deepEqual(ui.calls, [['translation:offline-ready', lang], ['translation:offline', 'See you tomorrow.', lang]]);
+    assert.deepEqual(ui.infoCalls, [['translation:offline-info', lang]]);
+    assert.match(ui.html(), /Weights SHA-256 · 30ebe73f.*Model e3-30ebe73f/);
+    assert.match(ui.html(), new RegExp(`role="status" lang="${lang}"[^>]*>${answer}`));
+    elements(ui.read(), 'button').find(button => button.props.children === 'Open in Read')!.props.onClick();
+    assert.deepEqual(ui.analyzed, [answer]);
+  });
+}
+
+test('Mandarin follows the subtitle script until changed and live typing uses only the current script', async t => {
+  const ui = panel(t, true, undefined, '明天見。', '明天见。');
+  ui.props.lang = 'zh-CN';
+  ui.settings['user.styling.primary'] = {forceSimplified: false};
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /English → Mandarin.*Offline · Preview.*aria-pressed="true"[^>]*>Traditional/);
+  ui.field().onFocus();
+  ui.edit('See you tomorrow.');
+  ui.read();
+  await settleDraft();
+  assert.match(ui.html(), /lang="zh-TW"[^>]*>明天見。/);
+  ui.switchScript('zh-CN');
+  assert.doesNotMatch(ui.html(), /明天見。/);
+  await settleDraft();
+  assert.match(ui.html(), /lang="zh-CN"[^>]*>明天见。/);
+  assert.deepEqual(ui.settings['user.styling.primary'], {forceSimplified: false});
+  assert.deepEqual(ui.calls, [
+    ['translation:offline-ready', 'zh-CN'], ['translation:offline-warm', 'zh-TW'],
+    ['translation:offline', 'See you tomorrow.', 'zh-TW'], ['translation:offline', 'See you tomorrow.', 'zh-CN'],
+  ]);
+});
+
+test('late Mandarin replies and model metadata cannot overwrite a different script or language', async t => {
+  const first = deferred<string>();
+  const metadata = deferred();
+  const ui = panel(t, true, first.promise, '再見。', true, '聽日見。');
+  ui.props.lang = 'zh-CN';
+  ui.info['zh-CN'] = metadata.promise;
+  ui.info.yue = {version: 'e3-30ebe73f', modelSha256: '30ebe73f'.repeat(8)};
+  ui.read();
+  await flushPromises();
+  ui.edit('See you tomorrow.');
+  ui.enter();
+  ui.switchScript('zh-TW');
+  await ui.press('Translate offline');
+  first.resolve('再见。');
+  await flushPromises();
+  assert.match(ui.html(), /lang="zh-TW"[^>]*>再見。/);
+  assert.doesNotMatch(ui.html(), /再见。/);
+  ui.props.lang = 'yue';
+  ui.read();
+  await flushPromises();
+  await ui.press('Translate offline');
+  metadata.resolve({version: 'base-1a2b3c4d', modelSha256: '1a2b3c4d'.repeat(8)});
+  await flushPromises();
+  assert.match(ui.html(), /Model e3-30ebe73f.*聽日見。/);
+  assert.doesNotMatch(ui.html(), /再見。|再见。|base-1a2b3c4d|Traditional/);
+  assert.deepEqual(ui.infoCalls, [['translation:offline-info', 'zh-CN'], ['translation:offline-info', 'yue']]);
+});
+
+test('legacy Japanese packs remain usable when model metadata cannot be read', async t => {
+  const ui = panel(t, true, 'また明日。');
+  ui.info.ja = new Error('No metadata');
+  ui.read();
+  await flushPromises();
+  ui.edit('See you tomorrow.');
+  await ui.press('Translate offline');
+  assert.deepEqual(ui.infoCalls, [['translation:offline-info']]);
+  assert.match(ui.html(), /Casual · Offline.*また明日。/);
+  assert.doesNotMatch(ui.html(), /Model |No metadata|role="alert"/);
+});
+
+test('Mandarin without a local pack offers only the existing AI options', async t => {
+  const ui = panel(t, false);
+  ui.props.lang = 'zh-CN';
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /Translate into Chinese.*Open settings/);
+  assert.doesNotMatch(ui.html(), /textarea|Traditional|Translate offline|Install offline translator|Download offline translator/);
+  assert.deepEqual(ui.calls, [['translation:offline-ready', 'zh-CN']]);
+});
+
+test('uninstalled Cantonese keeps its AI interface and never offers Japanese packs', async t => {
+  const catalog: string[] = [];
+  const ui = studyPanel(t, {invoke: async (command: string) => { catalog.push(command); }}, false);
+  ui.props.lang = 'yue';
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /Translate into Cantonese.*Open settings/);
+  assert.doesNotMatch(ui.html(), /textarea|Preview|Translate offline|Word by word|Download offline translator|OFFLINE_TRANSLATION/);
+  ui.props.openRouterApiKey = 'key';
+  ui.props.openRouterModel = 'model';
+  assert.match(ui.html(), /textarea.*Enter one sentence per line.*Translate with AI/);
+  assert.deepEqual(ui.calls, [['translation:offline-ready', 'yue']]);
+  assert.deepEqual(catalog, ['langpack_status']);
+});
+
+test('a late Cantonese result cannot replace a Japanese translation of the same draft', async t => {
+  const first = deferred<string>();
+  const ui = panel(t, true, first.promise, true, 'また明日。');
+  ui.props.lang = 'yue';
+  ui.read();
+  await flushPromises();
+  ui.edit('See you tomorrow.');
+  ui.enter();
+  ui.props.lang = 'ja';
+  assert.doesNotMatch(ui.html(), /Translating offline|Offline · Preview/);
+  await flushPromises();
+  await ui.press('Translate offline');
+  first.resolve('聽日見。');
+  await flushPromises();
+  assert.deepEqual(ui.calls.slice(-2), [['translation:offline-ready'], ['translation:offline', 'See you tomorrow.']]);
+  assert.match(ui.html(), /lang="ja"[^>]*>また明日。/);
+  assert.doesNotMatch(ui.html(), /聽日見。/);
+});
+
+test('an installed Japanese pack cannot enable an unavailable Cantonese runtime', async t => {
+  const ready = deferred<boolean>();
+  const ui = studyPanel(t, {invoke: async () => ({
+    running: [], packs: [{id: TRANSLATION_PACK_ID, state: 'installed'}],
+  })}, ready.promise, false);
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /Translate offline/);
+  ui.props.lang = 'yue';
+  assert.doesNotMatch(ui.html(), /Translate offline/);
+  ready.resolve(true);
+  await flushPromises();
+  assert.deepEqual(ui.calls, [['translation:offline-ready'], ['translation:offline-ready', 'yue']]);
+  assert.doesNotMatch(ui.html(), /Translate offline|Japanese|Word by word|Preview/);
 });
 
 test('a local failure keeps the English sentence available for retry without a network fallback', async t => {

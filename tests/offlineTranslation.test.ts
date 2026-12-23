@@ -8,7 +8,8 @@ import {test} from "node:test";
 import {setTimeout as delay} from "node:timers/promises";
 import {createOfflineTranslator, registerOfflineTranslationHandlers} from "../main/handler/common/offlineTranslation";
 import {dispatchInvoke, ipcMain} from "../renderer/platform/backend/shims/desktop";
-import {TRANSLATION_PACK_ID} from "../renderer/utils/languagePacks";
+import {translationPackId, TRANSLATION_PACK_ID} from "../renderer/utils/languagePacks";
+import publishedJapanese from "../scripts/nmt/translation-pack.json";
 
 const root = join(homedir(), ".miteiru", "translation", "en-ja");
 const binary = join(root, platform() === "win32" ? "miteiru-translate.exe" : "miteiru-translate");
@@ -51,6 +52,7 @@ test("offline IPC probes the fixed local files without starting a worker and rej
   registerOfflineTranslationHandlers(service);
   t.after(() => {
     ipcMain.removeHandler("translation:offline-ready");
+    ipcMain.removeHandler("translation:offline-info");
     ipcMain.removeHandler("translation:offline-warm");
     ipcMain.removeHandler("translation:offline-stop");
     ipcMain.removeHandler("translation:offline");
@@ -69,7 +71,7 @@ test("offline IPC probes the fixed local files without starting a worker and rej
 
 test("the managed pack takes precedence over a manual copy and must have the pinned digest", async () => {
   const dir = join(homedir(), "language-packs", "verified-pack");
-  const pack = {id: TRANSLATION_PACK_ID, dir, state: "installed" as const, sha256: "known", installedSha256: "known"};
+  const pack = {id: TRANSLATION_PACK_ID, dir, state: "installed" as const, sha256: publishedJapanese.sha256, installedSha256: publishedJapanese.sha256};
   for (const bad of [{dir: null}, {dir: "relative"}, {installedSha256: "changed"},
     {state: "outdated" as const}, {state: "missing" as const}]) {
     const service = setup({getPacks: async () => [{...pack, ...bad}]});
@@ -88,12 +90,79 @@ test("the managed pack takes precedence over a manual copy and must have the pin
       return worker as unknown as ChildProcessWithoutNullStreams;
     }
   });
+  assert.deepEqual(await service.info(), {version: "v1", modelSha256: publishedJapanese.modelSha256});
   await service.warm();
   const stopped = service.shutdown();
   await delay(0);
   assert.equal(worker.stdin.writableEnded, true);
   worker.emit("close", 0);
   await stopped;
+});
+
+test("the Cantonese pack requires both tokenizers and never falls back to Japanese", async t => {
+  const dir = join(homedir(), "preview");
+  const cantoneseRoot = join(dir, "language-assets", "translation", "en-yue");
+  const getPacks = async () => [{id: translationPackId("yue"), dir, state: "installed" as const, sha256: "pin", installedSha256: "pin"}];
+  const incomplete = setup({language: "yue", getPacks, fileExists: async file => !file.endsWith("target.spm")});
+  assert.equal(await incomplete.ready(), false);
+  await assert.rejects(incomplete.translate("Hello"), /Cantonese.*not installed/);
+  const ja = setup();
+  const worker = new FakeWorker();
+  const yue = setup({language: "yue", getPacks,
+    spawnProcess(program, args, opts) {
+      assert.equal(program, join(cantoneseRoot, platform() === "win32" ? "miteiru-translate.exe" : "miteiru-translate"));
+      assert.equal(opts.cwd, cantoneseRoot);
+      assert.deepEqual(args, ["--yue"]);
+      return worker as unknown as ChildProcessWithoutNullStreams;
+    },
+  });
+  registerOfflineTranslationHandlers(ja, yue);
+  t.after(() => {
+    worker.emit("close", 0);
+    for (const suffix of ["-ready", "-info", "-warm", "-stop", ""]) ipcMain.removeHandler("translation:offline" + suffix);
+  });
+  assert.equal(await dispatchInvoke("translation:offline-ready", ["yue"]), true);
+  assert.equal(await dispatchInvoke("translation:offline-ready", ["other"]), false);
+  assert.equal(await dispatchInvoke("translation:offline-info", ["other"]), null);
+  await assert.rejects(dispatchInvoke("translation:offline", ["Hello", "other"]), /unavailable/);
+  await dispatchInvoke("translation:offline-warm", ["yue"]);
+  const result = dispatchInvoke("translation:offline", ["Have you eaten?", "yue"]);
+  await delay(0);
+  worker.reply({translation: "食咗飯未呀？"});
+  assert.equal(await result, "食咗飯未呀？");
+  assert.equal(ja.workers.length, 0);
+});
+
+test("both Mandarin scripts share one pack but keep workers, script normalization and IPC isolated", async t => {
+  const dir = join(homedir(), "language-packs", "mandarin");
+  const getPacks = async () => [{id: translationPackId("zh-CN"), dir, state: "installed" as const, sha256: "pin", installedSha256: "pin"}];
+  const fake = new Map<string, FakeWorker>();
+  const create = (language: "zh-CN" | "zh-TW") => setup({language, getPacks,
+    spawnProcess(_program, args, opts) {
+      assert.equal(opts.cwd, join(dir, "language-assets", "translation", "en-zh"));
+      assert.deepEqual(args, ["--" + language]);
+      const worker = new FakeWorker();
+      fake.set(language, worker);
+      return worker as unknown as ChildProcessWithoutNullStreams;
+    },
+  });
+  registerOfflineTranslationHandlers(setup(), setup({language: "yue"}), create("zh-CN"), create("zh-TW"));
+  t.after(() => {
+    for (const worker of fake.values()) worker.emit("close", 0);
+    for (const suffix of ["-ready", "-info", "-warm", "-stop", ""]) ipcMain.removeHandler("translation:offline" + suffix);
+  });
+  for (const unknown of ["zh", "__proto__", "..", ["zh-CN"], "en-zh"]) {
+    assert.equal(await dispatchInvoke("translation:offline-ready", [unknown]), false);
+    await assert.rejects(dispatchInvoke("translation:offline", ["Hello", unknown]), /unavailable/);
+  }
+  const jobs = ["zh-CN", "zh-TW"].map(lang => dispatchInvoke("translation:offline", ["Where is my umbrella?", lang]));
+  await delay(0);
+  assert.equal(fake.size, 2);
+  for (const worker of fake.values()) worker.reply({translation: "我的雨傘在哪里？"});
+  assert.deepEqual(await Promise.all(jobs), ["我的雨伞在哪里？", "我的雨傘在哪裡？"]);
+  const missing = setup({language: "zh-TW", getPacks: async () => [{...(await getPacks())[0], id: TRANSLATION_PACK_ID}]});
+  assert.equal(await missing.ready(), false);
+  await assert.rejects(missing.warm(), /Mandarin.*not installed/);
 });
 
 test("focus loads a single worker without sending text and the first request reuses it", async () => {
