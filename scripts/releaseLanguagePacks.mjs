@@ -100,7 +100,12 @@ export function releaseLanguagePacks([action, tag, target], gh = github, repo = 
   if (!tagPattern.test(tag) || !['plan', 'upload', 'verify', 'download', 'asset'].includes(action)) {
     throw new Error('Usage: node scripts/releaseLanguagePacks.mjs plan|upload|verify|download|asset vX.Y.Z [directory or asset name]');
   }
-  const releases = inventory(gh, repo);
+  // Planning queried the release list only seconds before creating the draft.
+  // That list can still be cached without the new draft. Upload needs only
+  // the exact tag and its assets, including anything left by an earlier try.
+  const releases = action === 'upload'
+    ? [JSON.parse(gh('release', 'view', tag, '--repo', repo, '--json', 'tagName,assets', '--jq', '{tag:.tagName,assets}').toString())]
+    : inventory(gh, repo);
   const current = releases.find(r => r.tag === tag);
   if (!current && action !== 'plan') throw new Error(`No release for ${tag}`);
   const dir = target || 'dist/language-packs';

@@ -66,7 +66,7 @@ test("draft upload, retry, publication checks and offline download all use the i
   const work = mkdtempSync(join(tmpdir(), "miteiru-reuse-"));
   const dest = join(work, "offline");
   const current = draft();
-  const releases = [current, previous];
+  const releases = [previous]; // GitHub's release list can lag behind creation of a draft.
   const uploaded = new Map<string, Buffer<ArrayBuffer>>();
   const requests: string[][] = [];
   const gh = (...args: string[]) => {
@@ -77,6 +77,11 @@ test("draft upload, retry, publication checks and offline download all use the i
     assert.equal(args[0], "release");
     assert.ok(args.includes(repo));
     const source = args[2];
+    if (args[1] === "view") {
+      assert.equal(source, tag);
+      assert.ok(args.includes("tagName,assets"));
+      return Buffer.from(JSON.stringify(current));
+    }
     if (args[1] === "upload") {
       assert.equal(source, tag);
       for (const file of args.slice(5)) {
@@ -104,6 +109,8 @@ test("draft upload, retry, publication checks and offline download all use the i
     run("plan");
     run("upload");
     assert.deepEqual([...uploaded.keys()], [pack("notes-en").file, name]);
+    run("upload"); // Even before the list catches up, no second upload is allowed.
+    releases.unshift(current);
     run("verify");
     // A platform retry keeps the original URLs even if another older release has since appeared.
     releases.push({...previous, tag: "v8.11.0"});
