@@ -207,6 +207,25 @@ html {
   height: 100% !important;
 }
 
+/* Inherit the subtitle's typography. Only the words should catch clicks on the ASS overlay. */
+.english-subtitle-word,
+.ass-word {
+  all: unset;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.english-subtitle-word:hover, .english-subtitle-word:focus-visible {
+  -webkit-text-fill-color: var(--english-hover, #baf5ff);
+}
+
+.english-subtitle-word:hover, .english-subtitle-word:focus-visible,
+.ass-word:hover, .ass-word:focus-visible {
+  background: rgb(125 211 252 / 25%);
+  outline: 1px solid rgb(186 230 253 / 80%);
+  border-radius: 3px;
+}
+
 /* Desktop shell: libmpv draws the video behind the page, so the page stays see-through. */
 html.miteiru-native-video,
 html.miteiru-native-video body,

@@ -2,7 +2,7 @@ import { toRomaji } from '../../../main/language/wanakana'
 import { videoConstants } from "../../utils/constants";
 import { v4 as uuidv4 } from 'uuid';
 import type { SubtitleEntry as Entry } from "../../../main/helpers/subtitleParser";
-import {parseAssEntries} from '../../../main/helpers/assSubtitles';
+import {parseAssEntries, parseAssScript, type AssScript} from '../../../main/helpers/assSubtitles';
 import { parseLRC } from "./LrcParser";
 import {fillSubtitleWithLearningContent, TokenizeMiteiru} from "./subtitleLanguageSupport";
 import {languageCodes} from "../../languages/manifest";
@@ -141,12 +141,14 @@ export class Line {
   // The line as written; `content` becomes tokens once analysed, which drop spaces between words.
   readonly text: string;
   meaning: string[];
+  /** Latest end through this ASS event. Bounds the backwards search for overlapping events. */
+  assMaxEnd?: number;
   static removeHearingImpairedFlag: boolean;
 
-  constructor(start, end, strContent: string) {
+  constructor(start, end, strContent: string, removeHearingImpaired = Line.removeHearingImpairedFlag) {
     this.timeStart = start
     this.timeEnd = end
-    if (Line.removeHearingImpairedFlag) {
+    if (removeHearingImpaired) {
       this.content = cleanHearingImpaired(strContent)
     } else {
       this.content = strContent;
@@ -176,6 +178,8 @@ type SubtitleChange = 'cues' | 'analysis';
 export class SubtitleContainer {
   id: string;
   lines: Line[];
+  /** Only for original styling. Each event corresponds to the line at the same index. */
+  ass?: AssScript;
   language: string;
   path: string = '';
   progress: string = '';
@@ -205,17 +209,32 @@ export class SubtitleContainer {
     return
   }
 
-  static async create(filename: string, lang: string, isSimplified: boolean) {
+  static async create(filename: string, lang: string, isSimplified: boolean, originalAss = false) {
     if (filename === '') return
     const subtitleContainer = new SubtitleContainer();
     subtitleContainer.path = filename;
 
     try {
-      const parsedSubtitle = await window.miteiru.parseSubtitle(filename);
+      const parsedSubtitle = await window.miteiru.parseSubtitle(filename, originalAss);
       let entries = []
 
       if (parsedSubtitle.type === 'ass') {
         const {content} = parsedSubtitle;
+        if (originalAss) {
+          // Preserve authored timing and text, including signs over dialogue. Learning analysis
+          // still runs on each Line, so word buttons can follow its original styled runs.
+          const script: AssScript = typeof content === 'string' ? parseAssScript(content) : content.script;
+          subtitleContainer.ass = script;
+          subtitleContainer.language = lang;
+          let latestEnd = 0;
+          for (const event of script.events) {
+            const line = new Line(event.from, event.to, event.text, false);
+            latestEnd = Math.max(latestEnd, event.to);
+            line.assMaxEnd = latestEnd;
+            subtitleContainer.lines.push(line);
+          }
+          return subtitleContainer;
+        }
         entries = typeof content === 'string' ? parseAssEntries(content) : content.entries;
       } else if (parsedSubtitle.type === 'lrc' || filename.toLowerCase().endsWith('.lrc')) {
         // Handle LRC format
@@ -321,7 +340,7 @@ export class SubtitleContainer {
   }
 }
 
-/** Index of the last line starting at or before `t` (ms), or -1. Lines are in start order and do not overlap. */
+/** Index of the last line starting at or before `t` (ms), or -1. Lines are in start order. */
 export const findLastLineStartingBy = (lines: Line[] | undefined, t: number): number => {
   if (!lines?.length || t < lines[0].timeStart) return -1;
   let low = 0;
@@ -334,10 +353,26 @@ export const findLastLineStartingBy = (lines: Line[] | undefined, t: number): nu
   return low;
 };
 
-/** Index of the line shown at `t` (ms), or -1 between lines. */
+/** Latest active line for single-line actions such as repeat. ASS ends are exclusive. */
 export const findLineIndexAt = (lines: Line[] | undefined, t: number): number => {
   const index = findLastLineStartingBy(lines, t);
-  return index >= 0 && t <= lines[index].timeEnd ? index : -1;
+  if (index < 0) return -1;
+  if (lines[index].assMaxEnd === undefined) return t <= lines[index].timeEnd ? index : -1;
+  for (let i = index; i >= 0 && lines[i].assMaxEnd > t; i--) {
+    if (t < lines[i].timeEnd) return i;
+  }
+  return -1;
+};
+
+/** All visible lines in script order, even when a later sign ended before the dialogue did. */
+export const activeLineIndicesAt = (lines: Line[], t: number): number[] => {
+  const indices: number[] = [];
+  for (let i = findLineIndexAt(lines, t); i >= 0; i--) {
+    if (lines[i].assMaxEnd === undefined) return [i];
+    if (lines[i].assMaxEnd <= t) break;
+    if (t < lines[i].timeEnd) indices.push(i);
+  }
+  return indices.reverse();
 };
 
 /** Which lines to show at `adjustedTime`: the current one at `currentLinePosition`, else the next one there. */

@@ -7,8 +7,8 @@ import { isMixed, toRomaji } from "../../../main/language/wanakana"
 import {mandarinToneColor, type MandarinTone} from "../../utils/mandarinTones";
 import {hskUnderline, type HskLevel} from "../../utils/mandarinHsk";
 
-const writeClipboardText = (value: string) => {
-  navigator.clipboard.writeText(value).catch((error) => {
+export const writeClipboardText = (value: string) => {
+  navigator.clipboard?.writeText(value).catch((error) => {
     console.warn('Failed to copy sentence text:', error);
   });
 };

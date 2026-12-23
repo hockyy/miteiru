@@ -117,6 +117,7 @@ pub fn run() {
       analyzer::analyzer_respond,
       sys::media::mkv_tracks,
       sys::media::mkv_extract_subtitle,
+      sys::media::mkv_extract_fonts,
       sys::langpack::langpack_status,
       sys::langpack::langpack_probe,
       sys::langpack::langpack_install,

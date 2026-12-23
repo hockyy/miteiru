@@ -5,7 +5,7 @@ import {
   setGlobalSubtitleId,
   SubtitleContainer
 } from "../components/Subtitle/DataStructures";
-import {SubtitlePreprocessOptions} from "../types/subtitlePreprocess";
+import {isAssFile, type SubtitlePreprocessOptions} from "../types/subtitlePreprocess";
 import {v4 as uuidv4} from 'uuid';
 import {TOAST_TIMEOUT} from "../components/VideoPlayer/Toast";
 import {isDomainUri, isLocalPath, isSubtitle, isVideo, isYoutube} from "../utils/utils";
@@ -60,12 +60,12 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
   const [lastPrimarySubPath, setLastPrimarySubPath] = useState([{path: ''}]);
   const [lastSecondarySubPath, setLastSecondarySubPath] = useState([{path: ''}]);
   
-  // Subtitle selection modal state
-  const [showSubtitleModal, setShowSubtitleModal] = useState(false);
-  const [pendingSubtitle, setPendingSubtitle] = useState(null);
-  const [pendingSubtitlePath, setPendingSubtitlePath] = useState('');
+  // Ask before parsing. A single drop can contain two ASS files with different style choices.
+  const [pendingPaths, setPendingPaths] = useState<string[]>([]);
+  const pendingSubtitlePath = pendingPaths[0] ?? '';
   const [subtitlePreprocessOptions, setSubtitlePreprocessOptions] = useState<SubtitlePreprocessOptions>(DEFAULT_SUBTITLE_PREPROCESS_OPTIONS);
-  // The all-caps choice each slot's subtitle was loaded with, so the next episode's is read the same way.
+  // Reloads and the next episode keep each slot's own choices.
+  const slotRevision = useRef({primary: 0, secondary: 0});
   const slotPreprocessOptions = useRef<Partial<Record<SubtitleTarget, SubtitlePreprocessOptions>>>({});
   // Helper functions
   const resetSub = useCallback((subSetter) => {
@@ -82,17 +82,19 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
   const isLearningLanguage = useCallback(isLearningSubtitleLanguage, []);
 
   const createSubtitleContainer = useCallback(async (filePath: string, preprocessOptions: SubtitlePreprocessOptions = DEFAULT_SUBTITLE_PREPROCESS_OPTIONS) => {
-    const subtitlePath = preprocessOptions.titleCaseAllCaps
+    // The sentence-case copy is SRT, so original ASS must always read the source.
+    const originalAss = isAssFile(filePath) && preprocessOptions.originalAss === true;
+    const subtitlePath = !originalAss && preprocessOptions.titleCaseAllCaps
       ? await window.miteiru.preprocessSubtitleCapitalization(filePath)
       : filePath;
 
-    const tmpSub = await SubtitleContainer.create(subtitlePath, lang, primaryStyling.forceSimplified);
+    const tmpSub = await SubtitleContainer.create(subtitlePath, lang, primaryStyling.forceSimplified, originalAss);
     if (!tmpSub) {
       throw new Error(`Subtitle parser returned no data for: ${subtitlePath}`);
     }
     // The subtitle is named after the user's file (window title), not the sentence-case copy it was read from.
     tmpSub.path = filePath;
-    return {tmpSub, subtitlePath};
+    return tmpSub;
   }, [lang, primaryStyling.forceSimplified]);
 
   const playerRef = useRef(player);
@@ -135,25 +137,32 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     showToast(`${TRANSLATION_NAME} loaded`);
   }, [setSecondarySub, showToast]);
 
-  const loadEmbeddedSubtitle = useCallback(async (filePath: string, type: 'primary' | 'secondary', preprocessOptions: SubtitlePreprocessOptions = DEFAULT_SUBTITLE_PREPROCESS_OPTIONS) => {
-    console.log(`[useLoadFiles] loadEmbeddedSubtitle called: ${type} from ${filePath}`);
+  const loadIntoSlot = useCallback(async (filePath: string, target: SubtitleTarget,
+      options: SubtitlePreprocessOptions = DEFAULT_SUBTITLE_PREPROCESS_OPTIONS) => {
     const generation = loadGeneration.current;
-
+    const revision = ++slotRevision.current[target];
+    const current = () => generation === loadGeneration.current && revision === slotRevision.current[target];
+    const progress = setInterval(() => {
+      if (current()) showToast('Still loading subtitle, please wait!');
+    }, TOAST_TIMEOUT);
     try {
-      const {tmpSub} = await createSubtitleContainer(filePath, preprocessOptions);
-      // Another video was opened while this was being read.
-      if (generation !== loadGeneration.current) return;
-      console.log(`[useLoadFiles] Direct loading ${type} subtitle:`, tmpSub);
-      if (type === 'primary') {
-        loadSubtitleAsPrimary(tmpSub, filePath);
-      } else {
-        loadSubtitleAsSecondary(tmpSub, filePath);
-      }
+      const subtitle = await createSubtitleContainer(filePath, options);
+      if (!current()) return;
+      slotPreprocessOptions.current[target] = options;
+      if (target === 'primary') loadSubtitleAsPrimary(subtitle, filePath);
+      else loadSubtitleAsSecondary(subtitle, filePath);
     } catch (error) {
-      console.error(`[useLoadFiles] Failed to load ${type} embedded subtitle:`, error);
-      showToast(`Couldn't load the ${type === 'primary' ? mainName : TRANSLATION_NAME.toLowerCase()}`);
+      if (current()) showToast(`Failed to load subtitle: ${error.message}`);
+    } finally {
+      clearInterval(progress);
     }
-  }, [createSubtitleContainer, loadSubtitleAsPrimary, loadSubtitleAsSecondary, showToast, mainName]);
+  }, [createSubtitleContainer, loadSubtitleAsPrimary, loadSubtitleAsSecondary, showToast]);
+
+  const setOriginalAss = useCallback((target: SubtitleTarget, originalAss: boolean) => {
+    const path = target === 'primary' ? primarySub.path : secondarySub.path;
+    if (!path || !isAssFile(path)) return;
+    return loadIntoSlot(path, target, {...slotPreprocessOptions.current[target], originalAss});
+  }, [primarySub.path, secondarySub.path, loadIntoSlot]);
 
   const tryAutoLoadYoutubeLyrics = useCallback(async (videoPath: string) => {
     try {
@@ -162,25 +171,11 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
         return;
       }
       console.log(`[useLoadFiles] Auto-loading cached YouTube lyrics: ${lyricsPath}`);
-      await loadEmbeddedSubtitle(lyricsPath, 'primary');
+      await loadIntoSlot(lyricsPath, 'primary');
     } catch (error) {
       console.error('[useLoadFiles] Failed to auto-load YouTube lyrics:', error);
     }
-  }, [loadEmbeddedSubtitle]);
-
-  const reloadSubtitleWithoutPrompt = useCallback(async (filePath: string, target: 'primary' | 'secondary') => {
-    if (!filePath) return;
-    try {
-      const {tmpSub} = await createSubtitleContainer(filePath);
-      if (target === 'primary') {
-        loadSubtitleAsPrimary(tmpSub, filePath);
-      } else {
-        loadSubtitleAsSecondary(tmpSub, filePath);
-      }
-    } catch (error) {
-      console.error('[useLoadFiles] Failed to refresh subtitle after settings change:', error);
-    }
-  }, [createSubtitleContainer, loadSubtitleAsPrimary, loadSubtitleAsSecondary]);
+  }, [loadIntoSlot]);
 
   const prevToneTypeRef = useRef(toneType);
   const prevForceSimplifiedRef = useRef(primaryStyling.forceSimplified);
@@ -195,13 +190,13 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     const primaryPath = primarySub.path ? lastPrimarySubPath[0]?.path : '';
     const secondaryPath = secondarySub.path ? lastSecondarySubPath[0]?.path : '';
     if (primaryPath) {
-      reloadSubtitleWithoutPrompt(primaryPath, 'primary');
+      loadIntoSlot(primaryPath, 'primary', slotPreprocessOptions.current.primary);
     }
     if (secondaryPath) {
-      reloadSubtitleWithoutPrompt(secondaryPath, 'secondary');
+      loadIntoSlot(secondaryPath, 'secondary', slotPreprocessOptions.current.secondary);
     }
   }, [toneType, primaryStyling.forceSimplified, lastPrimarySubPath, lastSecondarySubPath, primarySub.path,
-    secondarySub.path, reloadSubtitleWithoutPrompt]);
+    secondarySub.path, loadIntoSlot]);
 
   useEffect(() => {
     Line.removeHearingImpairedFlag = primaryStyling.removeHearingImpaired
@@ -225,64 +220,22 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     setLastSecondarySubPath([{path: ''}]);
     // A "Load subtitle as…" question still open belongs to the previous video; a subtitle that
     // comes with this one (loaded after it) asks again.
-    setShowSubtitleModal(false);
-    setPendingSubtitle(null);
-    setPendingSubtitlePath('');
+    setPendingPaths([]);
+    setSubtitlePreprocessOptions(DEFAULT_SUBTITLE_PREPROCESS_OPTIONS);
   }, [resetSub, setPrimarySub, setSecondarySub, setFrequencyPrimary]);
 
-  const routeLoadedSubtitle = useCallback((tmpSub, loadedPath: string, currentPath: string, target?: SubtitleTarget) => {
-    if (isYoutube(currentPath)) {
-      console.log(`[useLoadFiles] YouTube video detected: ${currentPath}`);
-      console.log('[useLoadFiles] Skipping auto-subtitle loading - user should select via modal');
+  const loadSubtitleFile = useCallback(async (path: string, target?: SubtitleTarget, originalAss?: boolean) => {
+    // Even a manually picked show.en.ass needs a style choice. Automatically paired files,
+    // episode steps and reloads already have a target and remain prompt-free.
+    const slot = isAssFile(path) && !isMiteiruTempSubtitle(path)
+      ? target : knownSubtitleTarget(path, lang, videoConstants.englishLang, target);
+    if (!slot) {
+      setPendingPaths(paths => [...paths, path]);
       return;
     }
-
-    const knownTarget = knownSubtitleTarget(currentPath, lang, videoConstants.englishLang, target);
-    if (knownTarget) {
-      console.log('[useLoadFiles] Loading subtitle file directly:', loadedPath, knownTarget);
-      if (knownTarget === 'secondary') {
-        loadSubtitleAsSecondary(tmpSub, currentPath);
-      } else {
-        loadSubtitleAsPrimary(tmpSub, currentPath);
-      }
-      return;
-    }
-
-    setPendingSubtitle(tmpSub);
-    setPendingSubtitlePath(currentPath);
-    setShowSubtitleModal(true);
-    showToast('Choose subtitle type...');
-  }, [lang, loadSubtitleAsPrimary, loadSubtitleAsSecondary, showToast]);
-
-  const loadSubtitleFile = useCallback(async (currentPath: string, target?: SubtitleTarget) => {
-    if (isYoutube(currentPath)) {
-      console.log(`[useLoadFiles] YouTube video detected: ${currentPath}`);
-      console.log('[useLoadFiles] Skipping auto-subtitle loading - user should select via modal');
-      return;
-    }
-
-    showToast('Loading subtitle, please wait!');
-    const generation = loadGeneration.current;
-    let toastSetter = null;
-
-    try {
-      console.log('[subtitle-load] loading external subtitle', {currentPath});
-      toastSetter = setInterval(() => {
-        showToast('Still loading subtitle, please wait!');
-      }, TOAST_TIMEOUT);
-
-      // A subtitle for a known slot is read the way that slot's last one was chosen to be.
-      const options = (target && slotPreprocessOptions.current[target]) || DEFAULT_SUBTITLE_PREPROCESS_OPTIONS;
-      const {tmpSub, subtitlePath} = await createSubtitleContainer(currentPath, options);
-      if (generation !== loadGeneration.current) return;
-      routeLoadedSubtitle(tmpSub, subtitlePath, currentPath, target);
-    } catch (error) {
-      console.error('[useLoadFiles] Failed to load subtitle file:', error);
-      showToast(`Failed to load subtitle: ${error.message}`);
-    } finally {
-      if (toastSetter) clearInterval(toastSetter);
-    }
-  }, [createSubtitleContainer, routeLoadedSubtitle, showToast]);
+    const options = slotPreprocessOptions.current[slot] ?? DEFAULT_SUBTITLE_PREPROCESS_OPTIONS;
+    await loadIntoSlot(path, slot, originalAss === undefined ? options : {...options, originalAss});
+  }, [lang, loadIntoSlot]);
 
   const onLoadFiles = useCallback((acceptedFiles) => runSerially(async () => {
     try {
@@ -312,7 +265,7 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
       if (isYoutube(currentPath)) {
         await tryAutoLoadYoutubeLyrics(currentPath);
       } else if (isSubtitle(currentPath)) {
-        await loadSubtitleFile(currentPath, acceptedFiles[0]?.target);
+        await loadSubtitleFile(currentPath, acceptedFiles[0]?.target, acceptedFiles[0]?.originalAss);
       } else if (!isVideo(currentPath)) {
         // Neither a video, a subtitle nor a YouTube link: say so rather than do nothing.
         showToast(isDomainUri(currentPath) ? NOT_YOUTUBE_LINK_MESSAGE : unsupportedFileMessage(currentPath));
@@ -325,9 +278,9 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
 
   const loadPath = useCallback((lyricsPath) => {
     if (lyricsPath) {
-      loadEmbeddedSubtitle(lyricsPath, 'primary');
+      loadIntoSlot(lyricsPath, 'primary');
     }
-  }, [loadEmbeddedSubtitle]);
+  }, [loadIntoSlot]);
 
   /**
    * Loads the video `delta` files away in the same folder and moves each loaded subtitle the same
@@ -407,8 +360,10 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     await onLoadFiles([{path: last.path}]);
     // Another video opened meanwhile owns the subtitle slots now.
     const forGeneration = loadGeneration.current;
-    if (last.subtitles.primary) await onLoadFiles([{path: last.subtitles.primary, target: 'primary', forGeneration}]);
-    if (last.subtitles.secondary) await onLoadFiles([{path: last.subtitles.secondary, target: 'secondary', forGeneration}]);
+    for (const target of ['primary', 'secondary'] as const) {
+      const path = last.subtitles[target];
+      if (path) await onLoadFiles([{path, target, forGeneration, originalAss: Boolean(last.originalAss?.[target])}]);
+    }
   }, [onLoadFiles]);
 
   // Reloading puts the subtitle back in its slot without asking.
@@ -426,40 +381,15 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
 
   // Modal handlers
   const cleanupModal = useCallback(() => {
-    setShowSubtitleModal(false);
-    setPendingSubtitle(null);
-    setPendingSubtitlePath('');
+    setPendingPaths(paths => paths.slice(1));
     setSubtitlePreprocessOptions(DEFAULT_SUBTITLE_PREPROCESS_OPTIONS);
   }, []);
 
-  const loadPendingSubtitleAs = useCallback(async (target: 'primary' | 'secondary') => {
-    if (!pendingSubtitle) return;
-    try {
-      // The pending subtitle was read with the default options; read it again only if they changed
-      // (unticking the all-caps fix used to keep the sentence-case copy).
-      const changed = Boolean(subtitlePreprocessOptions.titleCaseAllCaps) !==
-        Boolean(DEFAULT_SUBTITLE_PREPROCESS_OPTIONS.titleCaseAllCaps);
-      const tmpSub = changed
-        ? (await createSubtitleContainer(pendingSubtitlePath, subtitlePreprocessOptions)).tmpSub
-        : pendingSubtitle;
-      if (target === 'primary') loadSubtitleAsPrimary(tmpSub, pendingSubtitlePath);
-      else loadSubtitleAsSecondary(tmpSub, pendingSubtitlePath);
-      slotPreprocessOptions.current[target] = subtitlePreprocessOptions;
-      cleanupModal();
-    } catch (error) {
-      console.error('[useLoadFiles] Failed to preprocess subtitle:', error);
-      showToast(`Failed to preprocess subtitle: ${error.message}`);
-    }
-  }, [
-    pendingSubtitle,
-    pendingSubtitlePath,
-    subtitlePreprocessOptions,
-    createSubtitleContainer,
-    loadSubtitleAsPrimary,
-    loadSubtitleAsSecondary,
-    cleanupModal,
-    showToast
-  ]);
+  const loadPendingSubtitleAs = useCallback(async (target: SubtitleTarget) => {
+    if (!pendingSubtitlePath) return;
+    cleanupModal();
+    await loadIntoSlot(pendingSubtitlePath, target, subtitlePreprocessOptions);
+  }, [pendingSubtitlePath, subtitlePreprocessOptions, loadIntoSlot, cleanupModal]);
 
   const handleSelectPrimary = useCallback(async () => {
     await loadPendingSubtitleAs('primary');
@@ -483,7 +413,7 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     reloadLastSecondarySubtitle,
     loadPath,
     // Subtitle modal state and handlers
-    showSubtitleModal,
+    showSubtitleModal: Boolean(pendingSubtitlePath),
     pendingSubtitlePath,
     currentAppLanguage,
     subtitlePreprocessOptions,
@@ -491,8 +421,8 @@ const useLoadFiles = (setToastInfo, primarySub, setPrimarySub,
     handleSelectPrimary,
     handleSelectSecondary,
     handleCloseModal,
-    // Embedded subtitle loading
-    loadEmbeddedSubtitle
+    setOriginalAss,
+    loadEmbeddedSubtitle: loadIntoSlot
   }
 };
 

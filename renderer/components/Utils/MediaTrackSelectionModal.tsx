@@ -3,7 +3,8 @@ import { Subtitles, Play, Download, RefreshCw } from 'lucide-react';
 import { Button } from './Button';
 import { MediaTrack } from '../../types/media';
 import { useYoutubeSubtitles } from '../../hooks/useYoutubeSubtitles';
-import { SubtitlePreprocessOptions } from '../../types/subtitlePreprocess';
+import { isAssCodec, SubtitlePreprocessOptions } from '../../types/subtitlePreprocess';
+import {AssStyleChoice} from "./AssStyleChoice";
 import {getLanguageEmoji, pickDefaultSubtitleTracks, SubtitleCandidate} from "../../utils/mediaUtils";
 import {
   ALL_CAPS_OPTION_HINT,
@@ -40,6 +41,7 @@ export interface TrackSelection {
   primaryYoutubeSubtitleLanguage?: string;
   secondaryYoutubeSubtitleLanguage?: string;
   preprocessOptions?: SubtitlePreprocessOptions;
+  originalAss?: Partial<Record<Slot, boolean>>;
 }
 
 type SubtitleSource = 'embedded' | 'youtube';
@@ -86,6 +88,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
   const [preprocessOptions, setPreprocessOptions] = useState<SubtitlePreprocessOptions>({
     titleCaseAllCaps: true
   });
+  const [originalAss, setOriginalAss] = useState<Partial<Record<Slot, boolean>>>({});
   const [checkingTools, setCheckingTools] = useState(false);
 
   // Use YouTube subtitles hook
@@ -125,6 +128,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
       setPreprocessOptions({
         titleCaseAllCaps: true
       });
+      setOriginalAss({});
       userPickedRef.current = false;
       setSelectedPrimarySubtitle(null);
       setSelectedPrimaryType(null);
@@ -157,6 +161,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
 
   const handleChange = useCallback((slot: Slot, index: number | null, type: SubtitleSource | null) => {
     userPickedRef.current = true;
+    setOriginalAss(current => ({...current, [slot]: false}));
     if (slot === 'primary') {
       setSelectedPrimarySubtitle(index);
       setSelectedPrimaryType(type);
@@ -178,12 +183,14 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
       secondaryYoutubeSubtitleLanguage: selectedSecondaryType === 'youtube' && selectedSecondarySubtitle !== null
         ? youtubeSubtitles[selectedSecondarySubtitle]?.language
         : undefined,
-      preprocessOptions
+      preprocessOptions,
+      originalAss
     };
     onConfirm(selection);
   }, [
     onConfirm,
     preprocessOptions,
+    originalAss,
     selectedPrimarySubtitle,
     selectedPrimaryType,
     selectedSecondarySubtitle,
@@ -224,6 +231,24 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
   const loadingCaptions = isYouTubeUrl && isLoadingYoutube;
   const ytDlpMissing = isYouTubeUrl && isMissingYtDlpError(youtubeError);
   const noCaptions = isYouTubeUrl && hasLoadedYoutube && !isLoadingYoutube && !youtubeError && youtubeSubtitles.length === 0;
+  const showAllCaps = (!selectedPrimaryType && !selectedSecondaryType)
+    || (selectedPrimaryType && !originalAss.primary) || (selectedSecondaryType && !originalAss.secondary);
+
+  const renderAssChoice = (slot: Slot) => {
+    const index = slot === 'primary' ? selectedPrimarySubtitle : selectedSecondarySubtitle;
+    const type = slot === 'primary' ? selectedPrimaryType : selectedSecondaryType;
+    if (type !== 'embedded' || index === null || !isAssCodec(subtitleTracks[index]?.codec)) return null;
+    return (
+      <div className="mt-3 border-t border-white/10 pt-3">
+        <AssStyleChoice slot={slot} label={slot === 'primary' ? 'Main subtitle style' : 'Translation style'}
+                        originalAss={originalAss[slot]}
+                        onChange={value => {
+                          userPickedRef.current = true;
+                          setOriginalAss(current => ({...current, [slot]: value}));
+                        }}/>
+      </div>
+    );
+  };
 
   const renderList = (slot: Slot) => {
     const selectedIndex = slot === 'primary' ? selectedPrimarySubtitle : selectedSecondarySubtitle;
@@ -376,7 +401,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
             </div>
           )}
 
-          <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 mb-4">
+          {showAllCaps && <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 mb-4">
             <div className="text-gray-300 text-sm font-medium mb-2">
               Options
             </div>
@@ -395,7 +420,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
                 <span className="block text-xs text-gray-400">{ALL_CAPS_OPTION_HINT}</span>
               </span>
             </label>
-          </div>
+          </div>}
 
           <div className="space-y-4">
             <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
@@ -407,6 +432,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
                 </span>
               </div>
               {renderList('primary')}
+              {renderAssChoice('primary')}
             </div>
 
             <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
@@ -418,6 +444,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
                 </span>
               </div>
               {renderList('secondary')}
+              {renderAssChoice('secondary')}
             </div>
           </div>
     </ModalShell>

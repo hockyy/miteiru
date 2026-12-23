@@ -1,7 +1,7 @@
 import {ipcMain} from "../../../renderer/platform/backend/shims/desktop";
 import * as fsPromises from "node:fs/promises";
 import path from "node:path";
-import {parseAssEntries} from "../../helpers/assSubtitles";
+import {parseAssEntries, parseAssScript} from "../../helpers/assSubtitles";
 import {decodeText} from "../../helpers/textEncoding";
 import {parseSubtitleCues} from "../../helpers/subtitleParser";
 import {convertOpencc} from "#miteiru/opencc";
@@ -176,13 +176,15 @@ export function registerMediaHandlers() {
   ipcMain.handle("subtitle:convert-chinese", (_event, mode: 's2tw' | 'tw2s', lines: string[]) => convertOpencc(mode, lines));
   const preprocessCache = new FileIdentityCache<string>(64);
   const parseCache = new FileIdentityCache<unknown>(8, 8 * 1024 * 1024);
+  const styledKey = (path: string) => `ass-style:\0${path}`;
 
-  ipcMain.handle("parse-subtitle", async (event, filename) => {
+  ipcMain.handle("parse-subtitle", async (event, filename, originalAss = false) => {
     try {
       const resolvedFilename = normalizeFileSystemPath(filename);
       console.log("[IPC] parse-subtitle", {filename, resolvedFilename});
       const identity = identityFromStat(await fsPromises.stat(resolvedFilename));
-      const cached = parseCache.get(resolvedFilename, identity);
+      const cacheKey = originalAss ? styledKey(resolvedFilename) : resolvedFilename;
+      const cached = parseCache.get(cacheKey, identity);
       if (cached) {
         return cached;
       }
@@ -203,8 +205,8 @@ export function registerMediaHandlers() {
 
       let result;
       if (lowerFilename.endsWith(".ass") || lowerFilename.endsWith(".ssa")) {
-        // Parse once in the worker. Embedded fonts, effects and drawings never cross IPC.
-        result = {type: "ass", content: {entries: parseAssEntries(text)}};
+        // Only the original styling path needs to decode and send font attachments.
+        result = {type: "ass", content: originalAss ? {script: parseAssScript(text)} : {entries: parseAssEntries(text)}};
       } else if (lowerFilename.endsWith(".lrc")) {
         result = {
           type: "lrc",
@@ -221,7 +223,7 @@ export function registerMediaHandlers() {
           content: {entries: parseSubtitleCues(text)}
         };
       }
-      parseCache.set(resolvedFilename, identity, result);
+      parseCache.set(cacheKey, identity, result);
       return result;
     } catch (error) {
       throw error;
@@ -321,8 +323,10 @@ export function registerMediaHandlers() {
       return;
     }
     try {
-      parseCache.delete(normalizeFileSystemPath(filePath));
-      preprocessCache.delete(normalizeFileSystemPath(filePath));
+      const resolved = normalizeFileSystemPath(filePath);
+      parseCache.delete(resolved);
+      parseCache.delete(styledKey(resolved));
+      preprocessCache.delete(resolved);
       await MediaAnalyzer.cleanupTempFile(filePath);
     } catch (error) {
       console.error("Failed to cleanup temp file:", error);

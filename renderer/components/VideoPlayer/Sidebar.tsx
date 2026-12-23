@@ -8,6 +8,8 @@ import {
 } from "../../utils/CJKStyling";
 import Toggle from "./Toggle";
 import {Button} from "../Utils/Button";
+import {AssStyleChoice} from "../Utils/AssStyleChoice";
+import {isAssFile} from "../../types/subtitlePreprocess";
 import {GistManager} from "../Data/GistManager";
 import {announceLearningStateChanged} from "../../utils/learningStateEvents";
 import {rangeFillStyle, SubtitleMode} from "../../utils/utils";
@@ -466,6 +468,7 @@ export const Sidebar = ({
                           pauseOnLookup,
                           setPauseOnLookup,
                           secondarySub,
+                          setOriginalAss,
                           primaryShift,
                           setPrimaryShift,
                           secondaryShift,
@@ -538,6 +541,14 @@ export const Sidebar = ({
       </SidebarSection></TabPanel>}
 
       {tab === "subtitles" && <TabPanel group="settings" id="subtitles">
+        {(isAssFile(primarySub.path) || isAssFile(secondarySub.path)) &&
+          <SidebarSection title="ASS rendering">
+            {isAssFile(primarySub.path) && <AssStyleChoice slot="primary" label={mainName}
+              originalAss={Boolean(primarySub.ass)} onChange={value => setOriginalAss('primary', value)}/>}
+            {isAssFile(secondarySub.path) && <AssStyleChoice slot="secondary" label={TRANSLATION_NAME}
+              originalAss={Boolean(secondarySub.ass)} onChange={value => setOriginalAss('secondary', value)}/>}
+            {isKaraoke && <Hint>Turn off Karaoke mode to see the file’s styling.</Hint>}
+          </SidebarSection>}
         <SidebarSection title="Timing">
           {primarySub?.lines?.length > 0 &&
               <SubtitleTimingRow name={mainName} shiftMs={primaryShift} setShiftMs={setPrimaryShift}/>}

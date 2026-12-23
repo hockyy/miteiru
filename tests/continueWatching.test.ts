@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {describe, it} from "node:test";
+import {HookHost, loadHooks} from "./helpers/reactHookHost";
+import {PlaybackClock} from "../renderer/utils/playbackClock";
 import {
   buildLastVideo,
   continueLabel,
@@ -58,6 +60,16 @@ describe("buildLastVideo", () => {
     assert.deepEqual(video?.subtitles, {primary: undefined, secondary: undefined});
   });
 
+  it("omits ASS choices for temporary tracks, other formats and stripped files", () => {
+    const input = {
+      path: "/home/me/ep01.mkv", position: 30,
+      primarySubtitle: "/tmp/miteiru_subtitle_1.ass", primaryOriginalAss: true,
+      secondarySubtitle: "/home/me/ep01.en.srt", secondaryOriginalAss: true
+    };
+    assert.ok(!Object.hasOwn(buildLastVideo(input), "originalAss"));
+    assert.ok(!Object.hasOwn(buildLastVideo({...input, secondarySubtitle: "/home/me/en.ass", secondaryOriginalAss: false}), "originalAss"));
+  });
+
   it("starts again from the top when the video was nearly finished", () => {
     assert.equal(buildLastVideo({path: "/home/me/a.mp4", position: 1395, duration: 1400})?.position, 0);
     assert.equal(buildLastVideo({path: "/home/me/a.mp4", position: 1000, duration: 1400})?.position, 1000);
@@ -76,6 +88,37 @@ describe("buildLastVideo", () => {
 });
 
 describe("saving and loading the last video", () => {
+  it("remembers each external ASS style even when changed while paused and forgets missing files", async () => {
+    const host = new HookHost();
+    const {useSaveLastVideo} = loadHooks<typeof import("../renderer/hooks/useSaveLastVideo")>(
+      "renderer/hooks/useSaveLastVideo.ts", host);
+    const store = memoryStore();
+    const globals = globalThis as Record<string, any>;
+    const previous = globals.window;
+    globals.window = {miteiruStore: store, setInterval() {}, clearInterval() {}, addEventListener() {}, removeEventListener() {}};
+    const input = {
+      path: "/home/me/ep01.mkv", title: "Episode", durationMs: 200_000,
+      primarySubtitle: "/home/me/ep01.ja.ASS", secondarySubtitle: "/home/me/ep01.en.ssa",
+      clock: new PlaybackClock(), playing: false, started: true
+    };
+    const load = (...files: string[]) => loadLastVideo(store, filesThatExist(input.path, ...files));
+    try {
+      host.render(() => useSaveLastVideo({...input, primaryOriginalAss: true}));
+      const both = [input.primarySubtitle, input.secondarySubtitle];
+      assert.deepEqual((await load(...both))?.originalAss, {primary: true});
+      host.render(() => useSaveLastVideo({...input, primaryOriginalAss: true, secondaryOriginalAss: true}));
+      assert.deepEqual((await load(...both))?.originalAss, {primary: true, secondary: true});
+      assert.deepEqual((await load(input.secondarySubtitle))?.originalAss, {secondary: true});
+      assert.ok(!Object.hasOwn(await load(), "originalAss"));
+      host.render(() => useSaveLastVideo({...input, primaryOriginalAss: false, secondaryOriginalAss: true}));
+      assert.deepEqual((await load(...both))?.originalAss, {secondary: true});
+    } finally {
+      host.dispose();
+      if (previous === undefined) delete globals.window;
+      else globals.window = previous;
+    }
+  });
+
   it("loads what was saved when the file is still there", async () => {
     const store = memoryStore();
     const video = buildLastVideo({

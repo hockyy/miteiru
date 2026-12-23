@@ -341,11 +341,15 @@ const ebml = (id: number, ...data: Uint8Array[]) => {
 const ebmlUint = (id: number, value: number, width = 4) => ebml(id, bigEndian(value, width));
 const ebmlText = (id: number, text: string) => ebml(id, new TextEncoder().encode(text));
 
-/** One Japanese SRT track with one cue, `text`, from 1 s to 2.5 s (timestamps in ms). */
+// A font signature and a recognizable payload to verify the binary IPC round trip.
+const fontAttachment = Uint8Array.of(0, 1, 0, 0, 255, 128, 0, 1, 2, 3, 4, 5);
+
+/** One Japanese SRT cue from 1 s to 2.5 s and a synthetic TrueType attachment. */
 const tinyMkv = (text: string) => concatBytes(
   ebml(0x1A45DFA3, ebmlText(0x4282, 'matroska'), ebmlUint(0x4287, 4, 1), ebmlUint(0x4285, 2, 1)),
   ebml(0x18538067,
     ebml(0x1549A966, ebmlUint(0x2AD7B1, 1_000_000)),
+    ebml(0x1941A469, ebml(0x61A7, ebmlText(0x466E, 'smoke.ttf'), ebml(0x465C, fontAttachment))),
     ebml(0x1654AE6B, ebml(0xAE, ebmlUint(0xD7, 1, 1), ebmlUint(0x83, 0x11, 1), ebmlText(0x86, 'S_TEXT/UTF8'), ebmlText(0x22B59C, 'jpn'))),
     // A BlockGroup: Block (track 1, +1000 ms, no lacing, the text) and BlockDuration 1500 ms.
     ebml(0x1F43B675, ebmlUint(0xE7, 0), ebml(0xA0,
@@ -370,7 +374,12 @@ const checkMkv = async () => {
     srt = await invoke<string>('mkv_extract_subtitle', {path, index: track.index});
     const text = await invoke<string>('fs_read_text', {path: srt});
     if (!text.includes('00:00:01,000 --> 00:00:02,500') || !text.includes('こんにちは')) throw new Error(`extracted ${JSON.stringify(text)}`);
-    return {codec: track.codec, language: track.language, cue: text.trim().split(/\r?\n/).slice(1).join(' | ')};
+    const {unpackMkvFonts} = await import('../hooks/useAssFonts');
+    const fonts = unpackMkvFonts(await invoke<ArrayBuffer>('mkv_extract_fonts', {path}));
+    if (fonts.length !== 1 || fonts[0].length !== fontAttachment.length || !fontAttachment.every((byte, i) => byte === fonts[0][i])) {
+      throw new Error('MKV font attachment changed during extraction');
+    }
+    return {codec: track.codec, language: track.language, cue: text.trim().split(/\r?\n/).slice(1).join(' | '), fontBytes: fonts[0].length};
   } finally {
     await invoke('fs_rm', {path, recursive: false, force: true}).catch(() => undefined);
     if (srt) await invoke('fs_rm', {path: srt, recursive: false, force: true}).catch(() => undefined);
@@ -645,6 +654,19 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
   }), 45000);
 
   await step('mkv', () => checkMkv(), 15000);
+  await step('englishSubtitles', async () => {
+    const {englishDefinition} = await import('../utils/englishDefinitions');
+    const senses: Record<string, number> = {};
+    // Check one word in each bundled glossary file and its WordNet entry.
+    for (const word of ['chasm', 'harvest', 'shattered', 'tenuous']) {
+      const entry = await englishDefinition(word);
+      if (!entry.note?.definition || !entry.note.note || !entry.senses.length) {
+        throw new Error(`Incomplete offline English entry for ${word}`);
+      }
+      senses[word] = entry.senses.length;
+    }
+    return senses;
+  }, 15000);
   await step('scrollWindow', () => checkScrollWindow(), 10000);
   await step('aiStream', () => checkAiStream(), 20000);
   await step('languages', () => checkLanguages(), 180000);

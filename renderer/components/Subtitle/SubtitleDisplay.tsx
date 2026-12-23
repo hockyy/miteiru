@@ -1,12 +1,15 @@
 import React from "react";
 import {PrimarySubtitle, SecondarySubtitle} from "./Subtitle";
 import {ScrollingLyrics} from "./ScrollingLyrics";
+import {AssSubtitle} from "./AssSubtitle";
 import {SubtitleContainer} from "./DataStructures";
 import {CJKStyling} from "../../utils/CJKStyling";
 import {SubtitleMode} from "../../utils/utils";
 import type {PlaybackClock} from "../../utils/playbackClock";
+import {hasEnglishTranslation, type EnglishLookup} from "../../utils/englishDefinitions";
 
 interface SubtitleDisplayProps {
+  videoPath?: string;
   // Primary subtitle props
   showPrimarySub: boolean;
   setMeaning: (newMeaning: string) => void;
@@ -16,7 +19,7 @@ interface SubtitleDisplayProps {
   primaryStyling: CJKStyling;
   getLearningStateClass?: (newMeaning: string) => string;
   changeLearningState?: (newMeaning: string) => void;
-  setExternalContent?: (content: any[]) => void;
+  setExternalContent?: (content: any[] | string) => void;
   setRubyCopyContent: any;
 
   // Secondary subtitle props
@@ -24,12 +27,14 @@ interface SubtitleDisplayProps {
   secondarySub: SubtitleContainer;
   secondaryShift: number;
   secondaryStyling: CJKStyling;
+  onEnglishWord?: EnglishLookup;
 
   // Mode
   subtitleMode: SubtitleMode;
 }
 
 export const SubtitleDisplay = ({
+  videoPath,
   // Primary props
   showPrimarySub,
   setMeaning,
@@ -47,10 +52,14 @@ export const SubtitleDisplay = ({
   secondarySub,
   secondaryShift,
   secondaryStyling,
+  onEnglishWord,
 
   // Mode
   subtitleMode
 }: SubtitleDisplayProps) => {
+  const englishLookup = React.useMemo(() =>
+    onEnglishWord && showSecondarySub && hasEnglishTranslation(secondarySub.path, secondarySub.lines)
+      ? onEnglishWord : undefined, [onEnglishWord, showSecondarySub, secondarySub]);
 
   // Karaoke mode: only show scrolling lyrics, no secondary subtitle
   if (subtitleMode === SubtitleMode.Karaoke) {
@@ -73,10 +82,20 @@ export const SubtitleDisplay = ({
     );
   }
 
-  // Normal mode: show both primary and secondary subtitles as before
+  // Keep study-language actions separate from English translation lookups.
+  const primaryAss = showPrimarySub && primarySub.ass ? primarySub : undefined;
+  const secondaryAss = showSecondarySub && secondarySub.ass ? secondarySub : undefined;
   return (
     <>
-      {showPrimarySub && (
+      {(primaryAss || secondaryAss) && (
+        <AssSubtitle videoPath={videoPath} clock={clock} primary={primaryAss} primaryShift={primaryShift}
+          secondary={secondaryAss} secondaryShift={secondaryShift}
+          onEnglishWord={englishLookup}
+          setMeaning={setMeaning} changeLearningState={changeLearningState}
+          setExternalContent={setExternalContent} setRubyCopyContent={setRubyCopyContent}
+          showSpace={primaryStyling.showSpace}/>
+      )}
+      {showPrimarySub && !primaryAss && (
         <PrimarySubtitle
           setMeaning={setMeaning}
           clock={clock}
@@ -89,8 +108,9 @@ export const SubtitleDisplay = ({
           setRubyCopyContent={setRubyCopyContent}
         />
       )}
-      {showSecondarySub && (
+      {showSecondarySub && !secondaryAss && (
         <SecondarySubtitle
+          onEnglishWord={englishLookup}
           clock={clock}
           subtitle={secondarySub}
           shift={secondaryShift}

@@ -4,6 +4,8 @@ import {NativeVideo} from "../components/VideoPlayer/NativeVideo";
 import {YouTubeVideo} from "../components/VideoPlayer/YouTubeVideo";
 import MiteiruDropzone from "../components/VideoPlayer/MiteiruDropzone";
 import MeaningBox from "../components/Meaning/MeaningBox";
+import {EnglishMeaning} from "../components/Meaning/EnglishMeaning";
+import type {EnglishSelection} from "../utils/englishDefinitions";
 import {VideoController} from "../components/VideoPlayer/VideoController";
 import Toast from "../components/VideoPlayer/Toast";
 import {Sidebar} from "../components/VideoPlayer/Sidebar";
@@ -16,7 +18,7 @@ import useMiteiruToast from "../hooks/useMiteiruToast";
 import useMeaning from "../hooks/useMeaning";
 import Head from "next/head";
 import {adjustTimeWithShift, getMiteiruAppName, getMiteiruVideoTitle, isLocalPath, isYoutube} from "../utils/utils";
-import {findLineIndexAt, setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
+import {activeLineIndicesAt, setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
 import {useStoreData} from "../hooks/useStoreData";
 import {lookupPauseStep} from "../utils/lookupPause";
 import {rightClickSaveMessage} from "../utils/vocabSaveLevels";
@@ -153,10 +155,20 @@ function Video() {
   }, [primaryCleared, setFrequencyPrimary]);
   const {
     meaning,
-    setMeaning,
-    undo,
+    setMeaning: setPrimaryMeaning,
+    undo: undoPrimary,
     canGoBack
   } = useMeaning();
+  const [englishWord, setEnglishWord] = useState<EnglishSelection | null>(null);
+  const setMeaning = useCallback((word: string) => {
+    setEnglishWord(null);
+    setPrimaryMeaning(word);
+  }, [setPrimaryMeaning]);
+  const undo = useCallback(() => {
+    if (englishWord) setEnglishWord(null);
+    else undoPrimary();
+  }, [englishWord, undoPrimary]);
+  useEffect(() => { setEnglishWord(null); }, [secondarySub, showSecondarySub]);
   const [pauseOnLookup, setPauseOnLookup] = useStoreData('video.pauseOnLookup', true);
   const {
     duration,
@@ -181,6 +193,7 @@ function Video() {
     handleCloseModal,
     subtitlePreprocessOptions,
     setSubtitlePreprocessOptions,
+    setOriginalAss,
     loadEmbeddedSubtitle
   } = useLoadFiles(setToastInfo,
       primarySub, setPrimarySub,
@@ -370,20 +383,25 @@ function Video() {
   const [showSubtitleMenu, setShowSubtitleMenu] = useState(false);
 
   // While a video plays, the controls fade out when the mouse rests; not while a panel or dialog is open.
-  const panelOpen = showSidebar || showVocabSidebar || showCommandPalette || meaning !== '' ||
+  const lookupOpen = meaning !== '' || !!englishWord;
+  const panelOpen = showSidebar || showVocabSidebar || showCommandPalette || lookupOpen ||
       showSubtitleModal || showLyricsSearch || showTrackSelectionModal || showAudioTrackModal ||
       showShortcuts || showSubtitleMenu || showDictionary || generatedAhead.isOpen || liveCaptions.history.open;
   const {controlsRef} = useIdleControls<HTMLDivElement>(hasVideo && Boolean(isPlaying), !panelOpen);
 
   // Looking up a word pauses the video, and closing the popup resumes it, but only if Miteiru paused it.
   const lookupState = useRef({wasOpen: false, pausedByUs: false});
-  const lookupOpen = meaning !== '';
-  const lookupTime = lookupOpen && showPrimarySubtitle ? clock.get() : undefined;
-  const lookupLine = lookupTime !== undefined
-    ? primarySub.lines[findLineIndexAt(primarySub.lines, adjustTimeWithShift(lookupTime, primaryShift))]?.content
+  const lookupTime = meaning !== '' && showPrimarySubtitle ? clock.get() : undefined;
+  // A styled sign and dialogue may be on screen together. Keep both available for lookup.
+  const lookupTokens = lookupTime !== undefined
+    ? activeLineIndicesAt(primarySub.lines, adjustTimeWithShift(lookupTime, primaryShift)).flatMap(i => {
+        const content = primarySub.lines[i].content;
+        return Array.isArray(content) ? content : [];
+      })
     : undefined;
   const lookupTranslation = lookupTime !== undefined && showSecondarySub
-    ? secondarySub.lines[findLineIndexAt(secondarySub.lines, adjustTimeWithShift(lookupTime, secondaryShift))]?.text
+    ? activeLineIndicesAt(secondarySub.lines, adjustTimeWithShift(lookupTime, secondaryShift))
+        .map(i => secondarySub.lines[i].text).join('\n') || undefined
     : undefined;
   useEffect(() => {
     const step = lookupPauseStep({
@@ -460,6 +478,8 @@ function Video() {
     title: mediaFileName,
     primarySubtitle: primarySub.path,
     secondarySubtitle: secondarySub.path,
+    primaryOriginalAss: Boolean(primarySub.ass),
+    secondaryOriginalAss: Boolean(secondarySub.ass),
     clock,
     durationMs: duration,
     playing: hasVideo && Boolean(isPlaying),
@@ -511,8 +531,9 @@ function Video() {
               onLearningStyleChange={(enabled) => setPrimaryStyling({...primaryStyling, learning: enabled})}/>}
           <BoxTipsOverlay key={videoSrc.path} tips={forecast.tips} clock={clock} enabled={forecast.tipsEnabled} shiftMs={primaryShift}
                           placement={primaryStyling.positionFromTop ? "middle" : "top"}/>
+          {englishWord && <EnglishMeaning selection={englishWord} onClose={() => setEnglishWord(null)}/>}
           <MeaningBox meaning={meaning} setMeaning={setMeaning} tokenizeMiteiru={tokenizeMiteiru}
-                      contextTokens={Array.isArray(lookupLine) ? lookupLine : undefined}
+                      contextTokens={lookupTokens?.length ? lookupTokens : undefined}
                       contextTranslation={lookupTranslation}
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} setLearningLevel={setLearningLevel}
@@ -565,6 +586,7 @@ function Video() {
 
           <div>
             <SubtitleDisplay
+                videoPath={videoSrc.path}
                 // Primary subtitle props
                 showPrimarySub={showPrimarySubtitle}
                 setMeaning={setMeaning}
@@ -578,6 +600,7 @@ function Video() {
                 setRubyCopyContent={setRubyCopyContent}
 
                 // Secondary subtitle props
+                onEnglishWord={setEnglishWord}
                 showSecondarySub={showSecondarySub}
                 secondarySub={secondarySub}
                 secondaryShift={secondaryShift}
@@ -699,6 +722,7 @@ function Video() {
                  pauseOnLookup={pauseOnLookup}
                  setPauseOnLookup={setPauseOnLookup}
                  secondarySub={secondarySub}
+                 setOriginalAss={setOriginalAss}
                  primaryShift={primaryShift} setPrimaryShift={setPrimaryShift}
                  secondaryShift={secondaryShift} setSecondaryShift={setSecondaryShift}
                  languageName={currentAppLanguage}

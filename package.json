@@ -2,7 +2,7 @@
   "private": true,
   "name": "miteiru",
   "description": "Miteiru",
-  "version": "8.10.0",
+  "version": "8.11.0",
   "author": "Hocky Yudhiono <hocky.yudhiono@gmail.com>",
   "homepage": "https://miteiru.hocky.id",
   "imports": {
@@ -97,7 +97,8 @@
     "styled-components": "^6.1.19",
     "tailwindcss": "^4.2.2",
     "typescript": "^5.9.2",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "wordnet-db": "3.1.14"
   },
   "trustedDependencies": [
     "classic-level",

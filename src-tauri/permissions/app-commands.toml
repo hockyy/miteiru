@@ -70,6 +70,7 @@ permissions = [
   "allow-analyzer-respond",
   "allow-mkv-tracks",
   "allow-mkv-extract-subtitle",
+  "allow-mkv-extract-fonts",
   "allow-langpack-status",
   "allow-langpack-probe",
   "allow-langpack-install",

@@ -22,7 +22,8 @@ type PlayerEvent = {
   text?: string;
 };
 
-const OBSERVED = ["time-pos", "duration", "pause", "eof-reached", "paused-for-cache", "speed", "volume"];
+const OBSERVED = ["time-pos", "duration", "pause", "eof-reached", "paused-for-cache", "speed", "volume",
+  "video-out-params/aspect", "video-out-params/rotate"];
 /** How long a queued player command may take before the ones after it go ahead anyway. */
 const COMMAND_TIMEOUT_MS = 5000;
 
@@ -31,6 +32,12 @@ let activePlayer: NativePlayer | null = null;
 export const getActiveNativePlayer = () => activePlayer;
 const setActiveNativePlayer = (player: NativePlayer | null) => {
   activePlayer = player;
+};
+
+const setVideoAspect = (ratio = 0) => {
+  const style = globalThis.document?.documentElement?.style;
+  if (Number.isFinite(ratio) && ratio > 0) style?.setProperty("--video-aspect", String(ratio));
+  else style?.removeProperty("--video-aspect");
 };
 
 /**
@@ -80,6 +87,14 @@ export class NativePlayer {
     if (this.lastTimeAt) this.clock.set(this.lastTime);
   }
 
+  /** ASS coordinates are relative to the picture inside mpv's letterbox. Account for non-square
+   * pixels and any final rotation left to the video output. */
+  private syncVideoAspect() {
+    const aspect = Number(this.props.get("video-out-params/aspect"));
+    const rotation = Number(this.props.get("video-out-params/rotate"));
+    setVideoAspect(Math.abs(rotation % 180) === 90 ? 1 / aspect : aspect);
+  }
+
   private onEvent(ev: PlayerEvent) {
     if (this.disposed) return;
     if (ev.type === "property" && ev.name) {
@@ -87,6 +102,10 @@ export class NativePlayer {
       const value = ev.value ?? null;
       this.props.set(ev.name, value);
       switch (ev.name) {
+        case "video-out-params/aspect":
+        case "video-out-params/rotate":
+          this.syncVideoAspect();
+          break;
         case "time-pos":
           if (value !== null) {
             this.lastTime = Number(value);
@@ -120,6 +139,8 @@ export class NativePlayer {
           break;
       }
     } else if (ev.type === "playback-restart") {
+      // Two consecutive files with the same aspect need not trigger a property change.
+      this.syncVideoAspect();
       if (!this.paused()) this.emit("playing");
     } else if (ev.type === "end-file") {
       this.lastTimeAt = 0;
@@ -176,6 +197,7 @@ export class NativePlayer {
     if (!source) return;
     this.source = source.src;
     this.props.delete("duration");
+    setVideoAspect();
     this.lastTime = 0;
     this.lastTimeAt = 0;
     this.syncClock();
@@ -285,7 +307,10 @@ export class NativePlayer {
     this.disposed = true;
     clearInterval(this.ticking);
     this.ticking = undefined;
-    if (activePlayer === this) setActiveNativePlayer(null);
+    if (activePlayer === this) {
+      setVideoAspect();
+      setActiveNativePlayer(null);
+    }
     this.unlisten?.();
     this.listeners.clear();
     invoke("player_close").catch(() => undefined);

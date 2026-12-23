@@ -1,7 +1,7 @@
 //! A small Matroska/WebM reader, so the subtitles inside an MKV open without FFmpeg.
 //!
 //! It reads the track list (what ffprobe printed) and pulls one text subtitle track out as a
-//! `.srt`, `.ass` or `.vtt` file. Only headers are read: video and audio payloads are skipped with
+//! `.srt`, `.ass` or `.vtt` file. Original ASS can also request font attachments. Media is skipped with
 //! seeks, so a 2 GB episode costs a scan of its cluster headers. Every size comes from the file, so
 //! every read is bounds-checked and every allocation is capped; a corrupt file is an error, never a panic.
 
@@ -50,6 +50,12 @@ const ID_CUES: u32 = 0x1C53_BB6B;
 const ID_TAGS: u32 = 0x1254_C367;
 const ID_CHAPTERS: u32 = 0x1043_A770;
 const ID_ATTACHMENTS: u32 = 0x1941_A469;
+const ID_ATTACHED_FILE: u32 = 0x61A7;
+const ID_FILE_DATA: u32 = 0x465C;
+
+const MAX_FONTS: usize = 64;
+const MAX_FONT_SIZE: u64 = 32 * 1024 * 1024;
+const MAX_FONT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The largest subtitle block (also after decompression) and header payload read into memory.
 const MAX_BLOCK: u64 = 16 * 1024 * 1024;
@@ -347,6 +353,12 @@ struct Hdr {
   len: u64,
 }
 
+impl Hdr {
+  fn end_in(&self, parent_end: u64) -> Result<u64, String> {
+    self.size.and_then(|s| self.start.checked_add(s)).filter(|&end| end <= parent_end).ok_or_else(truncated)
+  }
+}
+
 struct Rd<F: Read + Seek> {
   r: BufReader<F>,
   pos: u64,
@@ -625,27 +637,104 @@ fn text_format(t: &Track) -> Result<&'static str, String> {
   }
 }
 
+fn read_segment<F: Read + Seek>(rd: &mut Rd<F>) -> Result<Option<(Hdr, u64)>, String> {
+  if !read_ebml_header(rd)? {
+    return Ok(None);
+  }
+  while rd.pos < rd.len {
+    let h = rd.header()?;
+    if h.id == ID_SEGMENT {
+      let end = h.size.map_or(rd.len, |s| h.start.saturating_add(s).min(rd.len));
+      return Ok(Some((h, end)));
+    }
+    rd.skip_element(&h)?;
+  }
+  Err("this file has no Segment".into())
+}
+
+/// Each result is a little-endian u32 length followed by the original font bytes.
+/// Check the signature instead of trusting arbitrary filenames, MIME types or field order.
+fn read_fonts<F: Read + Seek>(rd: &mut Rd<F>, end: u64) -> Result<Vec<u8>, String> {
+  let mut ranges = Vec::new();
+  let mut remaining = MAX_FONT_BYTES;
+  while rd.pos < end && ranges.len() < MAX_FONTS {
+    let file = rd.header()?;
+    let file_end = file.end_in(end)?;
+    if file.id == ID_ATTACHED_FILE {
+      while rd.pos < file_end {
+        let field = rd.header()?;
+        let field_end = field.end_in(file_end)?;
+        let size = field_end - field.start;
+        if field.id == ID_FILE_DATA && (12..=MAX_FONT_SIZE.min(remaining)).contains(&size) {
+          let mut magic = [0; 4];
+          rd.fill(&mut magic)?;
+          if matches!(&magic, b"\x00\x01\x00\x00" | b"OTTO" | b"true" | b"ttcf") {
+            ranges.push((field.start, size as usize));
+            remaining -= size;
+          }
+          break;
+        }
+        rd.seek_to(field_end)?;
+      }
+    }
+    rd.seek_to(file_end)?;
+  }
+
+  // Allocate the IPC response once, with no separate in-memory copy of large CJK fonts.
+  let mut out = Vec::with_capacity((MAX_FONT_BYTES - remaining) as usize + 4 * ranges.len());
+  for (start, len) in ranges {
+    rd.seek_to(start)?;
+    out.extend_from_slice(&(len as u32).to_le_bytes());
+    let at = out.len();
+    out.resize(at + len, 0);
+    rd.fill(&mut out[at..])?;
+  }
+  Ok(out)
+}
+
+/// Load attachments on demand, independently of track listing and subtitle extraction.
+pub(super) fn extract_fonts<F: Read + Seek>(f: F) -> Result<Vec<u8>, String> {
+  let mut rd = Rd::new(f, false).map_err(|e| e.to_string())?;
+  let Some((seg, seg_end)) = read_segment(&mut rd)? else { return Ok(Vec::new()) };
+  while rd.pos < seg_end {
+    let h = rd.header()?;
+    match h.id {
+      ID_SEGMENT | ID_EBML if seg.size.is_none() => break,
+      ID_ATTACHMENTS => return read_fonts(&mut rd, h.end_in(seg_end)?),
+      ID_SEEK_HEAD => {
+        let back = h.end_in(seg_end)?;
+        let mut seeks = HashMap::new();
+        parse_seek_head(&rd.payload(&h, MAX_SMALL)?, &mut seeks)?;
+        if let Some(&offset) = seeks.get(&ID_ATTACHMENTS) {
+          let at = seg.start.saturating_add(offset);
+          if at < seg_end {
+            rd.seek_to(at)?;
+            if let Ok(target) = rd.header() {
+              if target.id == ID_ATTACHMENTS {
+                return read_fonts(&mut rd, target.end_in(seg_end)?);
+              }
+            }
+            rd.seek_to(back)?;
+          }
+        }
+      }
+      // A live cluster has no end offset. Skip each sized child until a top-level
+      // element appears. Ordinary clusters are skipped with just one seek.
+      ID_CLUSTER if h.size.is_none() => continue,
+      _ => rd.seek_to(h.end_in(seg_end)?)?,
+    }
+  }
+  Ok(Vec::new())
+}
+
 /// Walk the file. With `want` (a track index) it also collects that subtitle track's blocks;
 /// without, it stops at the first cluster once the track list and info are known.
 fn scan<F: Read + Seek>(f: F, want: Option<usize>) -> Result<Option<Parsed>, String> {
   let mut rd = Rd::new(f, want.is_some()).map_err(|e| e.to_string())?;
-  if !read_ebml_header(&mut rd)? {
-    return Ok(None);
-  }
+  let Some((seg, seg_end)) = read_segment(&mut rd)? else { return Ok(None) };
   let mut p = Parsed { scale: 1_000_000, duration: None, tracks: None, blocks: Vec::new() };
   let mut have_info = false;
   let mut seeks = HashMap::new();
-  let mut seg = None;
-  while rd.pos < rd.len {
-    let h = rd.header()?;
-    if h.id == ID_SEGMENT {
-      seg = Some(h);
-      break;
-    }
-    rd.skip_element(&h)?;
-  }
-  let seg = seg.ok_or("this file has no Segment")?;
-  let seg_end = seg.size.map_or(rd.len, |s| seg.start.saturating_add(s).min(rd.len));
   let mut wanted_number = None;
   while rd.pos < seg_end {
     let h = rd.header()?;
@@ -1154,6 +1243,67 @@ mod tests {
   }
 
   #[test]
+  fn font_attachments_use_signatures_and_binary_lengths() {
+    let ttf = b"\x00\x01\x00\x00abcdefgh";
+    let otf = b"OTTO0123456789";
+    let files = cat(&[
+      el(ID_ATTACHED_FILE, &cat(&[st(0x466E, "cover.ttf"), el(ID_FILE_DATA, b"\x89PNGcoverbytes")])),
+      el(ID_ATTACHED_FILE, &cat(&[el(ID_FILE_DATA, ttf), st(0x4660, "application/octet-stream")])),
+      el(ID_ATTACHED_FILE, &el(ID_FILE_DATA, b"OTTO")),
+      el(ID_ATTACHED_FILE, &cat(&[st(0x466E, "font.otf"), el(ID_FILE_DATA, otf)])),
+    ]);
+    let bytes = file("matroska", &[el(ID_ATTACHMENTS, &files), cluster(0, &[])]);
+    let result = extract_fonts(Cursor::new(bytes)).unwrap();
+    assert_eq!(result, [12u32.to_le_bytes().as_slice(), ttf, &14u32.to_le_bytes(), otf].concat());
+    assert!(extract_fonts(Cursor::new(srt_file())).unwrap().is_empty());
+    assert!(extract_fonts(Cursor::new(file("other", &[]))).unwrap().is_empty());
+  }
+
+  #[test]
+  fn fonts_are_found_after_clusters_with_or_without_a_working_seek_head() {
+    let font = b"ttcf12345678";
+    let attachments = el(ID_ATTACHMENTS, &el(ID_ATTACHED_FILE, &el(ID_FILE_DATA, font)));
+    let clusters = cat(&[cluster(0, &[simple(1, 0, b"abc")]), unknown(ID_CLUSTER, &simple(1, 0, b"def"))]);
+    let seek = |pos: u16| {
+      let entry = cat(&[el(ID_SEEK_ID, &id_bytes(ID_ATTACHMENTS)), el(ID_SEEK_POSITION, &pos.to_be_bytes())]);
+      el(ID_SEEK_HEAD, &el(ID_SEEK, &entry))
+    };
+    let good = seek((seek(0).len() + clusters.len()) as u16);
+    for head in [vec![], seek(0), good] {
+      let segment = cat(&[head, clusters.clone(), attachments.clone()]);
+      let bytes = cat(&[header("matroska"), unknown(ID_SEGMENT, &segment)]);
+      assert_eq!(extract_fonts(Cursor::new(bytes)).unwrap(), [12u32.to_le_bytes().as_slice(), font].concat());
+    }
+  }
+
+  #[test]
+  fn font_count_and_size_are_bounded() {
+    let large = MAX_FONT_SIZE + 1;
+    let field = cat(&[id_bytes(ID_FILE_DATA), size_bytes(large)]);
+    let mut files = cat(&[id_bytes(ID_ATTACHED_FILE), size_bytes(field.len() as u64 + large), field, b"OTTO".to_vec()]);
+    files.resize(files.len() + large as usize - 4, 0);
+    let small = el(ID_ATTACHED_FILE, &el(ID_FILE_DATA, b"true12345678"));
+    files.extend(small.repeat(MAX_FONTS + 1));
+    let end = files.len() as u64;
+    let mut rd = Rd::new(Cursor::new(files), false).unwrap();
+    let result = read_fonts(&mut rd, end).unwrap();
+    assert_eq!(result.len(), MAX_FONTS * (4 + 12));
+    assert_eq!(&result[4..8], b"true");
+  }
+
+  #[test]
+  fn font_payloads_cannot_cross_attachment_or_file_boundaries() {
+    let field = el(ID_FILE_DATA, b"OTTO12345678");
+    let short_file = el(ID_ATTACHED_FILE, &field[..field.len() - 1]);
+    let other = el(ID_ATTACHED_FILE, &field);
+    let bytes = file("matroska", &[el(ID_ATTACHMENTS, &cat(&[short_file, other.clone()]))]);
+    assert!(extract_fonts(Cursor::new(bytes)).is_err());
+    let mut truncated = file("matroska", &[el(ID_ATTACHMENTS, &other)]);
+    truncated.pop();
+    assert!(extract_fonts(Cursor::new(truncated)).is_err());
+  }
+
+  #[test]
   fn tracks_after_the_clusters_are_found_through_the_seek_head() {
     let tracks = tracks_el(&[sub(1, "S_TEXT/UTF8")]);
     let cl = cluster(0, &[simple(1, 0, b"x")]);
@@ -1382,6 +1532,14 @@ mod tests {
     let listed = started.elapsed();
     println!("TRACKS_MS {}", listed.as_secs_f64() * 1000.0);
     println!("TRACKS_JSON {}", serde_json::to_string(&info).unwrap());
+    // For a real MKV with one attached font, compare the IPC bytes to the source.
+    if let Ok(font) = std::env::var("MITEIRU_MKV_FONT") {
+      let actual = extract_fonts(std::fs::File::open(&path).unwrap()).unwrap();
+      let expected = std::fs::read(font).unwrap();
+      assert_eq!(actual.len(), 4 + expected.len());
+      assert_eq!(&actual[..4], &(expected.len() as u32).to_le_bytes());
+      assert!(actual[4..] == expected);
+    }
     let Some(out) = std::env::var("MITEIRU_MKV_OUT").ok() else { return };
     for t in info.iter().flat_map(|i| &i.subtitle_tracks) {
       let started = std::time::Instant::now();

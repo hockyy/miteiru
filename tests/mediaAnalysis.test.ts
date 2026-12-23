@@ -9,7 +9,7 @@ const both: TrackSelection = {
   preprocessOptions: {titleCaseAllCaps: false}
 };
 
-async function openVideo(t: TestContext) {
+async function openVideo(t: TestContext, primaryCodec = "mov_text") {
   const host = new HookHost();
   const {default: useMediaAnalysis} = loadHooks<typeof import("../renderer/hooks/useMediaAnalysis")>(
     "renderer/hooks/useMediaAnalysis.tsx", host);
@@ -21,7 +21,7 @@ async function openVideo(t: TestContext) {
   const miteiru = {
     analyzeMediaFile: async () => ({
       duration: 10, audioTracks: [], videoTracks: [],
-      subtitleTracks: [{index: 3, codec: "mov_text"}, {index: 5, codec: "ass"}]
+      subtitleTracks: [{index: 3, codec: primaryCodec}, {index: 5, codec: "ass"}]
     }),
     extractEmbeddedSubtitle: (path: string, index: number, format: string) => {
       calls.push([path, index, format]);
@@ -42,6 +42,21 @@ async function openVideo(t: TestContext) {
   return {select: render().handleTrackSelection, primary, secondary, calls, removed,
     reopen: () => render({}), close: () => host.dispose()};
 }
+
+test("SSA and ASS keep their formatting through extraction and each receives its own style choice", async (t) => {
+  const {select, primary, secondary, calls} = await openVideo(t, "SSA");
+  const loaded: unknown[][] = [];
+  const pending = select({...both, preprocessOptions: {titleCaseAllCaps: true}, originalAss: {primary: true}},
+    (...args) => { loaded.push(args); });
+  assert.deepEqual(calls, [["/test/movie.mp4", 3, "ass"], ["/test/movie.mp4", 5, "ass"]]);
+  primary.resolve("main.ass");
+  secondary.resolve("translation.ass");
+  await pending;
+  assert.deepEqual(loaded, [
+    ["main.ass", "primary", {titleCaseAllCaps: true, originalAss: true}],
+    ["translation.ass", "secondary", {titleCaseAllCaps: true}]
+  ]);
+});
 
 test("a usable subtitle loads without waiting for the other track and survives its failure", async (t) => {
   const {select, primary, secondary, calls, removed, close} = await openVideo(t);

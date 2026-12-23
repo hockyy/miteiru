@@ -10,6 +10,8 @@ type SaveLastVideoInput = {
   title: string;
   primarySubtitle: string;
   secondarySubtitle: string;
+  primaryOriginalAss?: boolean;
+  secondaryOriginalAss?: boolean;
   clock: PlaybackClock;
   /** Milliseconds, as the player reports it. */
   durationMs: number;
@@ -26,7 +28,9 @@ const saveNow = (input: SaveLastVideoInput) => {
     position: input.clock.get(),
     duration: input.durationMs / 1000,
     primarySubtitle: input.primarySubtitle,
-    secondarySubtitle: input.secondarySubtitle
+    secondarySubtitle: input.secondarySubtitle,
+    primaryOriginalAss: input.primaryOriginalAss,
+    secondaryOriginalAss: input.secondaryOriginalAss
   });
   saveLastVideo(window.miteiruStore, video).catch((error) => console.warn('[continue] could not save', error));
 };
@@ -52,10 +56,10 @@ export const useSaveLastVideo = (input: SaveLastVideoInput) => {
     };
   }, []);
 
-  const {path, playing, started, primarySubtitle, secondarySubtitle} = input;
+  const {path, playing, started, primarySubtitle, secondarySubtitle, primaryOriginalAss, secondaryOriginalAss} = input;
   useEffect(() => {
     if (!playing) saveNow(latest.current);
-  }, [path, playing, started, primarySubtitle, secondarySubtitle]);
+  }, [path, playing, started, primarySubtitle, secondarySubtitle, primaryOriginalAss, secondaryOriginalAss]);
 };
 
 export default useSaveLastVideo;

@@ -1,5 +1,6 @@
 import {isLocalPath, isYoutube, toTime} from "./utils";
 import {getFileNameFromPath, isMiteiruTempSubtitle} from "./mediaUtils";
+import {isAssFile} from "../types/subtitlePreprocess";
 
 /** Where the last video is kept in the settings store. */
 export const LAST_VIDEO_KEY = 'video.last';
@@ -16,6 +17,7 @@ export type LastVideo = {
   /** Seconds. */
   position: number;
   subtitles: { primary?: string; secondary?: string };
+  originalAss?: Partial<Record<'primary' | 'secondary', boolean>>;
   savedAt: number;
 };
 
@@ -30,7 +32,7 @@ export const filePathOf = (path: string): string => path.replace(/^\/([A-Za-z]:)
 
 /** A user's own subtitle file worth reopening, or undefined (extracted tracks and YouTube captions are temporary). */
 const reopenableSubtitle = (path: string | undefined): string | undefined => (
-  path && !isMiteiruTempSubtitle(path) ? filePathOf(path) : undefined
+  typeof path === 'string' && path && !isMiteiruTempSubtitle(path) ? filePathOf(path) : undefined
 );
 
 export type LastVideoInput = {
@@ -42,7 +44,19 @@ export type LastVideoInput = {
   duration?: number;
   primarySubtitle?: string;
   secondarySubtitle?: string;
+  primaryOriginalAss?: boolean;
+  secondaryOriginalAss?: boolean;
   now?: number;
+};
+
+/** Keep style choices paired with the external files that can actually be reopened. */
+const savedSubtitles = (subtitles: LastVideo['subtitles'], choices?: LastVideo['originalAss']) => {
+  const originalAss: LastVideo['originalAss'] = {};
+  for (const slot of ['primary', 'secondary'] as const) {
+    const path = subtitles[slot];
+    if (choices?.[slot] === true && path && isAssFile(path)) originalAss[slot] = true;
+  }
+  return originalAss.primary || originalAss.secondary ? {subtitles, originalAss} : {subtitles};
 };
 
 /** What to save for the video playing now, or null when there is none. */
@@ -56,10 +70,10 @@ export const buildLastVideo = (input: LastVideoInput): LastVideo | null => {
     path,
     title: input.title || (youtube ? 'YouTube video' : getFileNameFromPath(path)),
     position,
-    subtitles: {
+    ...savedSubtitles({
       primary: reopenableSubtitle(input.primarySubtitle),
       secondary: reopenableSubtitle(input.secondarySubtitle)
-    },
+    }, {primary: input.primaryOriginalAss, secondary: input.secondaryOriginalAss}),
     savedAt: input.now ?? Date.now()
   };
 };
@@ -93,14 +107,18 @@ export const loadLastVideo = async (
   if (!isYoutube(stored.path) && (!isLocalPath(stored.path) || !(await fileExists(stored.path).catch(() => false)))) {
     return null;
   }
-  const keep = async (path: string | undefined) => (path && await fileExists(path).catch(() => false) ? path : undefined);
+  const keep = async (subtitle: string | undefined) => {
+    const path = reopenableSubtitle(subtitle);
+    return path && await fileExists(path).catch(() => false) ? path : undefined;
+  };
+  const {originalAss, ...video} = stored;
   return {
-    ...stored,
+    ...video,
     title: stored.title || getFileNameFromPath(stored.path),
-    subtitles: {
+    ...savedSubtitles({
       primary: await keep(stored.subtitles?.primary),
       secondary: await keep(stored.subtitles?.secondary)
-    }
+    }, originalAss)
   };
 };
 

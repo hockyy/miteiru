@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { MediaInfo } from '../types/media';
+import { isAssCodec } from '../types/subtitlePreprocess';
 import { TrackSelection } from '../components/Utils/MediaTrackSelectionModal';
 import { getActiveNativePlayer } from '../utils/nativePlayer';
 import { isLocalPath, isYoutube } from '../utils/utils';
@@ -152,14 +153,19 @@ const useMediaAnalysis = (videoPath: string, openedVideo?: object) => {
     });
     // Let a native track load immediately even when its sibling needs an external tool.
     const results = await Promise.allSettled(slots.map(async ({type, track}) => {
-      const tempPath = await window.miteiru.extractEmbeddedSubtitle(videoPath, track.index, track.codec === 'ass' ? 'ass' : 'srt');
+      const ass = isAssCodec(track.codec);
+      const tempPath = await window.miteiru.extractEmbeddedSubtitle(videoPath, track.index, ass ? 'ass' : 'srt');
       if (!current()) {
         deleteTempSubtitle(tempPath);
         return;
       }
       files.push(tempPath);
       try {
-        await onSubtitleLoad?.(tempPath, type, selection.preprocessOptions);
+        // Keep the capitalization preference for a later switch back to Miteiru style.
+        const options = ass && selection.originalAss?.[type]
+          ? {...selection.preprocessOptions, originalAss: true}
+          : selection.preprocessOptions;
+        await onSubtitleLoad?.(tempPath, type, options);
       } catch (error) {
         // A video change has already cleaned its entire list.
         if (current()) {

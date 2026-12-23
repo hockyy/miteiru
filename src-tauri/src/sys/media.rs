@@ -133,3 +133,15 @@ pub async fn mkv_extract_subtitle(path: String, index: usize) -> Result<Option<S
     .map_err(|e| e.to_string())?
     .map(|p| p.map(|v| v.to_string_lossy().into_owned()))
 }
+
+/// Original ASS only. Keep binary fonts in memory and off the JSON serialization path.
+#[tauri::command]
+pub async fn mkv_extract_fonts(path: String) -> Result<tauri::ipc::Response, String> {
+  tauri::async_runtime::spawn_blocking(move || match open(Path::new(&path))? {
+    Container::Matroska(f) => mkv::extract_fonts(f),
+    _ => Ok(Vec::new()),
+  })
+  .await
+  .map_err(|e| e.to_string())?
+  .map(tauri::ipc::Response::new)
+}

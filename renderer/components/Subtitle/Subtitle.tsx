@@ -10,6 +10,8 @@ import {subtitleWords} from "./SubtitleWords";
 import type {PlaybackClock} from "../../utils/playbackClock";
 import {useMandarinHsk} from "../../hooks/useMandarinHsk";
 import type {HskWords} from "../../utils/mandarinHsk";
+import type {EnglishLookup} from "../../utils/englishDefinitions";
+import {englishCaption} from "./EnglishSubtitle";
 
 interface CurrentSubtitleLine {
   content: any[] | string;
@@ -172,11 +174,13 @@ export const SecondarySubtitle = ({
                                     clock,
                                     subtitle,
                                     shift,
+                                    onEnglishWord,
                                     subtitleStyling = defaultSecondarySubtitleStyling
                                   }: {
                                     clock: PlaybackClock,
                                     subtitle: SubtitleContainer,
                                     shift: number,
+                                    onEnglishWord?: EnglishLookup,
                                     subtitleStyling?: CJKStyling
                                   }
 ) => {
@@ -187,8 +191,13 @@ export const SecondarySubtitle = ({
       return [];
     }
 
+    if (onEnglishWord && typeof content === "string") {
+      return [<div key="secondary" style={{"--english-hover": subtitleStyling.text.hoverColor} as React.CSSProperties}>
+        {englishCaption(content, onEnglishWord)}
+      </div>];
+    }
     return [<PlainSentence key="secondary" origin={content}/>];
-  }, [line.content]);
+  }, [line.content, onEnglishWord, subtitleStyling.text.hoverColor]);
 
   return <Subtitle caption={caption} subtitleStyling={subtitleStyling} extraContainerStyle={{
     WebkitTextFillColor: subtitleStyling.text.color,

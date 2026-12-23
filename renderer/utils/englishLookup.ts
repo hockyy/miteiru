@@ -92,6 +92,11 @@ const irregularVerbs: Record<string, string> = {
   sat: 'sit', left: 'leave', knew: 'know', known: 'know', felt: 'feel', found: 'find', told: 'tell',
 };
 
+export function englishBaseForms(word: string) {
+  if (Object.hasOwn(irregularNouns, word)) return [irregularNouns[word]];
+  return bases(word);
+}
+
 function bases(word: string) {
   if (Object.hasOwn(irregularVerbs, word)) return [irregularVerbs[word]];
   if (word === 'better' || word === 'best') return ['good'];

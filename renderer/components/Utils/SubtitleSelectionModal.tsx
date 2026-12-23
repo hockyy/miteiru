@@ -1,7 +1,8 @@
 import React from 'react';
 import { BookOpen, FileText, Languages } from 'lucide-react';
 import { Button } from './Button';
-import { SubtitlePreprocessOptions } from '../../types/subtitlePreprocess';
+import { isAssFile, SubtitlePreprocessOptions } from '../../types/subtitlePreprocess';
+import {AssStyleChoice} from "./AssStyleChoice";
 import {ModalShell} from "./ModalShell";
 import {ALL_CAPS_OPTION_HINT, ALL_CAPS_OPTION_LABEL, mainSubtitleName, TRANSLATION_NAME} from "../../utils/subtitleLabels";
 
@@ -28,6 +29,8 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
 }) => {
   if (!isOpen) return null;
   const mainName = mainSubtitleName(currentAppLanguage);
+  const ass = isAssFile(fileName);
+  const originalAss = ass && preprocessOptions.originalAss;
 
   return (
     <ModalShell
@@ -43,13 +46,16 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
           </div>
 
           <div className="space-y-3">
+            {ass && <AssStyleChoice originalAss={originalAss}
+              onChange={(originalAss) => onPreprocessOptionsChange({...preprocessOptions, originalAss})}/>}
             <div className="rounded-xl border border-blue-300/20 bg-blue-950/25 p-3 shadow-lg shadow-black/20">
               <div className="mb-1 flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-blue-300" />
                 <h3 className="text-sm font-medium text-white">{mainName}</h3>
               </div>
               <div className="mb-3 text-xs text-gray-400">
-                The language you are learning: readings, meanings and word tracking.
+                {originalAss ? "Click a word to look it up or right-click to save it."
+                  : "The language you are learning: readings, meanings and word tracking."}
               </div>
               <Button type="primary" onPress={onSelectPrimary} className="w-full text-sm">
                 Use as {mainName}
@@ -62,8 +68,9 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
                 <h3 className="text-sm font-medium text-white">{TRANSLATION_NAME}</h3>
               </div>
               <div className="mb-3 text-xs text-gray-400">
-                Shown underneath to read along, with no readings or word tracking. Files named like <code>show.en.srt</code> go here
-                on their own.
+                Click English words for definitions and notes.{" "}
+                {originalAss ? "Keeps the original placement."
+                  : <>Files named like <code>show.en.srt</code> go here on their own.</>}
               </div>
               <Button type="secondary" onPress={onSelectSecondary} className="w-full text-sm">
                 Use as {TRANSLATION_NAME.toLowerCase()}
@@ -71,7 +78,7 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
             </div>
           </div>
 
-          <label className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-gray-300">
+          {!originalAss && <label className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-gray-300">
             <input
               type="checkbox"
               checked={!!preprocessOptions.titleCaseAllCaps}
@@ -85,7 +92,7 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
               {ALL_CAPS_OPTION_LABEL}
               <span className="block text-gray-400">{ALL_CAPS_OPTION_HINT}</span>
             </span>
-          </label>
+          </label>}
     </ModalShell>
   );
 };
