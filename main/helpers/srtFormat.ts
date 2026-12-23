@@ -7,22 +7,25 @@ export type SrtCue = {
   text: string;
 };
 
-const CUE_PUNCTUATION = "。！？!?，、；;.";
+// A single period can end a sentence before a space or the end of the segment.
+// Keep closing quotes with it and skip dots inside numbers, links and ellipses.
+const CUE_PUNCTUATION = /[。！？!?，、；;]+|(?<!\.)\.["'”’»)\]]*(?= |$)/gu;
+const ABBREVIATION = /^(?:TS|ThS|GS|PGS|PGS\.TS|BS|TP|Dr|Mr|Mrs|Ms|Prof|(?:[a-z]\.)+[a-z])$/iu;
 
 function splitOnPunctuation(text: string): string[] {
   const parts: string[] = [];
-  let buffer = "";
-  for (const character of text) {
-    buffer += character;
-    if (CUE_PUNCTUATION.includes(character)) {
-      parts.push(buffer);
-      buffer = "";
+  let start = 0;
+  for (const match of text.matchAll(CUE_PUNCTUATION)) {
+    if (match[0].startsWith(".")) {
+      const word = text.slice(text.lastIndexOf(" ", match.index - 1) + 1, match.index);
+      if (ABBREVIATION.test(word)) continue;
     }
+    const end = match.index + match[0].length;
+    parts.push(text.slice(start, end));
+    start = end;
   }
-  if (buffer) {
-    parts.push(buffer);
-  }
-  return parts.map((part) => part.trim()).filter(Boolean);
+  if (start < text.length) parts.push(text.slice(start));
+  return parts;
 }
 
 export function formatSrtTimestampFromMs(milliseconds: number): string {
@@ -52,23 +55,15 @@ export function splitCues(
     return [];
   }
 
-  let parts = splitOnPunctuation(cleaned);
-  if (parts.length === 0) {
-    parts = [cleaned];
-  }
-  // Languages written with spaces (Vietnamese, English) keep them between clauses and are only
-  // broken between words; CJK text has neither.
-  const spaced = cleaned.includes(" ");
-  const separator = spaced ? " " : "";
-
+  // Preserve the actual spacing between clauses, including mixed Latin and CJK text.
   const merged: string[] = [];
   let buffer = "";
-  for (const part of parts) {
-    if (buffer && buffer.length + separator.length + part.length > maxChars) {
+  for (const part of splitOnPunctuation(cleaned)) {
+    if (buffer && buffer.length + part.length > maxChars) {
       merged.push(buffer);
-      buffer = part;
+      buffer = part.trimStart();
     } else {
-      buffer = buffer ? buffer + separator + part : part;
+      buffer += part;
     }
   }
   if (buffer) {
@@ -79,7 +74,7 @@ export function splitCues(
   for (const part of merged) {
     let remaining = part;
     while (remaining.length > maxChars * 2) {
-      const lastSpace = spaced ? remaining.lastIndexOf(" ", maxChars) : -1;
+      const lastSpace = remaining.lastIndexOf(" ", maxChars);
       const cut = lastSpace > 0 ? lastSpace : maxChars;
       lines.push(remaining.slice(0, cut).trim());
       remaining = remaining.slice(cut).trim();
@@ -89,15 +84,21 @@ export function splitCues(
     }
   }
 
-  const duration = Math.max(end - start, 0.2);
+  if (end <= start) end = start + 0.2;
+  const duration = end - start;
+  // Reserve 40 ms per cue when possible, sharing shorter segments without extending them.
+  const minSpan = Math.min(0.04, duration / lines.length);
   const weights = lines.map((line) => Math.max(line.length, 1));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   const cues: SrtCue[] = [];
   let cursor = start;
+  let weight = 0;
   for (let i = 0; i < lines.length; i++) {
-    const span = duration * (weights[i] / total);
-    const cueEnd = i === lines.length - 1 ? end : cursor + span;
-    cues.push({start: cursor, end: Math.max(cueEnd, cursor + 0.04), text: lines[i]});
+    weight += weights[i];
+    const target = start + duration * (weight / total);
+    const remaining = lines.length - i - 1;
+    const cueEnd = remaining === 0 ? end : Math.min(end - remaining * minSpan, Math.max(target, cursor + minSpan));
+    cues.push({start: cursor, end: cueEnd, text: lines[i]});
     cursor = cueEnd;
   }
   return cues;
