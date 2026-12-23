@@ -21,7 +21,7 @@ The local Windows x64 preview supports two more optional packs. They have no pub
 | Mandarin, Simplified | 68.3 MiB | 下班后想喝咖啡吗？ |
 | Mandarin, Traditional | Same Mandarin pack | 下班後想喝咖啡嗎？ |
 
-In Mandarin, choose **Simplified 简体** or **Traditional 繁體** above the translation controls. Study starts from your subtitle preference and leaves it unchanged. The two modes use different OPUS language tokens and normalize the result with local OpenCC. [Cantonese](../scripts/nmt/yue/README.md) uses an adapted checkpoint. Mandarin uses the [original OPUS-MT model](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255) converted to INT8. Both can lose meaning, especially quantities and context. Both interpreted “Is there a table for three?” as a request for three tables. Put separate sentences on separate lines.
+In Mandarin, choose **Simplified 简体** or **Traditional 繁體** above the translation controls. Study starts from your subtitle preference and leaves it unchanged. The initial preview uses different OPUS language tokens for each script and normalizes the result with local OpenCC. [Cantonese](../scripts/nmt/yue/README.md) uses an adapted checkpoint. The initial Mandarin pack uses the [original OPUS-MT model](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255) converted to INT8. Both can lose meaning, especially quantities and context. Both interpreted “Is there a table for three?” as a request for three tables. Put separate sentences on separate lines.
 
 Four launches of the Windows preview on an Intel Core Ultra 7 265K measured the time to the first rendered frame. The first click includes worker startup. Live edits include the 120 ms typing delay. All figures are medians for short English inputs with the app open and the pack installed.
 
@@ -30,6 +30,19 @@ Four launches of the Windows preview on an Intel Core Ultra 7 265K measured the 
 | Cantonese | 191 ms | 58 ms | 167 ms | 5 ms |
 | Mandarin, Simplified | 184 ms | 55 ms | 156 ms | 3 ms |
 | Mandarin, Traditional | 197 ms | 49 ms | 160 ms | 2 ms |
+
+### First cloud correction round
+
+The separate local test build uses Mandarin `r1-e4-10b53fc1` and Cantonese `e3-e4a51aa8`. The original preview and public downloads keep their existing versions. The [manual workflow](../scripts/nmt/CONTINUAL.md#optional-modal-gpu) ran four epochs per language on a Modal L4. Each model trained on reviewed mistakes plus earlier examples and replay data. The new tests stayed local. Independent AI reviewers compared shuffled, unlabeled translations. Ties below include unchanged outputs.
+
+| Trial | Reviewed corrections | Wins / losses / ties on 40 unseen prompts | Major errors fixed / introduced on unseen prompts | Decision |
+| --- | ---: | ---: | ---: | --- |
+| Mandarin `r1-e4-10b53fc1` | 34 | 13 / 10 / 17 | 2 / 2 | Accepted for local testing |
+| Cantonese `r1-e4-b1e9e245` | 41 | 9 / 6 / 25 | 1 / 2 | Rejected |
+
+Mandarin now answers “Is there a table for three?” with 有三人桌吗？ It still makes mistakes, including adding 岛 to 九龙. The Cantonese trial introduced six serious errors while fixing five on the separate regression set. For example, it changed a movie starting in half an hour to one with half an hour left.
+
+Mandarin correction rounds train on Simplified characters. The managed pack uses that trained decoder for both scripts, then OpenCC converts the text locally. With the separate Traditional token, a test about global warming and penguins lost the entire first clause. The corrected desktop path preserved it on all four test launches.
 
 ## Model versions
 

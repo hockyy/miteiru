@@ -4,9 +4,12 @@ import copy
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import shutil
+import subprocess
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -168,8 +171,11 @@ def main():
     parser.add_argument("--lr", type=float, default=1.6e-5)
     parser.add_argument("--round-data", type=Path, help="Verified fixes and previous corrections from continual.py")
     parser.add_argument("--teacher", type=Path, help="Stable reference for the original training distribution")
+    parser.add_argument("--modal", action="store_true", help="Explicitly opt into a single remote GPU run")
     args = parser.parse_args()
     profile = PROFILES[args.lang]
+    if args.modal and (not args.round_data or not args.teacher or args.epochs != 4):
+        parser.error("Use continual.py train <round> --modal for one reviewed four-epoch run.")
     if profile.tag and (not args.round_data or not args.teacher):
         parser.error("For Chinese targets, use a reviewed round from continual.py.")
     if args.epochs < 1 or not 0 < args.lr < 1 or args.out.exists():
@@ -182,12 +188,7 @@ def main():
             verify_metadata(args.checkpoint, args.checkpoint.parent / "model", profile.lang)
             if args.teacher.resolve() != (profile.seed / "checkpoint").resolve():
                 parser.error("Expected the frozen teacher for the selected language.")
-    rng = random.Random(SEED)
-    torch.manual_seed(SEED)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    if device == "cuda":
-        torch.cuda.set_per_process_memory_fraction(1450 * 1024**2 / torch.cuda.get_device_properties(0).total_memory)
-    torch.set_float32_matmul_precision("high")
+    device = "cpu" if args.modal else ("cuda" if torch.cuda.is_available() else "cpu")
     tokenizer = MarianTokenizer.from_pretrained(args.checkpoint, local_files_only=True)
     if profile.tag:
         general, dev, pool, sources = chinese_datasets(profile, tokenizer)
@@ -215,8 +216,32 @@ def main():
         pool = [(en, target) for en, target in pool if not reserved(en)]
         # Rehearse earlier corrections while focusing on this batch's actual failures.
         focus = fixes * 8 + prior
-        if device != "cuda":
+        if not args.modal and device != "cuda":
             parser.error("No CUDA device available for this training round.")
+    args.out.mkdir(parents=True)
+    inputs = [args.checkpoint / "model.safetensors", *sources, *files]
+    # Bound the logits and teacher tensors for the larger OPUS vocabulary.
+    log = dict(lang=profile.lang, seed=SEED, batch=3 if profile.tag else 8, lr=args.lr, epochs=args.epochs,
+               focus=len(focus), replay=len(focus), validation=len(general), dev=len(dev), losses=[],
+               sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs})
+    if args.teacher:
+        log["teacher_sha256"] = hashlib.sha256((args.teacher / "model.safetensors").read_bytes()).hexdigest()
+
+    def save(epoch, model):
+        folder = args.out / f"epoch-{epoch}"
+        export(model, tokenizer, folder, profile, continual=bool(args.round_data))
+        number = int(args.round_data.name.split("-")[-1]) if args.round_data else 0
+        write_metadata(folder / "checkpoint", folder / "model", profile.lang, epoch=epoch,
+                       round_number=number, parent=args.checkpoint)
+
+    if args.modal:
+        return cloud_fit(args, profile, tokenizer, general, dev, focus, pool, log, save)
+    if device == "cuda":
+        torch.cuda.set_per_process_memory_fraction(1450 * 1024**2 / torch.cuda.get_device_properties(0).total_memory)
+    optimize(args, profile, tokenizer, general, dev, focus, pool, log, device, save)
+
+
+def trainable_model(args, profile, tokenizer, device):
     model = MarianMTModel.from_pretrained(args.checkpoint, local_files_only=True).to(device)
     if tokenizer.pad_token_id != model.config.vocab_size - 1:
         raise ValueError("Expected a Marian model with the final padding row")
@@ -227,6 +252,14 @@ def main():
     model.config.use_cache = False
     model.final_logits_bias[0, tokenizer.pad_token_id] = -1e4
     model.final_logits_bias[0, tokenizer.unk_token_id] = 0
+    return model
+
+
+def optimize(args, profile, tokenizer, general, dev, focus, pool, log, device, save):
+    rng = random.Random(SEED)
+    torch.manual_seed(SEED)
+    torch.set_float32_matmul_precision("high")
+    model = trainable_model(args, profile, tokenizer, device)
     # Using a fixed teacher across rounds limits accumulated drift on ordinary examples.
     teacher = (MarianMTModel.from_pretrained(args.teacher, local_files_only=True).to(device)
                if args.teacher else copy.deepcopy(model)).eval().requires_grad_(False)
@@ -234,15 +267,7 @@ def main():
     teacher.final_logits_bias.copy_(model.final_logits_bias)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, fused=device == "cuda", weight_decay=0.01)
-    # Bound the logits and teacher tensors for the larger OPUS vocabulary.
-    batch_size = 3 if profile.tag else 8
-    args.out.mkdir(parents=True)
-    inputs = [args.checkpoint / "model.safetensors", *sources, *files]
-    log = dict(lang=profile.lang, seed=SEED, batch=batch_size, lr=args.lr, epochs=args.epochs, focus=len(focus),
-               replay=len(focus), validation=len(general), dev=len(dev), losses=[],
-               sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs})
-    if args.teacher:
-        log["teacher_sha256"] = hashlib.sha256((args.teacher / "model.safetensors").read_bytes()).hexdigest()
+    batch_size = log["batch"]
 
     def batches(rows):
         for i in range(0, len(rows), batch_size):
@@ -297,11 +322,58 @@ def main():
             optimizer.zero_grad(set_to_none=True)
         record(epoch)
         if epoch % 2 == 0 or epoch == args.epochs:
-            folder = args.out / f"epoch-{epoch}"
-            export(model, tokenizer, folder, profile, continual=bool(args.round_data))
-            number = int(args.round_data.name.split("-")[-1]) if args.round_data else 0
-            write_metadata(folder / "checkpoint", folder / "model", profile.lang, epoch=epoch,
-                           round_number=number, parent=args.checkpoint)
+            save(epoch, model)
+
+
+def cloud_fit(args, profile, tokenizer, general, dev, focus, pool, log, save):
+    """Keep the round directory and tests local. Only the optimizer inputs go to Modal."""
+    from safetensors.torch import load_file
+
+    payload = json.dumps(dict(general=general, dev=dev, focus=focus, pool=pool, log=log),
+                         ensure_ascii=False, separators=(",", ":")).encode()
+    # Reuse a completed job if local conversion or testing was interrupted.
+    key = hashlib.sha256(payload)
+    for module in ("repair", "modal_repair", "profiles", "train", "weights"):
+        key.update((SCRIPTS / f"{module}.py").read_bytes())
+    cache = args.round_data / "modal" / key.hexdigest()
+    if not (cache / "training.json").is_file():
+        modal = shutil.which("modal")
+        if not modal:
+            raise RuntimeError("Install the Modal CLI and authenticate before requesting --modal")
+        cache.parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache.parent) as tmp:
+            request = Path(tmp) / "request.json"
+            request.write_bytes(payload)
+            result = Path(tmp) / "result"
+            subprocess.run([modal, "run", str(SCRIPTS / "modal_repair.py"), "--request", str(request),
+                            "--checkpoint", str(args.checkpoint), "--teacher", str(args.teacher),
+                            "--output", str(result)], check=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            result.rename(cache)
+    report = json.loads((cache / "training.json").read_text("utf-8"))
+    if (report.get("provider") != "modal" or report["lang"] != profile.lang
+            or any(report.get(k) != v for k, v in log.items() if k != "losses")
+            or [row["epoch"] for row in report["losses"]] != list(range(5))):
+        raise ValueError("Remote training report does not match the reviewed round")
+    scores = report["losses"] + ([report["seed_loss"]] if profile.tag else [])
+    if not all(math.isfinite(row[k]) and 0 <= row[k] < 10 for row in scores for k in ("general", "dev")):
+        raise ValueError("Invalid remote validation losses")
+    model = trainable_model(args, profile, tokenizer, "cpu")
+    params = {name: p for name, p in model.named_parameters() if p.requires_grad}
+    for epoch in (2, 4):
+        file = cache / f"epoch-{epoch}.safetensors"
+        if hashlib.sha256(file.read_bytes()).hexdigest() != report["updates"][str(epoch)]:
+            raise ValueError("Remote update hash mismatch")
+        updates = load_file(file)
+        if params.keys() != updates.keys():
+            raise ValueError("Remote update has unexpected parameter names")
+        with torch.no_grad():
+            for name, param in params.items():
+                value = updates[name]
+                if value.shape != param.shape or value.dtype != param.dtype or not torch.isfinite(value).all():
+                    raise ValueError(f"Invalid update for {name}")
+                param.copy_(value)
+        save(epoch, model)
+    shutil.copyfile(cache / "training.json", args.out / "training.json")
 
 
 if __name__ == "__main__":

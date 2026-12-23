@@ -162,9 +162,23 @@ class RoundTest(unittest.TestCase):
         votes = self.path / "decisions.tsv"
         loop.write_rows(votes, [(1, "ok")])
         with patch.object(loop.subprocess, "run") as train:
-            loop.fit(self.path, {}, loop.PROFILE.seed, [], votes)
+            for modal in (False, True):
+                loop.fit(self.path, {}, loop.PROFILE.seed, [], votes, modal=modal)
             train.assert_not_called()
         self.assertEqual(loop.read(self.path / "state.json")["stage"], "skipped")
+
+    def test_modal_requires_explicit_opt_in_on_each_train_invocation(self):
+        loop.write_rows(self.path / "review.tsv", [(1, "Hold on.", "持ってよ。", "待って。")])
+        votes = self.path / "decisions.tsv"
+        loop.write_rows(votes, [(1, "fix")])
+        for options in ({}, {"modal": True}, {}):
+            with patch.object(loop, "check_pairs"), patch.object(loop, "reserved", return_value=set()), \
+                    patch.object(loop.subprocess, "run", side_effect=InterruptedError) as train, \
+                    self.assertRaises(InterruptedError):
+                loop.fit(self.path, {}, loop.PROFILE.seed, [], votes, **options)
+            train.assert_called_once()
+            self.assertEqual("--modal" in train.call_args.args[0], bool(options))
+            self.assertEqual(train.call_args.kwargs["timeout"], 1800 if options else 900)
 
     def test_corrupted_replay_refused(self):
         tsv = self.path / "fixes.tsv"
@@ -245,6 +259,27 @@ class RoundTest(unittest.TestCase):
         loop.prune(runs)
         self.assertEqual([(p / "candidate/model/model.bin").exists() for p, _ in runs],
                          [False, True, True, True, True])
+
+    def test_prune_only_expires_verified_modal_updates_from_old_trials(self):
+        runs = []
+        for i in range(3):
+            path = self.path / f"round-{i}"
+            cache = path / "modal" / ("a" * 64)
+            cache.mkdir(parents=True)
+            updates = {}
+            for epoch in ("2", "4"):
+                update = cache / f"epoch-{epoch}.safetensors"
+                update.write_bytes(b"update")
+                updates[epoch] = loop.digest(update)
+            log = cache / "training.json"
+            loop.save(log, {"updates": updates})
+            runs.append((path, dict(stage="rejected", inputs={"training.json": loop.digest(log)})))
+            if i == 0:
+                update.write_bytes(b"unrecognized")
+            if i == 1:
+                log.write_text("changed")
+        loop.prune(runs)
+        self.assertEqual([len(list(p.glob("modal/*/*.safetensors"))) for p, _ in runs], [1, 2, 2])
 
 
 if __name__ == "__main__":

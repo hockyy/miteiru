@@ -165,6 +165,24 @@ test("both Mandarin scripts share one pack but keep workers, script normalizatio
   await assert.rejects(missing.warm(), /Mandarin.*not installed/);
 });
 
+test("Traditional Mandarin keeps the trained Simplified decoder for correction rounds", async t => {
+  const worker = new FakeWorker();
+  const service = setup({
+    language: "zh-TW",
+    getPacks: async () => [{id: translationPackId("zh-CN"), dir: join(homedir(), "mandarin"),
+      state: "installed", sha256: "pin", installedSha256: "pin", weightVersion: "r1-e4-10b53fc1"}],
+    spawnProcess(_program, args) {
+      assert.deepEqual(args, ["--zh-CN"]);
+      return worker as unknown as ChildProcessWithoutNullStreams;
+    },
+  });
+  t.after(() => { worker.emit("close", 0); });
+  const result = service.translate("Global warming matters because penguins can die.");
+  await delay(0);
+  worker.reply({translation: "全球变暖是一个非常重要的问题，因为企鹅会死。"});
+  assert.equal(await result, "全球變暖是一個非常重要的問題，因為企鵝會死。");
+});
+
 test("focus loads a single worker without sending text and the first request reuses it", async () => {
   const {warm, translate, workers, writes} = setup({idleMs: 20});
   await Promise.all([warm(), warm()]);

@@ -253,7 +253,7 @@ def rehearse(rounds):
     return replay
 
 
-def fit(path, state, base, rounds, verdicts):
+def fit(path, state, base, rounds, verdicts, *, modal=False):
     fixes = corrections(path, verdicts)
     if not fixes:
         state.update(stage="skipped", fixes=0)
@@ -278,8 +278,8 @@ def fit(path, state, base, rounds, verdicts):
                         "--lang", PROFILE.lang,
                         "--checkpoint", str(base / "checkpoint"), "--round-data", str(path),
                         "--out", str(run), "--epochs", "4", "--lr", "0.000012",
-                        "--teacher", str(PROFILE.seed / "checkpoint")],
-                       env={**os.environ, "HF_HUB_OFFLINE": "1"}, check=True, timeout=900)
+                        "--teacher", str(PROFILE.seed / "checkpoint"), *(["--modal"] if modal else [])],
+                       env={**os.environ, "HF_HUB_OFFLINE": "1"}, check=True, timeout=1800 if modal else 900)
         training = read(run / "training.json")
         save(path / "training.json", training)
         # Choose by fit on known corrections and validation only. Open the new tests later.
@@ -440,12 +440,22 @@ def prune(rounds):
     for path, state in rounds:
         if path in keep or state["stage"] not in DONE:
             continue
-        for name, field in (("candidate/checkpoint/model.safetensors", "checkpoint_sha"),
-                            ("candidate/model/model.bin", "candidate_sha"),
-                            (f"pack/Miteiru-language-{PROFILE.pack_id}.mtrpack", "pack_sha")):
+        artifacts = {"candidate/checkpoint/model.safetensors": state.get("checkpoint_sha"),
+                     "candidate/model/model.bin": state.get("candidate_sha"),
+                     f"pack/Miteiru-language-{PROFILE.pack_id}.mtrpack": state.get("pack_sha")}
+        # Expire downloaded updates with the corresponding trial. Keep its audit report.
+        report = state.get("inputs", {}).get("training.json")
+        if report:
+            for log in (path / "modal").glob("*/training.json"):
+                key = log.parent.name
+                if re.fullmatch("[a-f0-9]{64}", key) and digest(log) == report:
+                    updates = read(log)["updates"]
+                    for epoch in ("2", "4"):
+                        artifacts[f"modal/{key}/epoch-{epoch}.safetensors"] = updates[epoch]
+        for name, expected in artifacts.items():
             file = path / name
-            if (field in state and file.is_file() and file.resolve() == PROFILE.home.resolve() / path.name / name
-                    and digest(file) == state[field]):
+            if (expected and file.is_file() and file.resolve() == PROFILE.home.resolve() / path.name / name
+                    and digest(file) == expected):
                 file.unlink()
 
 
@@ -472,7 +482,10 @@ def main():
     new = commands.add_parser("probe")
     new.add_argument("probes", type=Path)
     new.add_argument("fresh", type=Path)
-    for name in ("train", "test", "judge", "discard"):
+    train = commands.add_parser("train")
+    train.add_argument("round", type=Path)
+    train.add_argument("--modal", action="store_true", help="Run only this round's optimization on a Modal L4")
+    for name in ("test", "judge", "discard"):
         commands.add_parser(name).add_argument("round", type=Path)
     args = parser.parse_args()
     PROFILE = PROFILES[args.lang]
@@ -500,7 +513,7 @@ def main():
         base = parent(rounds)
         validate(path, state, base)
         if args.command == "train" and state["stage"] == "review":
-            fit(path, state, base, rounds, path / "decisions.tsv")
+            fit(path, state, base, rounds, path / "decisions.tsv", modal=args.modal)
             if state["stage"] == "test":
                 evaluate(path, state, base)
         elif args.command == "test" and state["stage"] == "test":

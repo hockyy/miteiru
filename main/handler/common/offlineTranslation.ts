@@ -9,7 +9,7 @@ import {translationPackId, TRANSLATION_PACK_ID, type LanguagePack} from "../../.
 import publishedJapanese from "../../../scripts/nmt/translation-pack.json";
 
 type Worker = ChildProcessWithoutNullStreams;
-type InstalledPack = Pick<LanguagePack, "id" | "dir" | "state" | "installedSha256" | "sha256">;
+type InstalledPack = Pick<LanguagePack, "id" | "dir" | "state" | "installedSha256" | "sha256" | "weightVersion">;
 interface Options {
   language?: "ja" | "yue" | "zh-CN" | "zh-TW";
   spawnProcess?: (program: string, args: string[], options: SpawnOptionsWithoutStdio) => Worker;
@@ -94,8 +94,11 @@ export function createOfflineTranslator({
     }
   }
 
-  function start({root, program}: {root: string; program: string}) {
-    const child = spawnProcess(program, language === "ja" ? [] : ["--" + language], {cwd: root, windowsHide: true, stdio: "pipe"});
+  function start({root, program, pack}: {root: string; program: string; pack?: InstalledPack}) {
+    // Mandarin repair rounds train only cmn_Hans. Decode with that token for
+    // both scripts so switching to Traditional cannot change the meaning.
+    const decoder = language === "zh-TW" && /^r\d+-e\d+-/.test(pack?.weightVersion ?? "") ? "zh-CN" : language;
+    const child = spawnProcess(program, decoder === "ja" ? [] : ["--" + decoder], {cwd: root, windowsHide: true, stdio: "pipe"});
     worker = child;
     const fail = (error: Error) => stop(child, error);
     child.on("error", fail);
