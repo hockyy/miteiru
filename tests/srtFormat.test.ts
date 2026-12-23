@@ -10,6 +10,7 @@ import {
   siblingEnglishSrtPath,
   splitCues
 } from "../main/helpers/srtFormat";
+import {maxCueCharsForAppLang} from "../renderer/utils/generateSubtitlesConfig";
 
 describe("formatSrtTimestampFromSeconds", () => {
   it("formats hours minutes seconds and milliseconds", () => {
@@ -53,6 +54,22 @@ describe("cuesFromTranscription", () => {
     assert.ok(cues.length >= 2);
     assert.equal(cues[0].start, 5);
     assert.equal(cues[cues.length - 1].end, 7);
+  });
+
+  it("splits Vietnamese sentences on ASCII periods", () => {
+    const cues = cuesFromTranscription({
+      segments: [{
+        text: "Tôi đã xem bộ phim rất hay. Nó làm tôi cười nhiều.",
+        start: 0,
+        end: 5
+      }]
+    }, 0, {maxChars: maxCueCharsForAppLang("vi")});
+    assert.deepEqual(cues.map((cue) => cue.text), [
+      "Tôi đã xem bộ phim rất hay.",
+      "Nó làm tôi cười nhiều."
+    ]);
+    assert.equal(cues[0].start, 0);
+    assert.equal(cues[cues.length - 1].end, 5);
   });
 
   it("falls back to full text and duration", () => {

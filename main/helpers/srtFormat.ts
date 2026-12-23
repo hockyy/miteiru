@@ -7,7 +7,7 @@ export type SrtCue = {
   text: string;
 };
 
-const CUE_PUNCTUATION = "。！？!?，、；;";
+const CUE_PUNCTUATION = "。！？!?，、；;.";
 
 function splitOnPunctuation(text: string): string[] {
   const parts: string[] = [];
