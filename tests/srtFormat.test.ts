@@ -10,6 +10,7 @@ import {
   siblingEnglishSrtPath,
   splitCues
 } from "../main/helpers/srtFormat";
+import {maxCueCharsForAppLang} from "../renderer/utils/generateSubtitlesConfig";
 
 describe("formatSrtTimestampFromSeconds", () => {
   it("formats hours minutes seconds and milliseconds", () => {
@@ -30,6 +31,55 @@ describe("splitCues", () => {
 
   it("returns [] for empty text", () => {
     assert.deepEqual(splitCues("   ", 0, 1), []);
+  });
+
+  it("preserves dots and adjacent punctuation when clauses fit together", () => {
+    for (const text of [
+      "Giá vé là 12.500 đồng.",
+      "Xem https://example.com nhé.",
+      "Liên hệ an.nguyen@example.com.",
+      "Khoan... Đợi tôi với!",
+      "Anh ấy ở TP.HCM.",
+      "バージョン 3.14 を試す。次へ！",
+      "Thật sao?! Đúng vậy."
+    ]) {
+      assert.deepEqual(splitCues(text, 0, 2, 42).map((cue) => cue.text), [text]);
+    }
+  });
+
+  it("does not break longer clauses inside numbers, ellipses, or abbreviations", () => {
+    for (const text of [
+      "Sản phẩm được bán với giá 123.456 đồng một cái.",
+      "Chúng tôi vừa gặp TS. Nguyễn Văn Bình ở Hà Nội.",
+      "We just spoke with Dr. Taylor about the next meeting.",
+      "Tôi đang nghĩ... có lẽ chúng ta nên về nhà thôi."
+    ]) {
+      assert.ok(text.length > 42);
+      assert.deepEqual(splitCues(text, 0, 5, 42).map((cue) => cue.text), [text]);
+    }
+  });
+
+  it("keeps closing quotes with the sentence and consecutive cue times contiguous", () => {
+    const cues = splitCues("Cô ấy nói “Tôi đến rồi.”\nTôi chạy ra đón cô ấy.", 7, 12, 42);
+    assert.deepEqual(cues.map((cue) => cue.text), ["Cô ấy nói “Tôi đến rồi.”", "Tôi chạy ra đón cô ấy."]);
+    assert.equal(cues[0].start, 7);
+    assert.equal(cues[0].end, cues[1].start);
+    assert.equal(cues[1].end, 12);
+  });
+
+  it("fits short sentences inside the segment without overlap or spillover", () => {
+    const sentence = "Chúng tôi đã ngồi nói chuyện với nhau rất lâu.";
+    for (const duration of [0.5, 0.1, 0.06]) {
+      const cues = splitCues(`Ừ. ${sentence}`, 0, duration, 42);
+      assert.equal(cues.length, 2);
+      assert.equal(cues[0].start, 0);
+      assert.equal(cues[0].end, Math.min(0.04, duration / 2));
+      assert.equal(cues[1].start, cues[0].end);
+      assert.equal(cues[1].end, duration);
+      const reversed = splitCues(`${sentence} Ừ.`, 0, duration, 42);
+      assert.equal(reversed[1].start, duration - Math.min(0.04, duration / 2));
+      assert.equal(reversed[1].end, duration);
+    }
   });
 
   it("keeps spaces between clauses and breaks long lines between words in spaced languages", () => {
@@ -53,6 +103,22 @@ describe("cuesFromTranscription", () => {
     assert.ok(cues.length >= 2);
     assert.equal(cues[0].start, 5);
     assert.equal(cues[cues.length - 1].end, 7);
+  });
+
+  it("splits Vietnamese sentences on ASCII periods", () => {
+    const cues = cuesFromTranscription({
+      segments: [{
+        text: "Tôi đã xem bộ phim rất hay. Nó làm tôi cười nhiều.",
+        start: 0,
+        end: 5
+      }]
+    }, 0, {maxChars: maxCueCharsForAppLang("vi")});
+    assert.deepEqual(cues.map((cue) => cue.text), [
+      "Tôi đã xem bộ phim rất hay.",
+      "Nó làm tôi cười nhiều."
+    ]);
+    assert.equal(cues[0].start, 0);
+    assert.equal(cues[cues.length - 1].end, 5);
   });
 
   it("falls back to full text and duration", () => {
