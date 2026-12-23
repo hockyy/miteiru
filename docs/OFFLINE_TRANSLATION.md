@@ -13,31 +13,31 @@ The model runs on the CPU. Focusing the English field starts loading it without 
 
 ## Cantonese and Mandarin preview
 
-The local Windows x64 preview supports two more optional packs. They have no public download. Keep the `translation-packs` folder beside the preview executable. Choose **Home → Downloads → Translation → Install**, or choose **Cantonese** or **Chinese** on Home and install the translator in **Study a text → Tools → Translate**. You can also import a matching archive with **Install from a file**. Each pack works independently.
+Miteiru 8.10.0 on Windows x64 adds two optional translation packs. Choose **Home → Downloads → Translation** and download the language you want, or choose **Cantonese** or **Chinese** on Home and install the translator in **Study a text → Tools → Translate**. For an offline PC, copy a pack from the links below and choose **Install from a file…**. Each pack works independently.
 
-| Target | Local pack | “Do you want to get coffee after work?” |
+| Target | Download | “Do you want to get coffee after work?” |
 | --- | --- | --- |
-| Hong Kong Cantonese | 68.4 MiB | 你放工想唔想飲咖啡呀？ |
-| Mandarin, Simplified | 68.3 MiB | 下班后想喝咖啡吗？ |
+| Hong Kong Cantonese | [68.4 MiB](https://github.com/hockyy/miteiru/releases/download/translation-en-yue-v1/Miteiru-language-translation-en-yue-win-x64.mtrpack) | 你放工想唔想飲咖啡呀？ |
+| Mandarin, Simplified | [68.3 MiB](https://github.com/hockyy/miteiru/releases/download/translation-en-zh-v1/Miteiru-language-translation-en-zh-win-x64.mtrpack) | 下班后想喝咖啡吗？ |
 | Mandarin, Traditional | Same Mandarin pack | 下班後想喝咖啡嗎？ |
 
-In Mandarin, choose **Simplified 简体** or **Traditional 繁體** above the translation controls. Study starts from your subtitle preference and leaves it unchanged. The initial preview uses different OPUS language tokens for each script and normalizes the result with local OpenCC. [Cantonese](../scripts/nmt/yue/README.md) uses an adapted checkpoint. The initial Mandarin pack uses the [original OPUS-MT model](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255) converted to INT8. Both can lose meaning, especially quantities and context. Both interpreted “Is there a table for three?” as a request for three tables. Put separate sentences on separate lines.
+In Mandarin, choose **Simplified 简体** or **Traditional 繁體** above the translation controls. Study starts from your subtitle preference and leaves it unchanged. Both packs adapt [Helsinki-NLP OPUS-MT](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh/tree/408d9bc410a388e1d9aef112a2daba955b945255) for CPU inference. Check names, quantities and context. For example, [Cantonese](../scripts/nmt/yue/README.md) can interpret “a table for three” as three tables. Put separate sentences on separate lines.
 
 Four launches of the Windows preview on an Intel Core Ultra 7 265K measured the time to the first rendered frame. The first click includes worker startup. Live edits include the 120 ms typing delay. All figures are medians for short English inputs with the app open and the pack installed.
 
 | Target | First click | Next five clicks | Uncached live edit | Cached backspace |
 | --- | ---: | ---: | ---: | ---: |
-| Cantonese | 191 ms | 58 ms | 167 ms | 5 ms |
-| Mandarin, Simplified | 184 ms | 55 ms | 156 ms | 3 ms |
-| Mandarin, Traditional | 197 ms | 49 ms | 160 ms | 2 ms |
+| Cantonese | 196 ms | 59.5 ms | 167 ms | 18.5 ms |
+| Mandarin, Simplified | 201 ms | 58 ms | 156.5 ms | 17 ms |
+| Mandarin, Traditional | 202.5 ms | 53.5 ms | 163.5 ms | 27 ms |
 
 ### First cloud correction round
 
-The separate local test build uses Mandarin `r1-e4-10b53fc1` and Cantonese `e3-e4a51aa8`. The original preview and public downloads keep their existing versions. The [manual workflow](../scripts/nmt/CONTINUAL.md#optional-modal-gpu) ran four epochs per language on a Modal L4. Each model trained on reviewed mistakes plus earlier examples and replay data. The new tests stayed local. Independent AI reviewers compared shuffled, unlabeled translations. Ties below include unchanged outputs.
+The 8.10.0 packs use Mandarin `r1-e4-10b53fc1` and Cantonese `e3-e4a51aa8`. The [manual workflow](../scripts/nmt/CONTINUAL.md#optional-modal-gpu) ran four epochs per language on a Modal L4. Each model trained on reviewed mistakes plus earlier examples and replay data. The new tests stayed local. Independent AI reviewers compared shuffled, unlabeled translations. Ties below include unchanged outputs.
 
 | Trial | Reviewed corrections | Wins / losses / ties on 40 unseen prompts | Major errors fixed / introduced on unseen prompts | Decision |
 | --- | ---: | ---: | ---: | --- |
-| Mandarin `r1-e4-10b53fc1` | 34 | 13 / 10 / 17 | 2 / 2 | Accepted for local testing |
+| Mandarin `r1-e4-10b53fc1` | 34 | 13 / 10 / 17 | 2 / 2 | Accepted |
 | Cantonese `r1-e4-b1e9e245` | 41 | 9 / 6 / 25 | 1 / 2 | Rejected |
 
 Mandarin now answers “Is there a table for three?” with 有三人桌吗？ It still makes mistakes, including adding 岛 to 九龙. The Cantonese trial introduced six serious errors while fixing five on the separate regression set. For example, it changed a movie starting in half an hour to one with half an hour left.
@@ -52,7 +52,7 @@ New exports place a matching `weights.json` next to the training checkpoint and 
 
 [Manual correction rounds](../scripts/nmt/CONTINUAL.md) keep Japanese, Cantonese and Mandarin histories separate. Installing a pack or translating a draft never starts training. Reviewing a candidate and accepting it for future training does not update installed packs.
 
-## Translate as I type (next update)
+## Translate as I type
 
 With the pack installed, **Translate as I type** is on by default. Turn it off for manual translation. The app remembers the setting. **Ctrl+Enter** and **Translate offline** skip the typing delay.
 

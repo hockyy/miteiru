@@ -77,8 +77,8 @@ function studyPanel(t: TestContext, tauriCore: object, ...replies: unknown[]) {
 }
 
 // Hold the native command open while the real pack hook and panel process progress events.
-function downloadablePanel(t: TestContext, id = TRANSLATION_PACK_ID, answer = 'また明日。') {
-  const pack = {id, title: id, bytes: 85 * 1024 * 1024, languages: [], plugins: [], weightVersion: 'e3-30ebe73f'};
+function downloadablePanel(t: TestContext, id = TRANSLATION_PACK_ID, answer = 'また明日。', local = false) {
+  const pack = {id, title: id, local, bytes: 85 * 1024 * 1024, languages: [], plugins: [], weightVersion: 'e3-30ebe73f'};
   const requests: string[][] = [];
   let installed = false;
   let job: ReturnType<typeof deferred<void>>;
@@ -108,7 +108,7 @@ function downloadablePanel(t: TestContext, id = TRANSLATION_PACK_ID, answer = '�
     requests,
     progress: (phase: LanguagePackProgress['phase']) => report({id, phase, done: 1, total: 2}),
     finish: () => job.resolve(),
-    fail: () => job.reject(new Error('ECHECKSUM')),
+    fail: (message = 'ECHECKSUM') => job.reject(new Error(message)),
   };
 }
 
@@ -333,8 +333,28 @@ for (const [lang, name, id, answer] of [
   ['zh-CN', 'Mandarin', 'translation-en-zh-win-x64', '明天见。'],
   ['yue', 'Cantonese', 'translation-en-yue-win-x64', '聽日見。'],
 ]) {
-  test(`Study installs the local ${name} archive and translates the existing draft without a key`, async t => {
+  test(`Study offers a ${name} download and a file import without a key`, async t => {
     const ui = downloadablePanel(t, id, answer);
+    ui.props.lang = lang;
+    ui.read();
+    await flushPromises();
+    ui.edit('See you tomorrow.');
+    assert.match(ui.html(), new RegExp(`English → ${name}.*Download offline translator.*85 MB.*Install from file.*names and quantities`));
+    const pending = ui.press('Download offline translator');
+    assert.deepEqual(ui.requests, [['langpack_install', id]]);
+    ui.progress('download');
+    assert.match(ui.html(), /<progress.*45%.*Cancel/);
+    ui.progress('install');
+    assert.match(ui.html(), /Installing…/);
+    ui.finish();
+    await pending;
+    assert.match(ui.html(), /Offline · Preview.*See you tomorrow\..*Translate offline/);
+    await ui.press('Translate offline');
+    assert.match(ui.html(), new RegExp(`role="status" lang="${lang}"[^>]*>${answer}`));
+  });
+
+  test(`Study installs the local ${name} archive and translates the existing draft without a key`, async t => {
+    const ui = downloadablePanel(t, id, answer, true);
     ui.props.lang = lang;
     ui.info[lang] = { version: 'e3-30ebe73f', modelSha256: '30ebe73f'.repeat(8) };
     ui.read();
@@ -345,6 +365,7 @@ for (const [lang, name, id, answer] of [
     assert.deepEqual(ui.infoCalls, []);
     const pending = ui.press('Install offline translator');
     assert.deepEqual(ui.requests, [['langpack_install', id]]);
+    assert.match(ui.html(), /Installing…/);
     ui.progress('install');
     assert.match(ui.html(), /Installing…/);
     ui.finish();
@@ -358,6 +379,32 @@ for (const [lang, name, id, answer] of [
     assert.deepEqual(ui.analyzed, [answer]);
   });
 }
+
+test('Study directs an incompatible translator file to Downloads and keeps the draft for retry', async t => {
+  const id = 'translation-en-zh-win-x64';
+  const ui = downloadablePanel(t, id);
+  ui.props.lang = 'zh-CN';
+  ui.read();
+  await flushPromises();
+  ui.edit('See you tomorrow.');
+  const pending = ui.press('Install from file');
+  await flushPromises();
+  assert.deepEqual(ui.requests, [['langpack_install_file', 'translator.mtrpack']]);
+  ui.fail(`EVERSION: old.mtrpack is the ${id} language pack, but not the version Miteiru expects`);
+  await pending;
+  assert.match(ui.html(), /See you tomorrow\..*Download offline translator.*role="alert".*Home → Downloads → Translation/);
+});
+
+test('Study uses Update for an older translator even when a portable archive is available', async t => {
+  const ui = studyPanel(t, {invoke: async () => ({
+    running: [], packs: [{id: 'translation-en-zh-win-x64', state: 'outdated', local: true}],
+  })}, false);
+  ui.props.lang = 'zh-CN';
+  ui.read();
+  await flushPromises();
+  assert.match(ui.html(), /aria-label="Update offline translator".*Update ·/);
+  assert.doesNotMatch(ui.html(), /Install offline translator|Download offline translator/);
+});
 
 test('Mandarin follows the subtitle script until changed and live typing uses only the current script', async t => {
   const ui = panel(t, true, undefined, '明天見。', '明天见。');

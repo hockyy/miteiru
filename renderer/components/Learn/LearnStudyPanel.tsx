@@ -7,7 +7,7 @@ import { CopyButton } from '../Utils/CopyButton';
 import { useAiTranslation } from '../../hooks/useAiTranslation';
 import { useOfflineTranslation } from '../../hooks/useOfflineTranslation';
 import { useLanguagePacks } from '../../hooks/useLanguagePacks';
-import { packSize, translationPackId } from '../../utils/languagePacks';
+import { packActionLabel, packSize, translationPackId } from '../../utils/languagePacks';
 import { useStoreData } from '../../hooks/useStoreData';
 import { getLanguageDisplayName, languageCodes } from '../../languages/manifest';
 import { defaultPrimarySubtitleStyling } from '../../utils/CJKStyling';
@@ -75,6 +75,7 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   const packs = useLanguagePacks(!!offlineLang);
   const packId = offlineLang && translationPackId(offlineLang);
   const pack = packs.status?.packs.find(item => item.id === packId);
+  const packAction = pack && packActionLabel(pack);
   const download = packs.active?.packId === packId ? packs.active : null;
   const offline = useOfflineTranslation(offlineLang, sourceInput,
     pack && pack.state === 'installed', liveLoaded && live && !composing && (!mandarin || styleLoaded));
@@ -212,22 +213,23 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
               </div>
               {download ? <div className="flex items-center gap-2">
                 <progress className="h-2 min-w-0 flex-1 accent-blue-700" aria-label="Offline translator" max={1} value={download.fraction}/>
-                <span role="status" className="text-xs tabular-nums">{!japanese || download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
+                <span role="status" className="text-xs tabular-nums">{download.installing ? 'Installing…' : `${Math.round(100 * download.fraction)}%`}</span>
                 {download.cancelable && <Button size="small" type="link" onPress={packs.cancel}>Cancel</Button>}
               </div> : <>
                 <p className={hint}>Translate into {japanese ? 'casual Japanese' : offlineName} on this computer without an API key.</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="small" disabled={packs.busy} aria-label={japanese ? 'Download offline translator' : 'Install offline translator'}
+                  <Button size="small" disabled={packs.busy} aria-label={`${packAction} offline translator`}
                     onPress={() => packs.installPack(pack.id)}>
                     <Download size={14} aria-hidden="true"/>
-                    {pack.state === 'outdated' ? 'Update' : japanese ? 'Download' : 'Install'} · {packSize(pack.bytes)}
+                    {packAction} · {packSize(pack.bytes)}
                   </Button>
-                  {japanese && <Button size="small" type="link" className="text-blue-700" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>}
+                  {!pack.local && <Button size="small" type="link" className="text-blue-700" disabled={packs.busy} onPress={packs.installFromFile}>Install from file</Button>}
                 </div>
               </>}
               {packs.error && <p role="alert" className="text-xs text-red-800">{packs.error.message}</p>}
             </div>
           )}
+          {!japanese && englishInput && <p className={hint}>These preview translations can get names and quantities wrong.</p>}
           {japanese && offline.ready === false && !pack && (
             <a className="block text-xs font-semibold text-blue-700 underline underline-offset-2"
               href={`${MITEIRU_REPO_URL}/blob/main/docs/OFFLINE_TRANSLATION.md`} target="_blank" rel="noreferrer">

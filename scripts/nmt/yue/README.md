@@ -1,8 +1,8 @@
 # English to Hong Kong Cantonese preview
 
-Choose **Cantonese → Study a text → Tools → Translate** in the local preview. Choose **Install** if needed. The label **Offline · Preview** confirms the worker is available. Type English or press **Ctrl+Enter** to skip the typing delay. Use **Open in Read** to look up Cantonese words.
+Choose **Cantonese → Study a text → Tools → Translate** on Windows x64 in Miteiru 8.10.0 or later. Download the translator if needed. The label **Offline · Preview** confirms the worker is available. Type English or press **Ctrl+Enter** to skip the typing delay. Use **Open in Read** to look up Cantonese words.
 
-The public 8.9.0 release includes the separate Japanese download. This experiment lives beside a separate Windows x64 executable. It has no published model or automatic download.
+The [revision 1 pack](https://github.com/hockyy/miteiru/releases/tag/translation-en-yue-v1) uses `e3-e4a51aa8`. The [follow-up comparison](../../../docs/OFFLINE_TRANSLATION.md#first-cloud-correction-round) found more major errors with the newer candidate, so the download keeps the three-epoch model.
 
 ## What worked
 
@@ -70,7 +70,7 @@ foreach ($lang in 'yue','zh-CN') {
 }
 ```
 
-Compare each generated `pack/translation-pack.json` with the corresponding [Cantonese](../yue-pack.json) or [Mandarin](../zh-pack.json) pin. A different build or training run can change the archive. Review the new weights, licenses and native executable before updating that target's pin and rebuilding Miteiru. Keep the Japanese release pin separate. The app rejects unrecognized archives.
+The Mandarin seed above is untuned. The [Mandarin pin](../zh-pack.json) includes a subsequent [correction round](../CONTINUAL.md). Compare the final `pack/translation-pack.json` for each language with its pin, including the [Cantonese pin](../yue-pack.json). A different build or training run can change the archive. Review the new weights, licenses and native executable before updating that target's pin and rebuilding Miteiru. Keep the Japanese release pin separate. The app rejects unrecognized archives.
 
 In a portable Windows build, place the two `.mtrpack` files under `translation-packs/` beside `miteiru.exe`. The app verifies each archive before installation. The [desktop smoke test](../../../docs/OFFLINE_TRANSLATION.md#timing) covers installation, model versions, live typing and cache reuse. It checks both Mandarin scripts when the Mandarin pack is available.
 

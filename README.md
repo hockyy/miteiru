@@ -119,7 +119,7 @@ More detail in [README_LANGUAGES.md](README_LANGUAGES.md).
 
 Choose Japanese and open **Study a text**. Under **Tools → Translate**, type an English sentence. **Word by word · Offline** shows possible Japanese meanings as you type, including notes for words like “the”.
 
-On Windows x64, get the optional [offline English → Japanese translator](docs/OFFLINE_TRANSLATION.md) from **Home → Downloads → Translation** or directly in Study. Press **Ctrl+Enter** to translate into casual Japanese on your CPU.
+On Windows x64, install an [offline translator](docs/OFFLINE_TRANSLATION.md) for **Japanese, Cantonese or Mandarin** from **Home → Downloads → Translation** or directly in Study. Type English to see a translation as you pause. Press **Ctrl+Enter** for an immediate result. The Mandarin pack supports both Simplified and Traditional characters.
 
 For corrections, select **Practice** at the top of Study, write a sentence or request one, then try translating it. Mixed-language attempts are welcome. Use the [assistant inbox](docs/TRANSLATION_PRACTICE.md) or OpenRouter to get feedback. Hover over a correction to see which phrases go together, or select it to see why the wording changed.
 
@@ -143,7 +143,7 @@ Yes: no account, no ads, no subscription. Miteiru is licensed under [CC BY-NC-SA
 <details>
 <summary><b>Does it need the internet?</b></summary>
 
-After you install a language pack, local videos, subtitles and dictionary lookups work offline. The optional English → Japanese pack also translates offline. Downloads, YouTube, OpenRouter, lyrics search and optional sync use the internet.
+After you install a language pack, local videos, subtitles and dictionary lookups work offline. The optional Windows translation packs also run offline. Downloads, YouTube, OpenRouter, lyrics search and optional sync use the internet.
 
 </details>
 

@@ -52,11 +52,11 @@ export async function benchmarkTranslation(lang: 'ja' | 'yue' | 'zh-CN' | 'zh-TW
   const {smokeLanguagePacks} = await invoke<{smokeLanguagePacks?: string}>('sys_info');
   let installation = 'existing';
   if (pack && pack.state !== 'installed') {
-    if (lang !== 'ja') installation = 'local';
-    else if (smokeLanguagePacks) {
+    if (smokeLanguagePacks) {
       await langpackInstallFile([smokeLanguagePacks, pack.file].join('/'));
       installation = 'file';
-    } else installation = 'download';
+    } else if (pack.state === 'outdated') installation = 'update';
+    else installation = pack.local ? 'local' : 'download';
   }
   const mount = document.createElement('div');
   Object.assign(mount.style, {position: 'fixed', inset: '0 auto 0 0', width: '440px', zIndex: '10000'});
@@ -68,8 +68,9 @@ export async function benchmarkTranslation(lang: 'ja' | 'yue' | 'zh-CN' | 'zh-TW
       onMoveToAnalyzer={noop} onLookup={noop} onOpenSettings={noop} />);
     const input = await waitFor(mount, 'the Study panel', () =>
       mount.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text to translate"]'));
-    if (installation === 'download' || installation === 'local') {
-      const label = installation === 'local' ? 'Install offline translator' : 'Download offline translator';
+    if (installation === 'download' || installation === 'local' || installation === 'update') {
+      const label = installation === 'local' ? 'Install offline translator' :
+        installation === 'update' ? 'Update offline translator' : 'Download offline translator';
       const button = await waitFor(mount, label, () =>
         mount.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]:enabled`));
       button.click();
@@ -120,6 +121,10 @@ export async function benchmarkTranslation(lang: 'ja' | 'yue' | 'zh-CN' | 'zh-TW
     } else {
       const markers = {yue: /[啲咗嘅佢哋喺唔聽]/, 'zh-CN': /[见们车伞么吗该]/, 'zh-TW': /[見們車傘麼嗎該]/};
       if (!samples.some(s => markers[lang].test(s.text))) throw new Error(`No ${lang} markers in translated samples.`);
+      const climate = samples.at(-1)!.text;
+      if (!/全球/.test(climate) || !/企[鵝鹅]/.test(climate)) {
+        throw new Error(`Lost part of the climate sentence in ${lang}: ${climate}`);
+      }
     }
     // Include the typing delay and first rendered frame, then erase a character to revisit a cached draft.
     const live = [];

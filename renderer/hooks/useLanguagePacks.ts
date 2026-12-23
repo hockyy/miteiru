@@ -53,7 +53,7 @@ export interface PackInstallProgress {
   /** Bytes downloaded so far and in total, for "12.3 of 33 MB". */
   doneBytes: number;
   totalBytes: number;
-  /** True during the checksum and file-writing phases. */
+  /** True for a local install or during verification and file writing. */
   installing: boolean;
   /** A download can be cancelled; installing from a file cannot. */
   cancelable: boolean;
@@ -72,6 +72,10 @@ const errorText = (error: unknown): string => {
 
 const languageNameOf = (pluginId: string | null) =>
   languageModes.find((mode) => mode.pluginId === pluginId)?.englishName ?? 'that language';
+
+// Once the installer reports a phase, it takes precedence over the initial archive check.
+const isInstalling = (pack: LanguagePack | undefined, progress: LanguagePackProgress | null) =>
+  progress ? progress.phase !== 'download' : !!pack?.local;
 
 /**
  * The language packs on this computer: which are installed, and the one install that may run at a
@@ -151,7 +155,7 @@ export const useLanguagePacks = (enabled = true) => {
       fraction: progressFraction(job.progress, packs, 0),
       doneBytes: downloadedBytes(job.progress, packs, 0),
       totalBytes: packs[0].bytes,
-      installing: Boolean(job.progress && job.progress.phase !== 'download'),
+      installing: isInstalling(pack, job.progress),
       cancelable: true,
     };
   })();
@@ -193,7 +197,7 @@ export const useLanguagePacks = (enabled = true) => {
         fraction: progressFraction(progress, packs, index),
         doneBytes: downloadedBytes(progress, packs, index),
         totalBytes,
-        installing: Boolean(progress && progress.phase !== 'download'),
+        installing: isInstalling(packs[index], progress),
         cancelable: true,
       });
     };

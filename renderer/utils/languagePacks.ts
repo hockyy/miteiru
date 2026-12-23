@@ -31,6 +31,8 @@ export interface LanguagePack {
   state: PackState;
   dir: string | null;
   installedSha256: string | null;
+  /** A portable archive is available beside the app. */
+  local?: boolean;
   weightVersion?: string | null;
   revision?: number | null;
   installedRevision?: number | null;
@@ -210,6 +212,9 @@ export const friendlyPackError = (message: string, languageName: string, appVers
       }
       // Rust says "<file> is the <id> language pack, but not the version …".
       const packId = /the\s+([\w-]+)\s+language pack/i.exec(detail)?.[1] ?? '';
+      if (isTranslationPack(packId)) {
+        return {message: 'That translation pack does not match this build. Find compatible packs in Home → Downloads → Translation.', details: raw};
+      }
       const packName = PACK_NAMES[packId.toLowerCase()] ?? languageName;
       const release = appVersion
         ? `Download the one for v${appVersion.replace(/^v/, '')} from its release page.`
@@ -230,13 +235,16 @@ export const friendlyPackError = (message: string, languageName: string, appVers
   }
 };
 
+export const packActionLabel = (pack: LanguagePack) =>
+  pack.state === 'outdated' ? 'Update' : pack.local ? 'Install' : 'Download';
+
 /** The state as a word for the Languages list. */
-export const packStateLabel = (state: PackState): string => {
+export const packStateLabel = (state: PackState, local = false): string => {
   switch (state) {
     case 'bundled': return 'Built in';
     case 'installed': return 'Installed';
     case 'outdated': return 'Update available';
-    case 'missing': return 'Not downloaded';
+    case 'missing': return local ? 'Ready to install' : 'Not downloaded';
   }
 };
 
