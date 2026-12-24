@@ -80,14 +80,18 @@ to support independent updates.
 
 ## What ships where
 
+These are the 8.11.2 revisions. Adding [category metadata](DATA_FORMAT.md#schema-compatibility)
+changes the file hashes, so the spoken pack advances from r1 to r2 and notes
+from r2 to r3. The public 8.11.1 files remain usable as schema v1.
+
 | ID | Revision | Contents | Compressed bytes |
 | --- | ---: | --- | ---: |
-| `spoken` | 1 | 5,223 definitions and phrases across three languages | 341,564 |
-| `notes-ja` | 2 | 6,115 lessons and 18,346 translated examples | 1,447,692 |
-| `notes-yue` | 2 | 6,120 lessons and 18,364 translated examples | 1,430,294 |
-| `notes-zh` | 2 | 6,187 lessons and 18,573 translated examples | 1,832,417 |
+| `spoken` | 2 | 5,223 definitions and phrases across three languages | 341,657 |
+| `notes-ja` | 3 | 6,115 lessons and 18,346 translated examples | 1,447,741 |
+| `notes-yue` | 3 | 6,120 lessons and 18,364 translated examples | 1,430,343 |
+| `notes-zh` | 3 | 6,187 lessons and 18,573 translated examples | 1,832,466 |
 
-The three notes packs total 4,710,403 bytes for 18,422 lessons and
+The three notes packs total 4,710,550 bytes for 18,422 lessons and
 55,283 translated examples. The Mandarin count includes 6,176 lessons with
 parallel Traditional data and 11 Traditional-specific entries. A parallel
 spelling counts once.

@@ -2,6 +2,7 @@ import {createHash} from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {get, tableHeader} from "../helpers/dataTable";
+import {checkTableSchema} from "../helpers/tableSchema.mjs";
 import {readSpokenPack, type SpokenPack} from "../dictionary/studyPacks";
 
 const readPack = async (file: string) => {
@@ -28,6 +29,7 @@ export const headlessSpokenPack = async (root: string, overrides: string[], seed
     const folder = path.join(root, entry.name);
     try {
       const info = JSON.parse(fs.readFileSync(path.join(folder, "pack.json"), "utf8"));
+      checkTableSchema("language-pack/spoken", info);
       const file = path.join(folder, "language-assets", "spoken", "data.mtrpack");
       if (info.id !== "spoken" || info.bytes > 10_000_000 || info.bytes !== fs.statSync(file).size ||
           createHash("sha256").update(fs.readFileSync(file)).digest("hex") !== info.sha256) continue;

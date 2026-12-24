@@ -1,6 +1,7 @@
 import fsPromises from "node:fs/promises";
 import zlib from "node:zlib";
 import {promisify} from "node:util";
+import {checkTableSchema} from "./tableSchema.mjs";
 
 const zstdDecompress = promisify(zlib.zstdDecompress) as (data: Uint8Array) => Promise<Buffer>;
 
@@ -23,6 +24,8 @@ export type BlockRef = [string, number, number, number];
 export interface TableHeader {
   format: number;
   dataset: string;
+  schemaCategory: string;
+  schemaVersion: number;
   version: string;
   codec: string;
   compression: "zstd";
@@ -78,6 +81,7 @@ const parseHeader = (value: unknown, path: string, dataLength: number): TableHea
   for (const field of ["dataset", "version", "codec"]) {
     if (typeof header[field] !== "string") throw bad(`header has no ${field}`);
   }
+  Object.assign(header, checkTableSchema(header.dataset, header));
   if (header.compression !== "zstd") throw bad(`unsupported compression ${String(header.compression)}`);
   if (!isCount(header.entries)) throw bad("bad entry count");
   if (!Array.isArray(header.blocks)) throw bad("header has no block list");

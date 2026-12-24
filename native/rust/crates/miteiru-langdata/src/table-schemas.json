@@ -1,0 +1,41 @@
+{
+  "versions": {
+    "japanese": 1,
+    "mandarin": 1,
+    "cantonese": 1,
+    "vietnamese": 1,
+    "hanzi": 1,
+    "spoken": 1,
+    "study-notes": 1,
+    "english-dictionary": 1,
+    "translation-runtime": 1,
+    "jmdict": 1,
+    "kanjidic": 1,
+    "chinese-dictionary": 1,
+    "kanji-strokes": 1,
+    "hanzi-strokes": 1,
+    "english-definitions": 1
+  },
+  "datasets": {
+    "language-pack/japanese": "japanese",
+    "language-pack/mandarin": "mandarin",
+    "language-pack/cantonese": "cantonese",
+    "language-pack/vietnamese": "vietnamese",
+    "language-pack/hanzi": "hanzi",
+    "language-pack/spoken": "spoken",
+    "language-pack/notes-ja": "study-notes",
+    "language-pack/notes-zh": "study-notes",
+    "language-pack/notes-yue": "study-notes",
+    "language-pack/notes-en": "english-dictionary",
+    "language-pack/translation-en-ja-win-x64": "translation-runtime",
+    "language-pack/translation-en-yue-win-x64": "translation-runtime",
+    "language-pack/translation-en-zh-win-x64": "translation-runtime",
+    "japanese/jmdict": "jmdict",
+    "japanese/kanjidic": "kanjidic",
+    "mandarin/cc-cedict": "chinese-dictionary",
+    "cantonese/cantodict": "chinese-dictionary",
+    "han-character-core/kanji": "kanji-strokes",
+    "han-character-core/hanzi": "hanzi-strokes",
+    "english/definitions": "english-definitions"
+  }
+}

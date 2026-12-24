@@ -45,7 +45,7 @@ export function buildTranslationPack(
   const file = packFileName(id);
   const target = join(output, file);
   mkdirSync(output, {recursive: true});
-  writeTable(target, {
+  const {schema} = writeTable(target, {
     dataset: PACK_DATASET_PREFIX + id,
     version: contentVersion(entries),
     codec: "file",
@@ -58,7 +58,7 @@ export function buildTranslationPack(
   }, entries, {blockBytes: 1024 * 1024, soloBytes: 1024 * 1024, level: 9});
   const bytes = readFileSync(target);
   const pack: TranslationPack = {
-    id, title, file, bytes: bytes.length, sha256: sha256(bytes),
+    id, ...schema, title, file, bytes: bytes.length, sha256: sha256(bytes),
     workerSha256: sha256(entries.find(([key]) => key === prefix + worker)![1]), plugins: [], languages: [],
     ...model.metadata,
   };

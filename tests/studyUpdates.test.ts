@@ -30,10 +30,11 @@ test("staging validates bytes and revisions, then emits just the updated pack wi
       const revision = id === "notes-yue" ? 3 : 1;
       const file = `Miteiru-language-${id}.mtrpack`;
       const target = path.join(dir, file);
-      writeTable(target, {
+      const {schema} = writeTable(target, {
         dataset: "language-pack/" + id, codec: id === "spoken" ? "file" : "text",
         source: {name: "test", url: "", license: ""}, version: `v1-r${revision}`
       }, [["test", Buffer.from("fixture")]]);
+      assert.deepEqual(schema, {schemaCategory: id === "spoken" ? "spoken" : "study-notes", schemaVersion: 1});
       const bytes = fs.readFileSync(target);
       return {id, revision, file, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), terms: 1};
     });
@@ -56,6 +57,10 @@ test("staging validates bytes and revisions, then emits just the updated pack wi
     await assert.rejects(stage(), /header/);
     save(current, change({file: "../wrong.mtrpack"}));
     await assert.rejects(stage(), /Invalid/);
+    save(current, change({schemaCategory: "spoken"}));
+    await assert.rejects(stage(), /Unsupported schema/);
+    save(current, change({schemaVersion: 2}));
+    await assert.rejects(stage(), /Unsupported schema/);
     save(current, packs);
     const name = "Miteiru-language-notes-yue-v1-r3.mtrpack";
     assert.deepEqual(await stage(), [name]);

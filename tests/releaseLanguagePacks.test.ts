@@ -4,6 +4,7 @@ import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {test} from "node:test";
+import {checkPackHeader} from "../scripts/data/checkPackHeader.mjs";
 import {checkManifest, planPacks, releaseLanguagePacks, uploads, verifyPacks} from "../scripts/releaseLanguagePacks.mjs";
 
 const repo = "owner/miteiru";
@@ -12,10 +13,19 @@ const owner = "v8.10.0";
 const name = "language-packs.json";
 const ids = ["japanese", "hanzi", "mandarin", "cantonese", "vietnamese", "spoken", "notes-ja", "notes-yue", "notes-zh", "notes-en"];
 const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
-const pack = (id: string) => ({id, file: `Miteiru-language-${id}.mtrpack`, bytes: id.length, sha256: sha(id)});
+function archive(id: string, fields = {}) {
+  const codec = ["notes-ja", "notes-zh", "notes-yue"].includes(id) ? "text" : "file";
+  const header = Buffer.from(JSON.stringify({format: 2, dataset: "language-pack/" + id, codec, version: "1",
+    compression: "zstd", entries: 0, blocks: [], ...fields}));
+  const prefix = Buffer.alloc(12);
+  prefix.write("MTRPACK2");
+  prefix.writeUInt32LE(header.length, 8);
+  return Buffer.concat([prefix, header]);
+}
+const pack = (id: string) => ({id, file: `Miteiru-language-${id}.mtrpack`, bytes: archive(id).length, sha256: sha(archive(id))});
 const manifest = {format: 1, appVersion: tag.slice(1), baseUrl: `https://github.com/${repo}/releases/download/${tag}/`, packs: ids.map(pack)};
 const asset = (name: string, bytes: string | Buffer) => ({name, state: "uploaded", digest: "sha256:" + sha(bytes), size: bytes.length});
-const existing = (id: string) => asset(pack(id).file, id);
+const existing = (id: string) => asset(pack(id).file, archive(id));
 const previous = {tag: owner, draft: false, prerelease: false, published_at: "2026-01-01", assets: ids.slice(0, -1).map(existing)};
 const draft = () => ({tag, draft: true, prerelease: false, published_at: null, assets: [] as ReturnType<typeof asset>[]});
 
@@ -37,10 +47,24 @@ test("reuse requires an exact match on a published, older desktop release", () =
   assert.deepEqual(result.at(-1), en);
 });
 
+test("the archive must match the category and schema of the release row even with a valid checksum", () => {
+  const row = {...pack("notes-ja"), schemaCategory: "study-notes", schemaVersion: 1};
+  checkPackHeader(row, archive(row.id));
+  checkPackHeader(row, archive(row.id, {schemaCategory: "study-notes", schemaVersion: 1}));
+  for (const patch of [{schemaVersion: 2}, {schemaCategory: "spoken"}, {schemaVersion: null},
+    {dataset: "language-pack/notes-yue"}, {format: 3}, {codec: "file"}]) {
+    assert.throws(() => checkPackHeader(row, archive(row.id, patch)), /schema|header/);
+  }
+});
+
 test("a modern release requires a complete manifest with local filenames and safe source tags", () => {
   checkManifest(manifest, tag, repo);
   assert.throws(() => checkManifest(manifest, tag, "another/repo"));
   assert.throws(() => checkManifest({...manifest, packs: manifest.packs.slice(0, -1)}, tag, repo), /notes-en/);
+  for (const invalid of [{schemaCategory: "spoken"}, {schemaVersion: null}, {schemaVersion: "1"}, {schemaVersion: 2}]) {
+    const packs = [{...manifest.packs[0], ...invalid}, ...manifest.packs.slice(1)];
+    assert.throws(() => checkManifest({...manifest, packs}, tag, repo), /Unsupported schema/);
+  }
   for (const bad of [{releaseTag: "v1.2.3/../.."}, {releaseTag: tag}, {file: "../wrong"}, {bytes: 0}, pack("hanzi")]) {
     const packs = [{...manifest.packs[0], ...bad}, ...manifest.packs.slice(1)];
     assert.throws(() => checkManifest({...manifest, packs}, tag, repo));
@@ -96,7 +120,7 @@ test("draft upload, retry, publication checks and offline download all use the i
       if (args.includes("--output")) return uploaded.get(name)!;
       const files = args.flatMap((v, i) => v === "--pattern" ? [args[i + 1]] : []);
       requests.push([source, ...files]);
-      for (const file of files) writeFileSync(join(dest, file), manifest.packs.find(p => p.file === file)!.id);
+      for (const file of files) writeFileSync(join(dest, file), archive(manifest.packs.find(p => p.file === file)!.id));
     }
     return Buffer.alloc(0);
   };
@@ -105,7 +129,7 @@ test("draft upload, retry, publication checks and offline download all use the i
     mkdirSync(dest);
     const reset = () => writeFileSync(join(work, name), JSON.stringify(manifest));
     reset();
-    for (const p of manifest.packs) writeFileSync(join(work, p.file), p.id);
+    for (const p of manifest.packs) writeFileSync(join(work, p.file), archive(p.id));
     run("plan");
     run("upload");
     assert.deepEqual([...uploaded.keys()], [pack("notes-en").file, name]);

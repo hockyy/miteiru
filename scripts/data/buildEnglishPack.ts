@@ -101,11 +101,11 @@ export function writeEnglishPack(entries: ReadonlyMap<string, Lexeme>, output: s
     const data = fs.readFileSync(table);
     fs.mkdirSync(output, {recursive: true});
     const target = path.join(output, file);
-    writeTable(target, {
+    const {schema} = writeTable(target, {
       dataset: "language-pack/" + id, version: hash(data).slice(0, 12), codec: "file", source
     }, [["notes-en/dictionary.mtrpack", data], ["notes-en/NOTICE.txt", notice]], {level: 1});
     const bytes = fs.readFileSync(target);
-    return {id, title: "English dictionary and notes", file, bytes: bytes.length, sha256: hash(bytes),
+    return {id, ...schema, title: "English dictionary and notes", file, bytes: bytes.length, sha256: hash(bytes),
       plugins: [], languages: [], terms: entries.size};
   } finally {
     fs.rmSync(tmp, {recursive: true, force: true});

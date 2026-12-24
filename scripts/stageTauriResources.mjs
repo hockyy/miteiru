@@ -18,6 +18,8 @@ import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkPackHeader} from './data/checkPackHeader.mjs';
+import {checkTableSchema} from '../main/helpers/tableSchema.mjs';
 
 const require = createRequire(import.meta.url);
 const {compressLanguageAssets} = require('./compressLanguageAssets.js');
@@ -65,10 +67,13 @@ if (packsDirectory) {
   console.warn(`[stageTauriResources] No language assets in ${assetsSource}; the build offers no language packs.`);
 }
 const seed = readFileSync(path.join(packsOutput, spoken));
-const expected = JSON.parse(readFileSync(manifestStage, 'utf8')).packs.find(pack => pack.id === 'spoken');
+const {packs: stagedPacks} = JSON.parse(readFileSync(manifestStage, 'utf8'));
+for (const pack of stagedPacks) checkTableSchema('language-pack/' + pack.id, pack);
+const expected = stagedPacks.find(pack => pack.id === 'spoken');
 if (expected?.file !== spoken || expected.sha256 !== createHash('sha256').update(seed).digest('hex')) {
   throw new Error('The spoken dictionary does not match the staged manifest.');
 }
+checkPackHeader(expected, seed);
 writeFileSync(path.join(stage, spoken), seed);
 
 // ---- libmpv ----

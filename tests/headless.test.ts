@@ -113,6 +113,8 @@ test("installedPackRoots takes the newest finished install of each pack", () => 
   };
   install("japanese-aaa-1", "japanese", 100, ["japanese"]);
   install("japanese-bbb-2", "japanese", 200, ["japanese", "han-character-core"]);
+  install("japanese-future", "japanese", 300, ["japanese"]);
+  fs.writeFileSync(path.join(root, "japanese-future", "pack.json"), JSON.stringify({id: "japanese", installedAt: 300, schemaVersion: 2}));
   install("mandarin-ccc-1", "mandarin", 50, ["mandarin"]);
   install("cantonese-ddd-1", "cantonese", 300, ["cantonese"], false);
   install(".partial-vietnamese", "vietnamese", 400, ["vietnamese"]);

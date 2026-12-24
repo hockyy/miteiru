@@ -36,6 +36,8 @@ Block offsets in the header count from the start of the data section (byte 12+`H
 {
   "format": 2,
   "dataset": "han-character-core/hanzi",
+  "schemaCategory": "hanzi-strokes",
+  "schemaVersion": 1,
   "version": "1.0.0",
   "codec": "mmah-svg-1",
   "compression": "zstd",
@@ -47,12 +49,63 @@ Block offsets in the header count from the start of the data section (byte 12+`H
 
 - `format`: the container version, `2`. A reader refuses any other.
 - `dataset`: an id for what the table holds, by convention `<plugin>/<name>`.
+- `schemaCategory` and `schemaVersion` identify the [record schema](#schema-compatibility) that a reader must understand.
 - `version`: the version of the data, free text. It records which source release was packed.
 - `codec`: how a value turns into what the app reads (below).
 - `compression`: `zstd`, the only one so far.
 - `source`: where the data comes from: its `name`, `url` and `license`. Credits for the app are taken from here.
 - `entries`: the number of entries. It must equal the sum of the block entry counts.
 - `blocks`: one `[first key, offset, compressed length, entry count]` per block, in key order. The first key is the key of the block's first entry (JSON text, so keys must be valid UTF-8).
+
+## Schema compatibility
+
+Each category has its own positive integer version. The [schema registry](../native/rust/crates/miteiru-langdata/src/table-schemas.json)
+maps each dataset to its category and the version this build understands. The
+writer and both readers use that file. For example, a change to the layout
+of study notes can move `study-notes` to v2 while `spoken` stays at v1.
+
+| Dataset or pack | Category |
+| --- | --- |
+| `language-pack/notes-ja`, `language-pack/notes-yue`, `language-pack/notes-zh` | `study-notes` |
+| `language-pack/spoken` | `spoken` |
+| `language-pack/notes-en` and its inner `english/definitions` | `english-dictionary` and `english-definitions` respectively |
+| Japanese, Mandarin, Cantonese, Vietnamese and Hanzi archives | Each has its own pack ID as its category |
+| Japanese word and character tables | `jmdict` and `kanjidic` |
+| Mandarin and Cantonese word tables | `chinese-dictionary` |
+| Kanji and Hanzi stroke tables | `kanji-strokes` and `hanzi-strokes` |
+| Windows translation archives for all three targets | `translation-runtime` |
+
+### Reader contract
+
+1. Select a supported dataset and codec for the requested operation. An
+   archive with ID `notes-ja` must contain dataset `language-pack/notes-ja`.
+   Two languages can share a schema without being interchangeable.
+2. Read the category and version from the individual catalog row and again
+   from the archive header. For each missing category, infer it from the
+   dataset. Only a missing version defaults to 1. Reject explicit nulls,
+   strings in the version field, booleans, fractions and unsupported values.
+   A supplied category must match the registered category for that dataset.
+   Generic tools treat unregistered tables as a separate v1 namespace named
+   after the dataset. Applications should only decode datasets they recognize.
+3. Require agreement with the supported version in **both** locations.
+   Verify file size and SHA-256. Check each nested table against its own
+   dataset, codec and schema before promoting the staged installation.
+   Unsupported metadata must leave the last compatible copy active.
+4. Store the validated category and version in the install marker. On restart,
+   skip incompatible installs when selecting or pruning local versions.
+
+The desktop catalog and study catalog keep `format: 1`. The table container
+keeps `format: 2` and the `MTRPACK2` magic. The header's `version`, study
+`revision`, archive checksum and model metadata have independent meanings.
+Changing a gloss, adding an example or retraining weights normally changes
+content only. Reinterpreting a key or changing a required field's type
+requires a new schema version for that category and a compatible decoder.
+
+The first explicit headers change archive bytes once. Never replace a
+published digest or reissue an existing study revision. Clients predating
+these checks ignore extra header fields, so incompatible study data must
+also use a new release channel and filename generation. Keep
+`study-packs-v1` compatible with v1 clients.
 
 ## Entries and order
 
@@ -243,6 +296,7 @@ The app never needs to query GitHub for the location of a reused pack.
   "appVersion": "8.0.0",
   "baseUrl": "https://github.com/hockyy/miteiru/releases/download/v8.0.0/",
   "packs": [{"id": "vietnamese", "title": "Vietnamese", "file": "Miteiru-language-vietnamese.mtrpack",
+             "schemaCategory": "vietnamese", "schemaVersion": 1,
              "bytes": 618226, "sha256": "…", "plugins": ["vietnamese"], "languages": ["vietnamese"]}]
 }
 ```
@@ -293,7 +347,7 @@ The first form prints the header summary (dataset, version, codec, source, entry
 - Bump `format` for a change to the container (layout, header meaning, block layout) that an old reader would misread. Readers refuse formats they do not know.
 - Bump the codec id (`mmah-svg-1` to `mmah-svg-2`) for a change that old values would not decode under. Keep the old codec in `dataCodecs.ts` only while shipped tables use it; unreleased formats can simply be replaced.
 - `version` in the header is the data's own version and changes with the data, not the format.
-- Keys are part of a dataset's contract with its reader: renaming a key scheme is a new `dataset` version for that reader.
+- Bump only the affected [category schema](#schema-compatibility) for incompatible keys or record layouts.
 
 ## Sizes
 

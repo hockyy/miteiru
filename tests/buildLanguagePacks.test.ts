@@ -90,6 +90,10 @@ test("every pack is built, and the files inside read back byte for byte", async 
     clearTableCaches();
     const {header} = await openTable(file);
     assert.equal(header.dataset, `language-pack/${pack.id}`);
+    assert.equal(pack.schemaCategory, pack.id);
+    assert.equal(pack.schemaVersion, 1);
+    assert.equal(header.schemaCategory, pack.schemaCategory);
+    assert.equal(header.schemaVersion, pack.schemaVersion);
     assert.equal(header.codec, "file");
     assert.equal(header.compression, "zstd");
     assert.match(header.version, /^[0-9a-f]{12}$/);

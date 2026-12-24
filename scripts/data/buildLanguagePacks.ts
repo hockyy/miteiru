@@ -125,6 +125,8 @@ export const contentVersion = (entries: Array<[string, Buffer]>) => {
 
 export interface BuiltPack {
   id: string;
+  schemaCategory: string;
+  schemaVersion: number;
   title: string;
   file: string;
   bytes: number;
@@ -159,9 +161,9 @@ export const buildPack = (assetsRoot: string, outputDirectory: string, pack: Pac
   };
   const file = packFileName(pack.id);
   const target = path.join(outputDirectory, file);
-  writeTable(target, fields, entries, {blockBytes: BLOCK_BYTES, soloBytes: BLOCK_BYTES, level: PACK_LEVEL});
+  const {schema} = writeTable(target, fields, entries, {blockBytes: BLOCK_BYTES, soloBytes: BLOCK_BYTES, level: PACK_LEVEL});
   const bytes = fs.readFileSync(target);
-  return {id: pack.id, title: pack.title, file, bytes: bytes.length, sha256: sha256(bytes), plugins: pack.plugins, languages: pack.languages};
+  return {id: pack.id, ...schema, title: pack.title, file, bytes: bytes.length, sha256: sha256(bytes), plugins: pack.plugins, languages: pack.languages};
 };
 
 export interface BuildOptions {

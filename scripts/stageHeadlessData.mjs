@@ -35,6 +35,8 @@ const BUILDER_FILES = [
   'scripts/stageHeadlessData.mjs',
   'scripts/data/buildDictionaryTables.ts',
   'scripts/data/writeTable.ts',
+  'main/helpers/tableSchema.mjs',
+  'native/rust/crates/miteiru-langdata/src/table-schemas.json',
   'main/dictionary/levelDictionary.ts',
   'main/dictionary/jmdictDb.ts',
   'main/dictionary/kanjidicDb.ts',

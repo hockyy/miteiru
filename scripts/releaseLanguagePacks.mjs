@@ -6,6 +6,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkTableSchema} from '../main/helpers/tableSchema.mjs';
+import {checkPackHeader} from './data/checkPackHeader.mjs';
 
 const manifestFile = 'language-packs.json';
 const required = ['japanese', 'hanzi', 'mandarin', 'cantonese', 'vietnamese', 'spoken', 'notes-ja', 'notes-yue', 'notes-zh', 'notes-en'];
@@ -33,6 +35,7 @@ export function checkManifest(data, tag, repo) {
         (p.releaseTag !== undefined && (typeof p.releaseTag !== 'string' || !tagPattern.test(p.releaseTag) || compare(p.releaseTag, tag) >= 0))) {
       throw new Error(`Invalid or repeated pack ${p.id}`);
     }
+    checkTableSchema('language-pack/' + p.id, p);
     ids.add(p.id);
   }
   if (!legacy(tag)) {
@@ -82,6 +85,7 @@ function verifyFiles(packs, dir) {
   for (const pack of packs) {
     const bytes = readFileSync(path.join(dir, pack.file));
     if (bytes.length !== pack.bytes || digest(bytes) !== pack.sha256) throw new Error(`Wrong local bytes for ${pack.file}`);
+    checkPackHeader(pack, bytes);
   }
 }
 

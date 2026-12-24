@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 const MAGIC: &[u8; 8] = b"MTRPACK2";
 const PREAMBLE_BYTES: u64 = 12;
@@ -22,6 +22,27 @@ const FORMAT: u64 = 2;
 const CACHE_BUDGET: usize = 32 * 1024 * 1024;
 /// A decoded block is far smaller than this; the cap only stops a corrupt block from filling memory.
 const MAX_BLOCK_BYTES: u64 = 64 * 1024 * 1024;
+
+// The same registry drives the JS writer, the worker and the release tools.
+// Only missing fields are legacy. JSON null is an explicit invalid value.
+static SCHEMAS: LazyLock<Value> = LazyLock::new(|| {
+  serde_json::from_str(include_str!("table-schemas.json")).expect("invalid built-in table schemas")
+});
+
+pub fn check_schema<'a>(dataset: &'a str, category: Option<&Value>, version: Option<&Value>) -> Result<(&'a str, u64), String> {
+  if dataset.is_empty() {
+    return Err("missing table dataset".into());
+  }
+  let (expected, current) = match SCHEMAS["datasets"].get(dataset).and_then(Value::as_str) {
+    Some(name) => (name, SCHEMAS["versions"][name].as_u64().ok_or("invalid built-in schema")?),
+    None => (dataset, 1), // Standalone tables have their own v1 namespace.
+  };
+  let actual = version.map_or(Some(1), Value::as_u64);
+  if category.is_some_and(|c| c.as_str() != Some(expected)) || actual != Some(current) {
+    return Err(format!("unsupported schema for {dataset}, expected {expected} v{current}"));
+  }
+  Ok((expected, current))
+}
 
 fn corrupt(path: &str, why: &str) -> String {
   format!("EIO: i/o error, table '{path}' is corrupt ({why})")
@@ -91,6 +112,8 @@ fn parse_header(value: &Value, path: &str, data_length: u64) -> Result<Vec<Block
       return Err(bad(&format!("header has no {field}")));
     }
   }
+  check_schema(header["dataset"].as_str().unwrap(), header.get("schemaCategory"), header.get("schemaVersion"))
+    .map_err(|why| bad(&why))?;
   if header.get("compression").and_then(Value::as_str) != Some("zstd") {
     return Err(bad("unsupported compression"));
   }
@@ -819,6 +842,10 @@ mod tests {
       assert!(error.contains(why), "{name}: {error}");
     };
     reject("h-format", &|h| h["format"] = 3.into(), "unsupported format");
+    reject("h-category", &|h| h["schemaCategory"] = "spoken".into(), "unsupported schema");
+    for invalid in [Value::Null, 0.into(), 2.into(), (-1).into(), "1".into(), true.into(), 1.5.into()] {
+      reject("h-schema", &|h| h["schemaVersion"] = invalid.clone(), "unsupported schema");
+    }
     reject("h-compression", &|h| h["compression"] = "gzip".into(), "unsupported compression");
     reject("h-dataset", &|h| { h.as_object_mut().unwrap().remove("dataset"); }, "no dataset");
     reject("h-entries", &|h| h["entries"] = 99.into(), "do not add up");

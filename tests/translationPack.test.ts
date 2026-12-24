@@ -36,6 +36,7 @@ test("the Windows translation download contains only the native files, model and
   const bytes = readFileSync(path);
   assert.deepEqual(manifest, {
     id: "translation-en-ja-win-x64", title: "English → Japanese",
+    schemaCategory: "translation-runtime", schemaVersion: 1,
     file: "Miteiru-language-translation-en-ja-win-x64.mtrpack",
     bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
     workerSha256: createHash("sha256").update("miteiru-translate.exe").digest("hex"), languages: [], plugins: [],
@@ -43,6 +44,8 @@ test("the Windows translation download contains only the native files, model and
   assert.deepEqual(JSON.parse(readFileSync(join(output, "translation-pack.json"), "utf8")), manifest);
   const {header} = await openTable(path);
   assert.equal(header.dataset, "language-pack/translation-en-ja-win-x64");
+  assert.equal(header.schemaCategory, manifest.schemaCategory);
+  assert.equal(header.schemaVersion, manifest.schemaVersion);
   assert.equal(header.codec, "file");
   assert.match(header.version, /^[a-f0-9]{12}$/);
   assert.deepEqual(await scan(path), files.sort().map(file => ["translation/en-ja/" + file, Buffer.from(file)]));

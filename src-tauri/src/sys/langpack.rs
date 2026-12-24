@@ -15,7 +15,9 @@
 //! error is the string "<CODE>: <detail>" (ENOMANIFEST, EUNKNOWN, EBUSY, ENETWORK, EHTTP <status>,
 //! ESIZE, ECHECKSUM, EVERSION, EBADPACK, ECANCELED, EIO).
 
+use miteiru_langdata::table::check_schema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -114,10 +116,36 @@ pub struct LanguagePackProgress {
 
 // ---- The manifest and what is installed ----------------------------------------------------
 
+// Keep invalid metadata local to its own row. In particular an incompatible
+// install from a newer app must not displace an older copy during cleanup.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+struct PackSchema {
+  #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+  schema_category: Option<Value>,
+  #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
+  schema_version: Option<Value>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<Value>, D::Error> {
+  Value::deserialize(input).map(Some)
+}
+
+impl PackSchema {
+  fn checked(&self, id: &str) -> Result<Self, String> {
+    let dataset = format!("{DATASET_PREFIX}{id}");
+    let (category, version) = check_schema(&dataset, self.schema_category.as_ref(), self.schema_version.as_ref())
+      .map_err(|why| err("EVERSION", why))?;
+    Ok(Self { schema_category: Some(category.into()), schema_version: Some(version.into()) })
+  }
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 struct ManifestPack {
   id: String,
+  #[serde(flatten)]
+  schema: PackSchema,
   title: String,
   file: String,
   release_tag: Option<String>,
@@ -142,6 +170,8 @@ struct Manifest {
 #[serde(rename_all = "camelCase")]
 struct PackInfo {
   id: String,
+  #[serde(flatten)]
+  schema: PackSchema,
   sha256: String,
   bytes: u64,
   version: String,
@@ -264,13 +294,13 @@ impl TranslationPack {
 fn read_manifest(resources: &Path) -> Option<Manifest> {
   let mut manifest = disk_manifest(resources);
   if let Some(data) = &mut manifest {
-    data.packs.retain(|pack| !pack.id.starts_with("translation-"));
+    data.packs.retain(|pack| !pack.id.starts_with("translation-") && pack.schema.checked(&pack.id).is_ok());
   }
   if HAS_TRANSLATION {
     let data = manifest.get_or_insert_with(|| Manifest {
       app_version: env!("CARGO_PKG_VERSION").into(), base_url: String::new(), packs: Vec::new(),
     });
-    data.packs.extend(translation_packs().iter().map(|pin| pin.pack.clone()));
+    data.packs.extend(translation_packs().iter().filter(|pin| pin.pack.schema.checked(&pin.pack.id).is_ok()).map(|pin| pin.pack.clone()));
   }
   manifest
 }
@@ -332,7 +362,7 @@ fn installs(root: &Path) -> Vec<Installed> {
     .filter(|entry| !entry.file_name().to_string_lossy().starts_with(PARTIAL_PREFIX))
     .filter_map(|entry| {
       let dir = entry.path();
-      read_install(&dir).map(|info| Installed { dir, info })
+      read_install(&dir).filter(|info| info.schema.checked(&info.id).is_ok()).map(|info| Installed { dir, info })
     })
     .collect()
 }
@@ -526,8 +556,8 @@ fn bad_pack(why: impl std::fmt::Display) -> String {
   err("EBADPACK", why)
 }
 
-/// Parses the MTRPACK2 preamble and header (format 2, zstd, bounded blocks); it does not look at the dataset or codec.
-fn read_header(file: &mut File, size: u64, name: &str) -> Result<Header, String> {
+/// Check the schema before touching any blocks. Callers also verify the expected dataset and codec.
+fn read_header(file: &mut (impl Read + Seek), size: u64, name: &str) -> Result<Header, String> {
   let not_a_pack = |why: &str| bad_pack(format!("{name} is not a Miteiru language pack ({why})"));
   if size < PREAMBLE_BYTES {
     return Err(not_a_pack("too short"));
@@ -553,6 +583,8 @@ fn read_header(file: &mut File, size: u64, name: &str) -> Result<Header, String>
     return Err(not_a_pack("unsupported compression"));
   }
   let text = |field: &str| object.get(field).and_then(|v| v.as_str()).map(str::to_string).ok_or_else(|| not_a_pack("incomplete header"));
+  let dataset = text("dataset")?;
+  check_schema(&dataset, object.get("schemaCategory"), object.get("schemaVersion")).map_err(|why| err("EVERSION", why))?;
   let entries = object.get("entries").and_then(|v| v.as_u64()).ok_or_else(|| not_a_pack("bad entry count"))?;
   let list = object.get("blocks").and_then(|v| v.as_array()).ok_or_else(|| not_a_pack("no block list"))?;
   let data_length = size - data_start;
@@ -571,7 +603,28 @@ fn read_header(file: &mut File, size: u64, name: &str) -> Result<Header, String>
   if total != entries {
     return Err(not_a_pack("the block entry counts do not add up"));
   }
-  Ok(Header { dataset: text("dataset")?, version: text("version")?, codec: text("codec")?, entries, blocks, data_start })
+  Ok(Header { dataset, version: text("version")?, codec: text("codec")?, entries, blocks, data_start })
+}
+
+fn check_nested_table(key: &str, value: &[u8]) -> Result<(), String> {
+  if !key.ends_with(".pack") && !key.ends_with(".mtrpack") {
+    return Ok(());
+  }
+  let header = read_header(&mut std::io::Cursor::new(value), value.len() as u64, key)?;
+  let (dataset, codec) = match key {
+    "japanese/dict/jmdict.pack" => ("japanese/jmdict", "text"),
+    "japanese/dict/kanjidic.pack" => ("japanese/kanjidic", "text"),
+    "mandarin/chinese/chinese.pack" => ("mandarin/cc-cedict", "text"),
+    "cantonese/cantonese/cantodict.pack" => ("cantonese/cantodict", "text"),
+    "han-character-core/kanji.pack" => ("han-character-core/kanji", "text"),
+    "han-character-core/hanzi.pack" => ("han-character-core/hanzi", "mmah-svg-1"),
+    "notes-en/dictionary.mtrpack" => ("english/definitions", "text"),
+    _ => return Err(bad_pack(format!("unknown nested table {key}"))),
+  };
+  if header.dataset != dataset || header.codec != codec {
+    return Err(bad_pack(format!("wrong dataset or codec for {key}")));
+  }
+  Ok(())
 }
 
 /// A key must be a plain relative path: no empty, `.` or `..` segment, no `\`, no `:`, nothing absolute.
@@ -666,6 +719,7 @@ fn extract(pack_file: &Path, id: &str, dest: &Path, cancel: &AtomicBool, reporte
       }
       let key = std::str::from_utf8(key).map_err(|_| bad_pack("a key is not UTF-8"))?;
       validate_key(key)?;
+      check_nested_table(key, value)?;
       if !seen.insert(key.to_string()) {
         return Err(bad_pack(format!("duplicate entry {key:?}")));
       }
@@ -703,6 +757,7 @@ fn install_blocking(
   cancel: &AtomicBool,
   reporter: &Reporter,
 ) -> Result<PathBuf, String> {
+  let schema = pack.schema.checked(&pack.id)?;
   fs::create_dir_all(root).map_err(|e| io_err(&e, "mkdir", root))?;
   let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
   let partial = root.join(format!("{PARTIAL_PREFIX}{}-{nanos}", pack.id));
@@ -726,7 +781,7 @@ fn install_blocking(
       installed_at += 1;
       dir = root.join(format!("{}-{}-{installed_at}", pack.id, sha_prefix(&pack.sha256)));
     }
-    let info = PackInfo { id: pack.id.clone(), sha256: pack.sha256.clone(), bytes: pack.bytes, version, installed_at };
+    let info = PackInfo { id: pack.id.clone(), schema, sha256: pack.sha256.clone(), bytes: pack.bytes, version, installed_at };
     let json = serde_json::to_vec_pretty(&info).map_err(|e| err("EIO", e))?;
     let info_path = partial.join(PACK_JSON);
     fs::write(&info_path, json).map_err(|e| io_err(&e, "write", &info_path))?;
@@ -953,6 +1008,7 @@ pub fn collect_garbage(root: &Path) -> Vec<String> {
       remove(&path);
     } else if path.is_dir() {
       match read_install(&path) {
+        Some(info) if info.schema.checked(&info.id).is_err() => continue,
         Some(info) => whole.push((path, info)),
         None => remove(&path),
       }
@@ -1161,8 +1217,22 @@ mod tests {
     hex(&Sha256::digest(bytes))
   }
 
+  fn with_schema(bytes: &[u8], category: Value, version: Value) -> Vec<u8> {
+    let start = 12 + u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
+    let mut header: Value = serde_json::from_slice(&bytes[12..start]).unwrap();
+    header["schemaCategory"] = category;
+    header["schemaVersion"] = version;
+    let raw = serde_json::to_vec(&header).unwrap();
+    let mut changed = MAGIC.to_vec();
+    changed.extend((raw.len() as u32).to_le_bytes());
+    changed.extend(raw);
+    changed.extend(&bytes[start..]);
+    changed
+  }
+
   fn manifest_pack(id: &str, bytes: &[u8]) -> ManifestPack {
     ManifestPack {
+      schema: PackSchema::default(),
       id: id.into(),
       title: id.into(),
       file: format!("Miteiru-language-{id}.mtrpack"),
@@ -1215,6 +1285,54 @@ mod tests {
     for (key, value) in SAMPLE {
       let path = key.split('/').fold(temp.path().join("out").join(ASSETS_DIR), |p, part| p.join(part));
       assert_eq!(&fs::read(&path).unwrap(), value, "{key}");
+    }
+  }
+
+  #[test]
+  fn category_versions_are_checked_before_an_archive_or_nested_dictionary_goes_live() {
+    let temp = Temp::new("schema");
+    let file = temp.path().join("test.mtrpack");
+    let root = temp.path().join("root");
+    let install = |bytes: &[u8]| {
+      fs::write(&file, bytes).unwrap();
+      install_blocking(&root, &manifest_pack("notes-en", bytes), &file, &no_cancel(), &quiet())
+    };
+    let wrap = |inner: &[u8]| pack_bytes("language-pack/notes-en", "file", &[("notes-en/dictionary.mtrpack", inner)], 1);
+    let table = pack_bytes("english/definitions", "text", &[("a", b"one")], 1);
+    let legacy = wrap(&table);
+    let previous = install(&legacy).unwrap();
+    let marker = read_install(&previous).unwrap();
+    assert_eq!(marker.schema.schema_category, Some("english-dictionary".into()));
+    assert_eq!(marker.schema.schema_version, Some(1.into()));
+    for invalid in [Value::Null, 0.into(), 2.into(), (-1).into(), "1".into(), false.into(), 1.5.into()] {
+      let outer = with_schema(&legacy, "english-dictionary".into(), invalid.clone());
+      let inner = wrap(&with_schema(&table, "english-definitions".into(), invalid));
+      for bytes in [outer, inner] {
+        assert!(install(&bytes).unwrap_err().starts_with("EVERSION"));
+      }
+    }
+    assert!(install(&with_schema(&legacy, "study-notes".into(), 1.into())).unwrap_err().starts_with("EVERSION"));
+    assert!(install(&wrap(&pack_bytes("japanese/jmdict", "text", &[], 1))).unwrap_err().starts_with("EBADPACK"));
+    assert_eq!(newest_install(&root, "notes-en").unwrap().dir, previous);
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    let inner = with_schema(&table, "english-definitions".into(), 1.into());
+    install(&with_schema(&wrap(&inner), "english-dictionary".into(), 1.into())).unwrap();
+  }
+
+  #[test]
+  fn incompatible_catalog_rows_do_not_hide_compatible_packs() {
+    let temp = Temp::new("schema-catalog");
+    let (env, _) = env_in(&temp, &[manifest_pack("spoken", b"a"), manifest_pack("notes-ja", b"b")]);
+    let path = env.resources.join(MANIFEST_FILE);
+    let mut catalog: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    catalog["packs"][1]["schemaCategory"] = "study-notes".into();
+    catalog["packs"][1]["schemaVersion"] = 1.into();
+    for invalid in [2.into(), Value::Null, "1".into()] {
+      catalog["packs"][0]["schemaVersion"] = invalid;
+      fs::write(&path, serde_json::to_vec(&catalog).unwrap()).unwrap();
+      let current = read_manifest(&env.resources).unwrap();
+      assert!(!current.packs.iter().any(|p| p.id == "spoken"));
+      assert!(current.packs.iter().any(|p| p.id == "notes-ja"));
     }
   }
 
@@ -1674,7 +1792,7 @@ mod tests {
     let dir = root.join(name);
     fs::create_dir_all(dir.join(ASSETS_DIR)).unwrap();
     if whole {
-      let info = PackInfo { id: id.into(), sha256: sha.into(), bytes: 1, version: "v".into(), installed_at: at };
+      let info = PackInfo { id: id.into(), schema: PackSchema::default(), sha256: sha.into(), bytes: 1, version: "v".into(), installed_at: at };
       fs::write(dir.join(PACK_JSON), serde_json::to_vec(&info).unwrap()).unwrap();
     }
     dir
@@ -1695,6 +1813,20 @@ mod tests {
     // A tie in time is broken by the folder name, so the choice never flips between runs.
     let tie = fake_install(root, "mandarin-eeeeeeeeeeee-200", "mandarin", "e", 200, true);
     assert_eq!(newest_install(root, "mandarin").unwrap().dir, tie);
+  }
+
+  #[test]
+  fn an_install_from_a_future_client_is_ignored_and_preserved_during_cleanup() {
+    let temp = Temp::new("schema-gc");
+    let root = temp.path();
+    let previous = fake_install(root, "ja-old", "japanese", "a", 100, true);
+    let future = fake_install(root, "ja-new", "japanese", "b", 200, true);
+    let mut info = read_install(&future).unwrap();
+    info.schema.schema_version = Some(2.into());
+    fs::write(future.join(PACK_JSON), serde_json::to_vec(&info).unwrap()).unwrap();
+    assert_eq!(newest_install(root, "japanese").unwrap().dir, previous);
+    assert!(collect_garbage(root).is_empty());
+    assert!(previous.is_dir() && future.is_dir());
   }
 
   #[test]
@@ -1788,7 +1920,7 @@ mod tests {
     for file in ["model/config.json", "model/model.bin", "model/shared_vocabulary.json", "model/source.spm", "miteiru-translate.exe"] {
       fs::write(runtime.join(file), b"changed").unwrap();
     }
-    let info = PackInfo {id: pin.pack.id.clone(), sha256: pin.pack.sha256.clone(), installed_at: 1, bytes: pin.pack.bytes, version: "1".into()};
+    let info = PackInfo {id: pin.pack.id.clone(), schema: PackSchema::default(), sha256: pin.pack.sha256.clone(), installed_at: 1, bytes: pin.pack.bytes, version: "1".into()};
     fs::write(dir.join(PACK_JSON), serde_json::to_vec(&info).unwrap()).unwrap();
     assert_eq!(view(&env, &pin.pack).state, PackState::Outdated);
   }
@@ -1796,7 +1928,7 @@ mod tests {
   fn previous_translation(env: &Env, id: &str) {
     let dir = env.root.join(format!("{id}-previous"));
     fs::create_dir_all(dir.join(ASSETS_DIR)).unwrap();
-    let info = PackInfo { id: id.into(), sha256: sha(b"previous"), bytes: 8, installed_at: 1, version: "old".into() };
+    let info = PackInfo { id: id.into(), schema: PackSchema::default(), sha256: sha(b"previous"), bytes: 8, installed_at: 1, version: "old".into() };
     fs::write(dir.join(PACK_JSON), serde_json::to_vec(&info).unwrap()).unwrap();
   }
 
@@ -2095,6 +2227,7 @@ mod tests {
     let part = temp.path().join("download.part");
     let pack = ManifestPack {
       id: "real".into(),
+      schema: PackSchema::default(),
       title: "real".into(),
       file: "real".into(),
       release_tag: None,

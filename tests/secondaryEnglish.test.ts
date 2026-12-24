@@ -98,12 +98,16 @@ test("the English pack includes general meanings, lessons, relationships and sou
   const pack = writeEnglishPack(rows, dir);
   const file = join(dir, pack.file);
   assert.equal(pack.id, "notes-en");
+  assert.equal(pack.schemaCategory, "english-dictionary");
+  assert.equal(pack.schemaVersion, 1);
   assert.deepEqual(pack.languages, []);
   assert.equal((await tableHeader(file)).dataset, "language-pack/notes-en");
   const notice = (await get(file, "notes-en/NOTICE.txt"))!.toString();
   for (const name of ["WordNet 3.1 Copyright", "Webster", "Brad Jascob", "Kevin Atkinson"]) assert.ok(notice.includes(name));
   const inner = join(dir, "dictionary.mtrpack");
   writeFileSync(inner, (await get(file, "notes-en/dictionary.mtrpack"))!);
+  assert.equal((await tableHeader(inner)).schemaCategory, "english-definitions");
+  assert.equal((await tableHeader(inner)).schemaVersion, 1);
   for (const [key, original] of rows) assert.deepEqual(JSON.parse((await get(inner, key))!.toString()), original);
 });
 

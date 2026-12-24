@@ -30,7 +30,12 @@ Staging (`bun scripts/stageTauriResources.mjs`, part of `bun run tauri:build`) c
 
 Decide, for each dataset:
 
-- **The dataset id**, a stable name; readers and the header both carry it.
+- **The dataset ID** gives the table a stable name. Register it in the
+  [schema registry](../native/rust/crates/miteiru-langdata/src/table-schemas.json).
+  Share a category only when the datasets use the same record contract.
+  Start new categories at version 1. The writer fills both schema fields.
+  For a new nested table, register the expected path, dataset and codec in
+  `check_nested_table` in [the installer](../src-tauri/src/sys/langpack.rs).
 - **The source files** the build reads, and which names count (`READABLE_NAME` for the stroke sets; the stroke build leaves out files nothing can ask for).
 - **The key of each entry.** For files it is the file name (`065e5.svg`); for records it is whatever the reader will ask for. Keys are UTF-8 and sort by bytes, so prefixes group related records and a `scan({prefix})` reads them in order (the dictionaries will use `raw/words/{id}`, `indexes/kana/{text}-{id}` and so on). Keys must be unique.
 - **The codec.** `text` stores a file's text as it is. For a generated or repetitive format, add a codec to `main/helpers/dataCodecs.ts`: `encode(text)` and `decode(value)` with a new id such as `my-format-1`, and register it in `CODECS`. Store only what varies and rebuild the rest from a template, as `mmah-svg-1` does, but keep the whole-file fallback: a file the codec cannot reproduce exactly is stored as plain text.

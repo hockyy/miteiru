@@ -64,6 +64,8 @@ test("a table reads back every entry across blocks, and the header records prove
   assert.equal((await fs.readFile(file)).subarray(0, 8).toString("latin1"), "MTRPACK2");
   const {header} = await openTable(file);
   assert.equal(header.format, 2);
+  assert.equal(header.schemaVersion, 1);
+  assert.equal(header.schemaCategory, FIELDS.dataset);
   assert.equal(header.compression, "zstd");
   assert.equal(header.entries, entries.length);
   assert.deepEqual(header.source, FIELDS.source);
@@ -142,6 +144,12 @@ test("a table that is not one, or is damaged, is rejected with a clear message",
   const brokenJson = Buffer.concat([good.subarray(0, 8), Buffer.from([4, 0, 0, 0]), Buffer.from("{{{{")]);
   await assert.rejects(get(await rewrite("json.pack", brokenJson), "a"), /unreadable header/);
   await assert.rejects(get(await rewrite("format.pack", mutate((h) => { h.format = 3; })), "a"), /unsupported format 3/);
+  for (const [i, version] of [2, null, "1", false, 0, -1, 1.5, {}, []].entries()) {
+    const bad = await rewrite("schema-" + i + ".pack", mutate(h => { h.schemaVersion = version; }));
+    await assert.rejects(get(bad, "a"), /Unsupported schema/);
+    await assert.rejects(scan(bad), /Unsupported schema/);
+  }
+  await assert.rejects(openTable(await rewrite("category.pack", mutate(h => { h.schemaCategory = "spoken"; }))), /Unsupported schema/);
   await assert.rejects(get(await rewrite("bounds.pack", mutate((h) => { h.blocks[0][2] = 1e9; })), "a"), /outside the file/);
   await assert.rejects(get(await rewrite("count.pack", mutate((h) => { h.entries += 1; })), "a"), /do not add up/);
   await assert.rejects(get(await rewrite("sorted.pack", mutate((h) => { h.blocks.reverse(); })), "a"), /out of order/);
@@ -199,7 +207,7 @@ test("only the most recently used blocks stay cached", async () => {
 // The Rust reader (src-tauri/src/sys/table.rs) reads this same file in its unit tests.
 const FIXTURE = path.join(__dirname, "fixtures", "dictionary-fixture.pack");
 
-test("the committed fixture table reads back as listed, and the writer still produces it", async () => {
+test("the legacy fixture defaults to v1 and the writer adds only schema fields", async () => {
   const {header} = await openTable(FIXTURE);
   assert.equal(header.dataset, FIXTURE_FIELDS.dataset);
   assert.ok(header.blocks.length >= 3);
@@ -207,5 +215,12 @@ test("the committed fixture table reads back as listed, and the writer still pro
   for (const [key, value] of FIXTURE_ENTRIES) assert.equal(text(await get(FIXTURE, key)), value, key);
   const rewritten = path.join(directory, "fixture-again.pack");
   writeTable(rewritten, FIXTURE_FIELDS, FIXTURE_ENTRIES.map(([key, value]): [string, Buffer] => [key, Buffer.from(value)]), {blockBytes: 80});
-  assert.deepEqual(await fs.readFile(rewritten), await fs.readFile(FIXTURE));
+  const raw = await fs.readFile(FIXTURE);
+  const updated = await fs.readFile(rewritten);
+  const dataStart = (bytes: Buffer) => 12 + bytes.readUInt32LE(8);
+  const original = JSON.parse(raw.subarray(12, dataStart(raw)).toString());
+  assert.equal(Object.hasOwn(original, "schemaVersion"), false);
+  assert.deepEqual(header, {...original, schemaCategory: FIXTURE_FIELDS.dataset, schemaVersion: 1});
+  assert.deepEqual(JSON.parse(updated.subarray(12, dataStart(updated)).toString()), header);
+  assert.deepEqual(updated.subarray(dataStart(updated)), raw.subarray(dataStart(raw)));
 });

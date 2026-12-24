@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {checkTableSchema} from "../helpers/tableSchema.mjs";
 
 /**
  * Where an installed Miteiru keeps the learner's data and language packs, as the app finds them
@@ -83,6 +84,7 @@ export const installedPackRoots = (root: string): Array<{dir: string; plugins: s
     let info: PackInfo;
     try {
       info = JSON.parse(fs.readFileSync(path.join(dir, "pack.json"), "utf8"));
+      checkTableSchema("language-pack/" + info.id, info);
     } catch {
       continue;
     }

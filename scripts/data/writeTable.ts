@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
+import {tableSchema} from "../../main/helpers/tableSchema.mjs";
 import {PREAMBLE_BYTES, TABLE_FORMAT, TABLE_MAGIC, type BlockRef, type TableHeader} from "../../main/helpers/dataTable";
 
 /** The header fields the caller provides; the writer fills in format, compression, entries and blocks. */
@@ -38,7 +39,7 @@ export const writeTable = (
   fields: TableFields,
   entries: Array<[string | Buffer, Buffer]>,
   options: WriteOptions = {}
-): { entries: number; blocks: number; bytes: number } => {
+) => {
   const blockBytes = options.blockBytes ?? DEFAULT_BLOCK_BYTES;
   const level = options.level ?? 19;
   const sorted = entries
@@ -77,9 +78,11 @@ export const writeTable = (
   }
   flush();
 
+  const schema = tableSchema(fields.dataset);
   const header: TableHeader = {
     format: TABLE_FORMAT,
     dataset: fields.dataset,
+    ...schema,
     version: fields.version,
     codec: fields.codec,
     compression: "zstd",
@@ -92,5 +95,5 @@ export const writeTable = (
   preamble.write(TABLE_MAGIC, 0, "latin1");
   preamble.writeUInt32LE(headerBytes.length, TABLE_MAGIC.length);
   fs.writeFileSync(path, Buffer.concat([preamble, headerBytes, ...frames]));
-  return {entries: sorted.length, blocks: refs.length, bytes: PREAMBLE_BYTES + headerBytes.length + offset};
+  return {entries: sorted.length, blocks: refs.length, bytes: PREAMBLE_BYTES + headerBytes.length + offset, schema};
 };

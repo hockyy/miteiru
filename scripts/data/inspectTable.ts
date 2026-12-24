@@ -17,6 +17,7 @@ const main = async () => {
   const {header} = await openTable(target);
   const compressed = header.blocks.reduce((total, block) => total + block[2], 0);
   console.log(`dataset      ${header.dataset} (version ${header.version})`);
+  console.log(`schema       ${header.schemaCategory} v${header.schemaVersion}`);
   console.log(`format       MTRPACK${header.format}, ${header.compression}, codec ${header.codec}`);
   console.log(`source       ${header.source.name}, ${header.source.url}, ${header.source.license}`);
   console.log(`entries      ${header.entries} in ${header.blocks.length} blocks, ${compressed} bytes compressed`);

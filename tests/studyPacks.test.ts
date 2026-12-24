@@ -353,6 +353,8 @@ test("the offline supplement is deterministic and a headless process ignores a c
   try {
     const [built] = buildStudyPacks(root, true);
     assert.ok(built.bytes < STUDY_PACK_LIMIT);
+    assert.equal(built.schemaCategory, "spoken");
+    assert.equal(built.schemaVersion, 1);
     assert.deepEqual(buildStudyPacks(root, true), [built]);
     assert.deepEqual(built.languages, []);
     const seed = path.join(root, built.file);
@@ -367,7 +369,11 @@ test("the offline supplement is deterministic and a headless process ignores a c
     }, [["spoken/data.json", Buffer.from(JSON.stringify(revised))]]);
     const bytes = fs.readFileSync(file);
     const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
-    fs.writeFileSync(path.join(install, "pack.json"), JSON.stringify({id: "spoken", version, bytes: bytes.length, sha256}));
+    const marker = path.join(install, "pack.json");
+    const info = {id: "spoken", version, bytes: bytes.length, sha256};
+    fs.writeFileSync(marker, JSON.stringify({...info, schemaCategory: "spoken", schemaVersion: 2}));
+    assert.equal(await headlessSpokenPack(root, [], spokenSource), spokenSource);
+    fs.writeFileSync(marker, JSON.stringify(info));
     assert.equal((await headlessSpokenPack(root, [], spokenSource)).revision, revised.revision);
     bytes[bytes.length - 1] ^= 1;
     fs.writeFileSync(file, bytes);

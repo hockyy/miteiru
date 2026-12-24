@@ -45,7 +45,7 @@ function writeStudyPack(output: string, id: StudyId, title: string, entries: Ent
   const file = `Miteiru-language-${id}.mtrpack`;
   const target = path.join(output, file);
   const notes = id !== "spoken";
-  writeTable(target, {
+  const {schema} = writeTable(target, {
     dataset: "language-pack/" + id,
     version: `v1-r${revision}`,
     codec: notes ? "text" : "file",
@@ -62,7 +62,7 @@ function writeStudyPack(output: string, id: StudyId, title: string, entries: Ent
     throw new Error(`${id} is over the ${STUDY_PACK_LIMIT} byte download limit`);
   }
   return {
-    id, title, file, bytes: bytes.length, sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
+    id, ...schema, title, file, bytes: bytes.length, sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
     revision, terms, plugins: [], languages: []
   };
 }

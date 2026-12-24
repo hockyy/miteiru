@@ -153,6 +153,7 @@ mod tests {
 
   fn manifest() -> Manifest {
     let pack = |id: &str| ManifestPack {
+      schema: PackSchema::default(),
       id: id.into(), title: id.into(), file: format!("Miteiru-language-{id}.mtrpack"), release_tag: None,
       bytes: 100, sha256: "a".repeat(64), plugins: vec![], languages: vec![], revision: Some(1), terms: Some(6100),
     };

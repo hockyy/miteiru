@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {tableHeader} from "../../main/helpers/dataTable";
+import {checkTableSchema} from "../../main/helpers/tableSchema.mjs";
 import revisions from "../../main/dictionary/studyRevisions.json";
 import {STUDY_PACK_LIMIT} from "./buildStudyPacks";
 import type {BuiltPack, PackManifest} from "./buildLanguagePacks";
@@ -21,7 +22,7 @@ function readManifest(file: string, requireAll: boolean) {
         pack.bytes > STUDY_PACK_LIMIT || pack.file !== `Miteiru-language-${id}.mtrpack`) {
       throw new Error(`Invalid ${id} in ${file}`);
     }
-    entries.set(id, {...pack, revision});
+    entries.set(id, {...pack, ...checkTableSchema("language-pack/" + id, pack), revision});
   }
   if (requireAll && entries.size !== ids.length) throw new Error("Build all four study packs before staging updates.");
   return entries;
@@ -45,7 +46,8 @@ export async function stageStudyUpdates(previous: string, current: string, outpu
     }
     const header = await tableHeader(source);
     const version = `v1-r${pack.revision}`;
-    if (header.dataset !== "language-pack/" + id || header.version !== version ||
+    if (header.dataset !== "language-pack/" + id || header.version !== version || header.schemaVersion !== pack.schemaVersion ||
+        header.schemaCategory !== pack.schemaCategory || header.schemaVersion !== 1 ||
         header.codec !== (id === "spoken" ? "file" : "text") || header.entries !== (id === "spoken" ? 1 : pack.terms)) {
       throw new Error(`Wrong header for ${id}`);
     }
