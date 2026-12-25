@@ -1,15 +1,17 @@
 //! The Chinese tokenizers (Mandarin and Cantonese) as the desktop app's commands
 //! (src-tauri/src/sys/jieba.rs) and the Node addon (crates/miteiru-node) use them, keyed by name.
 
+use crate::snapshot::{Analyzer, Source};
 use miteiru_tokenizer::chinese::{Language, Tokenizer};
 use miteiru_tokenizer::lexicon::{ExtraWord, WordSource};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::BufReader;
+use std::io::{BufReader, Read};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
-pub struct JiebaStore(Mutex<HashMap<String, Arc<Tokenizer>>>);
+pub struct JiebaStore(Mutex<HashMap<String, Arc<Analyzer<Tokenizer>>>>);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,7 +28,7 @@ pub struct TaggedWord {
 }
 
 fn headwords(path: &str) -> Result<Vec<String>, String> {
-  let pack = std::path::Path::new(path).with_extension("pack");
+  let pack = Path::new(path).with_extension("pack");
   if pack
     .try_exists()
     .map_err(|error| crate::errors::fs_err(&error, "stat", path))?
@@ -54,9 +56,38 @@ fn headwords(path: &str) -> Result<Vec<String>, String> {
   )
 }
 
+fn load_base(dict_path: &str, language: Language) -> Result<Analyzer<Tokenizer>, String> {
+  let source = || Source::chinese(Path::new(dict_path), language);
+  let inputs = source();
+  let cache = inputs.as_ref().and_then(Source::lock);
+  if let Some(base) = cache.as_ref().and_then(|cache| cache.chinese(language)) {
+    return Ok(base);
+  }
+  if let Some(cache) = cache {
+    let saved = cache.publish(|path| {
+      // Only the installer's zstd word list is eligible. Avoid keeping the
+      // entire decompressed list alongside the compiler's trie and keys.
+      let file = std::fs::File::open(format!("{dict_path}.zst")).map_err(|e| e.to_string())?;
+      let decoder = zstd::stream::read::Decoder::new(file).map_err(|e| e.to_string())?;
+      let mut words = BufReader::new(decoder.take(crate::asset::MAX_ASSET + 1));
+      Tokenizer::compile_snapshot(&mut words, language, path)?;
+      if words.get_ref().limit() == 0 || source() != inputs {
+        return Err("Chinese dictionary changed or exceeds the asset limit".into());
+      }
+      Tokenizer::verify_snapshot(path, language)
+    });
+    if let Some(base) = saved.and_then(|_| cache.chinese(language)) {
+      return Ok(base);
+    }
+  }
+  let bytes = crate::asset::read_asset(dict_path)?;
+  Tokenizer::with_dict(&mut bytes.as_slice(), language)
+    .map(Analyzer::from)
+    .map_err(|e| format!("EINVAL: invalid argument, jieba dictionary '{dict_path}': {e}"))
+}
+
 impl JiebaStore {
-  /// Builds Miteiru's tokenizer from the supplied word list. Packaged builds ship the list
-  /// gzipped (`zh.jieba.txt.gz`), so it is read as a language asset.
+  /// Builds the tokenizer from the supplied language asset (plain, zstd or gzip).
   #[cfg(test)]
   pub fn load(&self, key: &str, dict_path: &str) -> Result<(), String> {
     self.load_with_headwords(key, dict_path, None)
@@ -69,15 +100,12 @@ impl JiebaStore {
     dictionary_path: Option<&str>,
   ) -> Result<(), String> {
     let started = std::time::Instant::now();
-    let bytes = crate::asset::read_asset(dict_path)?;
     let language = if dict_path.contains("yue.jieba") {
       Language::Cantonese
     } else {
       Language::Mandarin
     };
-    let mut jieba = Tokenizer::with_dict(&mut BufReader::new(bytes.as_slice()), language)
-      .map_err(|e| format!("EINVAL: invalid argument, jieba dictionary '{dict_path}': {e}"))?;
-    drop(bytes);
+    let mut jieba = load_base(dict_path, language)?;
     let base_ms = started.elapsed().as_secs_f64() * 1000.0;
     if let Some(path) = dictionary_path {
       let words = headwords(path)?;
@@ -97,12 +125,8 @@ impl JiebaStore {
       return Err("EINVAL: too many user words".into());
     }
     let mut store = self.0.lock().unwrap();
-    let mut updated = store
-      .get(key)
-      .cloned()
-      .ok_or_else(|| format!("EINVAL: jieba '{key}' is not loaded"))?
-      .as_ref()
-      .clone();
+    let loaded = store.get_mut(key)
+      .ok_or_else(|| format!("EINVAL: jieba '{key}' is not loaded"))?;
     let extra: Result<Vec<_>, _> = words
       .into_iter()
       .map(|word| {
@@ -117,14 +141,15 @@ impl JiebaStore {
         })
       })
       .collect();
-    updated
-      .replace_user_words(&extra?)
-      .map_err(|error| format!("EINVAL: {error}"))?;
-    store.insert(key.into(), Arc::new(updated));
-    Ok(())
+    // Clone only for cuts still using the previous vocabulary. In the
+    // common case replacement needn't copy the outgoing user trie at all.
+    let extra = extra?;
+    Arc::make_mut(loaded)
+      .replace_user_words(&extra)
+      .map_err(|error| format!("EINVAL: {error}"))
   }
 
-  fn tokenizer(&self, key: &str) -> Result<Arc<Tokenizer>, String> {
+  fn tokenizer(&self, key: &str) -> Result<Arc<Analyzer<Tokenizer>>, String> {
     self.0.lock().unwrap().get(key).cloned()
       .ok_or_else(|| format!("EINVAL: invalid argument, jieba '{key}' is not loaded"))
   }
@@ -176,6 +201,7 @@ mod tests {
       .unwrap();
     assert_eq!(store.0.lock().unwrap()["zh"].app_word_count(), 2);
     let original = store.cut("zh", "我愛星際薯片", true).unwrap();
+    let in_flight = store.tokenizer("zh").unwrap();
     store
       .replace_user_words(
         "zh",
@@ -189,6 +215,7 @@ mod tests {
       store.cut("zh", "我愛星際薯片", true).unwrap(),
       ["我", "愛星際", "薯片"]
     );
+    assert_eq!(in_flight.cut("我愛星際薯片", true), original);
     store.replace_user_words("zh", vec![]).unwrap();
     assert_eq!(store.cut("zh", "我愛星際薯片", true).unwrap(), original);
     assert!(store

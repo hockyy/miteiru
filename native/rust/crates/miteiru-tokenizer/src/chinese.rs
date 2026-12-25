@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::BufRead;
 use std::sync::Arc;
 
+mod snapshot;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Language {
     #[default]
@@ -17,6 +19,9 @@ pub enum Language {
 struct Lexicon {
     trie: Cedar,
     costs: Vec<f64>,
+    // The optional file replaces the base trie and its per-word arrays.
+    // App and user overlays always keep their own small mutable tries.
+    mapped: Option<Arc<snapshot::Words>>,
 }
 
 impl Default for Lexicon {
@@ -24,6 +29,7 @@ impl Default for Lexicon {
         Self {
             trie: Cedar::new(),
             costs: Vec::new(),
+            mapped: None,
         }
     }
 }
@@ -34,18 +40,45 @@ impl Lexicon {
         self.costs.push(cost);
     }
 
+    fn len(&self) -> usize {
+        self.mapped
+            .as_ref()
+            .map_or(self.costs.len(), |map| map.len())
+    }
+
+    fn index(&self, word: &str) -> Option<i32> {
+        match &self.mapped {
+            Some(map) => map.index(word),
+            None => self
+                .trie
+                .exact_match_search(word)
+                .map(|(index, _, _)| index),
+        }
+    }
+
+    fn cost_at(&self, index: i32) -> f64 {
+        match &self.mapped {
+            Some(map) => map.cost(index as usize),
+            None => self.costs[index as usize],
+        }
+    }
+
     fn cost(&self, word: &str) -> Option<f64> {
-        self.trie
-            .exact_match_search(word)
-            .map(|(index, _, _)| self.costs[index as usize])
+        self.index(word).map(|index| self.cost_at(index))
     }
 
     fn prefixes<'a>(&'a self, suffix: &'a str) -> impl Iterator<Item = (i32, usize)> + 'a {
         // Cedar's reduced trie uses a zero byte to terminate a key that is
         // also a prefix. A literal NUL in subtitle text must stay separate.
-        self.trie
+        let mut trie = self
+            .trie
             .common_prefix_iter(suffix)
-            .take_while(|&(_, offset)| suffix.as_bytes()[offset] != 0)
+            .take_while(|&(_, offset)| suffix.as_bytes()[offset] != 0);
+        let mut mapped = self.mapped.as_ref().map(|map| map.prefixes(suffix));
+        std::iter::from_fn(move || match &mut mapped {
+            Some(iter) => iter.next(),
+            None => trie.next(),
+        })
     }
 }
 
@@ -53,6 +86,20 @@ struct Tag {
     raw: Box<str>,
     // The lattice distinguishes person names (R) and otherwise uses the first letter.
     part: u8,
+}
+
+impl Tag {
+    fn new(raw: &str) -> Self {
+        let part = if raw.starts_with("nr") {
+            b'R'
+        } else {
+            raw.as_bytes().first().copied().unwrap_or(b'x')
+        };
+        Self {
+            raw: raw.into(),
+            part,
+        }
+    }
 }
 
 struct Base {
@@ -83,6 +130,25 @@ pub struct OverlayStats {
 
 impl Tokenizer {
     pub fn with_dict(reader: &mut impl BufRead, language: Language) -> Result<Self, String> {
+        Self::from_dictionary(reader, language, |trie, word, next| {
+            if let Some((index, _, _)) = trie.exact_match_search(word) {
+                return Ok(index as usize);
+            }
+            trie.update(
+                word,
+                i32::try_from(next).map_err(|_| "too many dictionary words")?,
+            );
+            Ok(next)
+        })
+    }
+
+    // The live tokenizer indexes words in Cedar. The snapshot compiler uses an
+    // ordered index instead, so it never needs both dictionaries at once.
+    fn from_dictionary(
+        reader: &mut impl BufRead,
+        language: Language,
+        mut intern: impl FnMut(&mut Cedar, &str, usize) -> Result<usize, String>,
+    ) -> Result<Self, String> {
         let mut lexicon = Lexicon::default();
         let mut frequencies = Vec::<u64>::new();
         let mut lengths = Vec::new();
@@ -115,15 +181,7 @@ impl Tokenizer {
                     id
                 } else {
                     let id = tags.len() as u32;
-                    let part = if tag.starts_with("nr") {
-                        b'R'
-                    } else {
-                        tag.as_bytes().first().copied().unwrap_or(b'x')
-                    };
-                    tags.push(Tag {
-                        raw: tag.into(),
-                        part,
-                    });
+                    tags.push(Tag::new(tag));
                     interned.insert(tag.into(), id);
                     id
                 };
@@ -140,18 +198,15 @@ impl Tokenizer {
                             (frequency.max(1) as f64).sqrt();
                     }
                 }
-                if let Some((index, _, _)) = lexicon.trie.exact_match_search(word) {
-                    frequencies[index as usize] = frequency;
-                    tag_ids[index as usize] = tag_id;
-                    allowed[index as usize] = admissible;
-                    if ambiguous {
-                        lexical_candidates.insert(word.to_string(), index as usize);
-                    }
+                let index = intern(&mut lexicon.trie, word, frequencies.len())?;
+                if ambiguous {
+                    lexical_candidates.insert(word.to_string(), index);
+                }
+                if index < frequencies.len() {
+                    frequencies[index] = frequency;
+                    tag_ids[index] = tag_id;
+                    allowed[index] = admissible;
                 } else {
-                    if ambiguous {
-                        lexical_candidates.insert(word.to_string(), frequencies.len());
-                    }
-                    lexicon.insert_new(word, 0.0);
                     frequencies.push(frequency);
                     lengths.push(word.chars().take(3).count() as u8);
                     tag_ids.push(tag_id);
@@ -170,12 +225,13 @@ impl Tokenizer {
             .map(|(word, index)| (word, unknown_cost - (frequencies[index] as f64).ln()))
             .collect();
         let mut buckets: [Vec<u64>; 4] = std::array::from_fn(|_| Vec::new());
+        lexicon.costs.reserve_exact(frequencies.len());
         for (index, frequency) in frequencies.into_iter().enumerate() {
-            lexicon.costs[index] = if allowed[index] {
+            lexicon.costs.push(if allowed[index] {
                 unknown_cost - (frequency as f64).ln()
             } else {
                 f64::INFINITY
-            };
+            });
             if frequency > 0 {
                 buckets[lengths[index] as usize].push(frequency);
             }
@@ -217,7 +273,7 @@ impl Tokenizer {
     }
 
     pub fn word_count(&self) -> usize {
-        self.base.lexicon.costs.len()
+        self.base.lexicon.len()
     }
 
     pub fn app_word_count(&self) -> usize {
@@ -303,8 +359,12 @@ impl Tokenizer {
             .is_some_and(|letter| particles.contains(letter))
     }
 
-    fn base_tag(&self, index: i32) -> &Tag {
-        &self.base.tags[self.base.tag_ids[index as usize] as usize]
+    fn base_tag(&self, index: i32) -> Option<&Tag> {
+        let id = match &self.base.lexicon.mapped {
+            Some(map) => map.tag_id(index as usize)?,
+            None => self.base.tag_ids[index as usize],
+        };
+        self.base.tags.get(id as usize)
     }
 
     /// User overlays carry no POS. Dictionary duplicates use the same last row as their frequency.
@@ -312,17 +372,17 @@ impl Tokenizer {
         if word.contains('\0') || (!self.user.costs.is_empty() && self.user.cost(word).is_some()) {
             return None;
         }
-        let (index, _, _) = self.base.lexicon.trie.exact_match_search(word)?;
-        let raw = &self.base_tag(index).raw;
+        let index = self.base.lexicon.index(word)?;
+        let raw = &self.base_tag(index)?.raw;
         (!raw.is_empty()).then_some(raw)
     }
 
     fn part(&self, word: &str) -> u8 {
         self.base
             .lexicon
-            .trie
-            .exact_match_search(word)
-            .map_or(b'x', |(index, _, _)| self.base_tag(index).part)
+            .index(word)
+            .and_then(|index| self.base_tag(index))
+            .map_or(b'x', |tag| tag.part)
     }
 
     fn productive_phrase(&self, word: &str) -> bool {
@@ -388,8 +448,8 @@ impl Tokenizer {
         let suffix = &text[given_start..];
         if self.base.lexicon.prefixes(suffix).any(|(index, offset)| {
             offset + 1 > given.len_utf8()
-                && self.base_tag(index).part != b'R'
-                && self.base.lexicon.costs[index as usize].is_finite()
+                && self.base_tag(index).is_none_or(|tag| tag.part != b'R')
+                && self.base.lexicon.cost_at(index).is_finite()
         }) {
             return None;
         }
@@ -741,7 +801,7 @@ impl Tokenizer {
                     .into_iter()
                     .flatten(),
             ) {
-                if lexicon.costs.is_empty() {
+                if lexicon.len() == 0 {
                     continue;
                 }
                 if letter == '\0' {
@@ -781,7 +841,7 @@ impl Tokenizer {
                     {
                         continue;
                     }
-                    let candidate = (lexicon.costs[index as usize] + route[end].0, end);
+                    let candidate = (lexicon.cost_at(index) + route[end].0, end);
                     if candidate.0 < best.0 || (candidate.0 == best.0 && candidate.1 > best.1) {
                         best = candidate;
                     }

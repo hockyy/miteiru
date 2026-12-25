@@ -2924,22 +2924,22 @@ impl Tokenizer {
         accept: impl Fn(&[&str]) -> bool,
     ) -> Option<Token> {
         let mut best: Option<(i16, u32)> = None;
-        self.dictionary.prefixes(surface, |length, key| {
-            if length != surface.len() {
-                return;
+        for entry in self.dictionary.word(surface) {
+            let details = self.dictionary.details(entry.index);
+            let Some(reading) = &details.reading else {
+                continue;
+            };
+            let mut fields = vec![surface];
+            fields.extend(details.context.split(','));
+            fields.extend([details.base.as_deref().unwrap_or(surface), reading]);
+            fields.extend(details.pronunciation.as_deref());
+            if fields.len() > 8
+                && accept(&fields)
+                && best.is_none_or(|(lowest, _)| entry.cost < lowest)
+            {
+                best = Some((entry.cost, entry.index));
             }
-            for id in self.dictionary.known.targets(key) {
-                let feature = self.dictionary.known.feature(*id);
-                let fields: Vec<&str> = feature.split(',').collect();
-                if fields.len() > 8 && accept(&fields) {
-                    let cost =
-                        super::dictionary::short(&self.dictionary.known.data, *id as usize + 4);
-                    if best.is_none_or(|(lowest, _)| cost < lowest) {
-                        best = Some((cost, *id));
-                    }
-                }
-            }
-        });
+        }
         best.map(|(_, id)| {
             let node = Node {
                 id,

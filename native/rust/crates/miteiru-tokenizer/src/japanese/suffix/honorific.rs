@@ -1,7 +1,4 @@
-use super::{chain_reading, deinflect, Token, GODAN, NOUN, V1, V5, V5KS, VK, VS};
-use std::collections::HashMap;
-
-type Lemmas = HashMap<Box<str>, u16>;
+use super::{chain_reading, deinflect, Lemmas, Token, GODAN, NOUN, V1, V5, V5KS, VK, VS};
 
 fn is_verb(form: &str, root: &str, allowed: u16, lemmas: &Lemmas) -> bool {
     lemmas.get(root).is_some_and(|bits| bits & allowed != 0)

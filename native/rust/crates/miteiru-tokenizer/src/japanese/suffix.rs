@@ -1,3 +1,4 @@
+use super::lemmas::Lemmas;
 use super::Token;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::OnceLock;
@@ -276,11 +277,7 @@ fn rules_for(form: &str) -> impl Iterator<Item = &'static Rule> {
 
 // IPADIC sometimes lists a derived verb that JMdict doesn't have. A stem
 // such as 勝て|ない lacks the final る, so work from the IPADIC lemma.
-fn derived_verb_base(
-    token: &Token,
-    next: Option<&Token>,
-    lemmas: &HashMap<Box<str>, u16>,
-) -> Option<String> {
+fn derived_verb_base(token: &Token, next: Option<&Token>, lemmas: &Lemmas) -> Option<String> {
     if token.pos != "動詞" {
         return None;
     }
@@ -323,7 +320,7 @@ fn derived_verb_base(
 
 pub(super) fn join(
     tokens: Vec<Token>,
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     mut tokenize: impl FnMut(&str) -> Vec<Token>,
 ) -> Vec<Token> {
     if lemmas.is_empty() {
@@ -393,7 +390,7 @@ pub(super) fn join(
             }
         }
         let mut lookup_base = std::borrow::Cow::Borrowed(first.basic_form.as_str());
-        let mut lemma = lemmas.get(first.basic_form.as_str()).copied();
+        let mut lemma = lemmas.get(first.basic_form.as_str());
         let adjective = repair::adjective_from_noun(tokens, lemmas);
         let noun_stem = adjective.is_some();
         if let Some(base) = adjective {
@@ -406,7 +403,7 @@ pub(super) fn join(
                 .get(1)
                 .and_then(|next| repair::continued_verb(first, next, lemmas))
             {
-                lemma = lemmas.get(base.as_str()).copied();
+                lemma = lemmas.get(base.as_str());
                 lookup_base = std::borrow::Cow::Owned(base);
                 continued = true;
             }
@@ -518,7 +515,7 @@ pub(super) fn join(
                                 })
                         })
                     {
-                        lemma = lemmas.get(base.as_str()).copied();
+                        lemma = lemmas.get(base.as_str());
                         lookup_base = std::borrow::Cow::Owned(base);
                         best = end;
                     }
@@ -549,7 +546,6 @@ pub(super) fn join(
             if first.pos != "動詞" {
                 let lexical = lemmas
                     .get(joined.surface_form.as_str())
-                    .copied()
                     .filter(|bits| bits & (ADJI | NOUN | NA) != 0)
                     .map(|bits| (joined.surface_form.clone(), bits))
                     .or_else(|| {
@@ -557,7 +553,6 @@ pub(super) fn join(
                             |(form, conditions)| {
                                 lemmas
                                     .get(form.as_str())
-                                    .copied()
                                     .filter(|bits| bits & conditions & (ADJI | NOUN | NA) != 0)
                                     .map(|bits| (form, bits))
                             },

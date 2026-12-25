@@ -4,7 +4,7 @@
 //! dictionary's maintainers settled on (日本 にほん, 日本酒 as one word, 後 あと) without a second
 //! dictionary: the entries are IPADIC's own, only their costs change.
 
-use super::dictionary::Dictionary;
+use super::kuromoji::Files;
 
 pub(super) const TABLE: &str = include_str!("../../data/ipadic-costs.tsv");
 
@@ -25,7 +25,7 @@ fn matches(feature: &str, part_of_speech: &str, reading: &str) -> bool {
 
 /// Sets the word cost of every entry the table lists; returns how many entries changed. Lines that
 /// match no entry (another IPADIC build) are skipped.
-pub(super) fn apply(dictionary: &mut Dictionary, table: &str) -> usize {
+pub(super) fn apply(files: &mut Files, table: &str) -> usize {
     let mut parts_of_speech: Vec<&str> = Vec::new();
     let mut ids = Vec::new();
     let mut changed = 0;
@@ -53,14 +53,14 @@ pub(super) fn apply(dictionary: &mut Dictionary, table: &str) -> usize {
             continue;
         };
         ids.clear();
-        dictionary.prefixes(surface, |length, key| {
+        files.prefixes(surface, |length, key| {
             if length == surface.len() {
-                ids.extend_from_slice(dictionary.known.targets(key));
+                ids.extend_from_slice(files.known.targets(key));
             }
         });
         for id in &ids {
-            if matches(dictionary.known.feature(*id), part_of_speech, reading) {
-                dictionary.known.set_cost(*id, cost);
+            if matches(files.known.feature(*id), part_of_speech, reading) {
+                files.known.set_cost(*id, cost);
                 changed += 1;
             }
         }

@@ -10,5 +10,6 @@
 //! Chinese scores word boundaries for dictionary lookup.
 
 pub mod chinese;
+mod image;
 pub mod japanese;
 pub mod lexicon;

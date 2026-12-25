@@ -13,6 +13,7 @@ pub mod chinese;
 pub mod errors;
 pub mod japanese;
 pub use miteiru_opencc as opencc;
+mod snapshot;
 pub mod table;
 pub mod zstd;
 

@@ -2,8 +2,8 @@ use miteiru_tokenizer::japanese::{suffix, DictionaryWord, Tokenizer};
 use miteiru_tokenizer::lexicon::{ExtraWord, WordSource};
 use std::path::PathBuf;
 
-#[test]
-fn ipadic_contract_context_unicode_suffixes_and_live_extra_words() {
+/// The installed IPADIC, or None where there is no language pack to test with.
+fn ipadic() -> Option<Tokenizer> {
     let directory = std::env::var_os("MITEIRU_IPADIC_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -14,9 +14,68 @@ fn ipadic_contract_context_unicode_suffixes_and_live_extra_words() {
         eprintln!(
             "IPADIC integration test needs the Japanese language assets or MITEIRU_IPADIC_DIR"
         );
-        return;
+        return None;
     }
-    let mut tokenizer = Tokenizer::from_directory(&directory).unwrap();
+    Some(Tokenizer::from_directory(&directory).unwrap())
+}
+
+#[test]
+fn a_snapshot_of_ipadic_gives_the_same_tokens() {
+    let Some(mut tokenizer) = ipadic() else {
+        return;
+    };
+    tokenizer.set_dictionary_words(
+        [
+            ("食べる", suffix::V1),
+            ("する", suffix::VS),
+            ("くれる", suffix::V1),
+            ("行く", suffix::V5KS),
+            ("すごい", suffix::ADJI),
+            ("ラグい", suffix::ADJI),
+            ("開けっぱなし", suffix::NOUN | suffix::NA),
+        ]
+        .map(|(surface, conditions)| DictionaryWord {
+            surface: surface.into(),
+            reading: String::new(),
+            conditions,
+            noun: false,
+        }),
+    );
+    let name = format!("miteiru-ipadic-{}.snapshot", std::process::id());
+    let path = std::env::temp_dir().join(name);
+    tokenizer.write_snapshot(&path).unwrap();
+    let read = Tokenizer::read_snapshot(&path).unwrap();
+    // SAFETY: nothing writes to the file while it is mapped.
+    let mapped = unsafe { Tokenizer::open_snapshot(&path) }.unwrap();
+    let lines = include_str!("../../../../../tests/fixtures/japanese-subtitles.txt").lines();
+    for line in lines.chain(["窓を開けっぱなしにした", "ﾊﾟｿｺﾝが１万2000円", "𠮟る\0😊", ""])
+    {
+        for opened in [&mapped, &read] {
+            assert_eq!(opened.tokenize(line), tokenizer.tokenize(line));
+            assert_eq!(
+                opened.tokenize_with_suffixes(line),
+                tokenizer.tokenize_with_suffixes(line)
+            );
+        }
+    }
+    let words: Vec<_> = mapped
+        .tokenize_with_suffixes("窓を開けっぱなしにした")
+        .into_iter()
+        .map(|token| token.surface_form)
+        .collect();
+    assert_eq!(words, ["窓", "を", "開けっぱなし", "に", "した"]);
+    // The desktop tokenizer takes 23 MB with JMdict's lemmas. The mapped one takes next to nothing.
+    assert!(tokenizer.memory_bytes() < 20_000_000);
+    assert!(mapped.memory_bytes() < 20_000);
+    drop(mapped);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn ipadic_contract_context_unicode_suffixes_and_live_extra_words() {
+    let Some(mut tokenizer) = ipadic() else {
+        return;
+    };
     let tokens = tokenizer.tokenize("寿司を食べられなかった。");
     let eat = tokens
         .iter()

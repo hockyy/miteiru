@@ -15,3 +15,10 @@ zstd = "0.13"
 # `.gz` assets (development downloads).
 flate2 = "1"
 log = "0.4"
+# Private local snapshots, shared by the desktop app and the headless addon.
+dirs = "6"
+fs2 = "0.4"
+sha2 = "0.10"
+
+[build-dependencies]
+sha2 = "0.10"

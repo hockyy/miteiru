@@ -2,6 +2,7 @@
 //! addon (crates/miteiru-node) use it: one loaded dictionary, keyed by its folder, with the learner's
 //! own words layered on top.
 
+use crate::snapshot::{Analyzer, Source};
 use miteiru_tokenizer::japanese::{parse_jmdict_words, suffix, Token, Tokenizer};
 use miteiru_tokenizer::lexicon::{ExtraWord, WordSource};
 use serde::Deserialize;
@@ -13,7 +14,8 @@ struct Loaded {
   jmdict_path: Option<String>,
   app_words: bool,
   spoken: String,
-  tokenizer: Tokenizer,
+  source_key: Option<[u8; 32]>,
+  tokenizer: Analyzer<Tokenizer>,
   revision: String,
 }
 
@@ -50,8 +52,54 @@ fn spoken_lemmas(json: &str) -> Result<Vec<SpokenWord>, String> {
   Ok(words)
 }
 
+fn load_base(
+  directory: &Path,
+  jmdict_path: Option<&str>,
+  app_words: bool,
+  source: Option<&Source>,
+) -> Result<Analyzer<Tokenizer>, String> {
+  let cache = source.and_then(Source::lock);
+  if let Some(base) = cache.as_ref().and_then(|cache| cache.japanese()) {
+    return Ok(base);
+  }
+  let mut tokenizer = Tokenizer::load_with(|name| {
+    crate::asset::read_asset(&directory.join(format!("{name}.dat")).to_string_lossy())
+  })?;
+  if let Some(path) = jmdict_path.filter(|path| Path::new(path).is_file()) {
+    let tables = crate::table::Tables::with_budget(512 * 1024);
+    let handle = tables.open(path)?;
+    let scanned = tokenizer.load_dictionary_words(app_words, |push| {
+      tables.visit_values(handle, "raw/words/", |value| {
+        for word in parse_jmdict_words(value)? {
+          push(word);
+        }
+        Ok(())
+      })
+    });
+    tables.close(handle);
+    scanned?;
+    // An install may have disappeared or been overridden during the scan.
+    let unchanged = || Source::japanese(directory, jmdict_path, app_words).as_ref() == source;
+    if let Some(cache) = cache.filter(|_| unchanged()) {
+      // Only the ordinary IPADIC + JMdict lemma tables reach this point.
+      // Spoken entries and learner vocabulary are added after publication.
+      let saved = cache.publish(|path| {
+        tokenizer.write_snapshot(path)?;
+        Tokenizer::verify_snapshot(path)
+      });
+      if let Some(base) = saved.and_then(|_| cache.japanese()) {
+        return Ok(base);
+      }
+    }
+  }
+  Ok(tokenizer.into())
+}
+
 impl JapaneseStore {
   pub fn load(&self, path: &str, jmdict_path: Option<&str>, app_words: bool, spoken: &str) -> Result<(), String> {
+    let directory = Path::new(path);
+    let source = Source::japanese(directory, jmdict_path, app_words);
+    let source_key = source.as_ref().map(|source| source.key);
     let mut state = self
       .0
       .write()
@@ -61,29 +109,14 @@ impl JapaneseStore {
         && loaded.jmdict_path.as_deref() == jmdict_path
         && loaded.app_words == app_words
         && loaded.spoken == spoken
+        && loaded.source_key == source_key
     }) {
       return Ok(());
     }
-    let directory = Path::new(path);
-    let mut tokenizer = Tokenizer::load_with(|name| {
-      crate::asset::read_asset(&directory.join(format!("{name}.dat")).to_string_lossy())
-    })?;
-    if let Some(path) = jmdict_path.filter(|path| Path::new(path).is_file()) {
-      let tables = crate::table::Tables::with_budget(512 * 1024);
-      let handle = tables.open(path)?;
-      let scanned = tokenizer.load_dictionary_words(app_words, |push| {
-        tables.visit_values(handle, "raw/words/", |value| {
-          for word in parse_jmdict_words(value)? {
-            push(word);
-          }
-          Ok(())
-        })
-      });
-      tables.close(handle);
-      scanned?;
-    }
+    let lemmas = spoken_lemmas(spoken)?;
+    let mut tokenizer = load_base(directory, jmdict_path, app_words, source.as_ref())?;
     let mut candidates = Vec::new();
-    for word in spoken_lemmas(spoken)? {
+    for word in lemmas {
       tokenizer.add_missing_lemma(&word.surface, suffix::pos_bits(word.tags));
       if let Some(reading) = word.reading {
         candidates.push((word.surface, reading));
@@ -95,6 +128,7 @@ impl JapaneseStore {
       jmdict_path: jmdict_path.map(str::to_string),
       app_words,
       spoken: spoken.into(),
+      source_key,
       tokenizer,
       revision: String::new(),
     });

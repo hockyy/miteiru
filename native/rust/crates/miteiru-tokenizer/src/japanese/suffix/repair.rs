@@ -1,13 +1,9 @@
-use super::{deinflect, Token, ADJI, NOUN, V1, V5, VS};
-use std::collections::HashMap;
+use super::{deinflect, Lemmas, Token, ADJI, NOUN, V1, V5, VS};
 
 // IPADIC often analyses new verbs as a noun and a particle (沼 / って / る).
 // Only accept a complete inflection of an attested verb with the right class.
 // In particular, 事故って怖い and バズって言った contain the particle って.
-pub(super) fn colloquial_verb(
-    tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
-) -> Option<(Token, usize)> {
+pub(super) fn colloquial_verb(tokens: &[Token], lemmas: &Lemmas) -> Option<(Token, usize)> {
     let [first, next, ..] = tokens else {
         return None;
     };
@@ -120,7 +116,7 @@ pub(super) fn colloquial_verb(
 // particle before testing verb endings (including the genuine ミスってる).
 fn katakana_su_quote(
     tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Option<Vec<Token>> {
     let [stem, su, te, ..] = tokens else {
@@ -208,11 +204,7 @@ fn reaction(
 
 // Some IPADIC analyses end the stem one kana too early. Supply a candidate
 // for the normal suffix matcher; it still has to verify the whole chain.
-pub(super) fn continued_verb(
-    first: &Token,
-    next: &Token,
-    lemmas: &HashMap<Box<str>, u16>,
-) -> Option<String> {
+pub(super) fn continued_verb(first: &Token, next: &Token, lemmas: &Lemmas) -> Option<String> {
     if first.word_id < 0 || next.word_id < 0 {
         return None;
     }
@@ -273,10 +265,7 @@ pub(super) fn continued_verb(
 // Require an attested adjective. Only extend this to hiragana for clipped
 // ～すぎ, where IPADIC can label つよ as a person's name. A user token
 // never participates.
-pub(super) fn adjective_from_noun(
-    tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
-) -> Option<String> {
+pub(super) fn adjective_from_noun(tokens: &[Token], lemmas: &Lemmas) -> Option<String> {
     let [first, next, ..] = tokens else {
         return None;
     };
@@ -306,7 +295,7 @@ pub(super) fn adjective_from_noun(
 // have independent, dictionary-backed analyses. Keep the reporting verb intact.
 fn quoted_negative(
     tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Option<Vec<Token>> {
     let [stem, bridge, end, te, ..] = tokens else {
@@ -345,7 +334,7 @@ fn quoted_negative(
 // spelling doesn't (e.g. keep ギリギリセーフ intact).
 fn katakana_modifier(
     token: &Token,
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Option<[Token; 2]> {
     let text = &token.surface_form;
@@ -380,7 +369,7 @@ fn katakana_modifier(
 // the actual caption as written. All replacements have a one-kanji prefix.
 fn alternate_verb(
     tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Option<(usize, Vec<Token>)> {
     let [stem, ending, ..] = tokens else {
@@ -502,7 +491,7 @@ fn alternate_verb(
 // 回戦 (round of a tournament), leaving う, おう or even the name うの.
 fn fight_count(
     tokens: &[Token],
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Option<Vec<Token>> {
     let [count, round, ending, ..] = tokens else {
@@ -542,7 +531,7 @@ fn fight_count(
 
 // IPADIC can separate 勝ち / 上がっ / た or かっこ / 良かっ / た.
 // Require a listed compound with the expected inflection class.
-fn compound_predicate(tokens: &[Token], lemmas: &HashMap<Box<str>, u16>) -> Option<Token> {
+fn compound_predicate(tokens: &[Token], lemmas: &Lemmas) -> Option<Token> {
     let [prefix, tail, ..] = tokens else {
         return None;
     };
@@ -609,7 +598,7 @@ fn compound_predicate(tokens: &[Token], lemmas: &HashMap<Box<str>, u16>) -> Opti
 
 pub(super) fn boundaries(
     mut tokens: Vec<Token>,
-    lemmas: &HashMap<Box<str>, u16>,
+    lemmas: &Lemmas,
     tokenize: &mut impl FnMut(&str) -> Vec<Token>,
 ) -> Vec<Token> {
     let mut start = 0;
@@ -632,7 +621,6 @@ pub(super) fn boundaries(
         let first = &tokens[start];
         let Some(bits) = lemmas
             .get(first.basic_form.as_str())
-            .copied()
             .filter(|_| first.word_id >= 0 && matches!(first.pos.as_str(), "動詞" | "形容詞"))
         else {
             start += 1;

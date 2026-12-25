@@ -3,14 +3,22 @@
 mod costs;
 mod dictionary;
 mod extras;
+#[cfg(test)]
+mod fixture;
+mod kuromoji;
+mod lemmas;
 mod readings;
+mod snapshot;
 pub mod suffix;
+mod text;
 
 use crate::lexicon::{ExtraWord, WordSource};
-use dictionary::{short, Dictionary};
+use dictionary::{Details, Dictionary, Entry};
 pub use extras::{jmdict_words, parse_jmdict_words, DictionaryWord};
 use extras::{word_cost, ExtraLexicon};
-use std::collections::{BTreeMap, HashMap};
+use kuromoji::Files;
+use lemmas::Lemmas;
+use std::collections::BTreeMap;
 use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
@@ -47,6 +55,8 @@ pub struct CounterReading {
 #[derive(Clone, Copy)]
 enum Kind {
     Known,
+    /// Known, but by the usual spelling of half-width kana or full-width letters in the text.
+    Normalized,
     Unknown,
     KanaAdjective,
     App,
@@ -54,6 +64,7 @@ enum Kind {
 }
 
 struct Node {
+    /// Where its entry is in the dictionary, or its word in the app or user words.
     id: u32,
     kind: Kind,
     end: usize,
@@ -106,11 +117,24 @@ struct Candidate {
     cost: i32,
 }
 
+impl Candidate {
+    fn new(entry: Entry, kind: Kind, end: usize, penalty: i32) -> Self {
+        Self {
+            id: entry.index,
+            kind,
+            end,
+            left: entry.left,
+            right: entry.right,
+            cost: i32::from(entry.cost) + penalty,
+        }
+    }
+}
+
 pub struct Tokenizer {
     dictionary: Dictionary,
     app: ExtraLexicon,
     user: ExtraLexicon,
-    pub(crate) lemmas: HashMap<Box<str>, u16>,
+    lemmas: Lemmas,
     app_readings: Vec<Box<str>>,
     noun_context: (u16, u16),
     adjective_template: Option<u32>,
@@ -118,55 +142,53 @@ pub struct Tokenizer {
 
 impl Tokenizer {
     pub fn from_directory(directory: &Path) -> Result<Self, String> {
-        Self::load_with(|name| dictionary::gzip_asset(directory, name))
+        Self::load_with(|name| kuromoji::gzip_asset(directory, name))
     }
 
     pub fn load_with(read: impl FnMut(&str) -> Result<Vec<u8>, String>) -> Result<Self, String> {
-        let mut dictionary = Dictionary::load(read)?;
-        costs::apply(&mut dictionary, costs::TABLE);
-        let mut noun_context = (0, 0);
-        dictionary.prefixes("猫", |length, key| {
-            if length != "猫".len() {
-                return;
-            }
-            for id in dictionary.known.targets(key) {
-                if dictionary.known.feature(*id).starts_with("猫,名詞,一般,") {
-                    noun_context = (
-                        short(&dictionary.known.data, *id as usize) as u16,
-                        short(&dictionary.known.data, *id as usize + 2) as u16,
-                    );
-                }
-            }
-        });
+        let mut files = Files::load(read)?;
+        costs::apply(&mut files, costs::TABLE);
+        let dictionary = Dictionary::pack(files)?;
+        let entry = |word: &str, parts_of_speech: &str| {
+            dictionary
+                .word(word)
+                .filter(|entry| {
+                    let details = dictionary.details(entry.index);
+                    details.context.starts_with(parts_of_speech)
+                })
+                .last()
+        };
+        let noun_context = entry("猫", "名詞,一般,").map_or((0, 0), |noun| (noun.left, noun.right));
         // Use the IPADIC connection costs of a regular i-adjective. This
         // lets the lattice read って as a quotation in ラグいって言った.
-        let mut adjective_template = None;
-        dictionary.prefixes("すごい", |length, key| {
-            if length == "すごい".len() {
-                for id in dictionary.known.targets(key) {
-                    if dictionary
-                        .known
-                        .feature(*id)
-                        .starts_with("すごい,形容詞,自立,")
-                    {
-                        adjective_template = Some(*id);
-                    }
-                }
-            }
-        });
-        Ok(Self {
+        let adjective_template = entry("すごい", "形容詞,自立,").map(|adjective| adjective.index);
+        Ok(Self::new(
+            dictionary,
+            Lemmas::default(),
+            noun_context,
+            adjective_template,
+        ))
+    }
+
+    fn new(
+        dictionary: Dictionary,
+        lemmas: Lemmas,
+        noun_context: (u16, u16),
+        adjective_template: Option<u32>,
+    ) -> Self {
+        Self {
             dictionary,
             app: ExtraLexicon::default(),
             user: ExtraLexicon::default(),
-            lemmas: HashMap::new(),
+            lemmas,
             app_readings: Vec::new(),
             noun_context,
             adjective_template,
-        })
+        }
     }
 
     pub fn has_surface(&self, surface: &str) -> bool {
-        self.dictionary.has_surface(surface)
+        self.dictionary.first_entry(surface).is_some()
     }
 
     pub fn set_user_words(&mut self, words: &[ExtraWord]) {
@@ -201,25 +223,21 @@ impl Tokenizer {
         app_words: bool,
         scan: impl FnOnce(&mut dyn FnMut(DictionaryWord)) -> Result<(), String>,
     ) -> Result<(), String> {
-        let mut lemmas = HashMap::<Box<str>, u16>::new();
+        let mut lemmas = lemmas::Builder::default();
         let mut candidates = BTreeMap::<String, (Box<str>, bool)>::new();
         scan(&mut |word| {
-            let length = word.surface.chars().count();
+            lemmas.add(&word.surface, word.conditions);
             if app_words
-                && (2..=8).contains(&length)
+                && (2..=8).contains(&word.surface.chars().count())
                 && word.surface.chars().all(is_kanji)
                 && !looks_counted(&word.surface)
-                && !self.dictionary.has_surface(&word.surface)
+                && !self.has_surface(&word.surface)
             {
                 candidates
-                    .entry(word.surface.clone())
+                    .entry(word.surface)
                     .and_modify(|(_, noun)| *noun &= word.noun)
                     .or_insert((word.reading.into_boxed_str(), word.noun));
             }
-            lemmas
-                .entry(word.surface.into_boxed_str())
-                .and_modify(|bits| *bits |= word.conditions)
-                .or_insert(word.conditions);
         })?;
         let (words, readings): (Vec<_>, Vec<_>) = candidates
             .into_iter()
@@ -234,7 +252,7 @@ impl Tokenizer {
                 )
             })
             .unzip();
-        self.lemmas = lemmas;
+        self.lemmas = lemmas.finish();
         self.app = ExtraLexicon::new(words);
         self.app_readings = readings;
         Ok(())
@@ -260,7 +278,7 @@ impl Tokenizer {
         for (surface, reading) in words {
             // IPADIC can know a homograph of a reaction such as すこ.
             // Keep its original analysis in the lattice, too.
-            if short_hiragana(&surface) || !self.dictionary.has_surface(&surface) {
+            if short_hiragana(&surface) || !self.has_surface(&surface) {
                 candidates
                     .entry(surface)
                     .or_insert_with(|| reading.into_boxed_str());
@@ -286,16 +304,16 @@ impl Tokenizer {
     /// a non-inflecting one) that the pack already knows.
     pub fn add_missing_lemma(&mut self, surface: &str, conditions: u16) {
         if conditions != 0 {
-            self.lemmas.entry(surface.into()).or_insert(conditions);
+            self.lemmas.add_missing(surface, conditions);
         }
     }
 
+    /// Memory the tokenizer holds itself. A mapped snapshot's pages belong to the file.
     pub fn memory_bytes(&self) -> usize {
         self.dictionary.memory_bytes()
             + self.app.memory_bytes()
             + self.user.memory_bytes()
-            + self.lemmas.capacity() * (std::mem::size_of::<(Box<str>, u16)>() + 1)
-            + self.lemmas.keys().map(|key| key.len()).sum::<usize>()
+            + self.lemmas.memory_bytes()
             + self.app_readings.capacity() * std::mem::size_of::<Box<str>>()
             + self
                 .app_readings
@@ -314,10 +332,11 @@ impl Tokenizer {
         if text.is_empty() {
             return Vec::new();
         }
+        let dictionary = self.dictionary.reader();
         let mut group_ends = vec![0; text.len() + 1];
         let mut following = None;
         for (start, character) in text.char_indices().rev() {
-            let (category, definition) = self.dictionary.category(character);
+            let (category, definition) = dictionary.category(character);
             let end = match following {
                 Some((next_category, next_end))
                     if definition.group && category == next_category =>
@@ -351,14 +370,15 @@ impl Tokenizer {
             candidates.clear();
             let tail = &text[start..];
             let prefer_pronoun = pronoun_before_predicate(tail);
-            self.dictionary.prefixes(tail, |length, key| {
+            dictionary.prefixes(tail, |length, first| {
                 let adjustment = if prefer_pronoun && length == "こいつ".len() {
                     -8000
                 } else {
                     0
                 };
-                for id in self.dictionary.known.targets(key) {
-                    candidates.push(self.candidate(*id, Kind::Known, start + length, adjustment));
+                for entry in dictionary.entries(first) {
+                    let end = start + length;
+                    candidates.push(Candidate::new(entry, Kind::Known, end, adjustment));
                 }
             });
             let known = !candidates.is_empty();
@@ -370,15 +390,11 @@ impl Tokenizer {
             }
             if needs_normalization(character) {
                 let (normalized, offsets) = normalized_prefix(tail);
-                self.dictionary.prefixes(&normalized, |length, key| {
+                dictionary.prefixes(&normalized, |length, first| {
                     if let Some(Some(original)) = offsets.get(length) {
-                        for id in self.dictionary.known.targets(key) {
-                            candidates.push(self.candidate(
-                                *id,
-                                Kind::Known,
-                                start + original,
-                                200,
-                            ));
+                        for entry in dictionary.entries(first) {
+                            let end = start + original;
+                            candidates.push(Candidate::new(entry, Kind::Normalized, end, 200));
                         }
                     }
                 });
@@ -411,7 +427,7 @@ impl Tokenizer {
                     })
                 });
             }
-            let (category_id, category) = self.dictionary.category(character);
+            let (_, category) = dictionary.category(character);
             if let Some((length, numeric)) = shape_length(tail) {
                 let mut previous = text[..start].chars().rev();
                 let preceding = previous.next();
@@ -436,9 +452,9 @@ impl Tokenizer {
                     && length > longest
                     && (numeric || start + length != group_ends[start])
                 {
-                    let template = self.dictionary.category(if numeric { '0' } else { 'A' }).0;
-                    for id in self.dictionary.unknown.targets(template) {
-                        let mut candidate = self.candidate(*id, Kind::Unknown, start + length, 0);
+                    let (_, template) = dictionary.category(if numeric { '0' } else { 'A' });
+                    for entry in dictionary.entries(template.first) {
+                        let mut candidate = Candidate::new(entry, Kind::Unknown, start + length, 0);
                         if numeric {
                             candidate.cost = candidate
                                 .cost
@@ -457,17 +473,18 @@ impl Tokenizer {
                 } else {
                     group_ends[start] - start
                 };
-                for id in self.dictionary.unknown.targets(category_id) {
-                    candidates.push(self.candidate(*id, Kind::Unknown, start + length, 0));
+                for entry in dictionary.entries(category.first) {
+                    candidates.push(Candidate::new(entry, Kind::Unknown, start + length, 0));
                 }
             }
             for candidate in &candidates {
+                let connections = dictionary.connections(candidate.left);
                 let mut best = i64::MAX;
                 let mut previous = 0;
                 for predecessor in predecessors(&nodes, ends[start]) {
                     let node = &nodes[predecessor];
                     let cost = node.cost
-                        + i64::from(self.dictionary.connection(node.right, candidate.left))
+                        + i64::from(connections.after(node.right))
                         + i64::from(candidate.cost);
                     // On ties retain the earliest inserted predecessor.
                     if cost <= best {
@@ -488,13 +505,11 @@ impl Tokenizer {
                 ends[candidate.end] = index;
             }
         }
+        let sentence_end = dictionary.connections(0);
         let last = predecessors(&nodes, ends[text.len()]);
         let Some(mut index) = last.min_by_key(|&index| {
             let node = &nodes[index];
-            (
-                node.cost + i64::from(self.dictionary.connection(node.right, 0)),
-                index,
-            )
+            (node.cost + i64::from(sentence_end.after(node.right)), index)
         }) else {
             return Vec::new();
         };
@@ -538,67 +553,40 @@ impl Tokenizer {
         {
             return None;
         }
-        Some(self.candidate(template, Kind::KanaAdjective, end, 0))
-    }
-
-    fn candidate(&self, id: u32, kind: Kind, end: usize, penalty: i32) -> Candidate {
-        let entries = if matches!(kind, Kind::Unknown) {
-            &self.dictionary.unknown
-        } else {
-            &self.dictionary.known
-        };
-        let offset = id as usize;
-        Candidate {
-            id,
-            kind,
-            end,
-            left: short(&entries.data, offset) as u16,
-            right: short(&entries.data, offset + 2) as u16,
-            cost: i32::from(short(&entries.data, offset + 4)) + penalty,
-        }
+        let entry = self.dictionary.reader().entry(template)?;
+        Some(Candidate::new(entry, Kind::KanaAdjective, end, 0))
     }
 
     fn format(&self, node: &Node, surface: &str, position: usize) -> Token {
-        let unknown = matches!(node.kind, Kind::Unknown);
         let extra = matches!(node.kind, Kind::App | Kind::User);
-        let entries = if unknown {
-            &self.dictionary.unknown
+        let details = if extra {
+            Details {
+                context: "名詞,一般",
+                ..Details::default()
+            }
         } else {
-            &self.dictionary.known
+            self.dictionary.details(node.id)
         };
-        // IPADIC has ten fields. Read them in order without allocating a
-        // temporary vector of slices for every token.
-        let mut fields = if extra { "" } else { entries.feature(node.id) }.split(',');
-        fields.next(); // surface
+        let mut fields = details.context.split(',');
         let mut field = || fields.next().unwrap_or("*").to_string();
-        let pos = if extra { "名詞".into() } else { field() };
-        let pos_detail_1 = if extra { "一般".into() } else { field() };
-        let pos_detail_2 = field();
-        let pos_detail_3 = field();
-        let conjugated_type = field();
-        let conjugated_form = field();
-        let adjective = matches!(node.kind, Kind::KanaAdjective);
-        let basic_form = if extra || adjective {
-            surface.into()
-        } else {
-            field()
+        let basic_form = match (node.kind, details.base) {
+            (Kind::Known | Kind::Normalized | Kind::Unknown, Some(base)) => base,
+            (Kind::Normalized, None) => normalized_prefix(surface).0,
+            _ => surface.into(),
         };
-        let reading = if adjective {
-            Some(format!("{}イ", surface.strip_suffix('い').unwrap()))
-        } else if matches!(node.kind, Kind::App) {
-            Some(self.app_readings[node.id as usize].to_string())
-        } else if unknown || extra {
-            None
-        } else {
-            fields.next().map(str::to_string)
+        let reading = match node.kind {
+            Kind::Known | Kind::Normalized => details.reading,
+            Kind::KanaAdjective => Some(format!("{}イ", surface.strip_suffix('い').unwrap())),
+            Kind::App => Some(self.app_readings[node.id as usize].to_string()),
+            Kind::Unknown | Kind::User => None,
         };
         Token {
             word_id: if extra {
                 -(node.id as i64) - 1
             } else {
-                node.id as i64
+                details.id.into()
             },
-            word_type: if unknown || adjective {
+            word_type: if matches!(node.kind, Kind::Unknown | Kind::KanaAdjective) {
                 "UNKNOWN"
             } else {
                 "KNOWN"
@@ -606,19 +594,16 @@ impl Tokenizer {
             .into(),
             word_position: position,
             surface_form: surface.into(),
-            pos,
-            pos_detail_1,
-            pos_detail_2,
-            pos_detail_3,
-            conjugated_type,
-            conjugated_form,
+            pos: field(),
+            pos_detail_1: field(),
+            pos_detail_2: field(),
+            pos_detail_3: field(),
+            conjugated_type: field(),
+            conjugated_form: field(),
             basic_form,
-            pronunciation: if unknown || matches!(node.kind, Kind::User) {
-                None
-            } else if extra || adjective {
-                reading.clone()
-            } else {
-                fields.next().map(str::to_string)
+            pronunciation: match node.kind {
+                Kind::Known | Kind::Normalized => details.pronunciation,
+                _ => reading.clone(),
             },
             reading,
             counter_reading: None,
