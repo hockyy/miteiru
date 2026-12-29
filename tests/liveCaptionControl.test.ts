@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
-import {test} from 'node:test';
+import {test, type TestContext} from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {LiveCaptionControl} from '../renderer/components/Subtitle/LiveCaptionControl';
+import {LiveCaptionSource} from '../renderer/components/Subtitle/LiveCaptionSource';
 import {filterCaptionHistory} from '../renderer/components/Subtitle/LiveCaptionHistory';
 import {buildLiveCaptionSubtitle} from '../renderer/components/Subtitle/useLiveCaptionSubtitle';
 import {maxCaptionApps} from '../renderer/types/liveCaptions';
+import type {LiveCaptionDevices, LiveCaptionLevel, LiveCaptionOptions} from '../renderer/types/liveCaptions';
+import {alternativeCaptionPackId, CAPTIONS_PACK_ID, captionModel} from '../renderer/utils/languagePacks';
+import {deferred, flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
 
 type Props = React.ComponentProps<typeof LiveCaptionControl>;
 
@@ -95,8 +99,9 @@ test('local setup requires an explicit selection and exposes missing or unavaila
   const unavailable = render({settingsOpen: true, source: {
     ...source, options: {kind: 'apps', ids: ['closed']}, devices: {...source.devices!, modelReady: false},
   }});
-  assert.match(unavailable, /SenseVoice Small is missing/);
-  assert.match(unavailable, /Reinstall Miteiru or use Windows Live Captions/);
+  assert.match(unavailable, /SenseVoice Small · Local captions/);
+  assert.match(unavailable, /Home → Downloads → Live captions or use Windows Live Captions/);
+  assert.doesNotMatch(unavailable, /Reinstall Miteiru/);
   assert.match(unavailable, /Remove unavailable/);
   const loading = render({settingsOpen: true, source: {...source, loading: true}});
   assert.match(loading, /Checking audio sources/);
@@ -113,4 +118,175 @@ test('at the app limit only unselected apps are disabled, and a running mic alwa
   }});
   assert.match(mic, /Stop mic captions/);
   assert.match(mic, /<fieldset disabled="".*Desk mic.*Stop captions to change the source/);
+  assert.match(mic, /role="meter" aria-label="Input level"/);
+  assert.doesNotMatch(render({source}), /role="meter"/);
+  assert.doesNotMatch(render({running: true, state: 'running'}), /role="meter"/);
 });
+
+test('only unselected sources have a hover background in either theme', () => {
+  for (const dark of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(LiveCaptionSource, {
+      dark, disabled: false, source: {...source, options: {kind: 'mic', ids: ['usb']}},
+    }));
+    const selected = html.match(/<input [^>]*checked=""[^>]*><span class="([^"]+)"/)?.[1] ?? '';
+    assert.match(selected, dark ? /bg-white text-slate-950/ : /bg-blue-700 text-white/);
+    assert.doesNotMatch(selected, /hover:bg-/);
+  }
+});
+
+test('a local input reports sound and speech separately and falls quiet if samples stop', t => {
+  const host = new HookHost();
+  const {LiveCaptionActivity} = loadHooks<typeof import('../renderer/components/Subtitle/LiveCaptionActivity')>(
+    'renderer/components/Subtitle/LiveCaptionActivity.tsx', host);
+  const globals = globalThis as Record<string, any>;
+  const original = globals.window;
+  let level: ((value: LiveCaptionLevel) => void) | undefined;
+  let caption: ((text: string) => void) | undefined;
+  globals.window = {miteiru: {liveCaptions: {
+    onLevel(listener: typeof level) {level = listener; return () => {level = undefined;};},
+    onCaption(listener: typeof caption) {caption = listener; return () => {caption = undefined;};},
+  }}};
+  t.after(() => {
+    host.dispose();
+    if (original === undefined) delete globals.window;
+    else globals.window = original;
+  });
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const read = (local = true) => renderToStaticMarkup(host.render(() => LiveCaptionActivity({local})));
+  assert.match(read(), /aria-valuenow="0".*Quiet/);
+  level!({level: 0.42, speech: false});
+  assert.match(read(), /aria-valuenow="42".*Audio/);
+  level!({level: 0.79, speech: true});
+  assert.match(read(), /aria-valuenow="79".*Voice/);
+  t.mock.timers.tick(1000);
+  assert.match(read(), /aria-valuenow="0".*Quiet/);
+  level!({level: 0.79, speech: true});
+  assert.doesNotMatch(read(false), /role="meter"|Receiving captions/);
+  assert.equal(level, undefined);
+  caption!('表達唔到');
+  assert.match(read(false), /Receiving captions/);
+  t.mock.timers.tick(1600);
+  assert.doesNotMatch(read(false), /Receiving captions/);
+  host.dispose();
+  assert.equal(caption, undefined);
+});
+
+const cantonese = alternativeCaptionPackId('yue')!;
+
+test('the local picker offers Standard and just the alternative for the active language', () => {
+  assert.doesNotMatch(render({settingsOpen: true, source}), /Caption model/);
+  for (const language of ['yue', 'ja', 'zh']) {
+    const packId = alternativeCaptionPackId(language)!;
+    const devices = {...source.devices!, modelReady: false, alternativePackId: packId, installedPackIds: [packId]};
+    const options: LiveCaptionOptions = {kind: 'system', ids: [], packId};
+    const selected = {...source, devices, options, canStart: true};
+    const ready = render({settingsOpen: true, source: selected});
+    assert.equal(ready.match(/<option /g)?.length, 2);
+    assert.match(ready, /Caption model.*SenseVoice Small \(Standard\)/);
+    assert.ok(ready.includes(captionModel(packId).label));
+    assert.ok(ready.includes(captionModel(packId).description));
+    assert.doesNotMatch(ready, /Get the pack/);
+    const running = render({running: true, state: 'running', source: selected, settingsOpen: true});
+    assert.ok(running.includes(captionModel(packId).label));
+    assert.ok(running.includes(captionModel(packId).description));
+    const windows = render({settingsOpen: true, source: {...selected, options: {kind: 'windows', ids: []}}});
+    assert.doesNotMatch(windows, /Caption model|Get the pack/);
+  }
+});
+
+test('an installed local alternative can run alone but cannot start after a language change', async t => {
+  const host = new HookHost();
+  const globals = globalThis as Record<string, any>;
+  const original = globals.window;
+  t.after(() => {
+    host.dispose();
+    if (original === undefined) delete globals.window;
+    else globals.window = original;
+  });
+  const {default: useLiveCaptions} = loadHooks<typeof import('../renderer/hooks/useLiveCaptions')>(
+    'renderer/hooks/useLiveCaptions.tsx', host);
+  const devices: LiveCaptionDevices = {...source.devices!, alternativePackId: cantonese, installedPackIds: []};
+  const stopped = {supported: true, running: false, state: 'stopped', latestCaption: '', latestError: ''};
+  const started: LiveCaptionOptions[] = [];
+  const noop = () => () => {};
+  globals.window = {miteiru: {platform: 'win32', liveCaptions: {
+    getState: async () => stopped, onCaption: noop, onState: noop, onError: noop, onDebug: noop,
+    listSources: async () => ({...devices}),
+    start: async (options: LiveCaptionOptions) => {
+      started.push(options);
+      return {...stopped, source: options, state: 'running', running: true};
+    },
+  }}};
+  const read = () => host.render(useLiveCaptions);
+  const refresh = async () => {
+    read().source!.refresh();
+    read();
+    await flushPromises();
+    return read().source!;
+  };
+  read();
+  await flushPromises();
+  const selected: LiveCaptionOptions = {kind: 'mic', ids: ['usb'], packId: cantonese};
+  read().source!.setOptions(selected);
+  read();
+  await flushPromises();
+  assert.equal(read().source!.canStart, false);
+  await read().toggle();
+  devices.installedPackIds = [cantonese];
+  devices.alternativePackId = alternativeCaptionPackId('ja');
+  const stale = await refresh();
+  assert.equal(stale.canStart, false);
+  assert.match(render({settingsOpen: true, source: stale}), /Unavailable.*Use Standard/);
+  await read().toggle();
+  devices.alternativePackId = undefined;
+  const unsupported = await refresh();
+  assert.equal(unsupported.canStart, false);
+  assert.match(render({settingsOpen: true, source: unsupported}), /Use Standard/);
+  devices.alternativePackId = cantonese;
+  devices.modelReady = false;
+  assert.equal((await refresh()).canStart, true);
+  assert.deepEqual(started, []);
+  await read().toggle();
+  assert.deepEqual(started, [selected]);
+});
+
+async function checkPackInstall(t: TestContext, packId: string) {
+  const host = new HookHost();
+  t.after(() => host.dispose());
+  const download = deferred();
+  let installs = 0;
+  let refreshes = 0;
+  const pack = {id: packId, title: captionModel(packId).label, state: 'missing', bytes: 150 * 1024 * 1024};
+  const other = {...pack, id: packId === cantonese ? CAPTIONS_PACK_ID : cantonese, bytes: 80 * 1024 * 1024};
+  const {LiveCaptionPack} = loadHooks<typeof import('../renderer/components/Subtitle/LiveCaptionPack')>(
+    'renderer/components/Subtitle/LiveCaptionPack.tsx', host, {
+      Channel: class {},
+      async invoke(key: string, args: {id: string}) {
+        if (key === 'langpack_status') return {packs: [other, {...pack}], running: []};
+        assert.equal(key, 'langpack_install');
+        assert.equal(args.id, packId);
+        installs++;
+        await download.promise;
+        pack.state = 'installed';
+      },
+    });
+  const onInstalled = () => {refreshes++;};
+  const read = () => host.render(() => LiveCaptionPack({dark: false, packId, onInstalled}));
+  read();
+  await flushPromises();
+  const ready = read();
+  assert.match(renderToStaticMarkup(ready), /Download · 150 MB/);
+  assert.equal(installs, 0);
+  const started = ready.props.children[0].props.children[1].props.onClick();
+  assert.match(renderToStaticMarkup(read()), /Cancel.*Local captions installation/);
+  assert.equal(installs, 1);
+  assert.equal(refreshes, 0);
+  download.resolve(undefined);
+  await started;
+  assert.match(renderToStaticMarkup(read()), /Installed\. Checking audio sources/);
+  read();
+  assert.equal(refreshes, 1);
+}
+
+test('the standard pack installs on request and refreshes devices once', t => checkPackInstall(t, CAPTIONS_PACK_ID));
+test('a standalone alternative downloads only its own pack', t => checkPackInstall(t, cantonese));

@@ -8,6 +8,7 @@ import {
   maxLiveCaptionDebugMessages,
   maxCaptionApps
 } from "../types/liveCaptions";
+import {CAPTIONS_PACK_ID, captionModel} from "../utils/languagePacks";
 
 const trimDebugMessages = (messages: string[]) => messages.slice(-maxLiveCaptionDebugMessages);
 
@@ -20,6 +21,17 @@ const initialState: LiveCaptionsApiState = {
 };
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+/** A model selected for a previous language must never silently start Standard. */
+export function captionModelSelection(devices: LiveCaptionDevices | null, packId?: string) {
+  const candidate = captionModel(devices?.alternativePackId);
+  const alternative = candidate.id !== CAPTIONS_PACK_ID && candidate.id === devices?.alternativePackId ? candidate : undefined;
+  const id = packId ?? CAPTIONS_PACK_ID;
+  const standard = id === CAPTIONS_PACK_ID;
+  const supported = standard || id === alternative?.id;
+  const installed = supported && (standard ? !!devices?.modelReady : !!devices?.installedPackIds?.includes(id));
+  return {model: captionModel(id), alternative, supported, installed};
+}
 
 // Selection lives only for this session. Enumerating sources never opens an audio stream.
 function useCaptionSource(state: LiveCaptionsApiState) {
@@ -62,7 +74,7 @@ function useCaptionSource(state: LiveCaptionsApiState) {
       (kind === "mic" ? ids.length === 1 : ids.length > 0 && ids.length <= maxCaptionApps)
       && ids.every(id => list?.some(device => device.id === id))
     );
-    const canStart = kind === "windows" || (!!devices?.modelReady && !loading && !!validSelection);
+    const canStart = kind === "windows" || (!loading && !!validSelection && captionModelSelection(devices, options.packId).installed);
     return {options, setOptions, devices, loading, error, refresh, canStart};
   }, [enabled, options, devices, loading, error, refresh]);
 }

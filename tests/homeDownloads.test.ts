@@ -5,7 +5,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {DownloadsDialog} from '../renderer/components/Home/LanguagesPanel';
 import type {LanguagePacksState} from '../renderer/hooks/useLanguagePacks';
 import {languageModes} from '../renderer/languages/manifest';
-import {missingPacks, type LanguagePack} from '../renderer/utils/languagePacks';
+import {alternativeCaptionPackId, CAPTIONS_PACK_ID, captionModel, installedMessage, missingPacks, type LanguagePack} from '../renderer/utils/languagePacks';
+import captionPacks from '../scripts/captions-packs.json';
 import {HookHost, loadHooks} from './helpers/reactHookHost';
 
 const noop = () => undefined;
@@ -102,6 +103,47 @@ test('filtering keeps active progress and cancellation accessible even outside t
   assert.doesNotMatch(html, /Offline translation|Built in|Optional media tools/);
   button(read(), 'children', 'All')!.props.onClick();
   assert.match(renderToStaticMarkup(read()), /Offline translation/);
+});
+
+test('local captions are optional, removable and separate from dictionaries', t => {
+  const host = new HookHost();
+  t.after(() => host.dispose());
+  const {LanguagesPanel} = loadHooks<typeof import('../renderer/components/Home/LanguagesPanel')>(
+    'renderer/components/Home/LanguagesPanel.tsx', host);
+  const packs = packState();
+  const read = () => host.render(() => LanguagesPanel({packs}));
+  const html = () => renderToStaticMarkup(read());
+  assert.doesNotMatch(html(), /Local live captions/);
+  const pack = {...translation, id: CAPTIONS_PACK_ID, title: 'Local live captions', bytes: 162879091};
+  packs.status.packs.push(pack);
+  assert.deepEqual(missingPacks(packs.status, 'japanese-kuromoji'), []);
+  button(read(), 'children', 'Dictionaries')!.props.onClick();
+  assert.doesNotMatch(html(), /Local live captions/);
+  button(read(), 'children', 'Live captions')!.props.onClick();
+  assert.match(html(), /Windows Live Captions works without these downloads.*155 MB.*Download Local live captions/);
+  pack.state = 'installed';
+  pack.dir = 'installed';
+  assert.match(html(), /Remove Local live captions/);
+  assert.match(installedMessage(packs.status, pack), /Choose a source/);
+});
+
+test('the catalog and language picker agree on every standalone model', () => {
+  const packs = packState();
+  const ids = [CAPTIONS_PACK_ID, ...['yue', 'zh', 'ja'].map(alternativeCaptionPackId)];
+  assert.deepEqual(captionPacks.map(pack => pack.id), ids);
+  for (const pack of captionPacks) {
+    assert.equal(captionModel(pack.id).id, pack.id);
+    assert.deepEqual(pack.languages, []);
+    assert.deepEqual(pack.plugins, []);
+    assert.equal(pack.file, `Miteiru-language-${pack.id}.mtrpack`);
+    packs.status.packs.push({...pack, state: 'missing', dir: null, installedSha256: null});
+  }
+  const html = renderToStaticMarkup(React.createElement(DownloadsDialog, {packs, onClose: noop}));
+  const categories = html.slice(html.indexOf('Windows Live Captions works')).split('Dictionaries');
+  for (const pack of captionPacks) {
+    assert.ok(categories[0].includes('Download ' + pack.title));
+    assert.ok(!categories[1].includes(pack.title));
+  }
 });
 
 test('the translator follows the normal update and removal flow and only appears when offered', () => {

@@ -35,8 +35,8 @@ const MANIFEST_FILE: &str = "language-packs.json";
 const TRANSLATION_ID: &str = "translation-en-ja-win-x64";
 const CANTONESE_ID: &str = "translation-en-yue-win-x64";
 const MANDARIN_ID: &str = "translation-en-zh-win-x64";
-const TRANSLATION_RELEASES: &str = "https://github.com/hockyy/miteiru/releases/download/";
-const HAS_TRANSLATION: bool = cfg!(all(target_os = "windows", target_arch = "x86_64"));
+const RUNTIME_RELEASES: &str = "https://github.com/hockyy/miteiru/releases/download/";
+const HAS_WINDOWS_RUNTIMES: bool = cfg!(all(target_os = "windows", target_arch = "x86_64"));
 const PACK_JSON: &str = "pack.json";
 const ASSETS_DIR: &str = "language-assets";
 const DOWNLOADS_DIR: &str = ".downloads";
@@ -291,16 +291,95 @@ impl TranslationPack {
   }
 }
 
+// The optional caption runtime includes native DLLs. Neither the data manifest
+// nor an install's pack.json can supply file hashes or choose the release.
+#[derive(Deserialize)]
+struct CaptionPack {
+  #[serde(flatten)]
+  pack: ManifestPack,
+  files: HashMap<String, String>,
+}
+
+fn caption_packs() -> &'static [CaptionPack] {
+  static PINS: std::sync::OnceLock<Vec<CaptionPack>> = std::sync::OnceLock::new();
+  PINS.get_or_init(|| serde_json::from_str(include_str!("../../../scripts/captions-packs.json"))
+    .expect("invalid embedded caption packs"))
+}
+
+fn caption_pin(id: &str) -> Option<&'static CaptionPack> {
+  caption_packs().iter().find(|pin| pin.pack.id == id)
+}
+
+fn caption_dir(root: &Path, id: &str) -> Result<Option<String>, String> {
+  let pin = caption_pin(id).ok_or_else(|| err("EUNKNOWN", format!("no caption pack named {id:?}")))?;
+  pin.verified_dir(root)
+}
+
+impl CaptionPack {
+  fn runtime(&self, dir: &Path, verify: bool) -> Option<PathBuf> {
+    let assets = dir.join(ASSETS_DIR);
+    let runtime = assets.join("live-captions");
+    for path in [&assets, &runtime, &runtime.join("model"), &runtime.join("licenses")] {
+      if !fs::symlink_metadata(path).ok()?.is_dir() {
+        return None;
+      }
+    }
+    // The helper loads dependencies from this folder. Reject additional DLLs.
+    for entry in fs::read_dir(&runtime).ok()? {
+      let name = entry.ok()?.file_name().into_string().ok()?;
+      if name.to_ascii_lowercase().ends_with(".dll") && !self.files.contains_key(&name) {
+        return None;
+      }
+    }
+    // Status is polled by the picker. Use cheap metadata checks there and
+    // verify the complete payload on install and before launching the helper.
+    let installed = if verify { None } else { Some(fs::metadata(dir.join(PACK_JSON)).ok()?.modified().ok()?) };
+    let quiet = Reporter::new(|_| {});
+    for (name, expected) in &self.files {
+      let file = runtime.join(name);
+      let meta = fs::symlink_metadata(&file).ok()?;
+      if !meta.is_file() || meta.len() == 0 {
+        return None;
+      }
+      if let Some(time) = installed {
+        if meta.modified().ok()? > time {
+          return None;
+        }
+      } else if hash_file(&file, &self.pack.id, &quiet).ok()? != *expected {
+        return None;
+      }
+    }
+    Some(runtime)
+  }
+
+  fn verified_dir(&self, root: &Path) -> Result<Option<String>, String> {
+    if !HAS_WINDOWS_RUNTIMES {
+      return Ok(None);
+    }
+    let Some(found) = newest_install(root, &self.pack.id) else { return Ok(None) };
+    let invalid = || err("ECHECKSUM", "the installed caption runtime does not match this build");
+    if found.info.sha256 != self.pack.sha256 {
+      return Err(invalid());
+    }
+    let path = self.runtime(&found.dir, true).ok_or_else(invalid)?;
+    let absolute = std::path::absolute(&path).map_err(|e| io_err(&e, "resolve", &path))?;
+    absolute.into_os_string().into_string().map(Some).map_err(|_| err("EIO", "invalid caption pack path"))
+  }
+}
+
 fn read_manifest(resources: &Path) -> Option<Manifest> {
   let mut manifest = disk_manifest(resources);
   if let Some(data) = &mut manifest {
-    data.packs.retain(|pack| !pack.id.starts_with("translation-") && pack.schema.checked(&pack.id).is_ok());
+    data.packs.retain(|pack| !pack.id.starts_with("translation-") && !pack.id.starts_with("captions-")
+      && pack.schema.checked(&pack.id).is_ok());
   }
-  if HAS_TRANSLATION {
+  if HAS_WINDOWS_RUNTIMES {
     let data = manifest.get_or_insert_with(|| Manifest {
       app_version: env!("CARGO_PKG_VERSION").into(), base_url: String::new(), packs: Vec::new(),
     });
-    data.packs.extend(translation_packs().iter().filter(|pin| pin.pack.schema.checked(&pin.pack.id).is_ok()).map(|pin| pin.pack.clone()));
+    let runtimes = translation_packs().iter().map(|pin| &pin.pack)
+      .chain(caption_packs().iter().map(|pin| &pin.pack));
+    data.packs.extend(runtimes.filter(|pack| pack.schema.checked(&pack.id).is_ok()).cloned());
   }
   manifest
 }
@@ -313,7 +392,11 @@ fn pack_download_url(manifest: &Manifest, pack: &ManifestPack) -> String {
       MANDARIN_ID => "translation-en-zh-v1",
       _ => unreachable!("unknown embedded translation pack"),
     };
-    return format!("{TRANSLATION_RELEASES}{tag}/{}", pin.pack.file);
+    return format!("{RUNTIME_RELEASES}{tag}/{}", pin.pack.file);
+  }
+  if let Some(pin) = caption_pin(&pack.id) {
+    let tag = pin.pack.release_tag.as_deref().expect("missing embedded caption release tag");
+    return format!("{RUNTIME_RELEASES}{tag}/{}", pin.pack.file);
   }
   study::download_url(pack).unwrap_or_else(|| asset_url(manifest, pack, &base_url(Some(manifest))))
 }
@@ -409,7 +492,9 @@ fn view(env: &Env, pack: &ManifestPack) -> LanguagePack {
   } else if is_bundled(env, pack) {
     (PackState::Bundled, None, None)
   } else if let Some(found) = newest_install(&env.root, &pack.id) {
-    let current = found.info.sha256 == pack.sha256 && pin.is_none_or(|pin| pin.intact(&found.dir, false));
+    let current = found.info.sha256 == pack.sha256
+      && pin.is_none_or(|pin| pin.intact(&found.dir, false))
+      && caption_pin(&pack.id).is_none_or(|pin| pin.runtime(&found.dir, false).is_some());
     let state = if current { PackState::Installed } else { PackState::Outdated };
     (state, Some(found.dir.to_string_lossy().into_owned()), Some(found.info.sha256))
   } else {
@@ -772,6 +857,11 @@ fn install_blocking(
         return Err(err("ECHECKSUM", "the translator or its weights do not match this build"));
       }
     }
+    if let Some(pin) = caption_pin(&pack.id) {
+      if pack.sha256 != pin.pack.sha256 || pin.runtime(&partial, true).is_none() {
+        return Err(err("ECHECKSUM", "the caption runtime or its models do not match this build"));
+      }
+    }
     let mut installed_at = unix_secs();
     if let Some(previous) = newest_install(root, &pack.id) {
       installed_at = installed_at.max(previous.info.installed_at.saturating_add(1));
@@ -1048,6 +1138,13 @@ pub async fn langpack_probe(paths: Vec<String>) -> Result<Vec<bool>, String> {
   tauri::async_runtime::spawn_blocking(move || {
     paths.iter().map(|path| fs::symlink_metadata(path).is_ok()).collect()
   }).await.map_err(|error| format!("EIO: language asset lookup failed: {error}"))
+}
+
+#[tauri::command]
+pub async fn langpack_caption_dir(app: tauri::AppHandle, id: String) -> Result<Option<String>, String> {
+  let root = root_dir(&app)?;
+  tauri::async_runtime::spawn_blocking(move || caption_dir(&root, &id))
+    .await.map_err(|error| err("EIO", format!("caption pack verification failed: {error}")))?
 }
 
 #[tauri::command]
@@ -1878,20 +1975,144 @@ mod tests {
     assert_eq!((bundled.state, bundled.dir), (PackState::Bundled, None));
   }
 
+  const CAPTION_IDS: [&str; 4] = [
+    "captions-sensevoice-win-x64", "captions-sensevoice-yue-win-x64",
+    "captions-sensevoice-zh-win-x64", "captions-sensevoice-ja-win-x64",
+  ];
+
   #[test]
-  fn a_build_without_a_data_manifest_only_offers_compatible_optional_translation() {
+  fn a_build_without_a_data_manifest_only_offers_compatible_optional_runtimes() {
     let temp = Temp::new("nomanifest");
     let env = Env { root: temp.path().join("root"), resources: temp.path().join("resources") };
     let status = status_of(&env, "9.9.9");
-    assert_eq!(status.manifest_found, HAS_TRANSLATION);
-    if HAS_TRANSLATION {
-      assert_eq!(status.packs.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
-        [TRANSLATION_ID, CANTONESE_ID, MANDARIN_ID]);
+    assert_eq!(status.manifest_found, HAS_WINDOWS_RUNTIMES);
+    if HAS_WINDOWS_RUNTIMES {
+      let expected = [TRANSLATION_ID, CANTONESE_ID, MANDARIN_ID].into_iter().chain(CAPTION_IDS);
+      assert!(status.packs.iter().map(|p| p.id.as_str()).eq(expected));
       assert!(status.packs.iter().all(|p| p.state == PackState::Missing && !p.local));
     } else {
       assert!(status.packs.is_empty());
       assert_eq!(status.app_version, "9.9.9");
       assert!(require_manifest(&env).unwrap_err().starts_with("ENOMANIFEST"));
+    }
+  }
+
+  #[test]
+  fn caption_runtimes_are_optional_and_only_trust_their_embedded_releases() {
+    let temp = Temp::new("caption-catalog");
+    let disk: Vec<_> = CAPTION_IDS.into_iter().chain(["captions-other"]).map(|id| manifest_pack(id, b"wrong")).collect();
+    let (env, _) = env_in(&temp, &disk);
+    let manifest = require_manifest(&env).unwrap();
+    let rows: Vec<_> = manifest.packs.iter().filter(|p| p.id.starts_with("captions-")).collect();
+    assert_eq!(rows.len(), if HAS_WINDOWS_RUNTIMES { CAPTION_IDS.len() } else { 0 });
+    assert!(caption_packs().iter().map(|pin| pin.pack.id.as_str()).eq(CAPTION_IDS));
+    for (i, id) in CAPTION_IDS.into_iter().enumerate() {
+      let pin = caption_pin(id).unwrap();
+      assert!(pin.pack.languages.is_empty() && pin.pack.plugins.is_empty());
+      pin.pack.schema.checked(id).unwrap();
+      for file in ["sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll",
+        "model/model.int8.onnx", "model/silero_vad.onnx", "model/tokens.txt"] {
+        assert!(pin.files.contains_key(file), "missing {id} pin for {file}");
+      }
+      for digest in pin.files.values().chain([&pin.pack.sha256]) {
+        assert!(digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()));
+      }
+      if HAS_WINDOWS_RUNTIMES {
+        assert_eq!(rows[i].sha256, pin.pack.sha256);
+        assert_eq!(view(&env, rows[i]).state, PackState::Missing);
+      }
+      assert_eq!(pack_download_url(&manifest, &pin.pack),
+        format!("https://github.com/hockyy/miteiru/releases/download/v8.12.1/Miteiru-language-{id}.mtrpack"));
+      let archive = temp.path().join(&pin.pack.file);
+      let invalid = pack_bytes(&format!("{DATASET_PREFIX}{id}"), "file", &[("live-captions/onnxruntime.dll", b"changed")], 1);
+      fs::write(&archive, &invalid).unwrap();
+      let error = install_blocking(&env.root, &pin.pack, &archive, &no_cancel(), &quiet()).unwrap_err();
+      assert!(error.starts_with("ECHECKSUM"), "{error}");
+      assert!(fs::read_dir(&env.root).unwrap().next().is_none());
+      assert!(caption_dir(&env.root, id).unwrap().is_none());
+    }
+    for id in ["", "captions-other", "captions-../japanese", "japanese", TRANSLATION_ID] {
+      assert!(caption_dir(&env.root, id).unwrap_err().starts_with("EUNKNOWN"));
+    }
+  }
+
+  #[test]
+  fn caption_packs_require_their_own_weights_even_with_matching_runtime_files() {
+    let temp = Temp::new("caption-pins");
+    let root = temp.path();
+    let mut pins = Vec::new();
+    for id in CAPTION_IDS {
+      let pack = manifest_pack(id, id.as_bytes());
+      let dir = fake_install(root, id, id, &pack.sha256, 1, true);
+      let runtime = dir.join(ASSETS_DIR).join("live-captions");
+      fs::create_dir_all(runtime.join("model")).unwrap();
+      fs::create_dir_all(runtime.join("licenses")).unwrap();
+      let mut files = HashMap::new();
+      for (name, value) in [("onnxruntime.dll", "shared"), ("model/model.int8.onnx", id)] {
+        fs::write(runtime.join(name), value).unwrap();
+        files.insert(name.to_string(), sha(value.as_bytes()));
+      }
+      pins.push((CaptionPack { pack, files }, dir));
+    }
+    assert!(collect_garbage(root).is_empty());
+    for (pin, _) in &pins {
+      for (other, path) in &pins {
+        assert_eq!(pin.runtime(path, true).is_some(), pin.pack.id == other.pack.id);
+      }
+    }
+    let (pin, dir) = &pins[0];
+    fs::write(dir.join(ASSETS_DIR).join("live-captions/onnxruntime.dll"), b"edited").unwrap();
+    assert!(pin.runtime(dir, true).is_none());
+    remove_pack(root, &pin.pack.id);
+    assert!(!dir.exists());
+    for (remaining, path) in &pins[1..] {
+      assert!(remaining.runtime(path, true).is_some());
+    }
+  }
+
+  #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
+  #[test]
+  #[ignore = "requires the pinned SenseVoice archives in dist/captions"]
+  fn installs_real_caption_packs_independently() {
+    let temp = Temp::new("caption-archive");
+    let (env, _) = env_in(&temp, &[]);
+    let manifest = require_manifest(&env).unwrap();
+    let installs = Installs::default();
+    let mut paths = HashMap::new();
+    // Install the specialists before the general model: none depends on it.
+    for pin in caption_packs().iter().rev() {
+      let pack = &pin.pack;
+      let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join("../dist/captions").join(&pack.file);
+      assert_eq!(archive.metadata().unwrap().len(), pack.bytes);
+      let result = install_file_blocking(&env, &manifest, &archive, &installs, &quiet()).unwrap();
+      assert_eq!(result.id, pack.id);
+      assert_eq!(result.state, PackState::Installed);
+      let runtime = PathBuf::from(result.dir.unwrap()).join(ASSETS_DIR).join("live-captions");
+      assert!(paths.insert(pack.id.as_str(), runtime).is_none());
+      println!("Installed {} ({} bytes)", pack.id, pack.bytes);
+    }
+    assert!(collect_garbage(&env.root).is_empty());
+    for (i, id) in CAPTION_IDS.into_iter().enumerate() {
+      let pack = &caption_pin(id).unwrap().pack;
+      let runtime = &paths[id];
+      assert_eq!(PathBuf::from(caption_dir(&env.root, id).unwrap().unwrap()), *runtime);
+      let extra = runtime.join("other.DLL");
+      fs::write(&extra, b"unlisted").unwrap();
+      assert!(caption_dir(&env.root, id).unwrap_err().starts_with("ECHECKSUM"));
+      assert_eq!(view(&env, pack).state, PackState::Outdated);
+      fs::remove_file(&extra).unwrap();
+      let file = runtime.join(if i == 0 { "onnxruntime.dll" } else { "model/model.int8.onnx" });
+      fs::write(&file, b"changed").unwrap();
+      assert!(caption_dir(&env.root, id).unwrap_err().starts_with("ECHECKSUM"));
+      fs::remove_file(&file).unwrap();
+      assert_eq!(view(&env, pack).state, PackState::Outdated);
+      remove_pack(&env.root, id);
+      assert_eq!(view(&env, pack).state, PackState::Missing);
+      assert!(caption_dir(&env.root, id).unwrap().is_none());
+      assert!(!runtime.exists());
+      for remaining in &CAPTION_IDS[i + 1..] {
+        assert_eq!(view(&env, &caption_pin(remaining).unwrap().pack).state, PackState::Installed);
+      }
     }
   }
 
@@ -1909,8 +2130,8 @@ mod tests {
     }
     assert_eq!(pack_download_url(&manifest, &pin.pack),
       format!("https://github.com/hockyy/miteiru/releases/download/translation-en-ja-v1/{}", pin.pack.file));
-    assert_eq!(manifest.packs.iter().filter(|p| p.id == TRANSLATION_ID).count(), usize::from(HAS_TRANSLATION));
-    if HAS_TRANSLATION {
+    assert_eq!(manifest.packs.iter().filter(|p| p.id == TRANSLATION_ID).count(), usize::from(HAS_WINDOWS_RUNTIMES));
+    if HAS_WINDOWS_RUNTIMES {
       assert_eq!(manifest.packs[0].sha256, pin.pack.sha256);
       assert_eq!(view(&env, &pin.pack).weight_version.as_deref(), Some("v1"));
     }
@@ -1940,14 +2161,15 @@ mod tests {
       manifest_pack("translation-unknown", b"wrong"),
     ]);
     let manifest = require_manifest(&env).unwrap();
-    assert_eq!(manifest.packs.len(), if HAS_TRANSLATION { 3 } else { 0 });
+    assert_eq!(manifest.packs.iter().filter(|p| p.id.starts_with("translation-")).count(),
+      if HAS_WINDOWS_RUNTIMES { 3 } else { 0 });
     for (id, tag) in [(CANTONESE_ID, "translation-en-yue-v1"), (MANDARIN_ID, "translation-en-zh-v1")] {
       let pin = translation_pin(id).unwrap();
       assert!(pin.pack.plugins.is_empty() && pin.pack.languages.is_empty());
       assert_eq!(pack_download_url(&manifest, &pin.pack),
         format!("https://github.com/hockyy/miteiru/releases/download/{tag}/Miteiru-language-{id}.mtrpack"));
       let row = || status_of(&env, "9.9.9").packs.into_iter().find(|p| p.id == id);
-      if !HAS_TRANSLATION {
+      if !HAS_WINDOWS_RUNTIMES {
         assert!(row().is_none());
         continue;
       }
@@ -2275,12 +2497,13 @@ mod tests {
     let manifest = require_manifest(&env).unwrap();
     let installs = Installs::default();
     for pack in &manifest.packs {
-      if translation_pin(&pack.id).is_some() && !source.join(&pack.file).is_file() { continue; }
+      if (translation_pin(&pack.id).is_some() || caption_pin(&pack.id).is_some()) && !source.join(&pack.file).is_file() { continue; }
       let started = Instant::now();
       let installed = install_file_blocking(&env, &manifest, &source.join(&pack.file), &installs, &quiet()).unwrap();
       println!("{}: {:?} in {} ms -> {}", pack.id, installed.state, started.elapsed().as_millis(), installed.dir.clone().unwrap());
       assert_eq!(installed.state, PackState::Installed);
     }
-    assert!(status_of(&env, "9.9.9").packs.iter().all(|p| translation_pin(&p.id).is_some() || p.state == PackState::Installed));
+    assert!(status_of(&env, "9.9.9").packs.iter().all(|p|
+      translation_pin(&p.id).is_some() || caption_pin(&p.id).is_some() || p.state == PackState::Installed));
   }
 }

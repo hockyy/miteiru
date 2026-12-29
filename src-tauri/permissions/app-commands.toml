@@ -72,6 +72,7 @@ permissions = [
   "allow-mkv-extract-subtitle",
   "allow-mkv-extract-fonts",
   "allow-langpack-status",
+  "allow-langpack-caption-dir",
   "allow-langpack-probe",
   "allow-langpack-install",
   "allow-langpack-install-file",

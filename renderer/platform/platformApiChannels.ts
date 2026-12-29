@@ -43,6 +43,7 @@ export const LIVE_CAPTIONS_INVOKE_CHANNELS = {
 } as const;
 
 export const LIVE_CAPTIONS_EVENT_CHANNELS = {
+  onLevel: 'live-captions:level',
   onCaption: 'live-captions:caption',
   onState: 'live-captions:state',
   onError: 'live-captions:error',

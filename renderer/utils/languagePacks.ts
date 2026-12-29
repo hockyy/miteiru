@@ -6,6 +6,20 @@
 import {languageModes} from '../languages/manifest';
 
 export const TRANSLATION_PACK_ID = 'translation-en-ja-win-x64';
+export const CAPTIONS_PACK_ID = 'captions-sensevoice-win-x64';
+const captionModels = [
+  {id: CAPTIONS_PACK_ID, label: 'SenseVoice Small', language: '',
+    description: 'Standard model for Japanese, Cantonese and Mandarin.'},
+  {id: 'captions-sensevoice-yue-win-x64', label: 'SenseVoice-s-Yue', language: 'yue',
+    description: 'Tuned for spoken Cantonese. Uses Hong Kong characters without automatic punctuation.'},
+  {id: 'captions-sensevoice-zh-win-x64', label: 'SenseVoice TW', language: 'zh',
+    description: 'Tuned for Taiwanese Mandarin mixed with English. Uses Simplified Chinese without automatic punctuation.'},
+  {id: 'captions-sensevoice-ja-win-x64', label: 'SenseVoice Cabin R2', language: 'ja',
+    description: 'An experimental option for Japanese. Try it on a familiar voice to compare recognition.'},
+];
+export const captionModel = (id?: string) => captionModels.find(model => model.id === id) ?? captionModels[0];
+export const isCaptionPack = (id: string) => captionModels.some(model => model.id === id);
+export const alternativeCaptionPackId = (language: string) => captionModels.find(model => model.language && model.language === language)?.id;
 const CANTONESE_PACK_ID = 'translation-en-yue-win-x64';
 const MANDARIN_PACK_ID = 'translation-en-zh-win-x64';
 
@@ -215,6 +229,9 @@ export const friendlyPackError = (message: string, languageName: string, appVers
       }
       // Rust says "<file> is the <id> language pack, but not the version …".
       const packId = /the\s+([\w-]+)\s+language pack/i.exec(detail)?.[1] ?? '';
+      if (isCaptionPack(packId)) {
+        return {message: 'That caption pack is incompatible. Download the matching pack in Home → Downloads → Live captions.', details: raw};
+      }
       if (isTranslationPack(packId)) {
         return {message: 'That translation pack does not match this build. Find compatible packs in Home → Downloads → Translation.', details: raw};
       }
@@ -272,6 +289,7 @@ const joinNames = (names: string[]): string =>
 export const installedMessage = (status: LanguagePackStatus | null | undefined, installed: Pick<LanguagePack, 'id' | 'title'>): string => {
   const pack = status?.packs.find((candidate) => candidate.id === installed.id);
   const title = pack?.title ?? installed.title;
+  if (isCaptionPack(installed.id)) return `${captionModel(installed.id).label} is ready. Choose a source and model in Live captions, then press Start captions.`;
   if (installed.id === 'notes-en') return 'English dictionary ready. Click a word in the English translation to look it up.';
   if (installed.id.startsWith('notes-')) return `${title} are ready. Open a word to see examples in My Notes.`;
   const ready: string[] = [];

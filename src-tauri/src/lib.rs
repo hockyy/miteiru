@@ -119,6 +119,7 @@ pub fn run() {
       sys::media::mkv_extract_subtitle,
       sys::media::mkv_extract_fonts,
       sys::langpack::langpack_status,
+      sys::langpack::langpack_caption_dir,
       sys::langpack::langpack_probe,
       sys::langpack::langpack_install,
       sys::langpack::langpack_install_file,

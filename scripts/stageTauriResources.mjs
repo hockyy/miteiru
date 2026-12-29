@@ -19,6 +19,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {checkPackHeader} from './data/checkPackHeader.mjs';
+import windowsCaptionFiles from './windowsCaptionFiles.cjs';
 import {checkTableSchema} from '../main/helpers/tableSchema.mjs';
 
 const require = createRequire(import.meta.url);
@@ -98,7 +99,10 @@ if (process.platform === 'win32' || process.platform === 'darwin') {
 const captionsSource = path.join(root, 'resources', 'live-captions');
 const captionsStage = path.join(stage, 'live-captions');
 mkdirSync(captionsStage, {recursive: true});
-const helpers = existsSync(captionsSource) ? readdirSync(captionsSource).filter((name) => name !== '.gitkeep') : [];
+const helpers = process.platform === 'win32' && existsSync(path.join(captionsSource, 'MiteiruLiveCaptionsBridge.exe'))
+  ? windowsCaptionFiles
+  : process.platform === 'darwin' && existsSync(path.join(captionsSource, 'MiteiruLiveCaptionsBridge'))
+    ? ['MiteiruLiveCaptionsBridge'] : [];
 for (const name of helpers) cpSync(path.join(captionsSource, name), path.join(captionsStage, name), {recursive: true});
 if (helpers.length === 0) {
   writeFileSync(path.join(captionsStage, 'README.txt'), 'Live captions are not available in this build.\n');

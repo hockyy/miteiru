@@ -3,12 +3,16 @@ import {ChildProcessWithoutNullStreams, execFile, spawn} from "child_process";
 import path from "path";
 import * as fsPromises from "fs/promises";
 import {convertOpencc} from "#miteiru/opencc";
+import {sys} from "../../../renderer/platform/backend/sys";
+import {alternativeCaptionPackId, CAPTIONS_PACK_ID, isCaptionPack, type LanguagePackStatus} from "../../../renderer/utils/languagePacks";
 import type {LiveCaptionDevices, LiveCaptionOptions, LiveCaptionsApiState, LiveCaptionsState} from "../../../renderer/types/liveCaptions";
-import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale, localCaptionArguments} from "../../helpers/liveCaptionsSupport";
+import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale, localCaptionArguments, localCaptionLanguage} from "../../helpers/liveCaptionsSupport";
 import {createLiveCaptionHistory} from "../../helpers/liveCaptionHistory";
 
 interface LiveCaptionsBridgeMessage {
-  type?: "caption" | "state" | "error" | "debug";
+  type?: "caption" | "state" | "error" | "debug" | "level";
+  level?: number;
+  speech?: boolean;
   text?: string;
   historyText?: string;
   final?: boolean;
@@ -128,8 +132,6 @@ async function checkLocalHelper(bridgePath: string) {
   } catch {
     throw new Error("This build needs an updated local caption helper.");
   }
-  const files = ["model.int8.onnx", "tokens.txt", "silero_vad.onnx"];
-  return Promise.all(files.map(file => fsPromises.access(path.join(dir, "model", file)))).then(() => true, () => false);
 }
 
 function runtimeError(code: unknown, stderr: string) {
@@ -144,7 +146,11 @@ function runtimeError(code: unknown, stderr: string) {
 async function listSources(): Promise<LiveCaptionDevices> {
   if (process.platform !== "win32") throw new Error("Audio source selection requires Windows.");
   const helper = await getBridgePath();
-  const modelReady = await checkLocalHelper(helper);
+  await checkLocalHelper(helper);
+  const {packs} = await sys("langpack_status") as LanguagePackStatus;
+  const installedPackIds = packs.filter(pack => isCaptionPack(pack.id) && pack.state === "installed").map(pack => pack.id);
+  const modelReady = installedPackIds.includes(CAPTIONS_PACK_ID);
+  const alternativePackId = alternativeCaptionPackId(localCaptionLanguage(getTokenizer()));
   return new Promise((resolve, reject) => {
     execFile(helper, ["--list-sources"], {windowsHide: true, timeout: 8000, cwd: path.dirname(helper)}, (error, output, stderr) => {
       const missingRuntime = runtimeError(error?.code, stderr);
@@ -155,7 +161,7 @@ async function listSources(): Promise<LiveCaptionDevices> {
           reject(new Error(result.message || "Could not list audio sources. Try refreshing."));
           return;
         }
-        resolve({apps: result.apps, microphones: result.microphones, modelReady});
+        resolve({apps: result.apps, microphones: result.microphones, modelReady, alternativePackId, installedPackIds});
       } catch {
         reject(new Error("Could not list audio sources. Try refreshing."));
       }
@@ -196,6 +202,14 @@ const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void)
     return;
   }
 
+  if (!message) return;
+  if (message.type === "level") {
+    const {level, speech} = message;
+    if (source.kind !== "windows" && state === "running" && typeof level === "number" && Number.isFinite(level)) {
+      sendToRenderers("live-captions:level", {level: Math.min(1, Math.max(0, level)), speech: speech === true});
+    }
+    return;
+  }
   if (message.type === "caption") {
     const revision = ++captionRevision;
     const text = message.text ?? "";
@@ -239,8 +253,10 @@ const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void)
   }
 };
 
-const createBridgeProcess = (bridgePath: string, args: string[] = []) => spawn(bridgePath, args, {
+const createBridgeProcess = (bridgePath: string, args: string[], packDir?: string) => spawn(bridgePath, args, {
   windowsHide: true,
+  // The desktop shim merges overrides into the child's environment in Rust.
+  env: packDir ? {MITEIRU_CAPTION_PACK: packDir, NODE_ENV: process.env.NODE_ENV} : undefined,
   cwd: path.dirname(bridgePath)
 });
 
@@ -350,8 +366,19 @@ const startBridge = async (requested: LiveCaptionOptions = {kind: "windows", ids
     }
 
     const bridgePath = await getBridgePath();
-    if (process.platform === "win32" && requested.kind !== "windows" && !(await checkLocalHelper(bridgePath))) {
-      throw new Error("The SenseVoice Small model is missing. Reinstall Miteiru or use Windows Live Captions.");
+    let packDir: string | undefined;
+    if (process.platform === "win32" && requested.kind !== "windows") {
+      await checkLocalHelper(bridgePath);
+      const id = requested.packId ?? CAPTIONS_PACK_ID;
+      if (id !== CAPTIONS_PACK_ID && id !== alternativeCaptionPackId(bridgeArgs[1])) {
+        throw new Error("Choose a caption model for the current language.");
+      }
+      try {
+        packDir = await sys("langpack_caption_dir", {id});
+      } catch {
+        throw new Error("Local caption files failed verification. Reinstall the selected model in Home → Downloads → Live captions.");
+      }
+      if (!packDir) throw new Error("Download the selected model in Home → Downloads → Live captions or use Windows Live Captions.");
     }
     if (pendingStart !== start) return getState();
     source = requested;
@@ -360,7 +387,7 @@ const startBridge = async (requested: LiveCaptionOptions = {kind: "windows", ids
     latestError = "";
     addDebugMessage("Starting Live Captions helper process...");
 
-    bridgeProcess = createBridgeProcess(bridgePath, bridgeArgs);
+    bridgeProcess = createBridgeProcess(bridgePath, bridgeArgs, packDir);
     setState("starting");
     armStartupWatchdog();
     wireBridgeStreams(bridgeProcess, bridgeArgs[0] === "--local" && bridgeArgs[1] === "yue");

@@ -5,6 +5,7 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {test} from "node:test";
+import windowsCaptionFiles from "../scripts/windowsCaptionFiles.cjs";
 
 type Step = {run?: string; uses?: string; id?: string; with?: Record<string, string>};
 type Job = {steps: Step[]; permissions: Record<string, string>; environment?: string; if?: string};
@@ -74,16 +75,21 @@ test("the signing job and attestation job never run the downloaded app", () => {
   assert.match(jobs["updater-manifest"].if || "", /needs.publish-windows.result == 'success'/);
 });
 
-test("Windows releases prepare the offline model before publishing the helper and check installed files", () => {
+test("Windows releases verify the optional pack separately and keep it out of the installed app", () => {
   const captions = jobs.build.steps.find(step => step.run?.includes("prepareLocalCaptions.mjs"));
   assert.ok(captions?.run);
-  assert.match(captions.run, /prepareLocalCaptions\.mjs.*--test-wavs[\s\S]+build:live-captions[\s\S]+localRecognizer/);
+  assert.match(captions.run, /prepareLocalCaptions\.mjs.*--test-wavs[\s\S]+build:live-captions[\s\S]+buildCaptionsPack\.ts[\s\S]+localRecognizer/);
+  const upload = jobs.build.steps.find(step => step.run?.includes('dist/captions/'))?.run;
+  assert.ok(upload);
+  assert.match(upload, /TAG -ne \$pin.releaseTag[\s\S]+gh release upload[\s\S]+asset.digest/);
+  assert.doesNotMatch(upload, /--clobber/);
   const install = verify.steps.find(step => step.id === "smoke")?.run;
   assert.ok(install);
-  for (const file of ["NAudio.Wasapi.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll", "model/model.int8.onnx",
-    "model/tokens.txt", "model/silero_vad.onnx", "model/MODEL_LICENSE.md"]) {
-    assert.ok(install.includes(file), `Installer verification should check ${file}`);
-  }
+  assert.match(install, /NAudio.Wasapi.dll[\s\S]+Missing caption file/);
+  assert.match(install, /sherpa-onnx.dll.*sherpa-onnx-c-api.dll.*onnxruntime.dll.*'model'[\s\S]+Installer left optional caption files/);
+  assert.match(install, /--list-sources/);
+  assert.ok(windowsCaptionFiles.includes("NAudio.Wasapi.dll"));
+  assert.ok(!windowsCaptionFiles.some(name => /onnx|model/i.test(name)));
 });
 
 test("only tested installer bytes become the attested download, with explicit publisher status", () => {

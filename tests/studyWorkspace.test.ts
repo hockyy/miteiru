@@ -81,7 +81,11 @@ test('Live opens history without starting capture, keeps it after Stop and close
     },
     liveOverlay: 'Current words', onCopyCaption() {},
   };
-  const read = () => renderToStaticMarkup(host.render(() => panel.LearnLiveCaptionControl(props)));
+  const read = () => {
+    // Exercise the subscription in isolation. React owns each mounted child's hook state.
+    host.render(() => panel.LearnLiveCaptionControl(props));
+    return renderToStaticMarkup(React.createElement(LearnLiveCaptionControl, props));
+  };
   const stopped = read();
   assert.match(stopped, /Start captions.*Caption history.*おはよう。.*Add to Read/);
   assert.doesNotMatch(stopped, /Close caption history|Current words/);
@@ -90,6 +94,7 @@ test('Live opens history without starting capture, keeps it after Stop and close
   Object.assign(live, {state: 'starting', running: true, starting: true});
   assert.match(read(), /disabled="".*Starting…/);
   Object.assign(live, {state: 'running', starting: false, caption: '今'});
+  assert.match(read(), /Live captions on/);
   assert.match(read(), /Stop[\s\S]*Current words.*Add to Read.*Caption history/);
   Object.assign(live, {state: 'stopped', running: false, caption: ''});
   assert.match(read(), /Start captions.*おはよう。/);

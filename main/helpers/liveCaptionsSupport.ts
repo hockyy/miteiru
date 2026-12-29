@@ -113,11 +113,16 @@ export function localCaptionArguments(source: LiveCaptionOptions, tokenizer: str
       break;
     default: throw new Error("Unknown caption source.");
   }
-  const language = tokenizerLanguageCodes[tokenizer];
-  if (!["ja", "zh-CN", "yue"].includes(language)) {
+  const language = localCaptionLanguage(tokenizer);
+  if (!language) {
     throw new Error("Load Japanese, Cantonese or Mandarin on Home before starting local captions.");
   }
-  return ["--local", language === "zh-CN" ? "zh" : language, kind, ...ids];
+  return ["--local", language, kind, ...ids];
+}
+
+export function localCaptionLanguage(tokenizer: string) {
+  const language = tokenizerLanguageCodes[tokenizer];
+  return language === "zh-CN" ? "zh" : language === "ja" || language === "yue" ? language : "";
 }
 
 /** Apple Speech / Live Captions locale IDs (underscores), keyed by Miteiru languageCode. */

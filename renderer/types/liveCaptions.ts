@@ -3,12 +3,20 @@ export type LiveCaptionsState = "unsupported" | "stopped" | "starting" | "runnin
 export interface LiveCaptionOptions {
   kind: "windows" | "system" | "apps" | "mic";
   ids: string[];
+  packId?: string;
 }
 
 export interface LiveCaptionDevices {
   apps: {id: string; name: string}[];
   microphones: {id: string; name: string}[];
   modelReady: boolean;
+  alternativePackId?: string;
+  installedPackIds?: string[];
+}
+
+export interface LiveCaptionLevel {
+  level: number;
+  speech: boolean;
 }
 
 export interface LiveCaptionEntry {

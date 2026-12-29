@@ -34,6 +34,26 @@ SetFont "Segoe UI" 9
 ; its dictionaries from them. So the folder goes before any file is copied; the full offline build
 ; (tauri.full.conf.json) copies its own right after.
 !macro NSIS_HOOK_PREINSTALL
+  ; Silent upgrades from 8.12.0 may leave the bundled recognizer behind.
+  ; Remove only known files from the program folder. User packs live elsewhere.
+  ${If} ${FileExists} "$INSTDIR\live-captions\*.*"
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    Delete "$INSTDIR\live-captions\sherpa-onnx.dll"
+    Delete "$INSTDIR\live-captions\sherpa-onnx-c-api.dll"
+    Delete "$INSTDIR\live-captions\onnxruntime.dll"
+    Delete "$INSTDIR\live-captions\licenses\onnxruntime.txt"
+    Delete "$INSTDIR\live-captions\licenses\sherpa-onnx.txt"
+    Delete "$INSTDIR\live-captions\model\model.int8.onnx"
+    Delete "$INSTDIR\live-captions\model\silero_vad.onnx"
+    Delete "$INSTDIR\live-captions\model\tokens.txt"
+    Delete "$INSTDIR\live-captions\model\LICENSE"
+    Delete "$INSTDIR\live-captions\model\LICENSE.silero"
+    Delete "$INSTDIR\live-captions\model\LICENSE.sherpa-onnx"
+    Delete "$INSTDIR\live-captions\model\MODEL_LICENSE.md"
+    Delete "$INSTDIR\live-captions\model\NOTICE.txt"
+    RMDir "$INSTDIR\live-captions\model"
+    ClearErrors
+  ${EndIf}
   ${If} ${FileExists} "$INSTDIR\language-assets\*.*"
     ; A running copy could hold files open, leaving half a folder behind: close it first, as the
     ; installer does before copying.

@@ -5,6 +5,7 @@ import {test} from "node:test";
 import {buildSync} from "esbuild";
 import {convertOpencc} from "../main/headless/opencc";
 import {LIVE_CAPTIONS_INVOKE_CHANNELS} from "../renderer/platform/platformApiChannels";
+import {CAPTIONS_PACK_ID} from "../renderer/utils/languagePacks";
 import type {LiveCaptionEntry, LiveCaptionOptions, LiveCaptionsApiState} from "../renderer/types/liveCaptions";
 
 // Use the worker's real process stream, event sink and invoke registry. Only the
@@ -30,10 +31,13 @@ function setupBridge(tokenizer = "", modelReady = true) {
     & typeof import("../renderer/platform/backend/shims/childProcess");
   let id = 0;
   const launches: string[][] = [];
+  const environments: unknown[] = [];
+  const levels: unknown[] = [];
   const conversions: string[] = [];
   const captions: string[] = [];
   const mock = {
     listError: 0,
+    verifyPack: async (id: string) => modelReady && id === CAPTIONS_PACK_ID ? "C:/語言 packs/live-captions" : null,
     convert: async (lines: string[]) => convertOpencc("s2hk", lines),
   };
   bridge.setSys(async (cmd, params) => {
@@ -43,9 +47,11 @@ function setupBridge(tokenizer = "", modelReady = true) {
       conversions.push(...lines);
       return mock.convert(lines);
     }
-    if (cmd === "fs_stat" && !modelReady && String(params?.path).endsWith("model.int8.onnx")) throw new Error("Missing model");
+    if (cmd === "langpack_status") return {packs: [{id: CAPTIONS_PACK_ID, state: modelReady ? "installed" : "missing"}]};
+    if (cmd === "langpack_caption_dir") return mock.verifyPack(params?.id as string);
     if (cmd === "fs_stat") return {isFile: true};
     if (cmd === "proc_spawn") {
+      environments.push(params?.env);
       launches.push(params?.args as string[]);
       if (launches.at(-1)?.[0] === "--list-sources") queueMicrotask(() => {
         if (mock.listError) return close(mock.listError);
@@ -60,6 +66,7 @@ function setupBridge(tokenizer = "", modelReady = true) {
   const states: LiveCaptionsApiState[] = [];
   const errors: unknown[] = [];
   bridge.setEventSink((channel, [payload]) => {
+    if (channel === "live-captions:level") levels.push(payload);
     if (channel === "live-captions:caption") captions.push(payload as string);
     if (channel === "live-captions:state") states.push(payload as LiveCaptionsApiState);
     if (channel === "live-captions:error") errors.push(payload);
@@ -78,8 +85,63 @@ function setupBridge(tokenizer = "", modelReady = true) {
     tokenizer = next;
     bridge.notifyLiveCaptionsLanguageChange();
   };
-  return {states, errors, invoke, send, close, launches, conversions, captions, mock, stderr, language};
+  return {states, errors, invoke, send, close, launches, environments, levels, conversions, captions, mock, stderr, language};
 }
+
+test("only a live local source sends bounded levels, without changing captions or history", async () => {
+  const {invoke, send, levels, states, environments} = setupBridge("kuromoji");
+  const voice = {type: "level", level: 0.6, speech: true};
+  await invoke("start");
+  send({type: "state", message: "started"});
+  send(voice);
+  await invoke("stop");
+  await invoke("start", {kind: "system", ids: []});
+  send(voice);
+  assert.equal(environments[0], undefined);
+  assert.equal((environments[1] as NodeJS.ProcessEnv).MITEIRU_CAPTION_PACK, "C:/語言 packs/live-captions");
+  send({type: "state", message: "started"});
+  const count = states.length;
+  send({...voice, level: "1"});
+  send({...voice, level: null});
+  send({...voice, level: -0.2, speech: 1});
+  send(voice);
+  send({...voice, level: 2});
+  assert.equal(states.length, count);
+  assert.deepEqual(await invoke("getHistory"), []);
+  await invoke("stop");
+  send(voice);
+  assert.deepEqual(levels, [{level: 0, speech: false}, {level: 0.6, speech: true}, {level: 1, speech: true}]);
+});
+
+test("an invalid pack cannot start capture and is never needed for discovery or Windows captions", async () => {
+  const {invoke, launches, mock, environments, states} = setupBridge("jieba", false);
+  mock.verifyPack = async () => { throw new Error("Bad hash"); };
+  assert.equal((await invoke("listSources") as {modelReady: boolean}).modelReady, false);
+  await invoke("start", {kind: "mic", ids: ["desk"]});
+  assert.match(states.at(-1)!.latestError, /failed verification/);
+  await invoke("start");
+  await invoke("stop");
+  assert.deepEqual(launches, [["--list-sources"], []]);
+  assert.deepEqual(environments, [undefined, undefined]);
+});
+
+test("each optional model runs alone and can only be used with its intended language", async () => {
+  for (const [tokenizer, language] of [["cantonese", "yue"], ["jieba", "zh"], ["kuromoji", "ja"]]) {
+    const {invoke, launches, environments, states, mock} = setupBridge(tokenizer, false);
+    const packId = `captions-sensevoice-${language}-win-x64`;
+    const devices = await invoke("listSources") as {alternativePackId: string};
+    assert.equal(devices.alternativePackId, packId);
+    mock.verifyPack = async id => id === packId ? "C:/packs/" + id : null;
+    for (const invalid of ["other", language === "ja" ? "captions-sensevoice-zh-win-x64" : "captions-sensevoice-ja-win-x64"]) {
+      await invoke("start", {kind: "system", ids: [], packId: invalid});
+      assert.match(states.at(-1)!.latestError, /current language/);
+    }
+    await invoke("start", {kind: "system", ids: [], packId});
+    assert.deepEqual(launches, [["--list-sources"], ["--local", language, "system"]]);
+    assert.equal((environments[1] as NodeJS.ProcessEnv).MITEIRU_CAPTION_PACK, "C:/packs/" + packId);
+    await invoke("stop");
+  }
+});
 
 test("SenseVoice Cantonese uses Hong Kong characters for both live text and history, preserving spoken words", async () => {
   const {invoke, send, captions, conversions} = setupBridge("cantonese");
@@ -178,6 +240,7 @@ test("device discovery does not start capture and the selected microphone is pas
   const {invoke, states, launches} = setupBridge("jieba");
   assert.deepEqual(await invoke("listSources"), {
     apps: [{id: "42:900", name: "Player"}], microphones: [{id: "mic-1", name: "Desk"}], modelReady: true,
+    alternativePackId: "captions-sensevoice-zh-win-x64", installedPackIds: [CAPTIONS_PACK_ID],
   });
   assert.deepEqual(launches, [["--list-sources"]]);
   assert.deepEqual(states, []);
@@ -241,7 +304,7 @@ test("bad device selections, unsupported languages and missing models never fall
   const missing = setupBridge("jieba", false);
   await missing.invoke("start", {kind: "system", ids: []});
   assert.deepEqual(missing.launches, []);
-  assert.match(missing.states.at(-1)!.latestError, /model is missing/);
+  assert.match(missing.states.at(-1)!.latestError, /Download the selected model/);
   const other = setupBridge("vietnamese");
   await other.invoke("start", {kind: "mic", ids: ["my-device"]});
   assert.deepEqual(other.launches, []);

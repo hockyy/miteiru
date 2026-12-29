@@ -11,7 +11,7 @@ import {mountYoutubeEmbed} from '../utils/youtubePlayer';
 import {Channel, invoke} from '@tauri-apps/api/core';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
-import {isTranslationPack, translationPackId} from '../utils/languagePacks';
+import {isCaptionPack, isTranslationPack, translationPackId} from '../utils/languagePacks';
 
 interface StepResult {
   ok: boolean;
@@ -125,14 +125,15 @@ interface PackStatus {
 /** Installs every missing pack and returns the ms each took; null when there is nothing to install from. */
 const installLanguagePacks = async (dir: string | null | undefined) => {
   const before = await invoke<PackStatus>('langpack_status');
-  if (!dir || !before.manifestFound || !before.packs.some(pack => !isTranslationPack(pack.id))) return null;
+  const optional = ({id}: {id: string}) => isTranslationPack(id) || isCaptionPack(id);
+  if (!dir || !before.manifestFound || before.packs.every(optional)) return null;
   const separator = dir.includes('\\') ? '\\' : '/';
   // The page cannot read the environment: CI's local server shows as the base URL (a release's is on github.com).
   const localServer = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(before.baseUrl);
   const installMs: Record<string, number> = {};
   const via: Record<string, string> = {};
-  // Optional translators have their own opt-in installation tests.
-  const skipped = new Set(before.packs.filter(pack => isTranslationPack(pack.id)).map(pack => pack.id));
+  // Optional engines have their own installation tests.
+  const skipped = new Set(before.packs.filter(optional).map(pack => pack.id));
   const notes: Record<string, number> = {};
   const characterWords: Record<string, string[]> = {};
   for (const pack of before.packs) {

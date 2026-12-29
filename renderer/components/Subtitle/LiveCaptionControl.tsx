@@ -3,8 +3,10 @@ import {Captions, History, LoaderCircle, Mic, SlidersHorizontal, Square, Triangl
 import type useLiveCaptions from "../../hooks/useLiveCaptions";
 import {CopyButton} from "../Utils/CopyButton";
 import {LiveCaptionHistory} from "./LiveCaptionHistory";
+import {LiveCaptionActivity} from "./LiveCaptionActivity";
 import {LiveCaptionSource} from "./LiveCaptionSource";
 import {liveCaptionRefreshIntervals, LiveCaptionsState} from "../../types/liveCaptions";
+import {captionModel} from "../../utils/languagePacks";
 
 interface LiveCaptionControlProps {
   supported: boolean;
@@ -54,6 +56,7 @@ export const LiveCaptionControl = memo(({
   const active = running && !starting && !error;
   const needsSetup = !running && !starting && source?.canStart === false;
   const mic = source?.options.kind === "mic";
+  const model = source && source.options.kind !== "windows" ? captionModel(source.options.packId) : null;
   const action = starting ? "Starting…" : needsSetup ? "Set up captions" :
     `${running ? "Stop" : error ? "Retry" : "Start"} ${mic ? "mic " : ""}captions`;
   const showSettings = (open: boolean) => {
@@ -90,16 +93,18 @@ export const LiveCaptionControl = memo(({
           if (event.key.startsWith("Arrow") || event.key === " ") event.stopPropagation();
         }}>
         <div role="group" aria-label="Live captions"
-          className="flex items-center gap-0.5 rounded-full border border-white/20 bg-slate-950/85 p-1 shadow-lg backdrop-blur-md">
+          className="flex items-center gap-0.5 rounded-full border border-white/20 bg-slate-950/85 p-1 shadow-lg backdrop-blur-md @max-[165px]:[&_button]:px-1">
+          {active && <LiveCaptionActivity local={!!model} dark/>}
+          {active && model && <span className="hidden px-1.5 text-xs font-bold text-white/80 @min-[620px]:inline">{model.label}</span>}
           <button type="button" aria-label={action} disabled={starting} onClick={needsSetup ? () => showSettings(true) : onToggle}
-            title={`${action} · ${error || LIVE_CAPTIONS_HELP}`}
+            title={`${action} · ${active && model ? model.label + " · " : ""}${error || LIVE_CAPTIONS_HELP}`}
             className={`${button} ${error ? "text-amber-200" : active ? "bg-emerald-400/15 text-emerald-200" : ""}`}>
             {needsSetup ? <SlidersHorizontal size={16} aria-hidden="true"/> :
               error ? <TriangleAlert size={16} aria-hidden="true"/> :
               starting ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true"/> :
                 mic ? <Mic size={16} aria-hidden="true"/> :
                 running ? <Square size={11} fill="currentColor" aria-hidden="true"/> : <Captions size={17} aria-hidden="true"/>}
-            <span className="hidden @min-[240px]:inline">{action}</span>
+            <span className={active ? "hidden @min-[320px]:inline" : "hidden @min-[240px]:inline"}>{action}</span>
           </button>
           <button ref={historyButton} type="button" aria-label="Caption history" title="Caption history"
             aria-expanded={history.open} aria-controls={history.open ? "player-caption-history" : undefined}
@@ -107,13 +112,13 @@ export const LiveCaptionControl = memo(({
               onSettingsOpenChange(false);
               history.setOpen(!history.open);
             }}>
-            <History size={16} aria-hidden="true"/><span className="hidden @min-[270px]:inline">History</span>
+            <History size={16} aria-hidden="true"/><span className={active ? "hidden @min-[365px]:inline" : "hidden @min-[270px]:inline"}>History</span>
           </button>
           <button ref={settingsButton} type="button" aria-label="Live caption settings"
             title={error ? "View caption error and settings" : "Live caption settings"}
             aria-expanded={settingsOpen} aria-controls={settingsOpen ? "player-caption-settings" : undefined}
             className={button} onClick={() => showSettings(!settingsOpen)}>
-            <SlidersHorizontal size={16} aria-hidden="true"/><span className="hidden @min-[344px]:inline">Settings</span>
+            <SlidersHorizontal size={16} aria-hidden="true"/><span className={active ? "hidden @min-[430px]:inline" : "hidden @min-[344px]:inline"}>Settings</span>
           </button>
         </div>
         {error && !settingsOpen && <span role="alert" className="sr-only">{error}</span>}
@@ -145,7 +150,7 @@ export const LiveCaptionControl = memo(({
                 {liveCaptionRefreshIntervals.map(interval => (
                   <button key={interval} type="button" aria-pressed={refreshIntervalMs === interval}
                     onClick={() => onRefreshIntervalChange(interval)}
-                    className="h-8 rounded-lg bg-white/10 font-bold hover:bg-white/20 aria-pressed:bg-white aria-pressed:text-slate-950">
+                    className={`h-8 rounded-lg font-bold ${refreshIntervalMs === interval ? "bg-white text-slate-950" : "bg-white/10 hover:bg-white/20"}`}>
                     {interval < 1000 ? `${interval} ms` : "1 s"}
                   </button>
                 ))}

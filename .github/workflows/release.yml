@@ -256,18 +256,43 @@ jobs:
         if: runner.os == 'macOS'
         run: bun run build:live-captions
 
-      - name: Build and test Windows captions with the offline model
+      - name: Build the Windows caption helper and verify the separate offline pack
         if: runner.os == 'Windows'
         env:
           DOTNET_ROLL_FORWARD: Major
         run: |
-          node scripts/prepareLocalCaptions.mjs --if-needed --test-wavs
+          node scripts/prepareLocalCaptions.mjs --if-needed --test-wavs --alternates
           if ($LASTEXITCODE) { throw 'Caption model verification failed.' }
           bun run build:live-captions
           if ($LASTEXITCODE) { throw 'Caption helper build failed.' }
+          bun scripts/data/buildCaptionsPack.ts
+          if ($LASTEXITCODE) { throw 'The caption pack does not match the pinned archive.' }
           foreach ($project in 'windowsLiveCaptions', 'windowsAudioSources', 'localRecognizer') {
             dotnet run --project "tests/$project" -c Release --artifacts-path native/live-captions/bin/tests
             if ($LASTEXITCODE) { throw "Caption tests failed in $project." }
+          }
+
+      - name: Publish and verify optional Windows caption packs
+        if: runner.os == 'Windows' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = Get-Content scripts/captions-packs.json -Raw | ConvertFrom-Json
+          foreach ($pin in $pins) {
+            if ($env:TAG -ne $pin.releaseTag) { continue }
+            $release = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+            if ($LASTEXITCODE) { throw 'Could not inspect caption pack assets.' }
+            if ($release.assets.name -notcontains $pin.file) {
+              gh release upload $env:TAG "dist/captions/$($pin.file)" --repo $env:GITHUB_REPOSITORY
+              if ($LASTEXITCODE) { throw 'Caption pack upload failed.' }
+            }
+          }
+          foreach ($pin in $pins) {
+            $release = gh release view $pin.releaseTag --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+            $asset = $release.assets | Where-Object name -eq $pin.file
+            if ($LASTEXITCODE -or $asset.size -ne $pin.bytes -or $asset.digest -ne "sha256:$($pin.sha256)") {
+              throw "The downloadable caption pack $($pin.file) does not match the app."
+            }
           }
 
       # Stages the language packs' manifest, libmpv and the live captions helper
@@ -500,6 +525,11 @@ jobs:
           $stale = Join-Path $dir 'language-assets/japanese/dict'
           New-Item -ItemType Directory -Force -Path $stale | Out-Null
           Set-Content -Path (Join-Path $stale 'jmdict.json') -Value '{}'
+          # Simulate a silent upgrade from 8.12.0, which included the local engine.
+          $captions = Join-Path $dir 'live-captions'
+          New-Item -ItemType Directory -Force -Path "$captions/model" | Out-Null
+          Set-Content -Path "$captions/model/model.int8.onnx" -Value 'old'
+          Set-Content -Path "$captions/onnxruntime.dll" -Value 'old'
           $installer = Get-Item -LiteralPath "installer/Miteiru_$($env:TAG.Substring(1))_x64-setup.exe"
           ./scripts/verifyWindowsSignature.ps1 -Path $installer.FullName -Publisher $env:EXPECTED_PUBLISHER
           $sha = (Get-FileHash -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
@@ -516,12 +546,20 @@ jobs:
             )
           }
           if (-not (Test-Path $app)) { throw "the installer left no $app" }
-          $captions = Join-Path $dir 'live-captions'
-          foreach ($file in 'MiteiruLiveCaptionsBridge.exe', 'NAudio.Wasapi.dll', 'sherpa-onnx.dll',
-                   'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'model/model.int8.onnx', 'model/tokens.txt',
-                   'model/silero_vad.onnx', 'model/MODEL_LICENSE.md', 'model/NOTICE.txt') {
+          foreach ($file in 'MiteiruLiveCaptionsBridge.exe', 'NAudio.Wasapi.dll', 'NAudio.Core.dll', 'licenses/NAudio.txt') {
             if (!(Get-Item -LiteralPath (Join-Path $captions $file)).Length) { throw "Missing caption file $file" }
           }
+          foreach ($file in 'sherpa-onnx.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'model') {
+            if (Test-Path -LiteralPath (Join-Path $captions $file)) { throw "Installer left optional caption files: $file" }
+          }
+          # The hosted Server image can have audio services disabled even with no devices.
+          foreach ($name in 'AudioEndpointBuilder', 'Audiosrv') {
+            $service = Get-Service $name
+            if ($service.StartType -eq 'Disabled') { Set-Service $name -StartupType Manual }
+            if ($service.Status -ne 'Running') { Start-Service $name }
+          }
+          $devices = & "$captions/MiteiruLiveCaptionsBridge.exe" --list-sources | ConvertFrom-Json
+          if ($LASTEXITCODE -or $null -eq $devices.apps) { throw 'Source listing requires the optional pack.' }
           if (Test-Path (Join-Path $dir 'language-assets')) { throw 'the installer left the old language-assets folder' }
           $files = Get-ChildItem $dir -Recurse -File
           "installed: $($files.Count) files, $([math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)) MiB in $dir"

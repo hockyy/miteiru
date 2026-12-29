@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Text.Json;
 using System.Windows.Automation;
 
@@ -36,7 +40,8 @@ internal static class Program
             WriteMessage("debug", "Helper process started.");
             if (args is ["--local", var language, var kind, .. var ids])
             {
-                StreamLocalCaptions(language, kind, ids, cancellation);
+                var model = LoadCaptionPack(Environment.GetEnvironmentVariable("MITEIRU_CAPTION_PACK"));
+                StreamLocalCaptions(model, language, kind, ids, cancellation);
             }
             else if (args.Length == 0)
             {
@@ -63,16 +68,51 @@ internal static class Program
         }
     }
 
-    private static void StreamLocalCaptions(string language, string kind, string[] ids, CancellationTokenSource cancellation)
+    // The app verifies this pack before spawning us. Load the managed binding
+    // and both native libraries from that exact install, never PATH or a copy
+    // left beside the bridge by an older version. They live for this process.
+    internal static string LoadCaptionPack(string? root)
+    {
+        const string missing = "Download the offline captions pack in Miteiru to use this audio source.";
+        if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
+            throw new InvalidOperationException(missing);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (root.Equals(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(missing);
+        var bindings = Path.Combine(root, "sherpa-onnx.dll");
+        var runtime = Path.Combine(root, "onnxruntime.dll");
+        var api = Path.Combine(root, "sherpa-onnx-c-api.dll");
+        var model = Path.Combine(root, "model");
+        if (!File.Exists(bindings) || !File.Exists(runtime) || !File.Exists(api) || !Directory.Exists(model))
+            throw new InvalidOperationException(missing);
+
+        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(bindings);
+        if (!bindings.Equals(assembly.Location, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Reinstall Miteiru to remove an incompatible caption helper.");
+        NativeLibrary.Load(runtime, assembly, DllImportSearchPath.System32);
+        var handle = NativeLibrary.Load(api, assembly, DllImportSearchPath.System32);
+        NativeLibrary.SetDllImportResolver(assembly, (name, _, _) =>
+            name == "sherpa-onnx-c-api" ? handle : throw new DllNotFoundException(name));
+        // Sherpa marshals model paths through the Windows ANSI code page.
+        // Change only this dedicated helper's working directory so even a
+        // Unicode user profile yields ASCII filenames in the native calls.
+        Directory.SetCurrentDirectory(model);
+        return ".";
+    }
+
+    // Do not resolve Sherpa types until the optional pack has been loaded.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StreamLocalCaptions(string model, string language, string kind, string[] ids, CancellationTokenSource cancellation)
     {
         Exception? failure = null;
-        using var recognizer = new LocalRecognizer(language,
+        using var recognizer = new LocalRecognizer(model, language,
             (text, final) => WriteJson(new { type = "caption", text, final }),
             error =>
             {
                 failure = error;
                 cancellation.Cancel();
-            });
+            },
+            (level, speech) => WriteJson(new { type = "level", level, speech }));
         try
         {
             AudioSources.Capture(kind, ids, recognizer.Accept, cancellation.Token,

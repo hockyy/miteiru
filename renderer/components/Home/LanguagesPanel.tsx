@@ -1,10 +1,10 @@
 import React, {useRef, useState} from 'react';
-import {BookOpen, Captions, CircleCheck, Download, FileUp, FolderOpen, Languages, NotebookPen, RefreshCw, X} from 'lucide-react';
+import {AudioLines, BookOpen, Captions, CircleCheck, Download, FileUp, FolderOpen, Languages, NotebookPen, RefreshCw, X} from 'lucide-react';
 import {spokenRevision} from '../../../main/dictionary/studyPacks';
 import {useDialogFocus} from '../../hooks/useDialogFocus';
 import type {LanguagePacksState} from '../../hooks/useLanguagePacks';
 import {openFolder} from '../../platform/languagePacks';
-import {formatProgressSize, isTranslationPack as isTranslationId, packActionLabel, packRevisionLabel, packSize, packStateLabel, translationPackId, type LanguagePack} from '../../utils/languagePacks';
+import {captionModel, formatProgressSize, isCaptionPack, isTranslationPack as isTranslationId, packActionLabel, packRevisionLabel, packSize, packStateLabel, translationPackId, type LanguagePack} from '../../utils/languagePacks';
 import {Button} from '../Utils/Button';
 import {MediaTools, type MediaToolsProps} from './MediaTools';
 
@@ -45,6 +45,7 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
   const downloading = packs.active?.packId === pack.id;
   const confirmRemove = () => {
     const detail = pack.id.startsWith('notes-') ? 'Your saved notes will stay on this device.'
+      : isCaptionPack(pack.id) ? 'Windows Live Captions and other installed models will still work.'
       : isTranslationPack(pack) ? 'Offline translation will be unavailable until you reinstall it.'
         : 'You can download it again any time.';
     if (window.confirm(`Remove ${pack.title}? ${detail}`)) void packs.remove(pack.id);
@@ -56,11 +57,12 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
   };
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 text-xs text-slate-600">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-[1_1_16rem]">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <b className="text-sm text-blue-950">{pack.title}</b>
           <span className="font-medium text-blue-700">{pack.weightVersion ?? packRevisionLabel(pack)}</span>
         </div>
+        {isCaptionPack(pack.id) && <p className="my-1">{captionModel(pack.id).description}</p>}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
           {downloading ? <span className="font-bold text-blue-700">{packs.active.installing ? 'Installing…' : 'Downloading…'}</span>
             : <span className={outdated ? 'font-bold text-amber-800' : pack.state === 'missing' ? '' : 'inline-flex items-center gap-1 font-semibold text-emerald-700'}>
@@ -73,7 +75,7 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!downloading && (pack.state === 'missing' || outdated) && (
-          <Button type={outdated || isTranslationPack(pack) ? 'primary' : 'secondary'} size="small" disabled={packs.busy}
+          <Button type={outdated || isTranslationPack(pack) || isCaptionPack(pack.id) ? 'primary' : 'secondary'} size="small" disabled={packs.busy}
                   aria-label={`${action} ${pack.title}`}
                   onPress={() => packs.installPack(pack.id)}>
             {outdated ? <RefreshCw size={14} aria-hidden="true"/> : <Download size={14} aria-hidden="true"/>}
@@ -131,8 +133,9 @@ export function LanguagesPanel({packs, mediaTools}: DownloadsProps) {
   const [filter, setFilter] = useState('All');
   const available = status?.manifestFound ? status.packs : [];
   const translation = available.filter(isTranslationPack);
+  const captions = available.filter(pack => isCaptionPack(pack.id));
   const notes = available.filter(pack => pack.id.startsWith('notes-'));
-  const dictionaries = available.filter(pack => !isTranslationPack(pack) && !pack.id.startsWith('notes-'));
+  const dictionaries = available.filter(pack => !isTranslationPack(pack) && !isCaptionPack(pack.id) && !pack.id.startsWith('notes-'));
   const spoken = dictionaries.find(pack => pack.id === 'spoken');
   const reload = spoken?.installedRevision && spoken.installedRevision !== spokenRevision();
   const list = (items: LanguagePack[]) => (
@@ -148,6 +151,13 @@ export function LanguagesPanel({packs, mediaTools}: DownloadsProps) {
         {list(translation)}
         {translation.some(pack => pack.id === translationPackId('zh-CN')) &&
           <p>For Mandarin, choose <b>Chinese</b> on Home. One pack covers both Simplified and Traditional Chinese.</p>}
+      </>,
+    },
+    {
+      label: 'Live captions', title: 'Live captions', icon: AudioLines,
+      content: captions.length > 0 && <>
+        <p>Windows Live Captions works without these downloads. For selected apps, system audio or a microphone, choose <b>one</b> model below. Each pack works on its own and keeps audio on this PC.</p>
+        {list(captions)}
       </>,
     },
     {

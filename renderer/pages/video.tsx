@@ -624,7 +624,7 @@ function Video() {
             />
           </div>
           <LiveCaptionControl
-              className={liveCaptions.running && liveCaptions.source?.options.kind === 'mic' ? '' : 'autohide'}
+              className={liveCaptions.running ? '' : 'autohide'}
               supported={liveCaptions.supported}
               running={liveCaptions.running}
               starting={liveCaptions.starting}

@@ -1,6 +1,7 @@
 const fs = require('fs-extra');
 const path = require('path');
 const {spawnSync} = require('child_process');
+const windowsCaptionFiles = require('./windowsCaptionFiles.cjs');
 
 const rootDir = path.join(__dirname, '..');
 const projectDir = path.join(rootDir, 'native', 'live-captions');
@@ -24,11 +25,8 @@ const copyMacHelperToResources = (fromPath) => {
 
 const copyWindowsHelperToResources = () => {
   fs.emptyDirSync(resourcesDir);
-  fs.copySync(publishDir, resourcesDir, {filter: file => !file.endsWith('.pdb')});
-  // Keep the optional model out of the default Windows-only bridge download.
-  const model = path.join(projectDir, 'bin', 'model');
-  if (['model.int8.onnx', 'tokens.txt', 'silero_vad.onnx', 'NOTICE.txt', 'MODEL_LICENSE.md'].every(file => fs.existsSync(path.join(model, file)))) {
-    fs.copySync(model, path.join(resourcesDir, 'model'));
+  for (const name of windowsCaptionFiles) {
+    fs.copySync(path.join(publishDir, name), path.join(resourcesDir, name));
   }
   fs.ensureFileSync(path.join(resourcesDir, '.gitkeep'));
   console.log(`Live Captions helper copied to ${resourcesDir}`);

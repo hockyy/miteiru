@@ -1,19 +1,31 @@
-// node scripts/prepareLocalCaptions.mjs --if-needed --test-wavs
+// node scripts/prepareLocalCaptions.mjs --if-needed --test-wavs [--alternates]
 // dotnet run --project tests/localRecognizer -c Release --artifacts-path native/live-captions/bin/tests
 // These are the upstream spoken examples. No microphone, desktop audio or network access.
 using System.Diagnostics;
 using Miteiru.LiveCaptionsBridge;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
+// Match the bridge's ASCII relative paths, including under a Unicode TEMP.
+Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+const string model = "model";
 foreach (var (language, expected) in new[] { ("ja", "弁当"), ("yue", "表达唔到"), ("zh", "开放时间") })
 {
+    CheckSpeech(model, language, expected);
+    var alternate = "model-" + language;
+    if (Directory.Exists(alternate)) CheckSpeech(alternate, language, expected);
+}
+
+static void CheckSpeech(string directory, string language, string expected)
+{
+    var label = $"{directory} {language}";
     var results = new List<(string Text, bool Final)>();
+    var levels = new List<(float Level, bool Speech)>();
     var clock = new Stopwatch();
-    using (var recognizer = new LocalRecognizer(language, (text, final) =>
+    using (var recognizer = new LocalRecognizer(directory, language, (text, final) =>
     {
-        Console.WriteLine($"{language} {clock.ElapsedMilliseconds,5} ms {(final ? "final" : "draft")} {text}");
+        Console.WriteLine($"{label} {clock.ElapsedMilliseconds,5} ms {(final ? "final" : "draft")} {text}");
         results.Add((text, final));
-    }))
+    }, onLevel: (level, speech) => levels.Add((level, speech))))
     {
         var audio = Sample(language);
         Array.Resize(ref audio, audio.Length + 16000);
@@ -22,14 +34,19 @@ foreach (var (language, expected) in new[] { ("ja", "弁当"), ("yue", "表达�
     }
     if (results.Count < 2 || !results.Any(r => !r.Final) || !results[^1].Final ||
         results.Count(r => r.Final) != 1 || !results[^1].Text.Replace(" ", "").Contains(expected))
-        throw new Exception($"Unexpected draft or final caption for {language}.");
+        throw new Exception($"Unexpected draft or final caption for {label}.");
+    if (!levels.Any(item => item.Speech && item.Level > 0) || levels[^1] != (0f, false) ||
+        levels.Any(item => !float.IsFinite(item.Level) || item.Level is < 0 or > 1) ||
+        levels.Count > clock.ElapsedMilliseconds / 100 + 2)
+        throw new Exception($"Invalid activity meter for {label}.");
+    Console.WriteLine($"{label} meter: {levels.Count} updates, {levels.Count(item => item.Speech)} with voice, ended quiet.");
 }
 
 // Loop a voiced excerpt without the clip's leading / trailing silence. One row
 // must finish while speech continues and the last must close on disposal.
 var voice = Sample("ja")[16000..32000];
 var finals = 0;
-using (var recognizer = new LocalRecognizer("ja", (_, final) =>
+using (var recognizer = new LocalRecognizer(model, "ja", (_, final) =>
 {
     if (final) Interlocked.Increment(ref finals);
 }))
@@ -45,7 +62,7 @@ Console.WriteLine($"Continuous speech finished in {finals} rows.");
 using var blocked = new ManualResetEventSlim();
 using var resume = new ManualResetEventSlim();
 var interrupted = new List<(string Text, bool Final)>();
-using (var recognizer = new LocalRecognizer("ja", (text, final) =>
+using (var recognizer = new LocalRecognizer(model, "ja", (text, final) =>
 {
     interrupted.Add((text, final));
     if (!final)
@@ -67,7 +84,7 @@ Console.WriteLine("Capture stayed responsive and closed the interrupted row.");
 // A suspended computer jumps forward without overflowing the producer queue.
 // The speech on either side of that gap belongs in separate history rows.
 int afterSleep = 0;
-using (var recognizer = new LocalRecognizer("ja", (_, final) =>
+using (var recognizer = new LocalRecognizer(model, "ja", (_, final) =>
 {
     if (final) Interlocked.Increment(ref afterSleep);
 }))
@@ -80,7 +97,7 @@ if (afterSleep != 2) throw new Exception($"Expected two speech rows around sleep
 Console.WriteLine("Speech before and after sleep stayed separate.");
 
 var errors = new List<Exception>();
-using (var recognizer = new LocalRecognizer("ja", (_, _) => throw new IOException("pipe closed"), errors.Add))
+using (var recognizer = new LocalRecognizer(model, "ja", (_, _) => throw new IOException("pipe closed"), errors.Add))
     recognizer.Accept(voice);
 if (errors.Count != 1 || errors[0].Message != "pipe closed")
     throw new Exception("Decoder worker did not report its failure.");

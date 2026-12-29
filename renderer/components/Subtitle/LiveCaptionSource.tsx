@@ -1,8 +1,10 @@
 import React, {useId} from 'react';
 import {AppWindow, Captions, Mic, RefreshCw, Volume2} from 'lucide-react';
-import type useLiveCaptions from '../../hooks/useLiveCaptions';
+import useLiveCaptions, {captionModelSelection} from '../../hooks/useLiveCaptions';
 import {maxCaptionApps} from '../../types/liveCaptions';
-import {UI_ACTION_BTN} from '../UI';
+import {CAPTIONS_PACK_ID, captionModel} from '../../utils/languagePacks';
+import {UI_ACTION_BTN, UI_SELECT} from '../UI';
+import {LiveCaptionPack} from './LiveCaptionPack';
 
 interface LiveCaptionSourceProps {
   source?: ReturnType<typeof useLiveCaptions>['source'];
@@ -17,12 +19,19 @@ const kinds = [
   ['mic', 'Microphone', Mic],
 ] as const;
 
+function sourceStyle(selected: boolean, dark: boolean) {
+  if (dark) return selected ? 'border-white bg-white text-slate-950' : 'border-white/10 bg-white/5 hover:bg-white/15';
+  return selected ? 'border-blue-700 bg-blue-700 text-white' : 'border-blue-200 bg-white text-blue-900 hover:bg-yellow-100';
+}
+
 /** Choosing a source only lists devices. Start is a separate, explicit action. */
 export function LiveCaptionSource({source, disabled, dark = false}: LiveCaptionSourceProps) {
   const name = useId();
   if (!source) return null;
   const {options, setOptions, devices, loading, error, refresh} = source;
   const {kind, ids} = options;
+  const {model, alternative, supported, installed} = captionModelSelection(devices, options.packId);
+  const selectStandard = () => setOptions({kind, ids});
   const local = kind !== 'windows';
   const apps = kind === 'apps';
   const choices = apps ? devices?.apps : kind === 'mic' ? devices?.microphones : undefined;
@@ -40,15 +49,43 @@ export function LiveCaptionSource({source, disabled, dark = false}: LiveCaptionS
           {kinds.map(([value, label, Icon]) => (
             <label key={value} className="relative">
               <input type="radio" className="peer sr-only" name={name} value={value}
-                checked={kind === value} onChange={() => setOptions({kind: value, ids: []})}/>
-              <span className={`flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-1 py-1 font-bold transition-colors peer-disabled:cursor-default peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 ${dark
-                ? 'border-white/10 bg-white/5 hover:bg-white/15 peer-checked:bg-white peer-checked:text-slate-950 peer-focus-visible:outline-white'
-                : 'border-blue-200 bg-white text-blue-900 hover:bg-yellow-100 peer-checked:border-blue-700 peer-checked:bg-blue-700 peer-checked:text-white peer-focus-visible:outline-blue-600'}`}>
+                checked={kind === value} onChange={() => setOptions(value === 'windows' ? {kind: value, ids: []} : {...options, kind: value, ids: []})}/>
+              <span className={`flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-1 py-1 font-bold peer-disabled:cursor-default peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 ${dark ? 'peer-focus-visible:outline-white' : 'peer-focus-visible:outline-blue-600'} ${sourceStyle(kind === value, dark)}`}>
                 <Icon size={15} aria-hidden="true"/>{label}
               </span>
             </label>
           ))}
         </div>
+        {local && !disabled && !error && devices && (
+          <>
+            {alternative && (
+              <label className="flex flex-wrap items-center gap-1.5 font-bold">
+                Caption model
+                <select aria-label="Caption model" value={supported ? model.id : ''} disabled={loading}
+                  onChange={event => event.currentTarget.value === CAPTIONS_PACK_ID ? selectStandard()
+                    : setOptions({...options, packId: event.currentTarget.value})}
+                  className={`max-w-full @min-[320px]:w-auto ${dark
+                    ? 'w-full min-w-0 cursor-pointer rounded-lg border border-white/20 bg-slate-900 px-2 py-1.5 text-white focus-visible:outline-white'
+                    : UI_SELECT}`}>
+                  {!supported && <option disabled value="">Unavailable</option>}
+                  <option value={CAPTIONS_PACK_ID}>{captionModel().label} (Standard)</option>
+                  <option value={alternative.id}>{alternative.label}</option>
+                </select>
+              </label>
+            )}
+            {!supported ? (
+              <div role="alert" className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg p-2 ${warning}`}>
+                This model is unavailable for the current language.
+                <button type="button" className="cursor-pointer font-bold underline underline-offset-2" onClick={selectStandard}>Use Standard</button>
+              </div>
+            ) : (
+              <>
+                {model.id !== CAPTIONS_PACK_ID && <p className={`leading-relaxed ${muted}`}>{model.description}</p>}
+                {!installed && <LiveCaptionPack key={model.id} dark={dark} packId={model.id} compact={!!alternative} onInstalled={refresh}/>}
+              </>
+            )}
+          </>
+        )}
         {local && !disabled && (
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-bold" role="status">
@@ -64,16 +101,11 @@ export function LiveCaptionSource({source, disabled, dark = false}: LiveCaptionS
         {local && !disabled && !loading && error && (
           <p role="alert" className={`select-text rounded-lg p-2 [overflow-wrap:anywhere] ${warning}`}>{error}</p>
         )}
-        {local && !disabled && !loading && !error && devices && !devices.modelReady && (
-          <p role="alert" className={`rounded-lg p-2 leading-relaxed ${warning}`}>
-            SenseVoice Small is missing. Reinstall Miteiru or use Windows Live Captions.
-          </p>
-        )}
         {selected && !disabled && !loading && !error && selected.length < ids.length && (
           <div role="alert" className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg p-2 ${warning}`}>
             <span>{apps ? 'An app you chose is unavailable.' : 'The microphone you chose is unavailable.'}</span>
             <button type="button" className="cursor-pointer font-bold underline underline-offset-2"
-              onClick={() => setOptions({kind, ids: selected.map(item => item.id)})}>
+              onClick={() => setOptions({...options, ids: selected.map(item => item.id)})}>
               Remove unavailable
             </button>
           </div>
@@ -86,7 +118,7 @@ export function LiveCaptionSource({source, disabled, dark = false}: LiveCaptionS
                 <input type={apps ? 'checkbox' : 'radio'} name={`${name}-device`} value={id} checked={ids.includes(id)}
                   disabled={atLimit && !ids.includes(id)}
                   className={`size-3.5 shrink-0 cursor-pointer ${dark ? 'accent-emerald-300' : 'accent-blue-700'}`}
-                  onChange={event => setOptions({kind, ids: !apps ? [id] : event.currentTarget.checked
+                  onChange={event => setOptions({...options, ids: !apps ? [id] : event.currentTarget.checked
                     ? [...ids, id] : ids.filter(value => value !== id)})}/>
                 <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
               </label>
@@ -99,7 +131,10 @@ export function LiveCaptionSource({source, disabled, dark = false}: LiveCaptionS
         ))}
         {disabled && selectedNames && <p title={selectedNames} className="line-clamp-2 font-bold [overflow-wrap:anywhere]">{selectedNames}</p>}
         <p className={`leading-relaxed ${muted}`}>
-          {local ? 'SenseVoice Small transcribes audio on this PC.' : 'Windows Live Captions follows your system audio.'}
+          {!local ? 'Windows Live Captions follows your system audio.'
+            : disabled || (!alternative && installed) ? `${model.label} transcribes audio on this PC.`
+              : 'Transcription runs on this PC.'}
+          {local && disabled && model.id !== CAPTIONS_PACK_ID && ` ${model.description}`}
           {disabled ? ' Stop captions to change the source.' : local && ' Audio capture starts only when you start captions.'}
         </p>
       </fieldset>

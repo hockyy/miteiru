@@ -20,6 +20,11 @@ internal sealed class LocalRecognizer : IDisposable
     private readonly Action<Exception>? reportError;
     private readonly Channel<(long Index, float[] Samples)> frames;
     private readonly Task worker;
+    private readonly PeriodicTimer? meter;
+    private readonly Task? meterWorker;
+    private double energy;
+    private int measured;
+    private volatile bool speech;
 
     private float[] input = new float[FrameSize];
     private int filled;
@@ -27,13 +32,22 @@ internal sealed class LocalRecognizer : IDisposable
     private bool closed;
     private string last = "";
 
-    public LocalRecognizer(string language, Action<string, bool> onCaption, Action<Exception>? onError = null)
+    public LocalRecognizer(string modelDirectory, string language, Action<string, bool> onCaption,
+        Action<Exception>? onError = null, Action<float, bool>? onLevel = null)
     {
         if (language is not ("ja" or "zh" or "yue"))
             throw new ArgumentException("Choose Japanese, Mandarin or Cantonese for local captions.", nameof(language));
 
         caption = onCaption ?? throw new ArgumentNullException(nameof(onCaption));
         reportError = onError;
+        string ModelFile(string name)
+        {
+            var path = Path.Combine(modelDirectory, name);
+            if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                throw new FileNotFoundException($"Local captions need {name}. Download the offline captions pack again.", path);
+            return path;
+        }
+
         var config = new OfflineRecognizerConfig();
         config.ModelConfig.SenseVoice.Model = ModelFile("model.int8.onnx");
         config.ModelConfig.SenseVoice.Language = language;
@@ -66,22 +80,48 @@ internal sealed class LocalRecognizer : IDisposable
             throw;
         }
         worker = Task.Run(ProcessAudio);
+        if (onLevel != null)
+        {
+            meter = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+            meterWorker = ReportLevels(meter, onLevel);
+        }
     }
 
-    private static string ModelFile(string name)
+    // Meter the current mix even while the decoder is revising an utterance.
+    // Never hold the producer's lock while serializing or writing to the pipe.
+    private async Task ReportLevels(PeriodicTimer timer, Action<float, bool> report)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "model", name);
-        if (!File.Exists(path) || new FileInfo(path).Length == 0)
-            throw new FileNotFoundException($"Local captions need {name}. Reinstall the local caption model.", path);
-        return path;
+        bool active = false;
+        while (await timer.WaitForNextTickAsync())
+        {
+            double power;
+            lock (frames)
+            {
+                if (closed) break;
+                if (measured == 0 && !active) continue;
+                power = measured > 0 ? energy / measured : 0;
+                energy = 0;
+                measured = 0;
+            }
+            // Map -60 to 0 dBFS to the visible range. A loud sound alone
+            // is not speech. Only the Silero detector sets the speech flag.
+            float level = power > 0 ? (float)Math.Clamp(1 + Math.Log10(power) / 6, 0, 1) : 0;
+            active = level > 0;
+            report(level, active && speech);
+        }
     }
 
-    // The capture thread only copies samples. Never decode or wait for queue space here.
+    // Never decode or wait for queue space on the capture thread.
     public void Accept(float[] samples)
     {
         lock (frames)
         {
             if (closed) return;
+            if (meter != null)
+            {
+                foreach (var sample in samples) energy += sample * sample;
+                measured += samples.Length;
+            }
             var source = samples.AsSpan();
             while (!source.IsEmpty)
             {
@@ -106,6 +146,9 @@ internal sealed class LocalRecognizer : IDisposable
             if (closed) return;
             if (filled != 0) Array.Clear(input);
             filled = 0;
+            energy = 0;
+            measured = 0;
+            speech = false;
             frameIndex++;
         }
     }
@@ -140,6 +183,8 @@ internal sealed class LocalRecognizer : IDisposable
                 // Silero's max duration only makes endpointing more sensitive.
                 // Also impose a hard limit for uninterrupted speech.
                 if (length >= MaxPhrase) vad.Flush();
+                var detected = vad.IsSpeechDetected();
+                speech = detected;
                 if (!vad.IsEmpty())
                 {
                     vad.Pop();
@@ -147,7 +192,7 @@ internal sealed class LocalRecognizer : IDisposable
                     length = 0;
                     next = SampleRate / 2;
                 }
-                else if (!vad.IsSpeechDetected())
+                else if (!detected)
                 {
                     if (length <= PreRoll) continue;
                     phrase.AsSpan(length - PreRoll, PreRoll).CopyTo(phrase);
@@ -200,6 +245,8 @@ internal sealed class LocalRecognizer : IDisposable
             if (filled != 0) frames.Writer.TryWrite((frameIndex++, input));
             frames.Writer.TryComplete();
         }
+        meter?.Dispose();
+        meterWorker?.GetAwaiter().GetResult();
         worker.GetAwaiter().GetResult();
     }
 }

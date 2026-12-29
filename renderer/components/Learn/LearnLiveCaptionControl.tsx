@@ -3,10 +3,12 @@ import {AudioLines, BookOpen, Captions, History, LoaderCircle, Play, RotateCcw, 
 import type useLiveCaptions from '../../hooks/useLiveCaptions';
 import {liveCaptionRefreshIntervals} from '../../types/liveCaptions';
 import {isMacPlatform} from '../../utils/platform';
+import {captionModel} from '../../utils/languagePacks';
 import {MiteiruSubtitleSlot, UI_SECTION, UI_SECTION_LIVE, UI_SELECT} from '../UI';
 import {Button} from '../Utils/Button';
 import {CopyButton} from '../Utils/CopyButton';
 import {LiveCaptionHistory} from '../Subtitle/LiveCaptionHistory';
+import {LiveCaptionActivity} from '../Subtitle/LiveCaptionActivity';
 import {LiveCaptionSource} from '../Subtitle/LiveCaptionSource';
 
 interface LearnLiveCaptionControlProps {
@@ -34,7 +36,7 @@ export function LearnLiveCaptionControl({
   const text = active ? caption.trim() : '';
   const local = source && source.options.kind !== 'windows';
   const mic = source?.options.kind === 'mic';
-  const provider = local ? 'SenseVoice Small' : isMacPlatform() ? 'Apple Live Captions' : 'Windows Live Captions';
+  const provider = local ? captionModel(source.options.packId).label : isMacPlatform() ? 'Apple Live Captions' : 'Windows Live Captions';
   const selected = source && (mic ? source.devices?.microphones : source.devices?.apps)
     ?.filter(item => source.options.ids.includes(item.id)).map(item => item.name).join(', ');
   const input = mic ? 'Microphone' : source?.options.kind === 'apps' ? 'Selected apps' : 'System audio';
@@ -46,13 +48,11 @@ export function LearnLiveCaptionControl({
           <h2 className="mr-auto flex items-center gap-2 text-sm font-extrabold">
             <Captions size={20} aria-hidden="true" className={active ? 'text-green-700' : 'text-blue-700'}/>
             {mic && compact ? 'Mic captions' : 'Live captions'}
-            {active && <span role="status" className="flex items-center gap-1.5 text-xs text-green-800">
-              <span aria-hidden="true" className="size-2 rounded-full bg-green-600"/>On
-            </span>}
+            {active && <LiveCaptionActivity local={!!local}/>}
           </h2>
           <div className="ml-auto flex items-center gap-2">
             {!compact && <label className="flex items-center gap-2 text-xs font-bold text-blue-800">
-              <span className="hidden @min-[460px]:inline">Update every</span>
+              <span className="hidden whitespace-nowrap @min-[460px]:inline">Update every</span>
               <select className={`${UI_SELECT} w-auto`} value={refreshIntervalMs} aria-label="Caption refresh"
                 onChange={event => setRefreshIntervalMs(Number(event.currentTarget.value))}>
                 {liveCaptionRefreshIntervals.map(ms => <option key={ms} value={ms}>{ms === 1000 ? '1 s' : `${ms} ms`}</option>)}
@@ -70,11 +70,12 @@ export function LearnLiveCaptionControl({
             </Button>
           </div>
         </div>
-        {!compact && (running || starting
-          ? <p className="truncate bg-white px-3 pt-2 text-xs font-bold text-blue-800" title={selected}>
-              {provider}{local && ` · ${input}`}{selected && ` · ${selected}`}
-            </p>
-          : <LiveCaptionSource source={source} disabled={false}/>)}
+        {(running || starting) && (!compact || local) && (
+          <p className="truncate bg-white px-3 pt-2 text-xs font-bold text-blue-800" title={selected}>
+            {provider}{local && ` · ${input}`}{selected && ` · ${selected}`}
+          </p>
+        )}
+        {!compact && !running && !starting && <LiveCaptionSource source={source} disabled={false}/>}
         <div className="bg-white">
           {error ? (
             <p role="alert" className="select-text bg-red-50 px-4 py-3 text-sm text-red-800 [overflow-wrap:anywhere]">{error}</p>
@@ -89,7 +90,7 @@ export function LearnLiveCaptionControl({
             <div className={`flex flex-col items-center justify-center gap-2 px-4 text-center ${compact ? 'py-3' : 'min-h-32 py-5'}`}>
               {!compact && <AudioLines size={28} aria-hidden="true" className={active ? 'text-green-700' : 'text-blue-600'}/>}
               <p role="status" className="text-sm font-bold">
-                {starting ? `Starting ${provider}…` : running ? 'Waiting for speech…' :
+                {starting ? `Starting ${provider}…` : running ? 'Waiting for captions…' :
                   source?.options.kind === 'mic' ? 'Follow speech from your microphone.' : 'Follow a stream or video playing on your computer.'}
               </p>
               {!compact && !starting && <p className="text-sm text-blue-800">

@@ -12,6 +12,19 @@ internal static class CaptionStreamTests
 
     public static void Main()
     {
+        // The default Windows provider needs no model. Local mode must not
+        // fall back to the copy shipped alongside an older bridge.
+        var missingPack = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        foreach (var invalid in new[] { null, "", ".\\model", AppContext.BaseDirectory, missingPack })
+        {
+            try
+            {
+                Program.LoadCaptionPack(invalid);
+                throw new Exception("Missing local caption pack was accepted.");
+            }
+            catch (InvalidOperationException error) when (error.Message.Contains("Download")) { }
+        }
+
         // Closing Miteiru before startup must not open (or restart) Windows captions.
         try
         {
