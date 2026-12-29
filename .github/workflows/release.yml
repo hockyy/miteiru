@@ -252,9 +252,23 @@ jobs:
           name: language-packs
           path: dist/language-packs
 
-      - name: Build the live captions helper
-        if: runner.os != 'Linux'
+      - name: Build the macOS live captions helper
+        if: runner.os == 'macOS'
         run: bun run build:live-captions
+
+      - name: Build and test Windows captions with the offline model
+        if: runner.os == 'Windows'
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          node scripts/prepareLocalCaptions.mjs --if-needed --test-wavs
+          if ($LASTEXITCODE) { throw 'Caption model verification failed.' }
+          bun run build:live-captions
+          if ($LASTEXITCODE) { throw 'Caption helper build failed.' }
+          foreach ($project in 'windowsLiveCaptions', 'windowsAudioSources', 'localRecognizer') {
+            dotnet run --project "tests/$project" -c Release --artifacts-path native/live-captions/bin/tests
+            if ($LASTEXITCODE) { throw "Caption tests failed in $project." }
+          }
 
       # Stages the language packs' manifest, libmpv and the live captions helper
       # (scripts/stageTauriResources.mjs) and builds the installers. With the updater key (secrets
@@ -502,6 +516,12 @@ jobs:
             )
           }
           if (-not (Test-Path $app)) { throw "the installer left no $app" }
+          $captions = Join-Path $dir 'live-captions'
+          foreach ($file in 'MiteiruLiveCaptionsBridge.exe', 'NAudio.Wasapi.dll', 'sherpa-onnx.dll',
+                   'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'model/model.int8.onnx', 'model/tokens.txt',
+                   'model/silero_vad.onnx', 'model/MODEL_LICENSE.md', 'model/NOTICE.txt') {
+            if (!(Get-Item -LiteralPath (Join-Path $captions $file)).Length) { throw "Missing caption file $file" }
+          }
           if (Test-Path (Join-Path $dir 'language-assets')) { throw 'the installer left the old language-assets folder' }
           $files = Get-ChildItem $dir -Recurse -File
           "installed: $($files.Count) files, $([math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)) MiB in $dir"

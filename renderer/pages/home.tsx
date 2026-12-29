@@ -33,6 +33,7 @@ function Home() {
     handleLanguageButtonClick,
     handleContinueVideo,
     handleOpenLearn,
+    handleOpenCaptions,
     handleOpenFlash,
   } = useLanguageLoader(packs.packsEnabled ? packs.status : null);
   const { setPreferredLanguage } = packs;
@@ -111,6 +112,7 @@ function Home() {
             onLanguageChange={setTokenizerMode}
             onOpenVideo={handleLanguageButtonClick}
             onOpenLearn={handleOpenLearn}
+            onOpenCaptions={liveCaptionsSupported ? handleOpenCaptions : undefined}
             onOpenFlash={handleOpenFlash}
             lastVideo={lastVideo}
             onContinue={handleContinueVideo}

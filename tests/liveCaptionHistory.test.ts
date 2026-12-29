@@ -94,6 +94,21 @@ test('clear suppresses old words across revisions and rolling windows until the 
   assert.deepEqual(history.entries(), [{id: 4, text: 'Let us leave!', time: 7}]);
 });
 
+test('a local utterance keeps its timestamp through corrections and respects Clear', () => {
+  const history = createLiveCaptionHistory();
+  history.updateUtterance('さき', false, 1);
+  history.updateUtterance('先ほど', false, 2);
+  assert.deepEqual(history.entries(), [{id: 1, time: 1, text: '先ほど'}]);
+  history.clear();
+  history.updateUtterance('先ほどの話', false, 3);
+  history.updateUtterance('先ほどの話。', true, 4);
+  assert.deepEqual(history.entries(), []);
+  history.updateUtterance('本当に？', true, 5);
+  assert.deepEqual(history.entries(), [{id: 2, time: 5, text: '本当に？'}]);
+  for (let i = 0; i < 120; i++) history.updateUtterance('はい', true, i);
+  assert.equal(history.entries().length, 100);
+});
+
 test('only the latest 100 bounded lines survive and entries are snapshots', () => {
   const history = createLiveCaptionHistory();
   for (let i = 0; i < 105; i++) history.update('Sentence ' + i + '.', i);

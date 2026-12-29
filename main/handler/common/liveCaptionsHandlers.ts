@@ -1,14 +1,17 @@
 import {app, BrowserWindow, ipcMain} from "../../../renderer/platform/backend/shims/desktop";
-import {ChildProcessWithoutNullStreams, spawn} from "child_process";
+import {ChildProcessWithoutNullStreams, execFile, spawn} from "child_process";
 import path from "path";
 import * as fsPromises from "fs/promises";
-import type {LiveCaptionsApiState, LiveCaptionsState} from "../../../renderer/types/liveCaptions";
-import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale} from "../../helpers/liveCaptionsSupport";
+import {convertOpencc} from "#miteiru/opencc";
+import type {LiveCaptionDevices, LiveCaptionOptions, LiveCaptionsApiState, LiveCaptionsState} from "../../../renderer/types/liveCaptions";
+import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale, localCaptionArguments} from "../../helpers/liveCaptionsSupport";
 import {createLiveCaptionHistory} from "../../helpers/liveCaptionHistory";
 
 interface LiveCaptionsBridgeMessage {
   type?: "caption" | "state" | "error" | "debug";
   text?: string;
+  historyText?: string;
+  final?: boolean;
   message?: string;
 }
 
@@ -16,8 +19,12 @@ const supported = isLiveCaptionsSupported();
 let getTokenizer: () => string = () => "";
 
 let bridgeProcess: ChildProcessWithoutNullStreams | null = null;
+let source: LiveCaptionOptions = {kind: "windows", ids: []};
+let pendingStart: {source: LiveCaptionOptions; tokenizer: string} | undefined;
+let activeTokenizer = "";
 let state: LiveCaptionsState = supported ? "stopped" : "unsupported";
 let latestCaption = "";
+let captionRevision = 0;
 // Follow every native revision, even when the user leaves the player for Study.
 // No transcript is written to the store or included in the diagnostic log.
 const history = createLiveCaptionHistory();
@@ -61,12 +68,27 @@ const clearStartupWatchdog = () => {
   startupWatchdog = null;
 };
 
+function terminateHelper(child: ChildProcessWithoutNullStreams) {
+  // The helper watches EOF, so it also stops if taskkill cannot reach the process.
+  child.stdin.end();
+  child.kill();
+}
+
+function finishCaption() {
+  ++captionRevision;
+  latestCaption = "";
+  history.finishUtterance();
+  history.update("");
+  sendToRenderers("live-captions:caption", "");
+}
+
 const getState = (): LiveCaptionsApiState => ({
   supported,
   state,
   running: bridgeProcess !== null,
+  source: process.platform === "win32" ? source : undefined,
   latestCaption,
-  hasHistory: history.entries().length > 0,
+  hasHistory: history.hasEntries(),
   latestError,
   debugMessages: latestDebugMessages
 });
@@ -90,31 +112,104 @@ const getBridgePath = async () => {
 
   if (!bridgePath) {
     addDebugMessage(`Helper not found. Checked: ${candidates.join(" | ")}`);
-    throw new Error("Live Captions helper is not built. Run bun run build:live-captions first.");
+    throw new Error("The Live Captions helper is missing. Reinstall Miteiru to use captions.");
   }
 
   addDebugMessage(`Using helper at ${bridgePath}`);
   return bridgePath;
 };
 
+// Older Windows helpers silently ignore arguments and start Windows captions.
+// A source query must never accidentally start a capture.
+async function checkLocalHelper(bridgePath: string) {
+  const dir = path.dirname(bridgePath);
+  try {
+    await fsPromises.access(path.join(dir, "NAudio.Wasapi.dll"));
+  } catch {
+    throw new Error("This build needs an updated local caption helper.");
+  }
+  const files = ["model.int8.onnx", "tokens.txt", "silero_vad.onnx"];
+  return Promise.all(files.map(file => fsPromises.access(path.join(dir, "model", file)))).then(() => true, () => false);
+}
+
+function runtimeError(code: unknown, stderr: string) {
+  // The Windows app host status can arrive as a signed or unsigned exit code.
+  const status = typeof code === "number" ? code >>> 0 : 0;
+  if (process.platform === "win32" && (status === 0x80008096 || status === 0x80008083 ||
+      /you must install (?:or update )?\.NET/i.test(stderr))) {
+    return "Install the x64 .NET Desktop Runtime (8 or later) to use captions.";
+  }
+}
+
+async function listSources(): Promise<LiveCaptionDevices> {
+  if (process.platform !== "win32") throw new Error("Audio source selection requires Windows.");
+  const helper = await getBridgePath();
+  const modelReady = await checkLocalHelper(helper);
+  return new Promise((resolve, reject) => {
+    execFile(helper, ["--list-sources"], {windowsHide: true, timeout: 8000, cwd: path.dirname(helper)}, (error, output, stderr) => {
+      const missingRuntime = runtimeError(error?.code, stderr);
+      if (missingRuntime) return reject(new Error(missingRuntime));
+      try {
+        const result = JSON.parse(output);
+        if (error || !Array.isArray(result.apps) || !Array.isArray(result.microphones)) {
+          reject(new Error(result.message || "Could not list audio sources. Try refreshing."));
+          return;
+        }
+        resolve({apps: result.apps, microphones: result.microphones, modelReady});
+      } catch {
+        reject(new Error("Could not list audio sources. Try refreshing."));
+      }
+    });
+  });
+}
+
+async function hongKongScript(text: string) {
+  try {
+    return (await convertOpencc("s2hk", [text]))[0] || text;
+  } catch {
+    // Keep the recognizer's wording if script conversion is unavailable.
+    return text;
+  }
+}
+
+function publishCaption(text: string, canReviseHistory: boolean) {
+  const previous = latestCaption;
+  latestCaption = text;
+  latestError = "";
+  if (state !== "running") setState("running");
+  else if (text === previous && canReviseHistory) {
+    // The helper corrected an earlier line outside the overlay. Refresh an open history panel.
+    sendToRenderers("live-captions:state", getState());
+  }
+  sendToRenderers("live-captions:caption", text);
+}
+
 /** `onError` runs when the line is an error the helper reported. */
-const handleBridgeLine = (line: string, onError: () => void = () => undefined) => {
+const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void) => {
   if (!line.trim()) return;
 
   let message: LiveCaptionsBridgeMessage;
   try {
     message = JSON.parse(line);
   } catch {
-    addDebugMessage(`Ignored non-JSON helper output: ${line}`);
+    addDebugMessage("Ignored non-JSON helper output.");
     return;
   }
 
   if (message.type === "caption") {
-    latestCaption = message.text ?? "";
-    history.update(latestCaption);
-    latestError = "";
-    if (state !== "running") setState("running");
-    sendToRenderers("live-captions:caption", latestCaption);
+    const revision = ++captionRevision;
+    const text = message.text ?? "";
+    if (typeof message.final === "boolean") {
+      const display = cantonese && text ? hongKongScript(text) : text;
+      history.updateUtterance(display, message.final);
+      if (typeof display !== "string") {
+        void display.then(converted => {
+          if (revision === captionRevision) publishCaption(converted, true);
+        });
+        return;
+      }
+    } else history.update(message.historyText ?? text);
+    publishCaption(text, message.historyText !== undefined || message.final !== undefined);
     return;
   }
 
@@ -126,12 +221,14 @@ const handleBridgeLine = (line: string, onError: () => void = () => undefined) =
       clearStartupWatchdog();
       setState("running");
     } else if (message.message === "stopped") {
+      ++captionRevision;
       setState("stopped");
     }
     return;
   }
 
   if (message.type === "error") {
+    ++captionRevision;
     setError(message.message ?? "Live Captions helper failed.");
     onError();
     return;
@@ -148,6 +245,7 @@ const createBridgeProcess = (bridgePath: string, args: string[] = []) => spawn(b
 });
 
 const startupTimeoutMessage = () => {
+  if (source.kind !== "windows") return "Local captions could not start. Check your audio source and try again.";
   if (process.platform === "darwin") {
     return "Live Captions helper started but never became ready. Grant Screen & System Audio Recording to Miteiru in System Settings, then try again.";
   }
@@ -162,12 +260,12 @@ const armStartupWatchdog = () => {
     addDebugMessage("Startup timed out before helper reported ready.");
     const processToStop = bridgeProcess;
     bridgeProcess = null;
-    processToStop.kill();
+    terminateHelper(processToStop);
     setError(startupTimeoutMessage());
   }, 15000);
 };
 
-const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams) => {
+const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams, cantonese: boolean) => {
   let stdoutBuffer = "";
   let stderrBuffer = "";
   // An error the helper reported on stdout before exiting (it exits with code 1 after it).
@@ -180,7 +278,7 @@ const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams) => {
     stdoutBuffer += chunk;
     const lines = stdoutBuffer.split(/\r?\n/);
     stdoutBuffer = lines.pop() ?? "";
-    lines.forEach((line) => handleBridgeLine(line, () => {
+    lines.forEach((line) => handleBridgeLine(line, cantonese, () => {
       reportedError = true;
     }));
   });
@@ -195,6 +293,7 @@ const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams) => {
     if (bridgeProcess !== processToWire) return;
     bridgeProcess = null;
     clearStartupWatchdog();
+    finishCaption();
     addDebugMessage(`Helper spawn error: ${error.message}`);
     setError(error.message);
   });
@@ -204,6 +303,7 @@ const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams) => {
     if (wasCurrentProcess) {
       bridgeProcess = null;
       clearStartupWatchdog();
+      finishCaption();
     }
 
     addDebugMessage(`Helper closed with code ${code}`);
@@ -214,27 +314,32 @@ const wireBridgeStreams = (processToWire: ChildProcessWithoutNullStreams) => {
       return;
     }
 
-    // The helper's own error is already shown; the generic one is for a helper that said nothing.
-    if (reportedError) return;
-    setError(stderrBuffer.trim() || `Live Captions helper exited with code ${code}.`);
+    if (reportedError) {
+      // The first error event still had a running process. Enable retry without repeating the error.
+      sendToRenderers("live-captions:state", getState());
+      return;
+    }
+    setError(runtimeError(code, stderrBuffer) ?? (stderrBuffer.trim() || `Live Captions helper exited with code ${code}.`));
   });
 };
 
-const startBridge = async () => {
+const startBridge = async (requested: LiveCaptionOptions = {kind: "windows", ids: []}) => {
   if (!supported) {
     addDebugMessage("Start ignored: Live Captions is not supported on this system.");
     return getState();
   }
 
-  if (bridgeProcess) {
+  if (bridgeProcess || pendingStart) {
     addDebugMessage("Start ignored: helper is already running.");
     return getState();
   }
 
+  const start = {source: requested, tokenizer: getTokenizer()};
+  pendingStart = start;
   try {
-    const bridgeArgs: string[] = [];
+    const bridgeArgs = process.platform === "win32" ? localCaptionArguments(requested, start.tokenizer) : [];
     if (process.platform === "darwin") {
-      const localeResult = getLiveCaptionsAppleLocale(getTokenizer());
+      const localeResult = getLiveCaptionsAppleLocale(start.tokenizer);
       if (localeResult.error || !localeResult.locale) {
         setError(localeResult.error ?? "Live Captions language is unavailable.");
         return getState();
@@ -245,71 +350,83 @@ const startBridge = async () => {
     }
 
     const bridgePath = await getBridgePath();
-    if (bridgeProcess) {
-      addDebugMessage("Start ignored: helper is already running.");
-      return getState();
+    if (process.platform === "win32" && requested.kind !== "windows" && !(await checkLocalHelper(bridgePath))) {
+      throw new Error("The SenseVoice Small model is missing. Reinstall Miteiru or use Windows Live Captions.");
     }
-    latestCaption = "";
-    history.update("");
+    if (pendingStart !== start) return getState();
+    source = requested;
+    activeTokenizer = start.tokenizer;
+    finishCaption();
     latestError = "";
-    sendToRenderers("live-captions:caption", latestCaption);
-    setState("starting");
     addDebugMessage("Starting Live Captions helper process...");
 
     bridgeProcess = createBridgeProcess(bridgePath, bridgeArgs);
+    setState("starting");
     armStartupWatchdog();
-    wireBridgeStreams(bridgeProcess);
+    wireBridgeStreams(bridgeProcess, bridgeArgs[0] === "--local" && bridgeArgs[1] === "yue");
   } catch (error) {
+    if (pendingStart !== start) return getState();
     const message = error instanceof Error ? error.message : String(error);
     addDebugMessage(`Start failed: ${message}`);
     setError(message);
+  } finally {
+    if (pendingStart === start) pendingStart = undefined;
   }
 
   return getState();
 };
 
 const stopBridge = () => {
+  pendingStart = undefined;
   if (bridgeProcess) {
     const processToStop = bridgeProcess;
     bridgeProcess = null;
     clearStartupWatchdog();
     addDebugMessage("Stopping Live Captions helper process...");
-    processToStop.kill();
+    terminateHelper(processToStop);
   } else {
     addDebugMessage("Stop requested while helper was not running.");
   }
 
-  latestCaption = "";
-  history.update("");
+  latestError = "";
+  finishCaption();
   setState(supported ? "stopped" : "unsupported");
-  sendToRenderers("live-captions:caption", latestCaption);
   return getState();
 };
 
 export const notifyLiveCaptionsLanguageChange = () => {
-  if (process.platform !== "darwin") return;
-  if (!bridgeProcess) return;
+  if (!bridgeProcess && !pendingStart) return;
+  const selected = pendingStart?.source ?? source;
+  if (process.platform !== "darwin" && selected.kind === "windows") return;
+  if ((pendingStart?.tokenizer ?? activeTokenizer) === getTokenizer()) return;
 
   addDebugMessage("Language changed; restarting Live Captions with the new locale.");
   stopBridge();
-  void startBridge();
+  void startBridge(selected);
 };
 
 export function registerLiveCaptionsHandlers(nextGetTokenizer: () => string = () => "") {
   getTokenizer = nextGetTokenizer;
   ipcMain.handle("live-captions:is-supported", async () => supported);
   ipcMain.handle("live-captions:get-state", async () => getState());
-  ipcMain.handle("live-captions:get-history", () => history.entries());
+  ipcMain.handle("live-captions:get-history", () => history.readEntries());
+  ipcMain.handle("live-captions:list-sources", listSources);
   ipcMain.handle("live-captions:clear-history", () => {
+    ++captionRevision;
     history.clear();
     sendToRenderers("live-captions:state", getState());
   });
-  ipcMain.handle("live-captions:start", async () => startBridge());
+  ipcMain.handle("live-captions:start", async (_, options?: LiveCaptionOptions) => startBridge(options));
   ipcMain.handle("live-captions:stop", async () => stopBridge());
+  ipcMain.handle("live-captions:leave", () => {
+    if ((pendingStart || bridgeProcess) && (pendingStart?.source ?? source).kind !== "windows") stopBridge();
+  });
 
   app.on("before-quit", () => {
+    ++captionRevision;
+    pendingStart = undefined;
     if (bridgeProcess) {
-      bridgeProcess.kill();
+      terminateHelper(bridgeProcess);
       bridgeProcess = null;
     }
   });

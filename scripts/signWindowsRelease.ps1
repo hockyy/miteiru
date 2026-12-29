@@ -55,7 +55,7 @@ try {
       timestampUrl = 'http://timestamp.digicert.com'
       tsp = $true
     }
-    bun run build:live-captions
+    bun run build:local-captions
     if ($LASTEXITCODE) { throw 'Live Captions build failed.' }
     $mode = 'build'
   }

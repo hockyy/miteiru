@@ -91,11 +91,20 @@ try {
   // Match the regular release's layout without shipping development files or an offline dictionary dump.
   const directories = {
     'libmpv/': ['libmpv-2.dll', 'LICENSE.LGPL'],
-    'live-captions/': ['exe', 'dll', 'deps.json', 'runtimeconfig.json'].map(ext => `MiteiruLiveCaptionsBridge.${ext}`)
+    'live-captions/': [
+      ...['exe', 'dll', 'deps.json', 'runtimeconfig.json'].map(ext => `MiteiruLiveCaptionsBridge.${ext}`),
+      'NAudio.Core.dll', 'NAudio.Wasapi.dll', 'sherpa-onnx.dll', 'sherpa-onnx-c-api.dll', 'onnxruntime.dll',
+      'licenses/NAudio.txt', 'licenses/onnxruntime.txt', 'licenses/sherpa-onnx.txt',
+    ]
   };
   for (const [source, dest] of Object.entries(resources)) {
     if (dest.endsWith('/')) {
       if (!directories[dest]) throw new Error(`Review new resource directory for Store packaging: ${dest}`);
+      if (dest === 'live-captions/' && existsSync(path.join(tauri, source, 'model'))) {
+        const files = ['model.int8.onnx', 'tokens.txt', 'silero_vad.onnx', 'LICENSE', 'MODEL_LICENSE.md',
+          'LICENSE.silero', 'LICENSE.sherpa-onnx', 'NOTICE.txt'];
+        for (const file of files) copy(path.join(tauri, source, 'model', file), path.join(dest, 'model', file));
+      }
       for (const file of directories[dest]) copy(path.join(tauri, source, file), path.join(dest, file));
     } else {
       copy(path.join(tauri, source), dest);

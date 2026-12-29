@@ -2,10 +2,17 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <AssemblyName>MiteiruLiveCaptionsBridge</AssemblyName>
     <RootNamespace>Miteiru.LiveCaptionsBridge</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8" />
+    <None Update="licenses/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="CaptionStreamTests" />
+  </ItemGroup>
 </Project>

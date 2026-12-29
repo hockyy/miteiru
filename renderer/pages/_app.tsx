@@ -16,8 +16,14 @@ import '@fontsource-variable/noto-sans-sc/wght.css'
 import '@fontsource-variable/noto-sans-tc/wght.css'
 import '../styles/globals.css'
 
-function AppContents({ Component, pageProps }: AppProps) {
+function AppContents({ Component, pageProps, router }: AppProps) {
   const [appFont] = useAppFont()
+  useEffect(() => {
+    // Local capture may follow a learner between Study and Video, never onto a page with no Stop control.
+    if (router.pathname !== '/learn' && router.pathname !== '/video' && window.miteiru?.platform === 'win32') {
+      void window.miteiru.liveCaptions.leave()
+    }
+  }, [router.pathname])
   useEffect(() => disableDefaultContextMenu(document), [])
   useAssistantWindow()
   useEffect(() => {

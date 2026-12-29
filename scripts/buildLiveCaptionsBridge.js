@@ -24,7 +24,12 @@ const copyMacHelperToResources = (fromPath) => {
 
 const copyWindowsHelperToResources = () => {
   fs.emptyDirSync(resourcesDir);
-  fs.copySync(publishDir, resourcesDir);
+  fs.copySync(publishDir, resourcesDir, {filter: file => !file.endsWith('.pdb')});
+  // Keep the optional model out of the default Windows-only bridge download.
+  const model = path.join(projectDir, 'bin', 'model');
+  if (['model.int8.onnx', 'tokens.txt', 'silero_vad.onnx', 'NOTICE.txt', 'MODEL_LICENSE.md'].every(file => fs.existsSync(path.join(model, file)))) {
+    fs.copySync(model, path.join(resourcesDir, 'model'));
+  }
   fs.ensureFileSync(path.join(resourcesDir, '.gitkeep'));
   console.log(`Live Captions helper copied to ${resourcesDir}`);
 };
@@ -72,11 +77,12 @@ const buildWindowsHelper = () => {
     '-NoProfile',
     '-Command',
     "Get-Process MiteiruLiveCaptionsBridge -ErrorAction SilentlyContinue"
-      + " | Where-Object { $_.Path -and $_.Path.StartsWith($env:MITEIRU_REPO, 'OrdinalIgnoreCase') }"
+      + " | Where-Object { $_.Path -eq $env:MITEIRU_RESOURCE_HELPER -or $_.Path -eq $env:MITEIRU_PUBLISH_HELPER }"
       + ' | Stop-Process -Force'
   ], {
     stdio: 'ignore',
-    env: {...process.env, MITEIRU_REPO: rootDir + path.sep}
+    env: {...process.env, MITEIRU_RESOURCE_HELPER: winResourcesPath,
+      MITEIRU_PUBLISH_HELPER: path.join(publishDir, path.basename(winResourcesPath))}
   });
 
   const publish = spawnSync('dotnet', [

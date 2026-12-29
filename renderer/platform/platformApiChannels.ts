@@ -35,6 +35,8 @@ export const LIVE_CAPTIONS_INVOKE_CHANNELS = {
   isSupported: 'live-captions:is-supported',
   getState: 'live-captions:get-state',
   getHistory: 'live-captions:get-history',
+  listSources: 'live-captions:list-sources',
+  leave: 'live-captions:leave',
   clearHistory: 'live-captions:clear-history',
   start: 'live-captions:start',
   stop: 'live-captions:stop'

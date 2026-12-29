@@ -5,19 +5,35 @@ import {fillLineWithLearningContent, isLearningSubtitleLanguage, TokenizeMiteiru
 const liveCaptionStartTime = 0;
 const liveCaptionEndTime = 1000000;
 
-const buildLiveCaptionSubtitle = async (
+function plainLiveCaption(caption: string, lang: string) {
+  const subtitle = new SubtitleContainer();
+  subtitle.language = lang;
+  // Live text must match history even if the player strips bracketed cues from files.
+  subtitle.lines.push(new Line(liveCaptionStartTime, liveCaptionEndTime, caption, false));
+  return subtitle;
+}
+
+export const buildLiveCaptionSubtitle = async (
   caption: string,
   lang: string,
-  tokenizeMiteiru: TokenizeMiteiru
+  tokenizeMiteiru: TokenizeMiteiru,
+  current: () => boolean = () => true
 ) => {
-  const subtitle = new SubtitleContainer("", lang);
-  const line = new Line(liveCaptionStartTime, liveCaptionEndTime, caption);
+  const subtitle = plainLiveCaption(caption, lang);
+  const [line] = subtitle.lines;
 
   if (isLearningSubtitleLanguage(lang)) {
-    await fillLineWithLearningContent(line, lang, tokenizeMiteiru, subtitle.frequency);
+    // The general subtitle error reporter includes the line. Keep live speech out of logs.
+    await fillLineWithLearningContent(line, lang, async text => {
+      try {
+        return await tokenizeMiteiru(text);
+      } catch {
+        return [];
+      }
+    }, subtitle.frequency, current);
+    if (!line.content.length) line.content = caption;
   }
 
-  subtitle.lines.push(line);
   return subtitle;
 };
 
@@ -38,19 +54,23 @@ export const useLiveCaptionSubtitle = (
       };
     }
 
-    buildLiveCaptionSubtitle(caption, lang, tokenizeMiteiru)
+    // Publish the words before the next refresh (100 ms minimum) if analysis is still pending.
+    const fallback = setTimeout(() => setLiveSubtitle(plainLiveCaption(caption, lang)), 80);
+    buildLiveCaptionSubtitle(caption, lang, tokenizeMiteiru, () => !cancelled)
     .then((subtitle) => {
       if (cancelled) return;
+      clearTimeout(fallback);
       setLiveSubtitle(subtitle);
     })
-    .catch((error) => {
-      console.error("[LiveCaptionOverlay] Failed to process live caption:", error);
+    .catch(() => {
       if (cancelled) return;
-      setLiveSubtitle(new SubtitleContainer(caption, lang));
+      clearTimeout(fallback);
+      setLiveSubtitle(plainLiveCaption(caption, lang));
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(fallback);
     };
   }, [caption, lang, tokenizeMiteiru]);
 

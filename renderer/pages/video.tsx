@@ -381,12 +381,14 @@ function Video() {
   const closeShortcuts = useCallback(() => setShowShortcuts(false), []);
   useShortcutSheetKey(toggleShortcuts);
   const [showSubtitleMenu, setShowSubtitleMenu] = useState(false);
+  const [showCaptionSettings, setShowCaptionSettings] = useState(false);
 
   // While a video plays, the controls fade out when the mouse rests; not while a panel or dialog is open.
   const lookupOpen = meaning !== '' || !!englishWord;
   const panelOpen = showSidebar || showVocabSidebar || showCommandPalette || lookupOpen ||
       showSubtitleModal || showLyricsSearch || showTrackSelectionModal || showAudioTrackModal ||
-      showShortcuts || showSubtitleMenu || showDictionary || generatedAhead.isOpen || liveCaptions.history.open;
+      showShortcuts || showSubtitleMenu || showDictionary || generatedAhead.isOpen ||
+      liveCaptions.history.open || showCaptionSettings;
   const {controlsRef} = useIdleControls<HTMLDivElement>(hasVideo && Boolean(isPlaying), !panelOpen);
 
   // Looking up a word pauses the video, and closing the popup resumes it, but only if Miteiru paused it.
@@ -622,13 +624,16 @@ function Video() {
             />
           </div>
           <LiveCaptionControl
-              className="autohide"
+              className={liveCaptions.running && liveCaptions.source?.options.kind === 'mic' ? '' : 'autohide'}
               supported={liveCaptions.supported}
               running={liveCaptions.running}
               starting={liveCaptions.starting}
               state={liveCaptions.state}
               error={liveCaptions.error}
               history={liveCaptions.history}
+              source={liveCaptions.source}
+              settingsOpen={showCaptionSettings}
+              onSettingsOpenChange={setShowCaptionSettings}
               debugMessages={liveCaptions.debugMessages}
               refreshIntervalMs={liveCaptions.refreshIntervalMs}
               onRefreshIntervalChange={liveCaptions.setRefreshIntervalMs}

@@ -1,9 +1,12 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   defaultLiveCaptionRefreshIntervalMs,
+  LiveCaptionDevices,
   LiveCaptionEntry,
+  LiveCaptionOptions,
   LiveCaptionsApiState,
-  maxLiveCaptionDebugMessages
+  maxLiveCaptionDebugMessages,
+  maxCaptionApps
 } from "../types/liveCaptions";
 
 const trimDebugMessages = (messages: string[]) => messages.slice(-maxLiveCaptionDebugMessages);
@@ -17,6 +20,54 @@ const initialState: LiveCaptionsApiState = {
 };
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+// Selection lives only for this session. Enumerating sources never opens an audio stream.
+function useCaptionSource(state: LiveCaptionsApiState) {
+  const [selection, setOptions] = useState<LiveCaptionOptions | null>(null);
+  const [devices, setDevices] = useState<LiveCaptionDevices | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const enabled = state.supported && window.miteiru.platform === "win32";
+  const options = (state.running ? state.source : selection ?? state.source) ?? defaultSource;
+  const refresh = useCallback(() => setRevision(previous => previous + 1), []);
+  useEffect(() => {
+    if (!enabled || options.kind === "windows") {
+      setDevices(null);
+      setLoading(false);
+      setError("");
+      return;
+    }
+    let current = true;
+    setLoading(true);
+    setError("");
+    window.miteiru.liveCaptions.listSources().then(list => {
+      if (current) setDevices(list);
+    }, err => {
+      if (current) {
+        setDevices(null);
+        setError(getErrorMessage(err));
+      }
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [enabled, options.kind, revision]);
+
+  return useMemo(() => {
+    if (!enabled) return undefined;
+    const {kind, ids} = options;
+    const list = kind === "mic" ? devices?.microphones : devices?.apps;
+    const validSelection = kind === "system" || (
+      (kind === "mic" ? ids.length === 1 : ids.length > 0 && ids.length <= maxCaptionApps)
+      && ids.every(id => list?.some(device => device.id === id))
+    );
+    const canStart = kind === "windows" || (!!devices?.modelReady && !loading && !!validSelection);
+    return {options, setOptions, devices, loading, error, refresh, canStart};
+  }, [enabled, options, devices, loading, error, refresh]);
+}
+
+const defaultSource: LiveCaptionOptions = {kind: "windows", ids: []};
 
 function useCaptionHistory(state: LiveCaptionsApiState, caption: string) {
   const [open, setOpen] = useState(false);
@@ -60,6 +111,7 @@ const useLiveCaptions = () => {
   const [liveCaptionsState, setLiveCaptionsState] = useState<LiveCaptionsApiState>(initialState);
   const [caption, setCaption] = useState("");
   const history = useCaptionHistory(liveCaptionsState, caption);
+  const source = useCaptionSource(liveCaptionsState);
   const [error, setError] = useState("");
   const [debugMessages, setDebugMessages] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(defaultLiveCaptionRefreshIntervalMs);
@@ -182,9 +234,10 @@ const useLiveCaptions = () => {
   }, [addDebugMessage, applyApiState, clearCaptionTimer, queueCaptionUpdate]);
 
   const start = useCallback(async () => {
-    addDebugMessage("Start requested from video page.");
+    if (source && !source.canStart) return;
+    addDebugMessage("Start requested.");
     try {
-      const state = await window.miteiru.liveCaptions.start();
+      const state = await window.miteiru.liveCaptions.start(source?.options);
       applyApiState(state);
       addDebugMessage(`Start returned state: ${state.state}`);
     } catch (err) {
@@ -192,10 +245,10 @@ const useLiveCaptions = () => {
       setError(message);
       addDebugMessage(`Start failed: ${message}`);
     }
-  }, [addDebugMessage, applyApiState]);
+  }, [addDebugMessage, applyApiState, source]);
 
   const stop = useCallback(async () => {
-    addDebugMessage("Stop requested from video page.");
+    addDebugMessage("Stop requested.");
     try {
       const state = await window.miteiru.liveCaptions.stop();
       applyApiState({...state, latestCaption: ""}, {flushCaption: true});
@@ -222,6 +275,7 @@ const useLiveCaptions = () => {
     starting: liveCaptionsState.state === "starting",
     caption,
     history,
+    source,
     error,
     debugMessages,
     refreshIntervalMs,
@@ -230,6 +284,7 @@ const useLiveCaptions = () => {
   }), [
     caption,
     history,
+    source,
     debugMessages,
     error,
     liveCaptionsState.running,

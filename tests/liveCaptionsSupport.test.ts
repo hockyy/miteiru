@@ -103,6 +103,57 @@ it("fetches history on demand after stop and ignores late replies after a clear"
   assert.equal(requests, 2);
 });
 
+it("selecting a local source lists devices but requires Start and rejects stale selections", async t => {
+  const globals = globalThis as Record<string, any>;
+  const savedWindow = globals.window;
+  const host = new HookHost();
+  t.after(() => {
+    host.dispose();
+    if (savedWindow === undefined) delete globals.window;
+    else globals.window = savedWindow;
+  });
+  const {default: useLiveCaptions} = loadHooks<typeof import("../renderer/hooks/useLiveCaptions")>(
+    "renderer/hooks/useLiveCaptions.tsx", host);
+  const stopped = {supported: true, running: false, state: "stopped", latestCaption: "", latestError: ""};
+  const started: unknown[] = [];
+  let listings = 0;
+  const noop = () => () => {};
+  globals.window = {miteiru: {platform: "win32", liveCaptions: {
+    getState: async () => stopped,
+    onCaption: noop, onState: noop, onError: noop, onDebug: noop,
+    listSources: async () => ({
+      apps: listings++ === 0 ? [{id: "1:100", name: "Player"}] : [], microphones: [], modelReady: true,
+    }),
+    start: async (source: unknown) => {
+      started.push(source);
+      return {...stopped, source, state: "running", running: true};
+    },
+  }}};
+  const read = () => host.render(useLiveCaptions);
+  read();
+  await flushPromises();
+  assert.equal(read().source?.options.kind, "windows");
+  assert.equal(listings, 0);
+  read().source!.setOptions({kind: "apps", ids: []});
+  assert.equal(read().source!.canStart, false);
+  await flushPromises();
+  read().source!.setOptions({kind: "apps", ids: ["1:100"]});
+  assert.equal(read().source!.canStart, true);
+  read().source!.refresh();
+  read();
+  await flushPromises();
+  assert.equal(read().source!.canStart, false);
+  await read().toggle();
+  assert.deepEqual(started, []);
+  read().source!.setOptions({kind: "system", ids: []});
+  read();
+  await flushPromises();
+  assert.deepEqual(started, []);
+  await read().toggle();
+  assert.deepEqual(started, [{kind: "system", ids: []}]);
+  assert.equal(read().running, true);
+});
+
 describe("isLiveCaptionsSupported", () => {
   it("is true on Windows", () => {
     assert.equal(isLiveCaptionsSupported({

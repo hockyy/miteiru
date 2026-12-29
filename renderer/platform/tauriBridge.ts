@@ -293,7 +293,7 @@ const buildPlatformAPI = (host: BackendHost) => {
 
   const liveCaptions: Record<string, unknown> = {};
   for (const [method, channel] of Object.entries(LIVE_CAPTIONS_INVOKE_CHANNELS)) {
-    liveCaptions[method] = () => host.invoke(channel, []);
+    liveCaptions[method] = (...args: unknown[]) => host.invoke(channel, args);
   }
   for (const [method, channel] of Object.entries(LIVE_CAPTIONS_EVENT_CHANNELS)) {
     liveCaptions[method] = (callback: Listener) => host.on(channel, callback);

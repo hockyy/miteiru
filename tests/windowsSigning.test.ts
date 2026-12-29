@@ -74,6 +74,18 @@ test("the signing job and attestation job never run the downloaded app", () => {
   assert.match(jobs["updater-manifest"].if || "", /needs.publish-windows.result == 'success'/);
 });
 
+test("Windows releases prepare the offline model before publishing the helper and check installed files", () => {
+  const captions = jobs.build.steps.find(step => step.run?.includes("prepareLocalCaptions.mjs"));
+  assert.ok(captions?.run);
+  assert.match(captions.run, /prepareLocalCaptions\.mjs.*--test-wavs[\s\S]+build:live-captions[\s\S]+localRecognizer/);
+  const install = verify.steps.find(step => step.id === "smoke")?.run;
+  assert.ok(install);
+  for (const file of ["NAudio.Wasapi.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll", "model/model.int8.onnx",
+    "model/tokens.txt", "model/silero_vad.onnx", "model/MODEL_LICENSE.md"]) {
+    assert.ok(install.includes(file), `Installer verification should check ${file}`);
+  }
+});
+
 test("only tested installer bytes become the attested download, with explicit publisher status", () => {
   const index = publish.steps.findIndex(step => step.uses?.startsWith("actions/attest@"));
   const check = publish.steps[index - 1].run;

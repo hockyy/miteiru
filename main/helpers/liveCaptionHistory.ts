@@ -39,7 +39,9 @@ function windowOffset(previous: string, next: string, cleared: number) {
     const punctuation = !!rest && !/[\p{L}\p{N}]/u.test(rest) && /[\p{L}\p{N}]/u.test(match)
       && (start === 0 || match.length >= (cjk ? 2 : 3));
     const sharedPhrase = cjk ? match.length >= 2 : match.length >= 4 && /\S\s+\S/u.test(match);
-    const revision = !/[.!?。！？]$/u.test(a) && sharedPhrase;
+    // A completed sentence shared by both windows anchors revisions to later
+    // words even when Windows has already punctuated the end of the buffer.
+    const revision = sharedPhrase && (!/[.!?。！？]$/u.test(a) || /[.!?。！？]/u.test(match));
     // A correction to an already-cleared line can also change its punctuation.
     const hiddenRevision = start < cleared && (sharedPhrase || match.length >= 5);
     if (overlap || punctuation || revision || hiddenRevision) {
@@ -61,6 +63,34 @@ export function createLiveCaptionHistory() {
   let previous = '';
   let prefix = '';
   let cleared = 0;
+  let utterance: CaptionLine | undefined;
+  let suppressUtterance = false;
+  const pending = new WeakMap<CaptionLine, Promise<void>>();
+
+  // Local recognition provides actual utterance boundaries. A revised partial may
+  // have no characters in common with the first draft, but still owns the same row.
+  function updateUtterance(text: string | Promise<string>, final: boolean, now = Date.now()) {
+    const value = typeof text === 'string' ? bounded(text.trim()) : text;
+    if (value && !suppressUtterance) {
+      // Reserve the row immediately, even if converting Cantonese script takes
+      // another trip to the native worker. Each revision owns a fresh object.
+      // A late result can never mutate its replacement or restore a cleared row.
+      const row = {...(utterance ?? {id: nextId++, time: now, text: ''})};
+      if (typeof value === 'string') row.text = value;
+      else pending.set(row, value.then(converted => { row.text = bounded(converted.trim()); }));
+      utterance = row;
+    }
+    if (final) finishUtterance();
+  }
+
+  function finishUtterance() {
+    if (utterance) {
+      lines.push(utterance);
+      if (lines.length > maxLines) lines.shift();
+    }
+    utterance = undefined;
+    suppressUtterance = false;
+  }
 
   function update(text: string, now = Date.now()) {
     const next = bounded(text.trim().replace(/\s+/gu, ' '));
@@ -108,6 +138,8 @@ export function createLiveCaptionHistory() {
   }
 
   function clear() {
+    if (utterance) suppressUtterance = true;
+    utterance = undefined;
     lines = [];
     active = 0;
     prefix = '';
@@ -115,5 +147,13 @@ export function createLiveCaptionHistory() {
     cleared = previous.length;
   }
 
-  return {update, clear, entries: () => lines.map(line => ({...line}))};
+  const visible = () => utterance ? [...lines, utterance].slice(-maxLines) : lines;
+  const entries = () => visible().filter(line => line.text).map(line => ({...line}));
+  async function readEntries() {
+    const conversions = visible().map(row => pending.get(row)).filter(Boolean);
+    if (conversions.length) await Promise.all(conversions);
+    return entries();
+  }
+  const hasEntries = () => !!utterance || lines.length > 0;
+  return {update, updateUtterance, finishUtterance, clear, entries, readEntries, hasEntries};
 }

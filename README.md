@@ -51,7 +51,10 @@ Click a word to look it up, replay the line and save a sentence to Anki.
 - Notes on words, a vocabulary sidebar, and syncing your progress through a GitHub Gist.
 - Bundled subtitle fonts (Noto Sans JP, SC and TC), or any font installed on your computer.
 - Choose **Original ASS** on either subtitle track to keep its colors, positioning and fonts, including fonts embedded in ASS or SSA files and attached to MKV videos. Words in the main subtitles and English translations stay clickable. Choose **Miteiru** to use your own subtitle settings.
-- **CC Live** subtitles a video that has none, using the system's live captions on supported Windows PCs and Apple silicon Macs with macOS 26 or later. Open **History** beside Live captions in the player or Study to revisit the last 100 lines. In **Study → Read**, select **Add to Read** to study a line without replacing your text.
+- **Live captions** on Home opens the same tab as **Study → Live captions**. Click a word, search the last 100 lines, or copy just the matches in chronological order. **Add to Read** selects a line without replacing your text. History stays in memory after Stop until you clear it or quit. In the video player, open **History** beside the caption controls.
+- System captions are the default on Windows and Apple silicon Macs with macOS 26 or later. Windows builds with the local model also offer **System audio** (the default playback device), **Apps** (choose one or more apps with audio sessions), and **Microphone** (choose one input). A browser shares audio across its tabs. Start playback and use **Refresh** if an app is missing.
+- For local captions, select Japanese, Cantonese or Chinese (Mandarin) on Home. Choose a source in **Live captions** or the player's **Caption settings**, then press Start. Recognition runs on this PC. Spoken Cantonese uses Hong Kong Traditional characters. Stop before changing the source. Leaving Study and Video stops local capture.
+- The Windows installer includes the local speech model. Captions require the [x64 .NET Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (8 or later). Use Windows 11 for individual app capture.
 
 </details>
 
@@ -192,6 +195,8 @@ bun run test             # builds the Rust addon before running the tests
 ```
 
 `bun run build` includes the Live Captions helper on Windows and macOS. To build just the helper, run `bun run build:live-captions`. For dependency updates, `bun run update:safe` considers versions published at least seven days ago.
+
+For Windows local recognition, run `bun run build:local-captions` before `bun run dev` or `bun run build`. The command verifies and stages the INT8 [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) model by FunAudioLLM / FunASR, Alibaba Group, with Silero VAD and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Individual app capture uses Windows process loopback (build 20348 or later). The picker identifies apps by process tree, so closing a selected app stops capture. Model files and licences are under `live-captions/model` in the build.
 
 Language assets:
 

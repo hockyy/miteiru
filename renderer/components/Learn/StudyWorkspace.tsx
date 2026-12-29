@@ -1,15 +1,18 @@
 import React, {useEffect, useRef, useState, type ReactNode} from 'react';
 import {
-  ArrowLeft, BookOpen, Inbox, ListOrdered, PanelLeft, PencilLine, Play, Settings, X,
+  ArrowLeft, BookOpen, Captions, Inbox, ListOrdered, Mic, PanelLeft, PencilLine, Play, Settings, X,
 } from 'lucide-react';
 import {useStoreData} from '../../hooks/useStoreData';
 import {UI_COLUMN_BG, UI_HEADER_COLORS, UI_SECTION_LABEL} from '../UI';
 import type {PracticeView} from './TranslationPractice';
+import type {LiveCaptionsState} from '../../types/liveCaptions';
 
 export type ReferenceTool = 'translate' | 'grammar' | 'characters';
+export type StudyView = PracticeView | 'live';
 type Side = 'tools' | 'sentences';
 const modes = [
-  ['closed', 'Read', BookOpen], ['practice', 'Practice', PencilLine], ['inbox', 'Inbox', Inbox],
+  ['closed', 'Read', BookOpen], ['live', 'Live captions', Captions],
+  ['practice', 'Practice', PencilLine], ['inbox', 'Inbox', Inbox],
 ] as const;
 
 /** On small screens a side panel takes the place of the document until dismissed. */
@@ -43,8 +46,10 @@ type Panels = ReturnType<typeof useStudyPanels>;
 interface WorkspaceProps {
   panels: Panels;
   language: string;
-  view: PracticeView;
-  onView: (view: PracticeView) => void;
+  view: StudyView;
+  onView: (view: StudyView) => void;
+  liveStatus: LiveCaptionsState;
+  micActive?: boolean;
   saving: boolean;
   inboxCount: number;
   lineCount: number;
@@ -63,9 +68,10 @@ interface WorkspaceProps {
 
 const iconButton = 'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-bold text-blue-900 transition-colors hover:bg-yellow-100 aria-pressed:bg-white aria-pressed:text-blue-900 aria-pressed:shadow-[0_2px_0_0_#93c5fd] focus-visible:outline-blue-600';
 
-function StudyHeader({panels, language, view, onView, saving, inboxCount, lineCount, onHome, onSettings, onVideo}: WorkspaceProps) {
+function StudyHeader({panels, language, view, onView, liveStatus, micActive, saving, inboxCount, lineCount, onHome, onSettings, onVideo}: WorkspaceProps) {
+  const liveIndicator = liveStatus === 'running' ? (micActive ? 'Microphone on' : 'On') : liveStatus === 'starting' ? 'Starting' : liveStatus === 'error' ? 'Error' : '';
   return (
-    <header className={`${UI_HEADER_COLORS} grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 px-2 py-2 sm:px-4 min-[760px]:grid-cols-[1fr_auto_1fr]`}>
+    <header className={`${UI_HEADER_COLORS} grid shrink-0 grid-cols-[1fr_auto] items-center gap-2 px-2 py-2 sm:px-4 min-[900px]:grid-cols-[1fr_auto_1fr]`}>
       <div className="flex items-center gap-1">
         <button type="button" className={iconButton} onClick={onHome} title="Return home">
           <ArrowLeft size={17} aria-hidden="true"/> Home
@@ -79,13 +85,21 @@ function StudyHeader({panels, language, view, onView, saving, inboxCount, lineCo
         </button>
         <span className="ml-2 hidden text-sm font-semibold text-blue-800 min-[1080px]:inline">{language}</span>
       </div>
-      <nav aria-label="Study" className="order-last col-span-2 flex justify-center gap-1 rounded-xl border border-blue-200 bg-white p-1 shadow-[0_2px_0_0_#bfdbfe] min-[760px]:order-none min-[760px]:col-span-1">
-        {modes.map(([key, title, Icon]) => (
+      <nav aria-label="Study" className="order-last col-span-2 flex justify-center gap-1 rounded-xl border border-blue-200 bg-white p-1 shadow-[0_2px_0_0_#bfdbfe] min-[900px]:order-none min-[900px]:col-span-1">
+        {modes.map(([key, title, Icon]) => key === 'live' && liveStatus === 'unsupported' ? null : (
           <button type="button" key={key} disabled={saving} onClick={() => onView(key)}
             aria-pressed={view === key && panels.document}
-            className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold text-blue-900 transition-colors hover:bg-yellow-100 focus-visible:outline-blue-600 disabled:opacity-60 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:shadow-[0_2px_0_0_#1e3a8a] min-[760px]:flex-none min-[840px]:px-4">
-            <Icon size={16} className="hidden min-[370px]:block" aria-hidden="true"/>
-            {title}
+            title={key === 'live' && liveIndicator ? `Live captions · ${liveIndicator}` : title}
+            className="inline-flex h-9 flex-auto cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-sm font-extrabold text-blue-900 transition-colors hover:bg-yellow-100 focus-visible:outline-blue-600 disabled:opacity-60 aria-pressed:bg-blue-700 aria-pressed:text-white aria-pressed:shadow-[0_2px_0_0_#1e3a8a] min-[460px]:px-2 min-[900px]:flex-none min-[1120px]:px-4">
+            {key === 'live' && micActive ? <Mic size={16} aria-hidden="true"/> :
+              <Icon size={16} className="hidden min-[460px]:block" aria-hidden="true"/>}
+            {key === 'live' ? <>
+              <span className="hidden min-[460px]:inline">{title}</span>
+              <span className="min-[460px]:hidden">Live<span className="sr-only"> captions</span></span>
+              {liveIndicator && <span className={`size-2 rounded-full ring-1 ring-white ${liveStatus === 'error' ? 'bg-red-500' : liveStatus === 'starting' ? 'bg-amber-400' : 'bg-green-500'}`}>
+                <span className="sr-only">{liveIndicator}</span>
+              </span>}
+            </> : title}
             {key === 'inbox' && inboxCount > 0 && <span className="rounded-md bg-yellow-200 px-1.5 text-xs tabular-nums text-blue-950">{inboxCount}</span>}
           </button>
         ))}
@@ -94,7 +108,7 @@ function StudyHeader({panels, language, view, onView, saving, inboxCount, lineCo
         <button type="button" className={iconButton} aria-label="Sentences" title="Sentences and Anki cards"
           aria-pressed={panels.lines} onClick={() => panels.show('sentences', !panels.lines)}>
           <ListOrdered size={18} aria-hidden="true"/>
-          <span className="hidden min-[520px]:inline">Sentences</span>
+          <span className="hidden min-[520px]:inline min-[900px]:max-[979px]:hidden">Sentences</span>
           {lineCount > 0 && <span className="text-xs tabular-nums">{lineCount}</span>}
         </button>
         <button type="button" className={iconButton} aria-label="Back to video" title="Back to video" onClick={onVideo}>

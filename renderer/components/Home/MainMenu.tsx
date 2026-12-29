@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Star } from 'lucide-react';
+import { Captions, Download, Star } from 'lucide-react';
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
 import { UI_LINK_PILL } from '../UI/miteiruUiTheme';
@@ -40,6 +40,7 @@ interface MainMenuProps {
   onLanguageChange: (modeId: number) => void;
   onOpenVideo: () => void;
   onOpenLearn: () => void;
+  onOpenCaptions?: () => void;
   onOpenFlash: () => void;
   /** The video watched last, if it can still be opened, and the action that opens it. */
   lastVideo?: LastVideo | null;
@@ -116,6 +117,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onLanguageChange,
   onOpenVideo,
   onOpenLearn,
+  onOpenCaptions,
   onOpenFlash,
   lastVideo = null,
   onContinue,
@@ -306,11 +308,17 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </div>}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${onOpenCaptions ? 'grid-cols-1 min-[540px]:grid-cols-3' : 'grid-cols-2'}`}>
               <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
                       title={needsDownloadTitle} onPress={onOpenLearn}>
                 <span aria-hidden="true">📖</span> Study a text
               </Button>
+              {onOpenCaptions && (
+                <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
+                        title={needsDownloadTitle ?? 'Choose an audio source and review caption history'} onPress={onOpenCaptions}>
+                  <Captions size={18} aria-hidden="true"/> Live captions
+                </Button>
+              )}
               <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
                       title={needsDownloadTitle} onPress={onOpenFlash}>
                 <span aria-hidden="true">🃏</span> Flashcards

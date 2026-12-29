@@ -70,6 +70,21 @@ test('Home opens Downloads from the header and missing optional packs leave Japa
   assert.match(open, /Install from a file.*Check for pack updates.*Open folder/);
 });
 
+test('Home offers a caption shortcut on supported systems once the language is ready', t => {
+  const host = new HookHost();
+  t.after(() => host.dispose());
+  const {MainMenu} = loadHooks<typeof import('../renderer/components/Home/MainMenu')>('renderer/components/Home/MainMenu.tsx', host);
+  const render = (supported: boolean, loading = false) => renderToStaticMarkup(host.render(() => MainMenu({
+    languageModes, tokenizerMode: 0, languageNotice: null, miteiruVersion: '1',
+    isLoadingLanguage: loading, ableToProceedToVideo: !loading, onOpenCaptions: supported ? noop : undefined,
+    onLanguageChange: noop, onOpenVideo: noop, onOpenLearn: noop, onOpenFlash: noop,
+  }) as React.ReactElement));
+  assert.doesNotMatch(render(false), /Live captions/);
+  assert.match(render(true), /Study a text.*Live captions.*Flashcards/);
+  const captionButton = render(true, true).split('<button').find(part => part.split('</button>')[0].includes('Live captions'));
+  assert.match(captionButton ?? '', /disabled=""/);
+});
+
 test('filtering keeps active progress and cancellation accessible even outside the current category', t => {
   const host = new HookHost();
   t.after(() => host.dispose());

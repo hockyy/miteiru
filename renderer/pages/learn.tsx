@@ -24,7 +24,8 @@ import useGoogleTranslator from "../hooks/useGoogleTranslator";
 import useRubyCopy from "../hooks/useRubyCopy";
 import {SentenceList} from "../components/Meaning/SentenceList";
 import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
-import {TranslationPractice, type PracticeView} from "../components/Learn/TranslationPractice";
+import {TranslationPractice} from "../components/Learn/TranslationPractice";
+import {LearnLiveCaptionControl} from "../components/Learn/LearnLiveCaptionControl";
 import {usePracticeInbox} from "../hooks/usePracticeInbox";
 import {CharacterExplorerPanel, supportsCharacterTree} from "../components/Radicals/CharacterSection";
 import {GrammarInLine} from "../components/Learn/GrammarInLine";
@@ -43,7 +44,7 @@ import useLiveCaptions from "../hooks/useLiveCaptions";
 import {LiveCaptionOverlay} from "../components/Subtitle/LiveCaptionOverlay";
 
 import {withCurrentDefaultFont} from "../utils/fonts";
-import {StudyWorkspace, useStudyPanels, type ReferenceTool} from "../components/Learn/StudyWorkspace";
+import {StudyWorkspace, useStudyPanels, type ReferenceTool, type StudyView} from "../components/Learn/StudyWorkspace";
 import {StudyReader} from "../components/Learn/StudyReader";
 
 const GrammarStudyPanel = dynamic(() => import("../components/Learn/GrammarStudyPanel").then(mod => mod.GrammarStudyPanel), {
@@ -99,7 +100,13 @@ function Learn() {
     tokenizerModeLoaded,
   } = useMiteiruTokenizer();
   const hasApiKey = openRouterApiKey.trim() !== '';
-  const [practiceView, setPracticeView] = useState<PracticeView>('closed');
+  const [view, setView] = useState<StudyView>('closed');
+  const liveCaptions = useLiveCaptions();
+  const [liveRuby, setLiveRuby] = useRubyCopy();
+  const liveOpen = view === 'live';
+  const readOpen = view === 'closed';
+  const practiceView = liveOpen ? 'closed' : view;
+  const showPreview = readOpen && (liveCaptions.running || liveCaptions.starting || !!liveCaptions.error);
   const inbox = usePracticeInbox(lang);
   const practiceOpen = practiceView !== 'closed';
   const [tool, setTool] = useState<ReferenceTool>('translate');
@@ -115,8 +122,13 @@ function Learn() {
     setShowVocabSidebar,
   } = useVocabSidebar();
 
-  useLearningKeyBind(setMeaning, setShowSidebar, undo, rubyContent, setShowVocabSidebar);
+  const copyContent = liveOpen ? (liveCaptions.caption.trim() ? liveRuby : '') : rubyContent;
+  useLearningKeyBind(setMeaning, setShowSidebar, undo, copyContent, setShowVocabSidebar);
   const router = useRouter();
+  // The Home shortcut opens History. Only the explicit Start button may open an audio stream.
+  useEffect(() => {
+    if (router.isReady && router.query.live === '1' && liveCaptions.supported) setView('live');
+  }, [router.isReady, router.query.live, liveCaptions.supported]);
   const {
     analysis: sentenceAnalysis,
     errorMessage: analysisErrorMessage,
@@ -142,9 +154,9 @@ function Learn() {
   } = useSentenceAnki({ openRouterApiKey, openRouterModel, lang });
 
   const panels = useStudyPanels(hasAnkiBuilderPanel || sentences.length > 1);
-  const showView = (view: PracticeView) => {
+  const showView = (view: StudyView) => {
     setMeaning('');
-    setPracticeView(view);
+    setView(view);
     panels.focusDocument();
   };
   const openGrammar = (entry: JpGrammarEntry | null) => {
@@ -175,8 +187,6 @@ function Learn() {
     buildAnkiCard(directInput);
     panels.show('sentences');
   };
-  const liveCaptions = useLiveCaptions();
-
   const addCaptionToRead = (text: string) => {
     const line = text.trim();
     if (!line) return;
@@ -186,6 +196,7 @@ function Learn() {
       setSentences(splitIntoLines(combined));
     }
     setDirectInput(line);
+    showView('closed');
   };
 
   const {
@@ -250,13 +261,13 @@ function Learn() {
 
   useEffect(() => {
     let interval;
-    if (isAutoTranslating && !practiceOpen) {
+    if (isAutoTranslating && readOpen) {
       interval = setInterval(() => {
         handleTranslate();
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isAutoTranslating, handleTranslate, practiceOpen]);
+  }, [isAutoTranslating, handleTranslate, readOpen]);
 
   const toggleAutoTranslate = () => {
     setIsAutoTranslating(prev => !prev);
@@ -287,8 +298,8 @@ function Learn() {
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
                       lang={lang} 
                       meaning={meaning} 
-                      contextTokens={practiceOpen ? undefined : contextTokens}
-                      contextTranslation={practiceOpen ? undefined : contextTranslation}
+                      contextTokens={readOpen ? contextTokens : undefined}
+                      contextTranslation={readOpen ? contextTranslation : undefined}
                       onOpenGrammar={openGrammar}
                       setMeaning={setMeaning}
                       tokenizeMiteiru={tokenizeMiteiru}
@@ -302,7 +313,9 @@ function Learn() {
                       }}
           />
           <StudyWorkspace
-            panels={panels} language={languageName} view={practiceView} onView={showView}
+            panels={panels} language={languageName} view={view} onView={showView}
+            liveStatus={liveCaptions.error && liveCaptions.supported ? 'error' : liveCaptions.state}
+            micActive={liveCaptions.running && liveCaptions.source?.options.kind === 'mic'}
             saving={inbox.saving} inboxCount={inbox.items.length} lineCount={sentences.length}
             onHome={() => router.push('/home')} onVideo={() => router.push('/video?continue=1')}
             onSettings={openSettings} tool={activeTool} onTool={chooseTool} canExplore={canExplore} japanese={isJapanese}
@@ -326,7 +339,11 @@ function Learn() {
             </>}
             sentences={sentences.length > 0
               ? <SentenceList sentences={sentences} selected={directInput}
-                  onSentenceClick={line => { handleSentenceClick(line); panels.focusDocument(); }}/>
+                  onSentenceClick={line => {
+                    handleSentenceClick(line);
+                    if (liveOpen) showView('closed');
+                    else panels.focusDocument();
+                  }}/>
               : <p className="px-3 py-6 text-center text-sm text-blue-800">Enter text in Read to see each line here.</p>}
             details={hasAnkiBuilderPanel ? (
               <AnkiCardBuilderPanel draft={ankiDraft} isBuilding={isBuildingAnkiCard} isOpening={isOpeningAnkiCard}
@@ -335,8 +352,17 @@ function Learn() {
             ) : null}
           >
             <div className="h-full overflow-y-auto p-3 sm:p-5" hidden={practiceOpen}>
-              <div className="mx-auto max-w-4xl">
-                <StudyReader
+              <div className="mx-auto max-w-4xl space-y-4">
+                {(liveOpen || showPreview) && <LearnLiveCaptionControl
+                  liveCaptions={liveCaptions}
+                  liveOverlay={<LiveCaptionOverlay caption={liveCaptions.caption.trim()} subtitleStyling={primaryStyling}
+                    lang={lang} tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
+                    getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState}
+                    setRubyCopyContent={setLiveRuby}/>}
+                  onCopyCaption={addCaptionToRead}
+                  onOpenHistory={showPreview ? () => showView('live') : undefined}
+                />}
+                {readOpen && <StudyReader
                   languageName={languageName} sentenceInput={sentenceInput} directInput={directInput}
                   onInput={text => {
                     const lines = splitIntoLines(text);
@@ -350,19 +376,14 @@ function Learn() {
                     setRubyCopyContent={setRubyCopyContent}/>}
                   grammar={isJapanese && !!contextTokens?.length &&
                     <GrammarInLine tokens={contextTokens} translation={contextTranslation} onOpen={openGrammar}/>}
-                  liveCaptions={liveCaptions}
-                  liveOverlay={<LiveCaptionOverlay caption={liveCaptions.caption.trim()} subtitleStyling={primaryStyling}
-                    lang={lang} tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
-                    getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState}
-                    setRubyCopyContent={setRubyCopyContent}/>}
-                  onCopyCaption={addCaptionToRead}
+                  onLiveCaptions={liveCaptions.supported && !showPreview ? () => showView('live') : undefined}
                   translation={translation} onTranslate={() => handleTranslate(true)}
                   analysis={hasAnalysisPanel && <AIAnalysisPanel key={directInput} source={directInput.trim()} lang={lang}
                     analysis={sentenceAnalysis} isAnalyzing={isAnalyzing} errorMessage={analysisErrorMessage ?? undefined}/>}
                   autoTranslate={isAutoTranslating} onToggleAutoTranslate={toggleAutoTranslate}
                   hasApiKey={hasApiKey} isAnalyzing={isAnalyzing} isBuildingAnkiCard={isBuildingAnkiCard}
                   onAnalyze={handleAnalyzeSentence} onBuildAnkiCard={handleBuildAnkiCard} onOpenSettings={openSettings}
-                />
+                />}
               </div>
             </div>
             <TranslationPractice key={lang} open={practiceOpen} view={practiceView} onView={showView}

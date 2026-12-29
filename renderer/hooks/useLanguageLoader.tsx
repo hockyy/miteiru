@@ -69,7 +69,7 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
 
   const loadLanguage = useCallback(async (
     modeId: number,
-    destination: '/video' | '/video?continue=1' | '/learn' | '/flash' = '/video',
+    destination: '/video' | '/video?continue=1' | '/learn' | '/learn?live=1' | '/flash' = '/video',
   ) => {
     if (loadingRef.current) {
       console.log('[Language Load] Language loading already in progress, ignoring request');
@@ -120,6 +120,10 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
     await loadLanguage(tokenizerMode, '/learn');
   }, [loadLanguage, tokenizerMode]);
 
+  const handleOpenCaptions = useCallback(async () => {
+    await loadLanguage(tokenizerMode, '/learn?live=1');
+  }, [loadLanguage, tokenizerMode]);
+
   const handleOpenFlash = useCallback(async () => {
     await loadLanguage(tokenizerMode, '/flash');
   }, [loadLanguage, tokenizerMode]);
@@ -147,6 +151,7 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
     handleLanguageButtonClick,
     handleContinueVideo,
     handleOpenLearn,
+    handleOpenCaptions,
     handleOpenFlash
   };
 };

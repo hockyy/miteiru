@@ -1,5 +1,6 @@
 import os from "os";
 import path from "path";
+import {maxCaptionApps, type LiveCaptionOptions} from "../../renderer/types/liveCaptions";
 
 export type LiveCaptionsRuntime = {
   platform: NodeJS.Platform | string;
@@ -90,6 +91,34 @@ const tokenizerLanguageCodes: Record<string, string> = {
   jieba: "zh-CN",
   vietnamese: "vi"
 };
+
+/** Validate the source again in the worker. A missing selection must never broaden capture. */
+export function localCaptionArguments(source: LiveCaptionOptions, tokenizer: string): string[] {
+  const {kind, ids} = source;
+  if (!Array.isArray(ids) || ids.some(id => typeof id !== "string" || !id.trim() || id.length > 512 || id.includes("\0"))
+    || new Set(ids).size !== ids.length) throw new Error("Invalid caption source.");
+  switch (kind) {
+    case "windows":
+    case "system":
+      if (ids.length) throw new Error("Unexpected device selection.");
+      if (kind === "windows") return [];
+      break;
+    case "apps":
+      if (!ids.length || ids.length > maxCaptionApps || !ids.every(id => /^\d+:\d+$/.test(id))) {
+        throw new Error(`Select between 1 and ${maxCaptionApps} running apps.`);
+      }
+      break;
+    case "mic":
+      if (ids.length !== 1) throw new Error("Choose one microphone.");
+      break;
+    default: throw new Error("Unknown caption source.");
+  }
+  const language = tokenizerLanguageCodes[tokenizer];
+  if (!["ja", "zh-CN", "yue"].includes(language)) {
+    throw new Error("Load Japanese, Cantonese or Mandarin on Home before starting local captions.");
+  }
+  return ["--local", language === "zh-CN" ? "zh" : language, kind, ...ids];
+}
 
 /** Apple Speech / Live Captions locale IDs (underscores), keyed by Miteiru languageCode. */
 const appleLocalesByLanguageCode: Record<string, string> = {

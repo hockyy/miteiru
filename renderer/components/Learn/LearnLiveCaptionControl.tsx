@@ -1,97 +1,117 @@
-/** Live captions toggle for /learn — uses shared UI kit tokens (see components/UI). */
-import React, {useMemo} from 'react';
+import React, {useEffect} from 'react';
+import {AudioLines, BookOpen, Captions, History, LoaderCircle, Play, RotateCcw, Square} from 'lucide-react';
+import type useLiveCaptions from '../../hooks/useLiveCaptions';
 import {liveCaptionRefreshIntervals} from '../../types/liveCaptions';
-import {
-  MiteiruPanel,
-  UI_ACTION_BTN,
-  UI_ACTION_BTN_LIVE,
-  UI_ACTION_BTN_PRIMARY,
-  UI_ERROR_BANNER,
-  UI_HINT_TEXT,
-} from '../UI';
+import {isMacPlatform} from '../../utils/platform';
+import {MiteiruSubtitleSlot, UI_SECTION, UI_SECTION_LIVE, UI_SELECT} from '../UI';
+import {Button} from '../Utils/Button';
+import {CopyButton} from '../Utils/CopyButton';
+import {LiveCaptionHistory} from '../Subtitle/LiveCaptionHistory';
+import {LiveCaptionSource} from '../Subtitle/LiveCaptionSource';
 
 interface LearnLiveCaptionControlProps {
-  supported: boolean;
-  running: boolean;
-  starting: boolean;
-  state: string;
-  error?: string;
-  refreshIntervalMs: number;
-  onRefreshIntervalChange: (refreshIntervalMs: number) => void;
-  onToggle: () => void;
+  liveCaptions: ReturnType<typeof useLiveCaptions>;
+  liveOverlay: React.ReactNode;
+  onCopyCaption: (text: string) => void;
+  /** Read keeps the current subtitle above the passage, with a shortcut to the full transcript. */
+  onOpenHistory?: () => void;
 }
 
-export const LearnLiveCaptionControl: React.FC<LearnLiveCaptionControlProps> = ({
-  supported,
-  running,
-  starting,
-  state,
-  error,
-  refreshIntervalMs,
-  onRefreshIntervalChange,
-  onToggle,
-}) => {
-  const statusText = useMemo(() => {
-    if (error) {
-      return 'Error';
-    }
-    if (starting) {
-      return 'Starting…';
-    }
-    if (running) {
-      return 'On';
-    }
-    return 'Off';
-  }, [error, running, starting]);
+export function LearnLiveCaptionControl({
+  liveCaptions, liveOverlay, onCopyCaption, onOpenHistory,
+}: LearnLiveCaptionControlProps) {
+  const {supported, running, starting, error, caption, history, refreshIntervalMs, setRefreshIntervalMs, toggle, source} = liveCaptions;
+  const {setOpen} = history;
+  const compact = !!onOpenHistory;
+  useEffect(() => {
+    if (!supported || compact) return;
+    setOpen(true);
+    return () => setOpen(false);
+  }, [supported, compact, setOpen]);
 
-  if (!supported) {
-    return null;
-  }
-
+  if (!supported) return null;
+  const active = running && !starting && !error;
+  const text = active ? caption.trim() : '';
+  const local = source && source.options.kind !== 'windows';
+  const mic = source?.options.kind === 'mic';
+  const provider = local ? 'SenseVoice Small' : isMacPlatform() ? 'Apple Live Captions' : 'Windows Live Captions';
+  const selected = source && (mic ? source.devices?.microphones : source.devices?.apps)
+    ?.filter(item => source.options.ids.includes(item.id)).map(item => item.name).join(', ');
+  const input = mic ? 'Microphone' : source?.options.kind === 'apps' ? 'Selected apps' : 'System audio';
+  const Icon = starting ? LoaderCircle : running ? Square : error ? RotateCcw : Play;
   return (
-    <MiteiruPanel
-      variant={running ? 'live' : 'default'}
-      label="Live captions"
-      headerAction={
-        <span className={`text-[11px] font-bold normal-case tracking-normal ${error ? 'text-red-600' : running ? 'text-green-800' : 'text-blue-700'}`}>
-          {statusText}
-        </span>
-      }
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          disabled={starting}
-          className={running ? UI_ACTION_BTN_LIVE : UI_ACTION_BTN_PRIMARY}
-        >
-          {running ? 'Stop' : starting ? '…' : 'Start'}
-        </button>
-        <details className={UI_HINT_TEXT}>
-          <summary className="cursor-pointer text-blue-700 hover:text-blue-900">
-            Troubleshooting
-          </summary>
-          <div className="mt-1 flex flex-wrap gap-1">
-            <span className="w-full text-[10px] font-bold text-blue-700">Subtitle refresh</span>
-            {liveCaptionRefreshIntervals.map((interval) => (
-              <button
-                key={interval}
-                type="button"
-                onClick={() => onRefreshIntervalChange(interval)}
-                className={[
-                  UI_ACTION_BTN,
-                  refreshIntervalMs === interval ? '!bg-blue-600 !text-white !border-blue-800' : '',
-                ].join(' ')}
-              >
-                {interval < 1000 ? `${interval}ms` : '1s'}
-              </button>
-            ))}
-            <span className="w-full text-[10px] text-blue-700">state: {state}</span>
+    <div className="@container space-y-4 text-blue-950">
+      <section aria-label="Live captions" className={active ? UI_SECTION_LIVE : UI_SECTION}>
+        <div className={`flex flex-wrap items-center gap-2 border-b px-3 py-2.5 ${active ? 'border-green-200' : 'border-blue-100 bg-white'}`}>
+          <h2 className="mr-auto flex items-center gap-2 text-sm font-extrabold">
+            <Captions size={20} aria-hidden="true" className={active ? 'text-green-700' : 'text-blue-700'}/>
+            {mic && compact ? 'Mic captions' : 'Live captions'}
+            {active && <span role="status" className="flex items-center gap-1.5 text-xs text-green-800">
+              <span aria-hidden="true" className="size-2 rounded-full bg-green-600"/>On
+            </span>}
+          </h2>
+          <div className="ml-auto flex items-center gap-2">
+            {!compact && <label className="flex items-center gap-2 text-xs font-bold text-blue-800">
+              <span className="hidden @min-[460px]:inline">Update every</span>
+              <select className={`${UI_SELECT} w-auto`} value={refreshIntervalMs} aria-label="Caption refresh"
+                onChange={event => setRefreshIntervalMs(Number(event.currentTarget.value))}>
+                {liveCaptionRefreshIntervals.map(ms => <option key={ms} value={ms}>{ms === 1000 ? '1 s' : `${ms} ms`}</option>)}
+              </select>
+            </label>}
+            {onOpenHistory && (
+              <Button type="secondary" size="small" onPress={onOpenHistory}>
+                <History size={15} aria-hidden="true"/>History
+              </Button>
+            )}
+            <Button type={running ? 'secondary' : 'primary'} size="small"
+              disabled={(starting && !error) || (!running && source?.canStart === false)} onPress={toggle}>
+              <Icon size={14} aria-hidden="true" className={starting ? 'motion-safe:animate-spin' : ''}/>
+              {starting && !error ? 'Starting…' : running ? 'Stop' : error ? 'Retry' : mic ? 'Start mic captions' : 'Start captions'}
+            </Button>
           </div>
-        </details>
-      </div>
-
-      {error && <div className={`mt-2 ${UI_ERROR_BANNER}`}>{error}</div>}
-    </MiteiruPanel>
+        </div>
+        {!compact && (running || starting
+          ? <p className="truncate bg-white px-3 pt-2 text-xs font-bold text-blue-800" title={selected}>
+              {provider}{local && ` · ${input}`}{selected && ` · ${selected}`}
+            </p>
+          : <LiveCaptionSource source={source} disabled={false}/>)}
+        <div className="bg-white">
+          {error ? (
+            <p role="alert" className="select-text bg-red-50 px-4 py-3 text-sm text-red-800 [overflow-wrap:anywhere]">{error}</p>
+          ) : text ? (
+            // Anchor the newest words at the bottom when a long caption wraps.
+            <div className={`flex flex-col-reverse overflow-auto ${compact ? 'max-h-[max(11rem,30vh)]' : 'max-h-[max(12rem,35vh)]'}`}>
+              <MiteiruSubtitleSlot className={`shrink-0 px-2 ${compact ? 'py-2' : 'min-h-32 py-4'}`}>
+                {liveOverlay}
+              </MiteiruSubtitleSlot>
+            </div>
+          ) : (
+            <div className={`flex flex-col items-center justify-center gap-2 px-4 text-center ${compact ? 'py-3' : 'min-h-32 py-5'}`}>
+              {!compact && <AudioLines size={28} aria-hidden="true" className={active ? 'text-green-700' : 'text-blue-600'}/>}
+              <p role="status" className="text-sm font-bold">
+                {starting ? `Starting ${provider}…` : running ? 'Waiting for speech…' :
+                  source?.options.kind === 'mic' ? 'Follow speech from your microphone.' : 'Follow a stream or video playing on your computer.'}
+              </p>
+              {!compact && !starting && <p className="text-sm text-blue-800">
+                {running ? 'When a caption appears, select a word to look it up.' : 'Start captions, then select any word to look it up.'}
+              </p>}
+            </div>
+          )}
+          {text && <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-3">
+            {!compact && <p className="mr-auto text-xs text-blue-800">Select a word to look it up.</p>}
+            <div className="flex items-center gap-2">
+              <CopyButton text={text} className="border-blue-200 font-bold text-blue-900 hover:bg-yellow-100"/>
+              <Button type="secondary" size="small" onPress={() => onCopyCaption(text)}>
+                <BookOpen size={15} aria-hidden="true"/>Add to Read
+              </Button>
+            </div>
+          </div>}
+        </div>
+      </section>
+      {!compact && <>
+        {history.error && <p role="alert" className="text-sm text-red-800">{history.error}</p>}
+        <LiveCaptionHistory entries={history.entries} onRead={onCopyCaption} onClear={history.clear}/>
+      </>}
+    </div>
   );
-};
+}
