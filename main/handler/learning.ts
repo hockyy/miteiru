@@ -3,10 +3,37 @@ import {Level} from 'level';
 import path from 'path';
 import * as fsPromises from 'node:fs/promises';
 import {createHash, randomUUID} from 'node:crypto';
-import {LearningStateType} from "../../renderer/components/types";
+import {DIFFICULTY_INTERVAL_MS, type Difficulty, type GradeResult, type LastGrade, type SavedCard, type UndoResult} from "../../renderer/utils/flashcards";
 
 const TERM_IMAGES_KEY_PREFIX = 'termImages/';
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'];
+const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// Outside every <language>/<word> range, so loads, exports and language tools never see it.
+const journalKey = (lang: string) => `lastGrade:${lang}`;
+type GradeJournal = {last: LastGrade; before: string; after: string};
+const validDifficulty = (value: unknown): value is Difficulty =>
+  typeof value === 'string' && Object.hasOwn(DIFFICULTY_INTERVAL_MS, value);
+
+function parseJournal(raw: string | undefined): GradeJournal | null {
+  if (!raw) return null;
+  try {
+    const {last, before, after} = JSON.parse(raw);
+    if (typeof last?.word !== 'string' || !last.word || !validDifficulty(last.difficulty)
+      || !Number.isSafeInteger(last.gradedAt) || !Number.isSafeInteger(last.due)
+      || typeof before !== 'string' || typeof after !== 'string') return null;
+    const card = Learning.parseEntry(after);
+    if (card.level <= 0 || card.level !== Learning.parseEntry(before).level || card.updTime !== last.due) return null;
+    return {last, before, after};
+  } catch {
+    return null;
+  }
+}
+
+const sameGrade = (a: LastGrade, b: LastGrade) =>
+  a.word === b.word && a.difficulty === b.difficulty && a.gradedAt === b.gradedAt && a.due === b.due;
+
+const expired = (last: LastGrade) => Date.now() - last.gradedAt >= UNDO_WINDOW_MS;
 
 function safeTermFolder(term: string): string {
   return createHash('sha256').update(term).digest('hex').slice(0, 16);
@@ -22,19 +49,109 @@ class Learning {
     this.db = new Level(this.dbPath);
   }
 
-  /** Writes each entry unless the stored one is at least as new; resolves once every write is done. */
-  static async updateContentBatch(contents: Record<string, LearningStateType>, lang: string) {
-    await Promise.all(Object.entries(contents).map(async ([key, value]) => {
-      const dbKey = `${lang}/${key}`;
+  // kv_batch commits all writes together but cannot condition them on a read. Serialize each
+  // read/modify/write and load here. A separate --no-proxy process has its own queue.
+  private static pending = Promise.resolve();
+  private static enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(work);
+    this.pending = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  /** Popup and right-click edits always replace the saved entry. */
+  static updateContent(word: string, lang: string, card: SavedCard) {
+    return this.enqueue(() => this.db.put(`${lang}/${word}`, JSON.stringify(card)));
+  }
+
+  /** Decide which entries to write and commit them before the next operation can read them. */
+  private static writeEntries(contents: Record<string, SavedCard>, lang: string,
+    shouldWrite: (raw: string | undefined, card: SavedCard, word: string) => boolean) {
+    return this.enqueue(async () => {
+      const entries = Object.entries(contents);
+      const keys = entries.map(([word]) => `${lang}/${word}`);
+      const stored = await this.db.getMany(keys);
+      const writes = entries.flatMap(([word, card], i) => shouldWrite(stored[i], card, word)
+        ? [{type: 'put' as const, key: keys[i], value: JSON.stringify(card)}] : []);
+      if (writes.length) await this.db.batch(writes);
+      return writes.length;
+    });
+  }
+
+  /** Progress imports keep the newest entry. A bare numeric level has no time to compare. */
+  static async updateContentBatch(contents: Record<string, SavedCard>, lang: string) {
+    await this.writeEntries(contents, lang, (raw, card) => {
+      if (raw === undefined) return true;
+      let time: unknown;
       try {
-        const stored = JSON.parse(await this.db.get(dbKey));
-        // Old numeric entries have no updTime, so any incoming entry replaces them.
-        if (typeof stored?.updTime === "number" && !(stored.updTime < value.updTime)) return;
+        time = JSON.parse(raw)?.updTime;
       } catch {
-        // Missing or unreadable entry: take the incoming one.
+        // A malformed value can be replaced. A database read failure rejects the import.
+        return true;
       }
-      await this.db.put(dbKey, JSON.stringify(value));
-    }));
+      return typeof time !== 'number' || time < card.updTime;
+    });
+  }
+
+  /** An explicit level edit takes effect even if a review is scheduled in the future.
+   * Read the previous levels in the same queue slot so the tool reports exactly what changed. */
+  static async setWordLevels(contents: Record<string, SavedCard>, lang: string) {
+    const previous = new Map<string, number>();
+    const updated = await this.writeEntries(contents, lang, (raw, card, word) => {
+      const level = raw === undefined ? 0 : this.parseEntry(raw).level;
+      previous.set(word, level);
+      return level !== card.level;
+    });
+    return {previous, updated};
+  }
+
+  static gradeCard(word: string, lang: string, difficulty: Difficulty): Promise<GradeResult> {
+    return this.enqueue<GradeResult>(async () => {
+      if (!lang || !word || !validDifficulty(difficulty)) throw new Error('Invalid flashcard grade');
+      const key = `${lang}/${word}`;
+      const before = await this.db.get(key);
+      const level = before === undefined ? 0 : this.parseEntry(before).level;
+      if (level <= 0) return {status: 'changed'};
+      const gradedAt = Date.now();
+      const due = gradedAt + DIFFICULTY_INTERVAL_MS[difficulty];
+      const last = {word, difficulty, gradedAt, due};
+      const card = {level, updTime: due};
+      const after = JSON.stringify(card);
+      await this.db.batch([
+        {type: 'put', key, value: after},
+        {type: 'put', key: journalKey(lang), value: JSON.stringify({last, before, after})},
+      ]);
+      return {status: 'saved', card, last};
+    });
+  }
+
+  static readLastGrade(lang: string): Promise<LastGrade | null> {
+    return this.enqueue(async () => {
+      const journal = parseJournal(await this.db.get(journalKey(lang)));
+      if (!journal || expired(journal.last)) return null;
+      const current = await this.db.get(`${lang}/${journal.last.word}`);
+      return current === journal.after ? journal.last : null;
+    });
+  }
+
+  static undoGrade(last: LastGrade, lang: string): Promise<UndoResult> {
+    return this.enqueue<UndoResult>(async () => {
+      const key = `${lang}/${last.word}`;
+      const journal = journalKey(lang);
+      const [raw, current] = await this.db.getMany([journal, key]);
+      const saved = parseJournal(raw);
+      // A stale button must never undo or discard a later grade.
+      if (!saved || !sameGrade(saved.last, last)) return {status: 'expired'};
+      const tooOld = expired(saved.last);
+      if (tooOld || current !== saved.after) {
+        await this.db.del(journal);
+        return {status: tooOld ? 'expired' : 'changed'};
+      }
+      await this.db.batch([
+        {type: 'put', key, value: saved.before},
+        {type: 'del', key: journal},
+      ]);
+      return {status: 'undone', card: this.parseEntry(saved.before)};
+    });
   }
 
   /**
@@ -43,23 +160,21 @@ class Learning {
    * counts as older than any synced entry, and left as it is stored. It used to be rewritten in the new
    * format here, so tools that only read saved words wrote to the store.
    */
-  static async loadState(lang: string): Promise<Record<string, { level: number; updTime: number }>> {
-    try {
+  static loadState(lang: string): Promise<Record<string, SavedCard>> {
+    return this.enqueue(async () => {
       const prefix = `${lang}/`;
-      const learningState: Record<string, { level: number; updTime: number }> = {};
+      const entries: Array<[string, SavedCard]> = [];
       // U+10FFFF: keys order by UTF-8 bytes, so 4-byte first characters sort past U+FFFF.
       for await (const [key, value] of this.db.iterator({gte: prefix, lte: `${prefix}\u{10FFFF}`})) {
-        learningState[key.substring(prefix.length)] = Learning.parseEntry(value);
+        entries.push([key.substring(prefix.length), this.parseEntry(value)]);
       }
-      return learningState;
-    } catch (error) {
-      console.error('Error loading learning state:', error);
-      return {};
-    }
+      // Word keys such as "__proto__" must be ordinary data properties.
+      return Object.fromEntries(entries);
+    });
   }
 
   /** A stored entry: JSON `{level, updTime}`, or the old format, a bare level (no edit time, so updTime 0). */
-  static parseEntry(value: string): { level: number; updTime: number } {
+  static parseEntry(value: string): SavedCard {
     try {
       const parsed = JSON.parse(value);
       if (typeof parsed?.level === 'number') return {level: parsed.level, updTime: typeof parsed.updTime === 'number' ? parsed.updTime : 0};
@@ -71,6 +186,10 @@ class Learning {
   }
 
   static registerHandler() {
+    ipcMain.handle('gradeCard', (_event, word, lang, difficulty) => this.gradeCard(word, lang, difficulty));
+    ipcMain.handle('undoGrade', (_event, last, lang) => this.undoGrade(last, lang));
+    ipcMain.handle('readLastGrade', (_event, lang) => this.readLastGrade(lang));
+
     ipcMain.handle('loadLearningState', async (_event, lang) => {
       if (!lang) return;
       return this.loadState(lang);
@@ -80,9 +199,7 @@ class Learning {
     ipcMain.handle('updateContent', async (_event, content, lang, data) => {
       if (!content) return true;
       try {
-        const promises = []
-        await this.db.put(`${lang}/${content}`, JSON.stringify(data));
-        await Promise.all(promises);
+        await this.updateContent(content, lang, data);
         return true; // Indicate success
       } catch (error) {
         console.error('Error updating content:', error);
@@ -91,7 +208,7 @@ class Learning {
     });
 
     // Handler to update a batch of contents' learning states
-    ipcMain.handle('updateContentBatch', async (_event, contents: Record<string, LearningStateType>, lang) => {
+    ipcMain.handle('updateContentBatch', async (_event, contents: Record<string, SavedCard>, lang) => {
       if (!contents) return true;
       try {
         await this.updateContentBatch(contents, lang);

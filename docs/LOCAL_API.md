@@ -163,7 +163,7 @@ Restart a long-running headless reader to pick up the new entries. This command 
 | `lookup_character` | A kanji or hanzi: readings, meanings, grade, levels, stroke count, radical, and the stroke paths (KanjiVG for Japanese, Make Me a Hanzi for Chinese). |
 | `readings` | Every reading the dictionaries give a word, with the entries it belongs to, beside the tokenizer's own reading. |
 | `text_coverage` | For a set of texts: how many words are saved as Known and Learning (by count and by lemma), coverage percentages, and the unsaved words with their levels, most frequent first. |
-| `known_words` | The saved words of a language, `learning`, `known` or `all`, with the time each was saved, newest first, in pages. |
+| `known_words` | The saved words of a language, `learning`, `known` or `all`, ordered by review or save time, latest first, in pages. |
 | `set_word_levels` | Saves words as `new`, `learning` or `known`, with the time, through Miteiru's own store. |
 | `list_practice_requests` | Lists pending sentence, word map and translation requests. Pass `id` to fetch a single queued request. |
 | `answer_practice_request` | Saves a generated sentence, a word map or annotated feedback for one pending request. |
@@ -588,10 +588,20 @@ Arguments: `language` (required), `words` (required: 1–1000 of `{"word", "leve
 
 ```json
 {"language": {"code": "ja", "name": "Japanese"}, "updated": 2, "words": [
-  {"word": "猫", "level": "known", "previous": "known"}, {"word": "税理士", "level": "learning", "previous": "learning"}]}
+  {"word": "猫", "level": "known", "previous": "learning"}, {"word": "税理士", "level": "learning", "previous": "new"}]}
 ```
 
-Words are saved in their dictionary form, as Miteiru saves them when the learner clicks one. Every word of a call gets the same time, and a stored entry newer than that (from another device's sync) is kept. An open Miteiru window reloads the saved words at once.
+Words use their dictionary form. Changing a level sets its time to now, even when the word was scheduled for a later review. Repeating a level leaves its review date alone. The `updated` count includes only changes. Check `known_words` to verify a saved level. The open window reloads changed words. Progress imports still use the later timestamp, so a backup containing a future review date may supersede a more recent edit.
+
+### Review and undo a flashcard
+
+The remembered deck starts on **All**. With Flashcards open, call `flash.deck` with `{"deck":"learning"}` to focus on Learning words or `{"deck":"all"}` for every saved word. Check `state.flash.deck`, `dueLearning` and `dueAll`. Finish editing any note before changing decks.
+
+1. From Home use `home.flash`. Inspect `state.flash.word` and wait for `flash.reveal`. Words reset to New stay out of both the due deck and Review all.
+2. Use `flash.reveal`, then `flash.grade` with `{"difficulty":"good"}` to schedule the next review in three days. Hard schedules one day and Easy seven. `flash.banish` schedules a year and requires the learner's decision. Verify `known_words` for that language. A graded word's `updated_ms` is its due date. Inspect again after an interrupted request so you don't grade the next word by mistake.
+3. Check `state.flash.lastGrade` for the word, difficulty and due time. Use `flash.undo` to restore the last grade in that language within 24 hours, including after reopening the app. Verify the returned card and its earlier `updated_ms`. Legacy entries can have no timestamp at all. A later grade replaces the undo. A word changed elsewhere keeps its new state. In the app, use **Undo** or **Ctrl+Z** outside the note editor.
+
+Prefer one writer for a profile. The desktop app serializes its own updates. A separate headless process writing directly to the same profile can change a word between the app's final check and its database write.
 
 ### `conjugate`
 

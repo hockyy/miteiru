@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import {describe, it} from "node:test";
+import {afterEach, beforeEach, describe, it} from "node:test";
 import {
+  deckCards,
   dueCards,
   flashKeyAction,
   formatTimeUntil,
+  isUndoKey,
   nextReviewText,
+  returnCard,
   reviewWording,
   type CardEntry
 } from "../renderer/utils/flashcards";
@@ -22,6 +25,33 @@ describe("dueCards", () => {
 
   it("is empty when nothing is due", () => {
     assert.deepEqual(dueCards([card("x", NOW + 1)], NOW), []);
+  });
+});
+
+describe("deckCards", () => {
+  const words = {
+    new: {level: 0, updTime: 1}, known: {level: 2, updTime: 2}, learning: {level: 1, updTime: 4}, old: {level: 3, updTime: 3}
+  };
+
+  it("never makes a card of a New word, and keeps levels from older versions", () => {
+    assert.deepEqual(deckCards(words, "all").map(([word]) => word), ["known", "old", "learning"]);
+  });
+
+  it("holds only Learning words when that is the choice", () => {
+    assert.deepEqual(deckCards(words, "learning"), [["learning", {level: 1, updTime: 4}]]);
+  });
+});
+
+describe("returnCard", () => {
+  const cards = [card("a", 1), card("b", 2), card("c", 3)];
+
+  it("goes back to a card still in the deck and shows its restored date", () => {
+    assert.deepEqual(returnCard(cards, 2, card("a", 9)), {cards: [card("a", 9), cards[1], cards[2]], index: 0});
+  });
+
+  it("puts a card that left the deck before the one that was showing", () => {
+    assert.deepEqual(returnCard(cards, 1, card("x", 9)), {cards: [cards[0], card("x", 9), cards[1], cards[2]], index: 1});
+    assert.deepEqual(returnCard([], 4, card("x", 9)), {cards: [card("x", 9)], index: 0});
   });
 });
 
@@ -69,6 +99,33 @@ describe("flashKeyAction", () => {
     assert.equal(flashKeyAction("2", false), null);
     assert.equal(flashKeyAction("5", true), null);
     assert.equal(flashKeyAction("a", true), null);
+  });
+});
+
+describe("isUndoKey", () => {
+  class Field { tagName = "DIV"; isContentEditable = false; }
+  class Input extends Field { tagName = "INPUT"; type = "text"; }
+  const globals = globalThis as Record<string, unknown>;
+  const names = ["HTMLElement", "HTMLInputElement"];
+  const before = names.map((name) => globals[name]);
+  const press = (change: object = {}) => isUndoKey({
+    key: "z", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, repeat: false, target: null, ...change
+  });
+  beforeEach(() => { globals.HTMLElement = Field; globals.HTMLInputElement = Input; });
+  afterEach(() => names.forEach((name, i) => {
+    if (before[i] === undefined) delete globals[name];
+    else globals[name] = before[i];
+  }));
+
+  it("takes back a grade once per press", () => {
+    assert.ok(press() && press({key: "Z"}) && press({target: new Field()}));
+    for (const change of [{ctrlKey: false}, {shiftKey: true}, {altKey: true}, {repeat: true}, {key: "x"}]) assert.ok(!press(change));
+  });
+
+  it("leaves a note and other text fields their own undo", () => {
+    assert.ok(!press({target: new Input()}));
+    assert.ok(!press({target: Object.assign(new Field(), {tagName: "TEXTAREA"})}));
+    assert.ok(!press({target: Object.assign(new Field(), {isContentEditable: true})}));
   });
 });
 

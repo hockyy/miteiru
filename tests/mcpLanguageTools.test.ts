@@ -169,8 +169,14 @@ const languageDeps = async (overrides: Partial<LanguageToolDeps> = {}) => {
     strokeSvg: async (set) => (set === "kanji" ? KANJI_SVG : HANZI_SVG),
     savedWords: async (code) => ({...saved[code]}),
     saveWordLevels: async (code, entries) => {
-      writes.push({code, entries});
-      saved[code] = {...saved[code], ...entries};
+      const previous = new Map(Object.keys(entries).map(word => [word, saved[code][word]?.level ?? 0]));
+      const changes = Object.entries(entries).filter(([word, card]) => card.level !== previous.get(word));
+      if (changes.length) {
+        const changed = Object.fromEntries(changes);
+        writes.push({code, entries: changed});
+        saved[code] = {...saved[code], ...changed};
+      }
+      return {previous, updated: changes.length};
     },
     userWords: async () => [],
     pitchAccents: async () => ({words: {猫: {ねこ: [1]}, 今日: {きょう: [1]}}}),

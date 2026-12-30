@@ -369,7 +369,7 @@
     {
       "name": "known_words",
       "title": "The learner's saved words",
-      "description": "The words the learner saved in a language as Learning or Known, most recently changed first, with when each changed. Page through a long list with offset.",
+      "description": "The learner's saved Learning and Known words, highest updated_ms first. This timestamp is the scheduled review time after a flashcard grade. Use it to verify flash.grade and flash.undo after inspecting the active window. Page with offset.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -395,7 +395,7 @@
     {
       "name": "set_word_levels",
       "title": "Save words as New, Learning or Known",
-      "description": "Saves words as known or learning, or resets them to new with the learner's approval in the open app. Give each word in its dictionary form (analyze_text's base). The change is dated now, so it wins over older saves when Miteiru syncs, and an open Miteiru window shows it. Only call this when the learner asked for it, or a lesson they took shows it.",
+      "description": "Save words as learning or known, or reset to new with the learner's approval in the open app. Give each word in its dictionary form (analyze_text's base). Changing a level replaces the previous review date. Repeating the same level keeps the schedule. Only call this when the learner asked for it, or a lesson they took shows it.",
       "inputSchema": {
         "type": "object",
         "properties": {

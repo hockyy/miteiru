@@ -47,8 +47,8 @@ export interface LanguageToolDeps {
   /** Stroke-order SVG text: KanjiVG for Japanese kanji, Make Me a Hanzi for Chinese; "" when there is none. */
   strokeSvg(set: "kanji" | "hanzi", character: string): Promise<string>;
   savedWords(code: StoredLanguageCode): Promise<SavedWords>;
-  /** Writes levels through the app's store (newer entries win); tells an open window to reload them. */
-  saveWordLevels(code: StoredLanguageCode, entries: SavedWords): Promise<void>;
+  /** Changes only different levels and reports the levels read at the time of the write. */
+  saveWordLevels(code: StoredLanguageCode, entries: SavedWords): Promise<{previous: Map<string, number>; updated: number}>;
   /** The learner's own words for the language ("Your dictionary"), when it is turned on. */
   userWords(code: StoredLanguageCode): Promise<UserDictionaryEntry[]>;
   pitchAccents(): Promise<PitchAccentMap | null>;
@@ -1015,15 +1015,13 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       words.set(word, item.level);
     }
     const info = await languageOf(args.language);
-    const before = await deps.savedWords(info.code);
     const time = now();
-    const entries: SavedWords = {};
-    for (const [word, level] of words) entries[word] = {level: LEVEL_NUMBERS[level], updTime: time};
-    await deps.saveWordLevels(info.code, entries);
+    const entries = Object.fromEntries([...words].map(([word, level]) => [word, {level: LEVEL_NUMBERS[level], updTime: time}]));
+    const {previous, updated} = await deps.saveWordLevels(info.code, entries);
     return {
       language: languageSummary(info),
-      updated: words.size,
-      words: [...words].map(([word, level]) => ({word, level, previous: savedLevelName(levelOf(before, word))}))
+      updated,
+      words: [...words].map(([word, level]) => ({word, level, previous: savedLevelName(previous.get(word))}))
     };
   };
 

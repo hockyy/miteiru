@@ -430,7 +430,7 @@ test("MCP attributes spoken entries, readings and token glosses to Miteiru", asy
     defaultLanguage: async () => "ja", ensureLanguage: async () => undefined,
     jmdict: () => db, jmdictTags: () => ({}), chineseDictionary: () => db, kanjidic: () => null,
     vietnameseDictionary: () => null, strokeSvg: async () => "", savedWords: async () => ({}),
-    saveWordLevels: async () => undefined, userWords: async () => [], pitchAccents: async () => null,
+    saveWordLevels: async () => ({previous: new Map(), updated: 0}), userWords: async () => [], pitchAccents: async () => null,
     hskWords: async () => null, japaneseLevels: async () => null,
     analyze: async (language, origin) => language === "ja"
       ? [{origin, basicForm: origin, hiragana: "いんぷれぞんび", pos: "名詞-一般"}]

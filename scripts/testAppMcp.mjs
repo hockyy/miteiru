@@ -408,6 +408,16 @@ async function checkReviewSheet(rowId) {
   assert.deepEqual(savedInbox(), initial);
 }
 
+const readJapaneseCard = async word => {
+  const result = await tool('known_words', {language: 'ja'});
+  assert.ok(result.words.every(entry => entry.word === '猫' || entry.word === '犬'),
+    'The grade journal must not appear as a saved word');
+  const card = result.words.find(entry => entry.word === word);
+  assert.ok(card, 'Missing saved flashcard');
+  return card;
+};
+const saveLevel = (word, level) => tool('set_word_levels', {language: 'ja', words: [{word, level}]});
+
 async function checkLearning() {
   await act('study.tool', {tool: 'grammar'});
   await act('grammar.level', {level: 'N5'});
@@ -437,12 +447,53 @@ async function checkLearning() {
   await waitFor(s => s.state.lookup?.definitions?.length, 'dictionary lookup');
   await act('lookup.close');
   await act('app.home');
+  const original = await readJapaneseCard('猫');
+  assert.equal(original.level, 'learning');
+  assert.equal((await saveLevel('犬', 'known')).updated, 1);
   await act('home.flash');
+  await waitFor(s => s.state.flash?.loaded && s.state.flash.dueAll === 2, 'all due cards');
+  assert.equal(snapshot.state.flash.deck, 'all');
+  assert.equal(snapshot.state.flash.dueLearning, 1);
+  await act('flash.deck', {deck: 'learning'});
+  await waitFor(s => s.state.flash.deckSize === 1 && s.state.flash.deck === 'learning', 'Learning cards only');
   await act('flash.reveal');
   assert.ok(snapshot.state.flash.answerShown && snapshot.state.flash.word === '猫');
+  assert.ok(control('flash.banish').requiresDecision);
+  const before = Date.now();
   await act('flash.grade', {difficulty: 'good'});
   assert.equal(snapshot.state.flash.reviewedCount, 1);
+  assert.ok(snapshot.state.flash.finished && control('flash.undo'));
+  const graded = await readJapaneseCard('猫');
+  assert.ok(graded.updated_ms >= before + 3 * 86400000);
+  assert.equal(snapshot.state.flash.lastGrade.due, graded.updated);
+  assert.equal((await saveLevel('猫', 'learning')).updated, 0);
+  assert.deepEqual(await readJapaneseCard('猫'), graded);
   await act('app.home');
+  return {original, graded};
+}
+
+async function checkFlashReopened({original, graded}) {
+  await act('home.flash');
+  await waitFor(s => s.state.flash?.loaded && control('flash.undo'), 'undo persisted through restart');
+  assert.equal(snapshot.state.flash.deck, 'learning');
+  assert.equal(snapshot.state.flash.lastGrade.word, '猫');
+  assert.deepEqual(await readJapaneseCard('猫'), graded);
+  await act('flash.undo');
+  assert.ok(snapshot.state.flash.answerShown && snapshot.state.flash.word === '猫');
+  assert.ok(!control('flash.undo'));
+  assert.deepEqual(await readJapaneseCard('猫'), original);
+  await act('flash.grade', {difficulty: 'easy'});
+  assert.ok((await readJapaneseCard('猫')).updated_ms > graded.updated_ms);
+  assert.equal((await saveLevel('猫', 'known')).updated, 1);
+  await waitFor(s => s.state.flash.dueLearning === 0 && s.state.flash.dueAll === 2 && !control('flash.undo'),
+    'a level edit replaces the future date and invalidates undo');
+  const changed = await readJapaneseCard('猫');
+  assert.equal(changed.level, 'known');
+  assert.ok(changed.updated_ms < graded.updated_ms);
+  await act('flash.deck', {deck: 'all'});
+  await waitFor(s => s.state.flash.deckSize === 2 && s.state.flash.deck === 'all', 'updated deck');
+  await act('app.home');
+  console.log('Verified persisted Flashcards deck, undo and saved-word dates.');
 }
 
 async function checkVideo() {
@@ -558,7 +609,7 @@ try {
   await waitFor(s => s.view === 'learn' && s.state.study.loaded && s.state.study.lang === 'ja', 'Study a text in Japanese');
   if (process.platform === 'win32') await checkCaptionFont('Fredoka', 'Nunito');
   await checkPractice();
-  await checkLearning();
+  const flash = await checkLearning();
   await checkVideo();
   const spokenRow = await checkSpokenPractice();
   const sheets = process.platform === 'win32' && await import('./testInfographicMcp.mjs');
@@ -585,6 +636,7 @@ try {
   await waitFor(s => s.state.home?.selected?.code === 'ja', 'restored selection after reconnect');
   assert.notEqual(snapshot.instance, oldInstance);
   await assert.rejects(tool('app_action', {instance: oldInstance, id: 'home.watch'}), /window changed/);
+  await checkFlashReopened(flash);
   await act('home.study');
   await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 7, 'persisted reviews');
   if (process.platform === 'win32') await checkCaptionFont('Nunito', 'Fredoka');

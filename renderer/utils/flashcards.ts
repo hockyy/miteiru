@@ -1,6 +1,21 @@
+import { isTextEntryTarget } from './keyboardTargets';
+import { hasCtrlModifier } from './platform';
+
 export type Difficulty = 'hard' | 'good' | 'easy' | 'banish';
 
-export type CardEntry = [string, { level: number; updTime: number }];
+/** A saved word as the store holds it. `updTime` is when its next review is due. */
+export type SavedCard = { level: number; updTime: number };
+export type CardEntry = [string, SavedCard];
+
+/** The latest grade in a language, which can be undone for a day. */
+export type LastGrade = { word: string; difficulty: Difficulty; gradedAt: number; due: number };
+
+/** Nothing is saved when the word is no longer a card. A failed save rejects instead. */
+export type GradeResult = { status: 'saved'; card: SavedCard; last: LastGrade } | { status: 'changed' };
+export type UndoResult = { status: 'undone'; card: SavedCard } | { status: 'changed' | 'expired' };
+
+/** Which saved words a sitting goes through. New words are never cards. */
+export type FlashDeck = 'all' | 'learning';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -38,9 +53,28 @@ export const flashKeyAction = (key: string, answerShown: boolean): FlashKeyActio
   return difficulty && answerShown ? { type: 'grade', difficulty } : null;
 };
 
+/** Ctrl+Z (⌘Z on a Mac) takes back a grade. In a note or any other text field it undoes typing as usual. */
+export const isUndoKey = (event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'repeat' | 'target'>): boolean =>
+  event.key.toLowerCase() === 'z' && hasCtrlModifier(event) && !event.shiftKey && !event.altKey && !event.repeat
+  && !isTextEntryTarget(event.target);
+
+/** Every card in a deck, the ones due longest first. A word reset to New (level 0) is no longer a card. */
+export const deckCards = (words: Record<string, SavedCard>, deck: FlashDeck): CardEntry[] =>
+  Object.entries(words)
+    .filter(([, { level }]) => (deck === 'learning' ? level === 1 : level > 0))
+    .sort((a, b) => a[1].updTime - b[1].updTime);
+
 /** The cards whose review time has come, most overdue first. */
 export const dueCards = (cards: CardEntry[], now: number): CardEntry[] =>
   cards.filter(([, state]) => state.updTime <= now).sort((a, b) => a[1].updTime - b[1].updTime);
+
+/** Puts an undone card in front of the learner again, wherever the sitting has moved to since. */
+export const returnCard = (cards: CardEntry[], index: number, card: CardEntry): { cards: CardEntry[]; index: number } => {
+  const at = cards.findIndex(([word]) => word === card[0]);
+  if (at >= 0) return { cards: cards.map((entry, i) => (i === at ? card : entry)), index: at };
+  const place = Math.min(index, cards.length);
+  return { cards: [...cards.slice(0, place), card, ...cards.slice(place)], index: place };
+};
 
 /** "3 days", "5 hours", "20 minutes": how long until a time, rounded to the nearest sensible unit. */
 export const formatTimeUntil = (timestamp: number, now: number): string => {

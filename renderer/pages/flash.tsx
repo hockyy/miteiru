@@ -3,21 +3,24 @@ import Head from 'next/head';
 import {useRouter} from 'next/router';
 import useMiteiruTokenizer from "../hooks/useMiteiruTokenizer";
 import MeaningBox from '../components/Meaning/MeaningBox';
+import {DeckChoice, GradeLine} from '../components/Flash/FlashStatus';
 import {Button} from "../components/Utils/Button";
 import {getMiteiruAppName} from "../utils/utils";
 import {
-  DIFFICULTY_INTERVAL_MS,
-  dueCards,
   flashKeyAction,
   formatTimeUntil,
   GRADE_KEY_LABELS,
-  nextReviewText,
+  isUndoKey,
   type Difficulty,
+  type FlashDeck,
 } from "../utils/flashcards";
 import {isTextEntryTarget} from "../utils/keyboardTargets";
+import {hasCtrlModifier} from "../utils/platform";
+import {useFlashSitting} from "../hooks/useFlashSitting";
 import useLearningState from "../hooks/useLearningState";
 import useLearningKeyBind from "../hooks/useLearningKeyBind";
 import {useAppControls} from "../hooks/useAppControls";
+import {useStoreData} from "../hooks/useStoreData";
 import {
   HOME_BODY,
   HOME_HEADER,
@@ -28,137 +31,96 @@ import {
   UI_PAGE_BG
 } from "../components/UI/miteiruUiTheme";
 
-interface LearningStateEntry {
-  level: number;
-  updTime: number;
-}
-
-type SortedVocabEntry = [string, LearningStateEntry];
-
 const VocabFlashCards: React.FC = () => {
   const {lang, tokenizeMiteiru, tokenizerModeLoaded} = useMiteiruTokenizer();
   const router = useRouter();
-  const [loaded, setLoaded] = useState(false);
   // The card panel is an overlay; it starts below the header so Home stays reachable.
   const headerRef = useRef<HTMLElement>(null);
   const [headerBottom, setHeaderBottom] = useState(0);
   useLayoutEffect(() => {
-    const update = () => setHeaderBottom(Math.ceil(headerRef.current?.getBoundingClientRect().bottom ?? 0));
+    const header = headerRef.current;
+    const update = () => setHeaderBottom(Math.ceil(header?.getBoundingClientRect().bottom ?? 0));
     update();
+    // A long message can wrap, and the counts can move to a second row on a narrow window.
+    const size = new ResizeObserver(update);
+    if (header) size.observe(header);
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    return () => {
+      size.disconnect();
+      window.removeEventListener('resize', update);
+    };
   }, []);
   const cardInsets = useMemo(() => ({top: `${headerBottom + 8}px`}), [headerBottom]);
 
-  // Every saved word, and the cards in this sitting: the due ones, or all of them after "Review more anyway".
-  const [sortedVocab, setSortedVocab] = useState<SortedVocabEntry[]>([]);
-  const [deck, setDeck] = useState<SortedVocabEntry[]>([]);
-  const [reviewAll, setReviewAll] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [reviewedCount, setReviewedCount] = useState(0);
-  const [index, setIndex] = useState(0);
-  const [showAnswer, setShowAnswer] = useState(false);
+  const learning = useLearningState(lang);
+  const {setLearningLevel, getLearningState} = learning;
+  const [storedDeck, setStoredDeck, deckLoaded] = useStoreData<FlashDeck>('flash.deck', 'all');
+  const deck = storedDeck === 'learning' ? 'learning' : 'all';
   const [editingNote, setEditingNote] = useState(false);
-  const currentWord = deck[index] ?? null;
-
+  const sitting = useFlashSitting({
+    lang, store: learning, deck: deckLoaded ? deck : null, onDeck: setStoredDeck, editingNote,
+  });
   const {
-    setLearningLevel,
-    getLearningState,
-    updateTimeWithSameLevel,
-    savedWords,
-  } = useLearningState(lang);
-
-  // A remote set_word_levels reloads the saved list. Hold that update until the learner
-  // finishes the current note, since replacing its card also unmounts the editor.
-  const displayedWords = useRef<typeof savedWords>(null);
-  // The cards are the saved words useLearningState has loaded for this language (one load, shared;
-  // this page used to load all of them a second time). Answers are saved without reloading them,
-  // so the sitting's deck is built once.
-  useEffect(() => {
-    if (!lang || !savedWords || editingNote || displayedWords.current === savedWords) return;
-    displayedWords.current = savedWords;
-    // Most overdue first.
-    const sorted = (Object.entries(savedWords) as SortedVocabEntry[])
-      .sort((a, b) => a[1].updTime - b[1].updTime);
-    const due = dueCards(sorted, Date.now());
-    setSortedVocab(sorted);
-    setDeck(due);
-    setIndex(0);
-    setShowAnswer(false);
-    setReviewedCount(0);
-    setReviewAll(false);
-    setFinished(sorted.length > 0 && due.length === 0);
-    setLoaded(true);
-  }, [lang, savedWords, editingNote]);
+    loaded, total, card: currentWord, answerShown: showAnswer, finished, reviewedCount, last, due, canUndo, canGrade,
+    showAnswer: revealAnswer, grade, undo, levelChanged, heldByNote, chooseDeck,
+  } = sitting;
 
   // Cards are kept per language, and the language is chosen on Home.
   const noLanguage = tokenizerModeLoaded && !lang;
 
-  const reviewMore = useCallback(() => {
-    setDeck(sortedVocab);
-    setIndex(0);
-    setReviewAll(true);
-    setFinished(false);
-    setShowAnswer(false);
-  }, [sortedVocab]);
-
-  const handleAnswer = useCallback((difficulty: Difficulty) => {
-    if (!currentWord) return;
-    const [content, state] = currentWord;
-    const newUpdTime = Date.now() + DIFFICULTY_INTERVAL_MS[difficulty];
-    updateTimeWithSameLevel(content, newUpdTime);
-    setSortedVocab((old) => old.map((word) =>
-        word[0] === content ? [content, {...state, updTime: newUpdTime}] : word
-    ));
-    setReviewedCount((count) => count + 1);
-    setShowAnswer(false);
-    // The due deck ends after its last card; the review-all deck wraps around.
-    if (index + 1 >= deck.length && !reviewAll) {
-      setFinished(true);
-      return;
-    }
-    setIndex((index + 1) % deck.length);
-  }, [currentWord, deck.length, index, reviewAll, updateTimeWithSameLevel]);
-
   // Space shows the answer; 1-4 grade it. Not while typing in a field.
   useEffect(() => {
-    if (!currentWord || finished) return;
+    if (!currentWord) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return;
       const action = flashKeyAction(event.key, showAnswer);
       if (!action) return;
       event.preventDefault();
-      if (action.type === 'show') setShowAnswer(true);
-      else handleAnswer(action.difficulty);
+      if (action.type === 'show') revealAnswer();
+      else void grade(action.difficulty);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentWord, finished, showAnswer, handleAnswer]);
+  }, [currentWord, showAnswer, revealAnswer, grade]);
 
-  const nextReview = finished ? nextReviewText(sortedVocab, Date.now()) : null;
+  // Also on the last screen, where the final card can still be a slip.
+  useEffect(() => {
+    if (!canUndo) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isUndoKey(event)) return;
+      event.preventDefault();
+      void undo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canUndo, undo]);
 
-  const card = !finished && loaded ? currentWord : null;
+  const saveLevel = useCallback((word: string, level: number) => {
+    // New takes the card away, and an open note with it.
+    if (level === 0 && heldByNote()) return;
+    setLearningLevel(word, level);
+    levelChanged(word, level);
+  }, [setLearningLevel, levelChanged, heldByNote]);
+
+  const mayLeave = useCallback(() => !editingNote || window.confirm('Leave and discard the note you are editing?'), [editingNote]);
+  // useLearningKeyBind follows these two shortcuts without asking, so ask before it hears them.
+  useEffect(() => {
+    if (!editingNote) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!hasCtrlModifier(event) || event.shiftKey || (event.code !== 'KeyH' && event.code !== 'KeyL') || mayLeave()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [editingNote, mayLeave]);
+
   useAppControls({
     scope: 'flash',
-    state: {
-      lang, loaded, noLanguage, total: sortedVocab.length, reviewAll, reviewedCount, finished, nextReview,
-      deckSize: deck.length, card: card ? index + 1 : null, word: card?.[0] ?? null,
-      answerShown: !!card && showAnswer,
-    },
+    state: {lang, noLanguage, ...sitting.controls.state},
     actions: {
-      video: loaded && !sortedVocab.length && {label: 'Open a video', leavesPage: true, run: () => router.push('/video')},
-      reviewMore: finished && !!sortedVocab.length && {label: 'Review all words', run: reviewMore},
-      reveal: !!card && !showAnswer && {label: 'Show answer', run: () => setShowAnswer(true)},
-      grade: !!card && showAnswer && {
-        label: 'Grade this card and schedule review in 1, 3 or 7 days',
-        args: {difficulty: {type: 'string', enum: ['hard', 'good', 'easy']}},
-        run: ({difficulty}) => handleAnswer(difficulty),
-      },
-      banish: !!card && showAnswer && {
-        label: 'Banish this card for a year',
-        confirm: 'Hide this flashcard from review for a year?',
-        run: () => handleAnswer('banish'),
-      },
+      video: loaded && !total && {label: 'Open a video', leavesPage: true, run: () => router.push('/video')},
+      ...sitting.controls.actions,
     },
   });
 
@@ -168,7 +130,7 @@ const VocabFlashCards: React.FC = () => {
     const [, state] = currentWord;
     const now = Date.now();
     const gradeButton = (difficulty: Difficulty, label: string, title?: string) => (
-        <Button type="secondary" onPress={() => handleAnswer(difficulty)} title={title}>
+        <Button type="secondary" disabled={!canGrade} onPress={() => void grade(difficulty)} title={title}>
           {label} <kbd className="ml-1 rounded border border-current px-1 text-[10px] font-bold opacity-70">
           {GRADE_KEY_LABELS[difficulty]}</kbd>
         </Button>
@@ -177,13 +139,13 @@ const VocabFlashCards: React.FC = () => {
     return (
         <div className={`${HOME_SECTION} m-3 flex flex-col items-center gap-2 p-3 text-center text-blue-950`}>
           <div className="text-sm font-bold">
-            Card {index + 1} of {deck.length}
+            Card {sitting.index + 1} of {sitting.deckSize}
           </div>
           <div className="text-xs text-blue-800">
             {state.updTime > now ? `Not due yet · due in ${formatTimeUntil(state.updTime, now)}` : 'Due now'}
           </div>
           {!showAnswer ? (
-              <Button type="primary" onPress={() => setShowAnswer(true)}>
+              <Button type="primary" onPress={revealAnswer}>
                 Show answer <kbd className="ml-1 rounded border border-current px-1 text-[10px] font-bold opacity-70">Space</kbd>
               </Button>
           ) : (
@@ -199,7 +161,7 @@ const VocabFlashCards: React.FC = () => {
           )}
         </div>
     );
-  }, [currentWord, index, deck.length, showAnswer, handleAnswer]);
+  }, [currentWord, sitting.index, sitting.deckSize, showAnswer, revealAnswer, grade, canGrade]);
 
   useLearningKeyBind(() => {
   }, () => {
@@ -218,17 +180,21 @@ const VocabFlashCards: React.FC = () => {
                 <div>
                   <div className="text-sm font-black tracking-tight text-blue-950">Flashcards</div>
                   <div className="text-[11px] font-bold text-blue-800">
-                    {sortedVocab.length === 0 ? 'Review the words you learn'
+                    {!total ? 'Review the words you learn'
                       : finished ? 'All done for today'
-                      : reviewAll ? `${sortedVocab.length} words` : `${deck.length - index} due today`}
+                      : sitting.reviewAll ? `${sitting.deckSize} words` : `${sitting.deckSize - sitting.index} due today`}
                   </div>
                 </div>
               </div>
-              <Button type="secondary" size="small" onPress={() => router.push('/home')}
-                      title="Back to the home page (Ctrl + H)">
-                ← Home
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {total > 0 && <DeckChoice deck={deck} due={due} disabled={!sitting.canChoose} onDeck={chooseDeck}/>}
+                <Button type="secondary" size="small" onPress={() => { if (mayLeave()) void router.push('/home'); }}
+                        title="Back to the home page (Ctrl + H)">
+                  ← Home
+                </Button>
+              </div>
             </header>
+            {total > 0 && <GradeLine lang={lang} last={last} message={sitting.message} failed={sitting.failed} canUndo={canUndo} onUndo={() => void undo()}/>}
             {noLanguage && (
                 <div className={HOME_BODY}>
                   <section className={HOME_SECTION}>
@@ -243,7 +209,7 @@ const VocabFlashCards: React.FC = () => {
                   </section>
                 </div>
             )}
-            {loaded && sortedVocab.length === 0 && (
+            {loaded && !total && (
                 <div className={HOME_BODY}>
                   <section className={HOME_SECTION}>
                     <div className={HOME_SECTION_LABEL}>No cards yet</div>
@@ -257,37 +223,45 @@ const VocabFlashCards: React.FC = () => {
                   </section>
                 </div>
             )}
-            {finished && sortedVocab.length > 0 && (
+            {finished && (
                 <div className={HOME_BODY}>
                   <section className={HOME_SECTION}>
                     <div className={HOME_SECTION_LABEL}>All done for today</div>
                     <div className="space-y-3 bg-white px-4 py-3 text-sm text-blue-900">
                       <p>
                         {reviewedCount} card{reviewedCount === 1 ? '' : 's'} reviewed
-                        {nextReview ? ` · ${nextReview}` : ''}
+                        {sitting.nextReview ? ` · ${sitting.nextReview}` : ''}
                       </p>
-                      <Button type="secondary" onPress={reviewMore}>Review more anyway</Button>
+                      {deck === 'learning' && due.all > 0 && (
+                          <p>
+                            No Learning words are due. {due.all} other word{due.all === 1 ? ' is' : 's are'}.
+                          </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {deck === 'learning' && due.all > 0 && (
+                            <Button type="primary" disabled={!sitting.canChoose} onPress={() => chooseDeck('all')}>Review all words</Button>
+                        )}
+                        {sitting.canReviewMore && <Button type="secondary" onPress={sitting.reviewMore}>Review more anyway</Button>}
+                      </div>
                     </div>
                   </section>
                 </div>
             )}
           </section>
-          {sortedVocab.length === 0 || finished ? null : (
-              currentWord && (
-                  <MeaningBox
-                      lang={lang}
-                      meaning={currentWord[0]}
-                      setMeaning={() => {
-                      }}
-                      tokenizeMiteiru={tokenizeMiteiru}
-                      sidebarInsets={cardInsets}
-                      customComponent={customComponent}
-                      setLearningLevel={setLearningLevel}
-                      getLearningState={getLearningState}
-                      showMeaning={showAnswer}
-                      onNoteEditingChange={setEditingNote}
-                  />
-              )
+          {currentWord && (
+              <MeaningBox
+                  lang={lang}
+                  meaning={currentWord[0]}
+                  setMeaning={() => {
+                  }}
+                  tokenizeMiteiru={tokenizeMiteiru}
+                  sidebarInsets={cardInsets}
+                  customComponent={customComponent}
+                  setLearningLevel={saveLevel}
+                  getLearningState={getLearningState}
+                  showMeaning={showAnswer}
+                  onNoteEditingChange={setEditingNote}
+              />
           )}
         </div>
       </React.Fragment>

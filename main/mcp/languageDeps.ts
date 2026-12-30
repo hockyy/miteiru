@@ -65,8 +65,9 @@ export const createLanguageDeps = ({appDataDirectory, learnerLanguage, onSavedWo
 
   savedWords: (code) => Learning.loadState(code),
   saveWordLevels: async (code, entries) => {
-    await Learning.updateContentBatch(entries, code);
-    onSavedWordsChanged?.(code);
+    const result = await Learning.setWordLevels(entries, code);
+    if (result.updated) onSavedWordsChanged?.(code);
+    return result;
   },
   userWords: (code) => enabledUserDictionaryEntries(code),
 
