@@ -1,8 +1,18 @@
+import type {ToolLanguage} from "../language/languages";
+
 export type InfographicWord = {
   text: string;
   reading?: string;
   meaning: string;
   role?: string;
+};
+
+/** One sense of an exact source phrase. Its boundaries need not follow the word links. */
+export type InfographicComparison = {
+  text: string;
+  meaning: string;
+  reading?: string;
+  entries: Array<{language: ToolLanguage; text: string; reading?: string; explanation?: string}>;
 };
 
 export type InfographicGrammar = {
@@ -40,6 +50,7 @@ export type InfographicContent = {
   meaning: string;
   memory?: string;
   words?: InfographicWord[];
+  comparisons?: InfographicComparison[];
   grammar?: InfographicGrammar[];
   characters?: InfographicCharacter[];
   review?: InfographicReview;

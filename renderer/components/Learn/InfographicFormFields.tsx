@@ -2,6 +2,7 @@
 import React from 'react';
 import {ArrowDown, ArrowUp, Plus, Trash2, X} from 'lucide-react';
 import {isRecord} from '../../../main/infographic/validationJson';
+import {isToolLanguage} from '../../../main/language/languages';
 import {UI_ACTION_BTN, UI_FIELD_INPUT, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL, UI_SELECT} from '../UI';
 import {
   describePath, explainIssue, makesLoop, parentOf, pointer, schemaAt, type Path, type SheetForm,
@@ -214,7 +215,8 @@ export function Rows({form, path, label, noun, empty, first = 'text', title, nes
                   className="space-y-2.5 rounded-md focus:outline-2 focus:outline-offset-4 focus:outline-blue-600">
                   <div className="flex items-center gap-2">
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-blue-100 text-xs font-extrabold tabular-nums text-blue-900">{index + 1}</span>
-                    <span lang="ja" className="min-w-0 flex-1 truncate text-sm font-bold text-blue-950">{text}</span>
+                    <span lang={isRecord(row) && isToolLanguage(row.language) ? row.language : 'ja'}
+                      className="min-w-0 flex-1 truncate text-sm font-bold text-blue-950">{text}</span>
                     <button type="button" className={iconButton} disabled={form.locked || index === 0} data-path={`${pointer(at)}/#up`}
                       aria-label={`Move ${spoken} up`} title="Move up" onClick={() => form.move(path, index, index - 1)}><ArrowUp size={15} aria-hidden="true"/></button>
                     <button type="button" className={iconButton} disabled={form.locked || index === rows.length - 1} data-path={`${pointer(at)}/#down`}

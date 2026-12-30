@@ -200,6 +200,10 @@ test("the whole sheet is drawn inside its margins with every font loaded first",
     ...room.grammar.flatMap(row => [row.text, row.explanation]), "咅", "邑", "bou6", "ち·らす", "Cantonese"]) {
     assert.ok(text.includes(bare(part)), part);
   }
+  checkBounds(canvas);
+});
+
+function checkBounds(canvas: FakeCanvas) {
   for (const ink of canvas.inks) {
     assert.ok(ink.x0 >= 32 && ink.x1 <= 1048 && ink.y0 >= 0 && ink.y1 <= canvas.height, `${ink.text} is cut off`);
     for (const other of canvas.inks) {
@@ -209,6 +213,52 @@ test("the whole sheet is drawn inside its margins with every font loaded first",
     }
   }
   for (const shape of canvas.shapes) assert.ok(shape.x0 >= 0 && shape.x1 <= 1080 && shape.y1 <= canvas.height);
+}
+
+test("phrase cards keep shared word numbers, natural pairs, longer phrases and the existing trees", async () => {
+  const content: InfographicContent = {...room, comparisons: [
+    {text: "部屋", meaning: "room", entries: [
+      {language: "zh-Hans", text: "房间", reading: "fángjiān"},
+      {language: "zh-Hant", text: "房間", reading: "fángjiān"},
+      {language: "yue", text: "房", reading: "fong2"},
+      {language: "vi", text: "ca\u0306n pho\u0300ng", explanation: "Use căn before phòng."},
+    ]},
+    {text: "散らかっている", meaning: "is messy", reading: "ちらかっている", entries: [
+      {language: "yue", text: "好亂", reading: "hou2 lyun6"},
+      {language: "vi", text: "đồ đạc để lộn xộn khắp nơi"},
+      {language: "ja", text: "散らかってる", reading: "ちらかってる", explanation: "Spoken contraction."},
+    ]},
+  ]};
+  const canvas = await paint(content);
+  checkBounds(canvas);
+  const at = (word: string) => canvas.inks.find(ink => ink.text === word);
+  assert.ok(loaded.some(font => font.includes("Noto Sans TC")));
+  assert.match(at("房间").font, /px "Noto Sans SC/);
+  assert.match(at("房間").font, /px "Noto Sans TC/);
+  assert.equal(at("房间").y0, at("房間").y0);
+  assert.ok(at("房间").x1 < at("房間").x0);
+  assert.ok(at("房") && at("căn phòng"));
+  assert.ok(bare(drawn(canvas)).includes("đồđạcđểlộnxộnkhắpnơi"));
+  const numbers = canvas.inks.filter(ink => ink.y0 > at("Across languages").y0 && ink.y0 < at("Grammar").y0 && /^\d+$/.test(ink.text));
+  assert.deepEqual(numbers.map(ink => ink.text), ["1", "3", "4"]);
+  assert.ok(at("Radical"));
+  const hidden = await paint({...content, layout: {showReadings: false}});
+  assert.doesNotMatch(drawn(hidden), /fángjiān|hou2|ちらかってる/);
+  assert.match(drawn(hidden), /căn phòng/);
+});
+
+test("a Vietnamese phrase needs no separate reading, character card or word-by-word link", async () => {
+  const base: InfographicContent = {kind: "word", source: "部屋", meaning: "room"};
+  assert.deepEqual((await paint(base)).inks, (await paint({...base, comparisons: []})).inks);
+  const sheet = await paint({...base, comparisons: [{text: "部屋", meaning: "room", entries: [{language: "vi", text: "căn phòng"}]}]});
+  assert.match(drawn(sheet), /Vietnamese.*căn phòng/);
+  const left = sheet.inks.findLast(ink => ink.text === "部屋");
+  const right = sheet.inks.find(ink => ink.text === "căn phòng");
+  assert.equal(sheet.inks.find(ink => ink.text === "Japanese").y0, sheet.inks.find(ink => ink.text === "Vietnamese").y0);
+  assert.ok(Math.abs(left.y0 - right.y0) < 2, "Japanese and Latin baselines differ by 3% of the 60 px type size");
+  assert.ok(left.x1 < right.x0);
+  assert.doesNotMatch(drawn(sheet), /Kanji|Radical|Word links/);
+  checkBounds(sheet);
 });
 
 test("a shared reading is set above its whole word, apart from the dictionary readings", async () => {

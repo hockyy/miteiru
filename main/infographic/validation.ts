@@ -1,4 +1,5 @@
 import {isIdeograph} from "../../renderer/utils/radicals/ids";
+import {isToolLanguage, type ToolLanguage} from "../language/languages";
 import type {Issue} from "./model";
 import {childPath, copyJson, isRecord, MAX_CANDIDATE_LENGTH, syntaxIssue} from "./validationJson";
 import {infographicSchema, type Schema} from "./validationSchema";
@@ -42,6 +43,9 @@ function checkField(schema: Schema, value: unknown, path: string, issues: Issue[
       break;
     case "array":
       if (!Array.isArray(value)) return wrongType();
+      if (schema.minItems && value.length < schema.minItems) {
+        report("minItems", `at least ${schema.minItems} entries`, "Add an expression or remove this comparison.");
+      }
       if (value.length > schema.maxItems) {
         report("maxItems", `at most ${schema.maxItems} entries`,
           `Reduce this list from ${value.length} to ${schema.maxItems} entries or fewer.`);
@@ -108,6 +112,43 @@ function checkGrammar(rows: unknown[], issues: Issue[]) {
   });
 }
 
+// Check notation, not the meaning or pronunciation. Never derive a phrase from character readings.
+function readingIssue(language: ToolLanguage, value: string) {
+  switch (language) {
+    case "vi": return "Keep the accents in the Vietnamese expression and omit the separate reading.";
+    case "ja": return /^[\p{Script=Hiragana}\p{Script=Katakana}ー\p{M}・ ]+$/u.test(value) && japanese(value)
+      ? undefined : "Use kana for the Japanese reading.";
+    case "yue": return /^(?:[a-z]+[1-6])(?:[ -]?[a-z]+[1-6])*$/i.test(value)
+      ? undefined : "Use Jyutping with a tone number from 1 to 6 on each syllable.";
+    case "zh-Hans": case "zh-Hant": {
+      const pinyin = value.normalize("NFD");
+      return /^[a-z][a-z\u0300\u0301\u0304\u030c\u0308\u0302'’ 1-5-]*$/i.test(pinyin) && !/[1-5 '’-][1-5]/.test(pinyin)
+        && /[a-z][\u0308\u0302]?[1-5\u0300\u0301\u0304\u030c]/i.test(pinyin)
+        ? undefined : "Use pinyin with tone marks or numbers from 1 to 5.";
+    }
+  }
+}
+
+function checkComparisons(rows: unknown[], source: string | undefined, issues: Issue[]) {
+  rows.forEach((row, i) => {
+    if (!isRecord(row)) return;
+    const path = `/comparisons/${i}`;
+    const {text, entries} = row;
+    if (source && typeof text === "string" && text.trim()
+      && (!source.includes(text) || source.indexOf(text) !== source.lastIndexOf(text))) {
+      issues.push({path: path + "/text", code: "source", expected: "one unique source excerpt",
+        message: "Copy a phrase from the Japanese text. Include enough context to identify it exactly once."});
+    }
+    if (!Array.isArray(entries)) return;
+    entries.forEach((entry, j) => {
+      if (!isRecord(entry) || !isToolLanguage(entry.language) || typeof entry.reading !== "string"
+        || !entry.reading.trim()) return;
+      const message = readingIssue(entry.language, entry.reading.trim());
+      if (message) issues.push({path: `${path}/entries/${j}/reading`, code: "notation", expected: entry.language, message});
+    });
+  });
+}
+
 function checkLinks(data: Record<string, unknown>, issues: Issue[], include: SectionFilter) {
   const source = typeof data.source === "string" ? data.source : undefined;
   if (include("source") && source?.trim()) {
@@ -129,6 +170,7 @@ function checkLinks(data: Record<string, unknown>, issues: Issue[], include: Sec
       });
     });
   }
+  if (include("comparisons") && Array.isArray(data.comparisons)) checkComparisons(data.comparisons, source, issues);
   if (include("characters") && Array.isArray(data.characters)) {
     data.characters.forEach((row, index) => {
       if (!isRecord(row) || typeof row.text !== "string" || !row.text.trim()) return;
@@ -160,7 +202,7 @@ export function validateChanges(value: unknown, changed: ReadonlySet<string>): I
   };
   if (changed.size) {
     const affected = (key: string) => changed.has(key) || (key === "source" && changed.has("kind"))
-      || ((key === "words" || key === "characters") && changed.has("source"));
+      || ((key === "words" || key === "characters" || key === "comparisons") && changed.has("source"));
     check(affected);
     check(key => !affected(key));
   } else check(() => true);

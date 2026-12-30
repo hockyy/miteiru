@@ -16,8 +16,11 @@ export const themes = {
 export type Theme = typeof themes.sun;
 
 // Nunito has no ǐ, ǒ or ǚ, so pinyin and Japanese are set in Noto. Only Noto Sans SC has common parts such as 釒.
-export const noto = '"Noto Sans JP Variable", "Noto Sans SC Variable", "Yu Gothic", "Hiragino Sans", sans-serif';
-const families = {latin: `"Nunito Variable", ${noto}`, japanese: noto};
+export const noto = '"Noto Sans JP Variable", "Noto Sans SC Variable", "Noto Sans TC Variable", "Yu Gothic", "Hiragino Sans", sans-serif';
+const families = {
+  latin: `"Nunito Variable", ${noto}`, japanese: noto,
+  simplified: `"Noto Sans SC Variable", ${noto}`, traditional: `"Noto Sans TC Variable", ${noto}`,
+};
 
 interface Type { size: number; weight: number; leading: number; family?: keyof typeof families }
 export const type = (size: number, weight: number, leading: number): Type => ({size, weight, leading});

@@ -113,7 +113,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         },
       },
       preview: ready && valid && {
-        label: 'Preview the saved revision with local kanji component trees and verified radical labels. Check pixel width and height.', args: guard,
+        label: 'Preview the saved revision with phrase comparisons, local kanji component trees and verified radical labels. Check pixel width and height.', args: guard,
         run: () => done(studio.preview()),
       },
       export: ready && valid && !!canvas && {

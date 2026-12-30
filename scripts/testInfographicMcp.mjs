@@ -39,6 +39,25 @@ const room = {
   imageCaption: 'Books are scattered across the floor. What would you put away first?',
 };
 
+// The same illustration and Japanese lesson, with one noun and one state spanning links 3 and 4.
+const multilingual = {
+  ...room,
+  comparisons: [
+    {text: '部屋', reading: 'へや', meaning: 'room', entries: [
+      {language: 'zh-Hans', text: '房间', reading: 'fángjiān', explanation: 'Use 间 to count rooms.'},
+      {language: 'zh-Hant', text: '房間', reading: 'fángjiān', explanation: '間 is the traditional form of 间.'},
+      {language: 'yue', text: '房', reading: 'fong2', explanation: '房 can stand alone in speech.'},
+      {language: 'vi', text: 'căn phòng', explanation: 'The classifier căn goes before phòng.'},
+    ]},
+    {text: '散らかっている', reading: 'ちらかっている', meaning: 'is messy', entries: [
+      {language: 'zh-Hans', text: '很乱', reading: 'hěn luàn', explanation: '很 can be neutral here.'},
+      {language: 'zh-Hant', text: '很亂', reading: 'hěn luàn', explanation: 'No 是 is needed before 很亂.'},
+      {language: 'yue', text: '好亂', reading: 'hou2 lyun6', explanation: '好 can add emphasis, like “very”.'},
+      {language: 'vi', text: 'lộn xộn', explanation: 'Put it right after căn phòng, without là.'},
+    ]},
+  ],
+};
+
 const compact = {
   kind: 'kanji', source: '屋', meaning: 'house, shop', reading: 'や', characters: [house],
   memory: 'Add 屋 to パン to get パン屋 (ぱんや), a bakery.', layout: {theme: 'ink', showReadings: true},
@@ -113,7 +132,7 @@ const review = {
     edits: [{before: 'しています', after: 'していました', explanation: '子どもの頃 sets the habit in childhood. Use the past form していました.'}],
   },
 };
-const fixtures = {room, compact, long, dense, review};
+const fixtures = {room, multilingual, compact, long, dense, review};
 const samePath = (expected, actual) => assert.equal(relative(expected, actual), '', 'Unexpected fixture path: ' + actual);
 
 function outputDirectory(names = Object.keys(fixtures)) {
@@ -283,7 +302,7 @@ async function illustrate(api, ui) {
   const attached = await ui.edit('attach', initial, {source});
   assert.deepEqual(attached.image, image);
   assert.deepEqual(attached.candidate, initial.candidate);
-  return attached;
+  return {attached, source};
 }
 
 async function assistantRoundTrip({tool, control}, ui, draft) {
@@ -382,6 +401,9 @@ export async function checkInfographics(api) {
   const output = outputDirectory();
   const {schema, repair} = await api.tool('infographic_schema');
   const character = schema.properties.characters.items.properties;
+  const entry = schema.properties.comparisons.items.properties.entries;
+  assert.deepEqual(entry.items.properties.language.enum, ['ja', 'zh-Hans', 'zh-Hant', 'yue', 'vi']);
+  assert.equal(entry.minItems, 1);
   assert.match(character.radical.description, /dictionary radical/);
   assert.match(character.components.items.description, /IDS order/);
   assert.deepEqual(repair.operations, ['add', 'replace', 'remove']);
@@ -389,10 +411,22 @@ export async function checkInfographics(api) {
   assert.equal(Array.from(long.source).length, schema.properties.source.maxLength);
   for (const key of ['words', 'grammar', 'characters']) assert.equal(dense[key].length, schema.properties[key].maxItems);
 
-  const attached = await illustrate(api, ui);
+  const {attached, source} = await illustrate(api, ui);
   const broken = await assistantRoundTrip(api, ui, attached);
   const repaired = await repairRoom(api, ui, broken);
   const records = {room: await ui.verifyExport('room', repaired)};
+  const copy = await ui.edit('attach', await ui.create(room), {source});
+  const base = await ui.edit('candidate', copy, {raw: JSON.stringify(room)});
+  const groups = structuredClone(multilingual.comparisons);
+  const path = '/comparisons/1/entries/2/reading';
+  groups[1].entries[2].reading = 'hou lyun';
+  const invalid = await ui.patch(base, {op: 'add', path: '/comparisons', value: groups});
+  assert.deepEqual(invalid.issues.map(issue => issue.path), [path]);
+  await ui.invalid(invalid);
+  const linked = await ui.patch(invalid, {op: 'replace', path, value: multilingual.comparisons[1].entries[2].reading});
+  assert.deepEqual(linked.image, attached.image);
+  records.multilingual = await ui.verifyExport('multilingual', linked);
+  assert.ok(records.multilingual.preview.height > records.room.preview.height);
   for (const [name, content] of Object.entries({compact, long, dense, review})) {
     const initial = await ui.create(content);
     const draft = await ui.edit('candidate', initial, {raw: JSON.stringify(content)});

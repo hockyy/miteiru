@@ -1,5 +1,6 @@
 /** Draws a study sheet for phones, 1080 px wide and as tall as its content. Bundled fonts only, no network. */
-import type {InfographicCharacter, InfographicContent} from '../../main/infographic/model';
+import type {InfographicCharacter, InfographicComparison, InfographicContent} from '../../main/infographic/model';
+import {toolLanguageInfo} from '../../main/language/languages';
 import {
   deep, flow, INK, kana, MUTED, noto, PAPER, Pen, sideBySide, stack, themes, type, type Block, type Mark, type Theme,
 } from './paintInfographicPen';
@@ -226,6 +227,69 @@ function wordLinks({pen, content, showReadings}: Sheet): Block {
   }));
 }
 
+/** One shared sense per card. Reuse the numbered links only for a whole, contiguous run of words. */
+function comparison({pen, theme, content, words, showReadings}: Sheet, group: InfographicComparison): Block {
+  const pad = 32;
+  const gap = 48;
+  const width = INNER - 2 * pad;
+  const half = (width - gap) / 2;
+  const start = content.source.indexOf(group.text);
+  const run = words.filter(word => word.start >= start && word.end <= start + group.text.length);
+  const badges = !content.review && run.length <= 4 && run.map(({word}) => word.text).join('') === group.text ? run : [];
+  const indent = badges.length ? badges.length * 64 + 12 : 0;
+  const meaning = pen.text(group.meaning, type(52, 800, 76), theme.text, width - indent);
+  // A single equivalent can sit directly beside the Japanese. For a larger set, share one heading.
+  const pair = group.entries.length === 1;
+  const entries: InfographicComparison['entries'] = pair
+    ? [{language: 'ja', text: group.text, reading: group.reading}, ...group.entries] : group.entries;
+  const head = pair ? meaning : stack(6, flow(width - indent, 32,
+    [pen.text(group.text, kana(64, 800, 84), theme.text, width - indent), meaning]),
+    showReadings && group.reading && pen.text(group.reading, kana(44, 600, 60), theme.text, width - indent));
+
+  function expression({text, language, reading, explanation}: InfographicComparison['entries'][number], available: number) {
+    const info = toolLanguageInfo(language);
+    const family = info.script ?? (language === 'vi' ? 'latin' : language === 'ja' ? 'japanese' : 'traditional');
+    const caption = (text: string) => pen.text(text, label, deep[0], available);
+    const name = info.script && available === half ? stack(0, caption('Mandarin'), caption(`(${info.script})`))
+      : caption(info.script ? `Mandarin (${info.script})` : info.name);
+    const phrase = pen.text(text, {...type(60, 800, 82), family}, INK, available);
+    const sound = showReadings && reading ? pen.text(reading, kana(44, 600, 60), MUTED, available) : undefined;
+    const note = explanation ? pen.text(explanation, body, INK, available) : undefined;
+    const compact = phrase.height <= 82 && (!sound || sound.height <= 60) && (!note || note.height <= 240 && note.worst <= CLEAN);
+    const block = (height = name.height) => stack(10, {...name, height}, stack(0, phrase, sound), note);
+    return {block, compact, labelHeight: name.height};
+  }
+
+  const rows: Block[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const left = expression(entries[i], half);
+    const right = entries[i + 1] && expression(entries[i + 1], half);
+    if (left.compact && right?.compact) {
+      const height = Math.max(left.labelHeight, right.labelHeight);
+      rows.push(sideBySide(gap, half, [left.block(height), right.block(height)]));
+      i++;
+    } else rows.push(expression(entries[i], width).block());
+  }
+  const top = head.height + 2 * pad;
+  const height = top + rows.reduce((sum, row) => sum + row.height + 2 * pad, 0);
+  return {
+    width: INNER, height,
+    draw(x, y) {
+      pen.box(x, y, INNER, height, PAPER, 32);
+      pen.box(x, y, INNER, top, theme.hero, [32, 32, 0, 0]);
+      badges.forEach(({number}, i) => pen.disc(x + pad + 26 + i * 64, y + pad + 42, number,
+        theme.marks[(number - 1) % theme.marks.length], theme.numeral, 26));
+      head.draw(x + pad + indent, y + pad);
+      let at = y + top;
+      for (const row of rows) {
+        if (at > y + top) pen.box(x + pad, at - 2, width, 4, HAIR);
+        row.draw(x + pad, at + pad);
+        at += row.height + 2 * pad;
+      }
+    },
+  };
+}
+
 function grammarTree({pen, content: {grammar}}: Sheet): Block {
   const indent = 72;
   const node = (index: number, depth: number): Block => {
@@ -431,7 +495,11 @@ async function loadFonts(content: InfographicContent, credits: string[], trees: 
   }).join('');
   const text = JSON.stringify([content, credits]) + parts;
   const faces: [string, string][] = [['Nunito Variable', text], ['Noto Sans JP Variable', text]];
-  if (parts) faces.push(['Noto Sans SC Variable', parts]);
+  const entries = content.comparisons?.flatMap(group => group.entries) ?? [];
+  const simplified = parts + entries.filter(entry => entry.language === 'zh-Hans').map(entry => entry.text).join('');
+  const traditional = entries.filter(entry => entry.language === 'zh-Hant' || entry.language === 'yue').map(entry => entry.text).join('');
+  if (simplified) faces.push(['Noto Sans SC Variable', simplified]);
+  if (traditional) faces.push(['Noto Sans TC Variable', traditional]);
   // A face that fails to load leaves the system font, which is then measured the same way.
   await Promise.allSettled(faces.map(([family, sample]) => document.fonts.load(`700 48px "${family}"`, sample)));
 }
@@ -480,6 +548,8 @@ export async function paintInfographic(
   if (image) add('The picture', PAPER, picture(pen, image, content.imageCaption), {pad: 0, bleed: true});
   if (own) add('Kanji', PAPER, kanjiFacts(sheet, own));
   if (content.words?.length) add('Word links', PAPER, titled('Word links', wordLinks(sheet)));
+  if (content.comparisons?.length) add('Across languages', PALE,
+    titled('Across languages', stack(32, ...content.comparisons.map(group => comparison(sheet, group)))));
   if (grammar?.length) add('Grammar', CREAM, titled('Grammar', grammarTree(sheet)));
   if (characters.length) add('Kanji', PALE, titled('Kanji', characterCards(sheet, characters)));
   const foot = theme.footText;

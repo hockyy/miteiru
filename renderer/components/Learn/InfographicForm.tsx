@@ -6,6 +6,7 @@
 import React from 'react';
 import {CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Undo2} from 'lucide-react';
 import {isRecord} from '../../../main/infographic/validationJson';
+import {isToolLanguage, TOOL_LANGUAGES, toolLanguageInfo} from '../../../main/language/languages';
 import {charactersIn} from '../../utils/radicals/ids';
 import {UI_ACTION_BTN, UI_HINT_TEXT} from '../UI';
 import {Button} from '../Utils/Button';
@@ -23,6 +24,7 @@ const themes = [
   {value: 'sky', label: 'Sky', swatch: 'bg-[#a5d5ff]'}, {value: 'ink', label: 'Ink', swatch: 'bg-[#14224d]'},
 ];
 const pair = 'grid gap-2.5 @min-[460px]:grid-cols-2';
+const languages = TOOL_LANGUAGES.map(value => ({value, label: toolLanguageInfo(value).name}));
 
 function Look({form}: {form: SheetForm}) {
   const layout = form.read(['layout']);
@@ -37,7 +39,7 @@ function Look({form}: {form: SheetForm}) {
             <input type="checkbox" className="size-4 scroll-mb-56 accent-blue-700" disabled={form.locked} checked={readings !== false}
               data-path="/layout/showReadings"
               onChange={event => form.set(path, event.target.checked ? form.saved(path) === undefined ? undefined : true : false)}/>
-            Show readings above the Japanese
+            Show Japanese readings and phrase pronunciations
           </label>
         )}
         <UnknownFields form={form} path={['layout']}/>
@@ -73,6 +75,40 @@ function Review({form}: {form: SheetForm}) {
         <UnknownFields form={form} path={['review']}/>
       </>}
     </Panel>
+  );
+}
+
+function Comparisons({form}: {form: SheetForm}) {
+  return (
+    <Rows form={form} path={['comparisons']} label="Across languages" noun="comparison"
+      empty="Compare a word or a whole phrase with expressions in one or more languages.">
+      {at => <>
+        <div className={pair}>
+          <TextField form={form} path={[...at, 'text']} label="Exact Japanese phrase" lang="ja" long/>
+          <TextField form={form} path={[...at, 'reading']} label="Reading in kana" lang="ja" long/>
+        </div>
+        <TextField form={form} path={[...at, 'meaning']} label="Meaning here" long/>
+        <Rows form={form} path={[...at, 'entries']} label="Expressions" noun="expression" nested first="language"
+          empty="Add a natural equivalent. Leave uncertain readings blank.">
+          {entry => {
+            const value = form.read([...entry, 'language']);
+            const lang = isToolLanguage(value) ? value : undefined;
+            const reading = [...entry, 'reading'];
+            const label = lang === 'ja' ? 'Kana' : lang === 'yue' ? 'Jyutping with tone numbers'
+              : lang?.startsWith('zh-') ? 'Pinyin with tones' : 'Reading';
+            return <>
+              <Choice form={form} path={[...entry, 'language']} label="Language" options={languages}/>
+              <div className={pair}>
+                <TextField form={form} path={[...entry, 'text']} label={lang === 'vi' ? 'Expression with tone marks' : 'Expression'} lang={lang} long/>
+                {(lang !== 'vi' || form.read(reading) !== undefined) &&
+                  <TextField form={form} path={reading} label={label} lang={lang === 'ja' ? 'ja' : undefined} long/>}
+              </div>
+              <TextField form={form} path={[...entry, 'explanation']} label="Usage or grammar" long/>
+            </>;
+          }}
+        </Rows>
+      </>}
+    </Rows>
   );
 }
 
@@ -140,6 +176,7 @@ function Fields({form}: {form: SheetForm}) {
         <TextField form={form} path={[...at, 'role']} label="Role"/>
       </div>}
     </Rows>
+    <Comparisons form={form}/>
     <Rows form={form} path={['grammar']} label="Grammar" noun="point" empty="No grammar notes yet.">
       {(at, index) => <>
         <div className={pair}>

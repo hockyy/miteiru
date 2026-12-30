@@ -16,6 +16,48 @@ const sentence: InfographicContent = {
 };
 const paths = (issues: Issue[]) => issues.map(issue => issue.path);
 
+test("comparison groups span multiple links and support pairs, several languages and alternative expressions", () => {
+  const entries = [
+    {language: "ja", text: "へや", reading: "へや"},
+    {language: "zh-Hans", text: "房间", reading: "fa\u0301ngjiān"},
+    {language: "zh-Hant", text: "房間", reading: "fang2 jian1"},
+    {language: "yue", text: "房", reading: "fong2"},
+    {language: "yue", text: "房間", reading: "fong4 gaan1"},
+    {language: "vi", text: "căn phòng", explanation: "Use căn before phòng."}
+  ];
+  const pairs = {kind: "sentence", source: "部屋が散らかっている。", meaning: "The room is messy.",
+    words: [{text: "散らかって", meaning: "get messy"}, {text: "いる", meaning: "the state continues"}],
+    comparisons: [{text: "部屋", meaning: "room", entries},
+      {text: "散らかっている", meaning: "is messy", entries: [{language: "vi", text: "lộn xộn"}]}]};
+  const check = new Ajv().compile(infographicSchema);
+  assert.equal(check(pairs), true);
+  assert.deepEqual(validateInfographic(pairs), []);
+  const edited = applyPatches(pairs, [
+    {op: "remove", path: "/comparisons/0/entries/0"},
+    {op: "add", path: "/comparisons/1/entries/-", value: {language: "yue", text: "好亂", reading: "hou2 lyun6"}}
+  ]);
+  assert.deepEqual(edited.issues, []);
+  assert.equal((edited.value as InfographicContent).comparisons[0].entries[0].language, "zh-Hans");
+  assert.equal(pairs.comparisons[1].entries.length, 1);
+  const changed = applyPatches(edited.value, [{op: "replace", path: "/source", value: "部屋がきれいだ。"}]);
+  assert.deepEqual(paths(changed.issues), ["/words/0/text", "/words/1/text", "/comparisons/1/text"]);
+});
+
+test("ambiguous anchors, missing expressions, wrong scripts for readings and misplaced fields stay repairable", () => {
+  const group = {text: "狐", meaning: "fox", entries: []};
+  const invalid = {...sentence, comparisons: [group]};
+  assert.equal(new Ajv().compile(infographicSchema)(invalid), false);
+  assert.deepEqual(paths(validateInfographic(invalid)), ["/comparisons/0/entries", "/comparisons/0/text"]);
+  const check = (entry: unknown) => validateInfographic({...fox, comparisons: [{...group, entries: [entry]}]});
+  for (const [language, reading] of [["ja", "kitsune"], ["zh-Hant", "hu2 li6"], ["zh-Hans", "huli"],
+    ["yue", "wu4 lei"], ["yue", "hú"], ["vi", "cao"]]) {
+    assert.deepEqual(paths(check({language, text: "狐", reading})), ["/comparisons/0/entries/0/reading"]);
+  }
+  assert.deepEqual(paths(check({language: "other", text: "x", radical: "犬", explanation: "https://invalid.test"})),
+    ["language", "radical", "explanation"].map(key => "/comparisons/0/entries/0/" + key));
+  assert.deepEqual(check({language: "vi", text: "cáo"}), []);
+});
+
 const review: InfographicReview = {
   attempt: "昨日は庭で作業をしています。",
   summary: "Use the past tense for yesterday.",

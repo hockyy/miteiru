@@ -155,10 +155,12 @@ const names: Record<string, string> = {
   parent: 'Part of', radical: 'Radical', components: 'Parts', kun: 'Kun readings', on: 'On readings',
   mandarin: 'Mandarin', jyutping: 'Cantonese', review: 'Review', attempt: 'Your answer', summary: 'Summary',
   edits: 'Changes', before: 'You wrote', after: 'Better',
+  comparisons: 'Across languages', entries: 'Expressions', language: 'Language',
 };
 const rowNames: Record<string, string> = {
   words: 'Word', grammar: 'Point', characters: 'Kanji', components: 'Part', kun: 'Kun reading', on: 'On reading',
   mandarin: 'Pinyin', jyutping: 'Jyutping', edits: 'Change',
+  comparisons: 'Comparison', entries: 'Expression',
 };
 const lookup = (table: Record<string, string>, key: string) => Object.hasOwn(table, key) ? table[key] : undefined;
 
@@ -172,6 +174,7 @@ export function describePath(path: string): string {
     if (row && /^\d+$/.test(key)) return [`${row} ${Number(key) + 1}`];
     if (lookup(rowNames, key) && /^\d+$/.test(keys[index + 1] ?? '')) return [];
     if (key === 'text' && keys[0] === 'characters') return ['Character'];
+    if (key === 'text' && keys[2] === 'entries') return ['Wording'];
     return [lookup(names, key) ?? key];
   }).join(' · ');
 }
@@ -245,10 +248,11 @@ export function repairsFor(draft: unknown, {path: at, code}: Issue): Repair[] {
           const field = owner.properties[name];
           return field.type === 'string' && !field.enum && !Object.hasOwn(record, name);
         }) : [];
+      const target = (name: string) => path[2] === 'entries' && name === 'text' ? 'Wording' : lookup(names, name) ?? name;
       return [...free.map(name => ({
-        label: `Use as ${lookup(names, name) ?? name}`,
+        label: `Use as ${target(name)}`,
         draft: withValue(removeAt(draft, path), [...path.slice(0, -1), name], value),
-        done: `Moved “${key}” to ${lookup(names, name) ?? name}.`,
+        done: `Moved “${key}” to ${target(name)}.`,
       })), drop('Remove')];
     }
     case 'type': {
@@ -260,7 +264,7 @@ export function repairsFor(draft: unknown, {path: at, code}: Issue): Repair[] {
       if (schema?.type === 'object') {
         if (Array.isArray(value) && value.length === 1 && isRecord(value[0])) fixes.push(put('Take it out of the list', value[0]));
         if (typeof value === 'string' && value.trim() && Object.hasOwn(schema.properties, 'text')) {
-          fixes.push(put('Use as Japanese', {text: value}));
+          fixes.push(put(path[2] === 'entries' ? 'Use as Wording' : 'Use as Japanese', {text: value}));
         }
       }
       if (!path.length) fixes.push(put('Start with empty fields', {}));
@@ -268,7 +272,8 @@ export function repairsFor(draft: unknown, {path: at, code}: Issue): Repair[] {
       else fixes.push(drop('Clear'));
       return fixes;
     }
-    case 'required': return schema?.type === 'array' ? [put('Leave it empty', [])] : [];
+    case 'required': return schema?.type === 'array' && !schema.minItems ? [put('Leave it empty', [])] : [];
+    case 'notation': return [drop('Leave it out')];
     case 'empty':
       if (value !== '') return [inList ? put('Clear', '') : drop('Clear')];
       return optional && !inList ? [drop('Leave it out')] : [];

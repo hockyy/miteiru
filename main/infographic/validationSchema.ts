@@ -1,9 +1,11 @@
+import {TOOL_LANGUAGES} from "../language/languages";
+
 type Fields = Record<string, Schema>;
 export type Schema =
   | {type: "string"; minLength?: number; maxLength?: number; enum?: string[]; description?: string; pattern?: string}
   | {type: "boolean"}
   | {type: "integer"; minimum: number; maximum: number; description?: string}
-  | {type: "array"; items: Schema; maxItems: number}
+  | {type: "array"; items: Schema; maxItems: number; minItems?: number}
   | {type: "object"; properties: Fields; required: string[]; additionalProperties: false; anyOf?: {required: string[]}[]};
 
 const text = (maxLength: number, description?: string, pattern?: RegExp) => ({
@@ -52,6 +54,17 @@ export const infographicSchema = {
       meaning: text(64),
       role: text(32)
     }, "text", "meaning")),
+    comparisons: list(8, fields({
+      text: text(80, "One exact, unique Japanese excerpt. It may span several word links. Include context for repeated words."),
+      reading: reading(112),
+      meaning: text(64, "The shared sense in this context."),
+      entries: {...list(8, fields({
+        language: {type: "string", enum: [...TOOL_LANGUAGES]},
+        text: text(64, "A verified equivalent word or natural phrase. Keep Vietnamese tone marks."),
+        reading: text(96, "Optional kana (ja), toned pinyin (zh-Hans, zh-Hant) or numbered Jyutping (yue). Omit for vi."),
+        explanation: text(108, "Short usage or grammar note about this expression.")
+      }, "language", "text")), minItems: 1}
+    }, "text", "meaning", "entries")),
     grammar: list(maxGrammar, fields({
       text: text(40),
       explanation: text(108),

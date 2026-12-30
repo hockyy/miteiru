@@ -4,6 +4,32 @@ Open Japanese **Study** on Windows. In **Read**, select a sentence or start a bl
 
 Miteiru fills in available dictionary facts locally. Enter the natural English meaning, edit sections and choose **Save edits**. A sheet can be saved while incomplete. Follow the issue links to fix one field at a time. Check the preview and select **Save AVIF**. The image is 1080 pixels wide with room for the populated sections. If the result would exceed the encoder limit, shorten it or split the lesson. Text is never silently cut to fit a paper size.
 
+## Compare words and phrases across languages
+
+In **Across languages**, choose **Add comparison**. Copy the exact Japanese expression, include enough context to identify it once, and give its meaning here. Use **Add expression** for each equivalent. Choose a language and add a short usage or grammar note if it helps. One match makes a pair with the Japanese. Add more for other languages, scripts or alternative ways to say it. The preview places short expressions side by side and gives longer ones the full width.
+
+For example, 散らかっている describes a state. Keep it together even when **Word links** explains 散らかって and いる separately. The comparison repeats their numbers when the whole phrase matches a continuous run of up to four numbered links. Longer phrases still work. The numbers in a Practice review belong to its edits, so those comparisons show the phrase alone.
+
+Use kana for Japanese, pinyin with tone marks or numbers for Mandarin and numbered Jyutping for Cantonese. Keep Vietnamese accents on the words themselves. Turning off readings leaves those accents in place. A comparison adds no kanji cards. Existing sheets stay as they are until edited.
+
+For MCP, see `comparisons` in `infographic_schema`. Here is one group for the room lesson, suitable as the value of an `add` operation at `/comparisons/-` in `infographic.patch`.
+
+```json
+{
+  "text": "散らかっている",
+  "reading": "ちらかっている",
+  "meaning": "is messy",
+  "entries": [
+    {"language": "zh-Hans", "text": "很乱", "reading": "hěn luàn", "explanation": "很 can be neutral here."},
+    {"language": "zh-Hant", "text": "很亂", "reading": "hěn luàn"},
+    {"language": "yue", "text": "好亂", "reading": "hou2 lyun6"},
+    {"language": "vi", "text": "lộn xộn", "explanation": "Put it right after căn phòng, without là."}
+  ]
+}
+```
+
+Each sheet accepts up to eight groups with one to eight entries each, including `ja` for Japanese alternatives. For a single repair, target a field such as `/comparisons/0/entries/2/reading`. The app checks the source match, language and reading format. The author checks the sense. Use `lookup_word` and `analyze_text` with an explicit language for available dictionary evidence. Leave uncertain links out, including particles without a natural counterpart. Editing, preview and export work locally without requesting translations or switching language packs.
+
 ## Read a kanji tree
 
 The preview and AVIF use the same drawing. Start at the whole kanji and follow the branches to its visible parts. The blue part marked **Radical** is the dictionary radical. For example, the right-hand 阝 in 部 is the form of 邑 used there. The left-hand 阝 in 降 stands for 阜. If more than one part matches, as in 林, the label sits under the entire tree. A fork can group smaller shapes, as on the left of 散. Longer trees run from left to right.

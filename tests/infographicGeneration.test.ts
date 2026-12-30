@@ -50,6 +50,23 @@ test('OpenRouter generation and editing use only the study fields, never the loc
   assert.deepEqual(await store.pending(5), {total: 0, requests: []});
 });
 
+test('requested edits preserve phrase comparisons and filter out unknown fields and private metadata', async () => {
+  const {draft, accept} = await session();
+  const linked = {...lesson, comparisons: [{text: '部屋', meaning: 'room', entries: [
+    {language: 'zh-Hans', text: '房间', reading: 'fángjiān', file: 'hidden.png'},
+    {language: 'vi', text: 'căn phòng', explanation: 'file:///private'},
+  ]}]};
+  const row = await accept(draft, JSON.stringify(linked));
+  await generateInfographic(row, 'Shorten the meaning.', 'test-only', 'test-model', new AbortController().signal,
+    async (_key, _model, messages) => {
+      const prompt = messages[1].content;
+      assert.match(prompt, /Preserve existing comparisons/);
+      assert.match(prompt, /房间.*fángjiān.*căn phòng/);
+      assert.doesNotMatch(prompt, /hidden\.png|file:\/\/\/private/);
+      return bytes;
+    });
+});
+
 test('cancelled, unauthorized and late generations do not overwrite newer work', async () => {
   const {store, draft, accept} = await session();
   const controller = new AbortController();

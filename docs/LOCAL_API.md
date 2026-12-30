@@ -167,7 +167,7 @@ Restart a long-running headless reader to pick up the new entries. This command 
 | `set_word_levels` | Saves words as `new`, `learning` or `known`, with the time, through Miteiru's own store. |
 | `list_practice_requests` | Lists pending sentence, word map and translation requests. Pass `id` to fetch a single queued request. |
 | `answer_practice_request` | Saves a generated sentence, a word map or annotated feedback for one pending request. |
-| `infographic_schema` | Returns the editable [Japanese study sheet](STUDY_INFOGRAPHICS.md) schema and field patch format. |
+| `infographic_schema` | Returns the editable [Japanese study sheet](STUDY_INFOGRAPHICS.md) schema and patch format, including [phrase comparisons](STUDY_INFOGRAPHICS.md#compare-words-and-phrases-across-languages) for Japanese, both Mandarin scripts, Cantonese and Vietnamese. |
 | `list_infographics` | Lists shared drafts by stable id, revision, source, pending status and issue count. |
 | `get_infographic` | Reads one shared candidate by `id`, including syntax or field errors and image dimensions. |
 | `list_infographic_requests` | Lists pending generation and editing requests. Pass the request `id` to work on just one. |

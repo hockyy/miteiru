@@ -98,6 +98,36 @@ function mount(t: TestContext, content: unknown, options: Partial<Props> = {}) {
 
 const has = (elements: Element[], path: string) => elements.some(item => item.props['data-path'] === path);
 
+test('adding and editing a phrase keeps other fields and exposes a stale reading after changing languages', async t => {
+  const form = mount(t, sheet);
+  form.press('Add comparison');
+  form.type('/comparisons/0/text', '走る');
+  form.type('/comparisons/0/meaning', 'run');
+  assert.doesNotMatch(form.text(), /Leave it empty/);
+  form.press('Add expression');
+  const entry = '/comparisons/0/entries/0';
+  const choose = (language: string) => {
+    const option = form.elements().find(item => item.props.type === 'radio' && item.props.value === language);
+    option.props.onChange();
+    form.render();
+  };
+  choose('yue');
+  assert.match(form.text(), /Jyutping with tone numbers/);
+  form.type(entry + '/text', '跑');
+  form.type(entry + '/reading', 'paau2');
+  choose('vi');
+  assert.equal(form.at(entry + '/reading').props.value, 'paau2');
+  assert.match(form.text(), /omit the separate reading/);
+  assert.equal(describePath(entry + '/text'), 'Comparison 1 · Expression 1 · Wording');
+  form.press('Leave it out');
+  assert.equal(has(form.elements(), entry + '/reading'), false);
+  form.type(entry + '/text', 'chạy');
+  assert.equal(form.at(entry + '/text').props.lang, 'vi');
+  assert.match(form.text(), /Nothing to fix/);
+  await form.save();
+  assert.deepEqual(form.saves, [{...sheet, comparisons: [{text: '走る', meaning: 'run', entries: [{language: 'vi', text: 'chạy'}]}]}]);
+});
+
 test('shows a complete sheet without reporting an edit or offering a save', t => {
   const form = mount(t, sheet);
   assert.deepEqual(form.dirty, [false]);
