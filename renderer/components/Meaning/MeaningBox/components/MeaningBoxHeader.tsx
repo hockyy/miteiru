@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '../../../Utils/Button';
 import { FaChevronLeft, FaChevronRight, FaStop, FaVolumeUp } from 'react-icons/fa';
+import { UI_ACTION_BTN } from '../../../UI';
 import { MEANING_HEADER } from '../../meaningBoxTheme';
 import { HSK_COLORS, hskLabel, type HskLevel } from '../../../../utils/mandarinHsk';
 import { RomajiedContent } from './RomajiedContent';
@@ -21,8 +22,12 @@ type MeaningBoxHeaderProps = {
   setMeaning: (value: string) => void;
   subtitleStyling: typeof defaultMeaningBoxStyling;
   speaking: boolean;
-  speechSupported: boolean;
+  canSpeak: boolean;
   onSpeak: () => void;
+  /** Words for the button where listening gives something away. */
+  speakHint?: string;
+  /** Why nothing can be heard, and what to do about it. */
+  speechNote?: React.ReactNode;
   onPrevious: () => void;
   onNext: () => void;
   getLearningState?: ((term: string) => number) | null;
@@ -32,6 +37,25 @@ type MeaningBoxHeaderProps = {
   /** Closes the popup; the button shows only when given. */
   onClose?: (() => void) | null;
 };
+
+function SpeakButton({speaking, disabled, hint, onPress}: { speaking: boolean; disabled: boolean; hint?: string; onPress: () => void }) {
+  const name = speaking ? 'Stop speaking' : 'Pronounce this word';
+  const icon = speaking ? <FaStop aria-hidden="true" /> : <FaVolumeUp aria-hidden="true" />;
+  // The hint must be readable before it is pressed, so it is on the button and never only in a tooltip.
+  if (hint) return <button type="button" onClick={onPress} disabled={disabled} className={UI_ACTION_BTN}>{icon} {speaking ? 'Stop' : hint}</button>;
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      disabled={disabled}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-yellow-300 bg-yellow-100 text-base text-blue-900 shadow-[0_2px_0_0_#fde68a] transition-all hover:-translate-y-0.5 hover:bg-yellow-200 disabled:cursor-not-allowed disabled:opacity-40"
+      aria-label={name}
+      title={name}
+    >
+      {icon}
+    </button>
+  );
+}
 
 /** Sticky top bar: prev/next senses, TTS, headword ruby, learning star. */
 export const MeaningBoxHeader = ({
@@ -44,8 +68,10 @@ export const MeaningBoxHeader = ({
   setMeaning,
   subtitleStyling,
   speaking,
-  speechSupported,
+  canSpeak,
   onSpeak,
+  speakHint,
+  speechNote,
   onPrevious,
   onNext,
   getLearningState,
@@ -98,16 +124,7 @@ export const MeaningBoxHeader = ({
     </div>}
 
     <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3">
-      <button
-        type="button"
-        onClick={onSpeak}
-        disabled={!speechSupported}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-yellow-300 bg-yellow-100 text-base text-blue-900 shadow-[0_2px_0_0_#fde68a] transition-all hover:-translate-y-0.5 hover:bg-yellow-200 disabled:cursor-not-allowed disabled:opacity-40"
-        aria-label={speaking ? 'Stop speaking' : 'Pronounce this word'}
-        title={speaking ? 'Stop speaking' : 'Pronounce this word'}
-      >
-        {speaking ? <FaStop aria-hidden="true" /> : <FaVolumeUp aria-hidden="true" />}
-      </button>
+      {!speakHint && <SpeakButton speaking={speaking} disabled={!canSpeak} onPress={onSpeak} />}
 
       <div
         className="flex min-w-0 flex-wrap items-center justify-center gap-3"
@@ -124,6 +141,9 @@ export const MeaningBoxHeader = ({
         ))}
       </div>
     </div>
+
+    {speakHint && <SpeakButton speaking={speaking} disabled={!canSpeak} hint={speakHint} onPress={onSpeak} />}
+    {speechNote && <div className="w-full max-w-lg text-sm text-blue-900">{speechNote}</div>}
 
     {hsk && <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-xs font-bold text-blue-900"
                   title="HSK 3.0 level">

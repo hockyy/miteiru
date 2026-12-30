@@ -292,6 +292,16 @@ For “save word two”, use the current instance and `app_action` with `id` of 
 
 Word lookups opened from Practice omit the word, definitions, related terms and inflections from snapshots. A private `note.related` uses a one-based number. A private `lookup.level` always asks before changing vocabulary.
 
+#### Pronounce the selected line or word on Windows
+
+Open Read, select a line and inspect `state.read.speech`. When `available` is true, ask the learner to play the selected line using `read.listen` with `{}` or `{"slow":true}` for 0.8× speed. Use `read.stop` during preparation or playback. Changing the line or leaving Read stops the sound. The line stays out of speech status. When offered, `read.voice` takes a listed `name` and `read.checkVoices` retries discovery without playing anything. The voice choice applies to that language in Read, Practice and word lookups.
+
+In a Windows dictionary popup or flashcard, inspect `state.lookup.speech`. Use `lookup.speak`, `lookup.stop` or `lookup.checkVoices` with no inputs when offered. Pronouncing a flashcard before revealing it can give away the reading. Ask for a hint only if the learner wants one. Where Japanese dictionary entries give different readings for the same spelling, the selected entry supplies its kana. A system voice can still mispronounce a word, particularly a Chinese character with several readings.
+
+Each assistant request to speak needs a fresh learner decision. No action accepts arbitrary speech text, a file, or an approval argument. Active captions can pick up speaker output and send it to paired viewers. Starting captions stops current playback. While captions may be active Miteiru warns before speaking. In the hidden test profile all speaker prompts are declined.
+
+Windows uses only installed voices. If the language has no matching voice, add one under **Windows Settings → Time & language → Speech** and choose **Check again**. The word popup no longer tries browser speech on Windows. Other platforms keep their existing speech service, which may process words online.
+
 #### Listen to a Practice sentence
 
 On Windows, open a review or word map and call `inspect_app`. Read `state.review.speech`. With `available: true`, call `app_action` with the current instance, `id` of `review.listen` and `inputs` of `{"slow":true}` for 0.8× speed, or `{}` for normal speed. The learner decides at the speaker prompt each time. Only the visible study sentence can be read. No arbitrary text, audio or approval parameter is accepted.

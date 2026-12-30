@@ -88,7 +88,7 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
       return speech.wav();
     },
   };
-  const running = voices || words ? new Set([...parts, 'PracticeReview', 'ReadAloud', 'SuggestedWords']) : parts;
+  const running = voices || words ? new Set([...parts, 'PracticeReview', 'ReadAloud', 'VoiceHelp', 'SpeechFailure', 'SuggestedWords']) : parts;
   const saves: string[] = [];
   const {appControls, TranslationPractice} = loadHooks<typeof import('./studyControlsFixture')>('tests/helpers/studyControlsFixture.ts', main, native, {
     ai: {
@@ -123,7 +123,10 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   };
   globals.window = {
     ...(voices && {
-      miteiru: {platform: 'win32'},
+      // Captions are off on this PC. A test turns them on for the page with props.captioning.
+      miteiru: {platform: 'win32', liveCaptions: {
+        getState: async () => ({state: 'stopped', running: false}), onState: () => () => {}, onError: () => () => {},
+      }},
       miteiruStore: {
         get: async (key: string, fallback: unknown) => speech.settings.has(key) ? speech.settings.get(key) : fallback,
         set: async (key: string, value: unknown) => { speech.settings.set(key, value); },
@@ -222,8 +225,8 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
     else globals.Audio = outsideAudio;
   });
 
-  // A view that has just opened starts loading in its first render.
-  const update = async () => { for (let pass = 0; pass < 2; pass++) { await settle(); render(); } };
+  // A view that has just opened starts loading in its first render. Listening then waits for the captions' state and the voices in turn.
+  const update = async () => { for (let pass = 0; pass < 4; pass++) { await settle(); render(); } };
 
   // The parts left as elements keep nothing between two readings.
   const html = (tree = render()) => run(new HookHost(), () => renderToStaticMarkup(React.createElement(React.Fragment, null, tree)));

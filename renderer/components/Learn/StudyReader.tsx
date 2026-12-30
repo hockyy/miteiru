@@ -1,10 +1,17 @@
 import React from 'react';
 import { BookOpen, Captions, ImagePlus, Layers, Languages, Sparkles } from 'lucide-react';
+import { useAppControls } from '../../hooks/useAppControls';
+import { useCaptioning } from '../../hooks/useCaptioning';
+import { useSpokenText } from '../../hooks/useSpokenText';
 import { MiteiruSubtitleSlot, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL, UI_TEXTAREA } from '../UI';
 import { Button } from '../Utils/Button';
 import { fitsSheet, MAX_SHEET_SOURCE } from './InfographicSheets';
+import { ReadAloud } from './ReadAloud';
 
 interface StudyReaderProps {
+  lang: string;
+  /** On screen, with no word popup or study sheet over it. */
+  visible: boolean;
   languageName: string;
   sentenceInput: string;
   directInput: string;
@@ -32,12 +39,18 @@ interface StudyReaderProps {
 const action = 'py-1.5';
 
 export function StudyReader({
-  languageName, sentenceInput, directInput, onInput, subtitle, grammar,
+  lang, visible, languageName, sentenceInput, directInput, onInput, subtitle, grammar,
   onLiveCaptions, translation, onTranslate, autoTranslate, onToggleAutoTranslate,
   hasApiKey, analysis, isAnalyzing, isBuildingAnkiCard, onAnalyze, onBuildAnkiCard, onOpenSettings,
   onStudySheet, hasStudySheet, studySheets,
 }: StudyReaderProps) {
-  const hasText = !!directInput.trim();
+  const line = directInput.trim();
+  const hasText = !!line;
+  const captioning = useCaptioning(visible && hasText);
+  const spoken = useSpokenText({ lang, text: line, active: visible && hasText, captioning, what: 'sentence' });
+  const canListen = hasText && spoken.speech.supported;
+  // Its own scope, so the line itself never comes near a snapshot.
+  useAppControls(visible && canListen ? { scope: 'read', state: spoken.state, actions: spoken.actions } : null);
 
   return (
     <div className="w-full min-w-0 space-y-4 text-blue-950">
@@ -69,6 +82,10 @@ export function StudyReader({
       {/* PrimarySubtitle also clears the copy shortcut when the last line is erased. */}
       <section hidden={!hasText} aria-label="Selected sentence" className={UI_SECTION}>
         <MiteiruSubtitleSlot className="overflow-x-auto px-2 py-4">{subtitle}</MiteiruSubtitleSlot>
+        {canListen && <div className="px-3 pb-3">
+          <ReadAloud speech={spoken.speech} labels={spoken.labels} text={line} lang={lang} check={spoken.check}
+            available={spoken.state.speech.available} onListen={spoken.listen} onCheck={() => void spoken.checkVoices()} />
+        </div>}
         {hasText && (
           <>
             <div className="flex flex-wrap items-center gap-2 border-t border-blue-100 bg-blue-50/50 p-3">

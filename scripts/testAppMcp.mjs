@@ -176,6 +176,67 @@ async function checkSpeech() {
   }
 }
 
+async function checkSpeaker(scope, id, fields, requests) {
+  const idle = () => {
+    assert.deepEqual(snapshot.state[scope].speech, {
+      available: japaneseVoice, speaking: null, failed: !japaneseVoice, error: japaneseVoice ? null : 'no-voice',
+    });
+    assert.ok(!control(scope + '.stop'));
+  };
+  await waitFor(s => s.state[scope]?.speech?.available || s.state[scope]?.speech?.failed, id + ' voice discovery');
+  idle();
+  if (!japaneseVoice) {
+    assert.ok(!control(id));
+    const check = control(scope + '.checkVoices');
+    assert.ok(check && !check.requiresDecision && !check.mayRequireDecision);
+    assert.deepEqual(check.inputs, {});
+    await act(check.id);
+    await waitFor(s => s.state[scope]?.speech?.error === 'no-voice', id + ' missing voice after recheck');
+    assert.ok(!control(id));
+    idle();
+    return;
+  }
+
+  // Only the hidden test window gets these requests. It declines every speaker prompt.
+  const request = inputs => tool('app_action', {instance: snapshot.instance, id, inputs});
+  assert.deepEqual(control(id)?.inputs, fields);
+  assert.equal(control(id).requiresDecision, true);
+  await assert.rejects(request({confirmed: true}), /Unknown argument: confirmed/);
+  await assert.rejects(request({text: 'injected fixture'}), /Unknown argument: text/);
+  for (const inputs of requests) {
+    assert.equal(control(id)?.requiresDecision, true);
+    await assert.rejects(request(inputs), error => {
+      assert.match(error.message, /did not approve/);
+      assert.doesNotMatch(error.message, /猫|ねこ|本を買いました/);
+      return true;
+    });
+    snapshot = await tool('inspect_app');
+    idle();
+  }
+}
+
+async function checkLookupSpeech() {
+  if (process.platform !== 'win32') return;
+  await waitFor(s => s.state.lookup?.word === '猫', 'Japanese word in the popup');
+  await checkSpeaker('lookup', 'lookup.speak', {}, [{}]);
+  assert.equal(snapshot.state.lookup.speaking, false);
+  assert.ok(!control('lookup.voice'));
+  if (snapshot.state.flash) {
+    assert.equal(snapshot.state.flash.answerShown, false);
+    assert.ok(!('headwords' in snapshot.state.lookup) && !('definitions' in snapshot.state.lookup));
+  }
+}
+
+async function checkReadSpeech() {
+  if (process.platform !== 'win32') return;
+  await checkSpeaker('read', 'read.listen', {slow: {type: 'boolean', optional: true}}, [{}, {slow: true}]);
+  assert.equal(snapshot.state.study.selectedIndex, 1);
+  const read = snapshot.state.read;
+  assert.deepEqual(Object.keys(read).sort(), control('read.voice') ? ['speech', 'voice'] : ['speech']);
+  if (read.voice != null) assert.ok(control('read.voice').inputs.name.enum.includes(read.voice));
+  assert.doesNotMatch(JSON.stringify(read), /猫です|本を買いました/);
+}
+
 async function checkPractice() {
   const sentence = 'I saw a cat.';
   const attempt = '昨日、catを見ました。';
@@ -545,6 +606,7 @@ async function checkLearning() {
   await act('words.close');
   await act('study.lookup', {word: '猫'});
   await waitFor(s => s.state.lookup?.definitions?.length, 'dictionary lookup');
+  await checkLookupSpeech();
   await act('lookup.close');
   await act('app.home');
   const original = await readJapaneseCard('猫');
@@ -556,8 +618,14 @@ async function checkLearning() {
   assert.equal(snapshot.state.flash.dueLearning, 1);
   await act('flash.deck', {deck: 'learning'});
   await waitFor(s => s.state.flash.deckSize === 1 && s.state.flash.deck === 'learning', 'Learning cards only');
+  await checkLookupSpeech();
   await act('flash.reveal');
   assert.ok(snapshot.state.flash.answerShown && snapshot.state.flash.word === '猫');
+  if (process.platform === 'win32') {
+    assert.equal(snapshot.state.lookup.speaking, false);
+    assert.equal(snapshot.state.lookup.speech.speaking, null);
+    assert.ok(!control('lookup.stop'));
+  }
   assert.ok(control('flash.banish').requiresDecision);
   const before = Date.now();
   await act('flash.grade', {difficulty: 'good'});
@@ -766,6 +834,7 @@ try {
   await act('study.panel', {panel: 'sentences', open: true});
   await act('study.line', {index: 1});
   assert.equal(snapshot.state.study.selectedIndex, 1);
+  await checkReadSpeech();
   if (sheets) {
     await waitFor(() => control('infographic.fromRead'), 'selected line available for a private sheet');
     await act('infographic.fromRead');

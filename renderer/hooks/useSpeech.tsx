@@ -8,13 +8,14 @@ interface SpeechOptions {
   volume?: number;
 }
 
-const useSpeech = () => {
+/** The browser's own voices, which may be online. Windows uses useSpokenText instead, and leaves this disabled. */
+const useSpeech = (enabled = true) => {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [speaking, setSpeaking] = useState(false);
   const [supported, setSupported] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       setSupported(true);
 
       const updateVoices = () => {
@@ -28,7 +29,7 @@ const useSpeech = () => {
         window.speechSynthesis.onvoiceschanged = null;
       };
     }
-  }, []);
+  }, [enabled]);
 
   const speak = useCallback((text: string, options: SpeechOptions = {}) => {
     if (!supported) {

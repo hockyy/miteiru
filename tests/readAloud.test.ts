@@ -114,7 +114,55 @@ test('only visible Windows cards enumerate installed voices, with a separate sav
   input.lang = 'ja';
   assert.equal((await ready()).voice, 'jp-2');
   assert.deepEqual(keys, ['tts.voice.ja', 'tts.voice.ja', 'tts.voice.vi', 'tts.voice.ja']);
-  assert.deepEqual(calls, ['ja', 'vi', 'ja'].map(lang => ({command: 'speech_voices', args: {lang}})));
+  assert.deepEqual(calls, ['ja', 'vi'].map(lang => ({command: 'speech_voices', args: {lang}})));
+});
+
+test('reopening shares pending discovery, rereads the selection and refreshes only on request', async t => {
+  const {read, ready, mock, input, calls, keys, settings} = speech(t);
+  const found = deferred<SpeechVoice[]>();
+  mock.installed = () => found.promise;
+  read();
+  input.active = false;
+  read();
+  input.active = true;
+  settings.set('tts.voice.ja', 'jp-2');
+  read();
+  found.resolve(voices);
+  assert.equal((await ready()).voice, 'jp-2');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(keys, ['tts.voice.ja', 'tts.voice.ja']);
+  mock.installed = async () => [voices[0]];
+  await read().reloadVoices();
+  assert.equal(read().voice, 'jp-1');
+  assert.equal(calls.length, 2);
+  input.active = false;
+  read();
+  input.active = true;
+  assert.equal((await ready()).voice, 'jp-1');
+  assert.equal(calls.length, 2);
+});
+
+test('discovery failures and removed voices never poison later openings', async t => {
+  const {read, ready, mock, input, calls} = speech(t);
+  async function reopen() {
+    input.active = false;
+    read();
+    input.active = true;
+    return ready();
+  }
+  mock.installed = async () => { throw new Error(input.text); };
+  assert.equal((await ready()).error, 'failed');
+  input.text = 'Another line';
+  assert.equal(read().error, 'failed', 'the retry button must survive changing lines');
+  mock.installed = async () => [];
+  assert.equal((await reopen()).error, 'no-voice');
+  mock.installed = async () => voices;
+  assert.equal((await reopen()).voice, 'jp-1');
+  mock.synthesize = async () => { throw 'no-voice'; };
+  assert.equal(await read().listen(false), false);
+  mock.installed = async () => [voices[1]];
+  assert.equal((await reopen()).voice, 'jp-2');
+  assert.equal(calls.filter(call => call.command === 'speech_voices').length, 4);
 });
 
 test('check again ignores late voice lists and recovers from missing voices and discovery errors', async t => {

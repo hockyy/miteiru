@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Ear, Lightbulb, MessagesSquare, WholeWord } from 'lucide-react';
 import type { PracticeChange, PracticeFeedback, PracticeKind, PracticeSpan } from '../../utils/translationPractice';
 import { getLanguageDisplayName } from '../../languages/manifest';
@@ -6,10 +6,11 @@ import { UI_ACTION_BTN, UI_SECTION } from '../UI';
 import { CopyButton } from '../Utils/CopyButton';
 import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
-import { canRead, lacksVoice, ReadAloud, voiceLabels } from './ReadAloud';
+import { ReadAloud } from './ReadAloud';
 import { saveWordQuestion, SuggestedWords, wordStatus } from './SuggestedWords';
-import { appControls, useAppControls } from '../../hooks/useAppControls';
-import { useReadAloud } from '../../hooks/useReadAloud';
+import { useAppControls } from '../../hooks/useAppControls';
+import { useCaptioning } from '../../hooks/useCaptioning';
+import { useSpokenText } from '../../hooks/useSpokenText';
 import { useSuggestedWords, type SuggestedWord } from '../../hooks/useSuggestedWords';
 
 export const categories: Record<PracticeKind, [string, string]> = {
@@ -158,9 +159,6 @@ interface ReviewProps {
   onSaveWord?: (word: string) => Promise<'saved' | 'unchanged'>;
 }
 
-// Whether captions hear the PC depends on their audio source, so this says only what could happen.
-const captionWarning = 'Live captions may pick up the sound. If you’re sharing, viewers could see this sentence.';
-
 export function PracticeReview({
   feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true, covered = false, captioning = false,
   getLearningState, onSaveWord,
@@ -181,26 +179,12 @@ export function PracticeReview({
   // Only the study-language sentence on this card is ever read. Another try, a covered answer or another view
   // replaces the card, which stops it.
   const studyText = toEnglish ? sentence : translation;
-  const speech = useReadAloud({ lang: studyLang, text: studyText, active: visible && !covered && selected === null });
-  const readable = canRead(speech, studyText);
-  const voices = speech.voices ?? [];
-  const labels = voiceLabels(voices);
-  const [check, setCheck] = useState<'' | 'checking' | 'missing'>('');
-  const checkVoices = async () => {
-    setCheck(lacksVoice(speech) ? 'checking' : '');
-    await speech.reloadVoices();
-    setCheck('missing');
-  };
-  const listen = (slow: boolean) => {
-    if (!captioning || window.confirm(`${captionWarning}\n\nRead it aloud?`)) void speech.listen(slow);
-  };
-  const captioned = useRef(captioning);
-  useLayoutEffect(() => {
-    if (captioning && !captioned.current) speech.stop();
-    captioned.current = captioning;
-  }, [captioning, speech]);
-  // Subscribe before playback so even a popup that opens during synthesis cancels the request.
-  useLayoutEffect(() => visible ? appControls.onModalOpen(speech.stop) : undefined, [visible, speech.stop]);
+  // Keep the page's early warning while starting, and guard a disconnected bridge as well.
+  const live = useCaptioning(visible);
+  const {speech, labels, check, checkVoices, listen, state, actions} = useSpokenText({
+    lang: studyLang, text: studyText, active: visible && !covered && selected === null,
+    captioning: captioning || live, what: 'sentence', refreshOnOpen: true,
+  });
   const suggested = useSuggestedWords({
     lang: studyLang, suggestion: translation, answer: attempt, spoken: !!spoken,
     active: visible && !toEnglish && !mapOnly && !correct && !!getLearningState && !!onSaveWord,
@@ -234,33 +218,14 @@ export function PracticeReview({
     scope: 'review',
     state: {
       tab, view, sourceLang, targetLang, mapOnly, notes: changes.length,
-      // The code says whether to add a voice or just try again. It never contains the sentence.
-      speech: { available: readable, speaking: speech.speaking, failed: !!speech.error, error: speech.error },
-      ...(voices.length > 1 && { voice: labels[voices.findIndex(voice => voice.id === speech.voice)] ?? null }),
+      ...state,
       // Numbers as the learner sees them. The words themselves stay on the page.
       ...(wordsInReach && {
         words: { token: suggested.token, items: words.map((word, index) => ({ number: index + 1, status: statusOf(word) })) },
       }),
     },
     actions: {
-      listen: readable && !speech.speaking && {
-        label: 'Read the study-language sentence on this card aloud with a voice installed on this PC. Its text stays in the window. '
-          + 'This returns once it starts. Check state.review.speech for a failure, and use review.stop at any time.',
-        args: { slow: { type: 'boolean', optional: true } },
-        // Speakers can be overheard, so the learner decides every time, even though nothing is sent.
-        confirm: `Read this sentence aloud through your speakers?${captioning ? ` ${captionWarning}` : ''}`,
-        // Only one action runs at a time. Waiting for Windows here would keep review.stop out until the audio is ready.
-        run: ({slow}) => { void speech.listen(!!slow); },
-      },
-      stop: !!speech.speaking && { label: 'Stop reading aloud.', run: speech.stop },
-      voice: voices.length > 1 && {
-        label: 'Choose the installed voice for this language. Nothing is read aloud.',
-        args: { name: { type: 'string', enum: labels } },
-        run: ({name}) => speech.setVoice(voices[labels.indexOf(name)].id),
-      },
-      checkVoices: speech.supported && (lacksVoice(speech) || (speech.error === 'failed' && !speech.voices)) && {
-        label: 'Look again for an installed voice, after the learner adds one in Windows Settings. Nothing is read aloud.', run: checkVoices,
-      },
+      ...actions,
       saveWord: wordsInReach && savingWord === null && words.some(word => statusOf(word) === 'new') && {
         label: 'Save one new word from the suggestion to Learning, by the number beside it on screen. The learner sees the word and '
           + 'decides each time. Check its status in state.review.words afterwards.',

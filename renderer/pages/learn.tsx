@@ -473,7 +473,7 @@ function Learn() {
                   onCopyCaption={addCaptionToRead}
                   onOpenHistory={showPreview ? () => showView('live') : undefined}
                 />}
-                {readOpen && <StudyReader
+                {readOpen && <StudyReader lang={lang} visible={reading && !meaning && !studio.open}
                   languageName={languageName} sentenceInput={sentenceInput} directInput={directInput}
                   onInput={editText}
                   subtitle={<PrimarySubtitle setMeaning={setMeaning} currentTime={currentTime}

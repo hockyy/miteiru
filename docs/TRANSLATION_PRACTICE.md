@@ -24,6 +24,8 @@ Choose **+ Learning** beside one word to add its dictionary form to Flashcards. 
 
 ### Listen to a review on Windows
 
+The same installed voice also reads the selected line in **Study → Read** and pronounces individual words in the dictionary. On Windows the word popup now explains how to add a missing voice. Pronouncing a flashcard on its front is a hint that can reveal the reading. See [voice controls](LOCAL_API.md#pronounce-the-selected-line-or-word-on-windows).
+
 On a review or word map, choose **Listen** under the study-language sentence or **Slow** for 0.8× speed. For a translation into English you hear the original. In the other direction you hear the suggested translation. Use **Stop** while the voice prepares or speaks. Switching tries, covering the answer, opening an explanation or leaving the card stops the sound.
 
 This uses installed Windows voices and keeps the audio in memory. For a missing voice, open **Windows Settings → Time & language → Speech → Add voices** and choose the matching language and region. Return to the card and choose **Check again**. With several matching voices you can pick one per language. Sentences can be up to 500 characters.

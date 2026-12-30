@@ -44,11 +44,14 @@ export class AppControls {
 
   register(key: symbol, scope: AppScope | null) {
     const prior = this.mounted.get(key);
+    // Sections can mount asynchronously inside an existing dialog. Its Stop button
+    // stays reachable until a different dialog opens over it.
+    const name = scope && dialog(scope);
+    const opens = name && (!prior || dialog(prior) !== name)
+      && ![...this.mounted.values()].some(item => dialog(item) === name);
     if (!scope || (prior && dialog(prior) !== dialog(scope))) this.mounted.delete(key);
     if (scope) this.mounted.set(key, scope);
-    if (scope && dialog(scope) && (!prior || dialog(prior) !== dialog(scope))) {
-      this.modalListeners.forEach(listener => listener());
-    }
+    if (opens) this.modalListeners.forEach(listener => listener());
     // An edit can change without changing its redacted description. A
     // close decision taken before this commit must not cover the new text.
     if (prior?.dirty || scope?.dirty) this.draftListeners.forEach(listener => listener());

@@ -1,11 +1,14 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { defaultMeaningBoxStyling } from '../../../utils/CJKStyling';
+import { useCaptioning } from '../../../hooks/useCaptioning';
 import useSpeech from '../../../hooks/useSpeech';
+import { useSpokenText } from '../../../hooks/useSpokenText';
 import { useStoreData } from '../../../hooks/useStoreData';
 import { DEFAULT_OPENROUTER_MODEL } from '../../../utils/openRouterConstants';
 import { useUserNotes } from '../../../hooks/useUserNotes';
 import { useAppControls } from '../../../hooks/useAppControls';
 import { getDictionaryDefinitions } from '../meaningEntries';
+import { spokenWord } from '../spokenWord';
 import { getUserDictionaryProvenance } from '../userDictionaryProvenance';
 import { UserNotesSection } from '../UserNotesSection';
 import { CharacterSection } from '../../Radicals/CharacterSection';
@@ -13,6 +16,7 @@ import { CharacterContent } from './components/entries/CharacterContent';
 import { MeaningContent } from './components/entries/MeaningContent';
 import { DictionarySection } from './components/DictionarySection';
 import { GrammarInLine } from '../../Learn/GrammarInLine';
+import { lacksVoice, SpeechFailure, VoiceHelp } from '../../Learn/ReadAloud';
 import { ConversationSection } from './components/ConversationSection';
 import { InflectionSection } from './components/InflectionSection';
 import { MeaningBoxHeader } from './components/MeaningBoxHeader';
@@ -71,7 +75,6 @@ const MeaningBox = ({
   onNoteEditingChange,
   sentenceCopyKey = null,
 }: MeaningBoxProps) => {
-  const { speak, stop, speaking, supported } = useSpeech();
   const [selectedVoice] = useStoreData('tts.option.voice', '');
   const [openRouterApiKey] = useStoreData('openrouter.apiKey', '');
   const [openRouterModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
@@ -98,10 +101,29 @@ const MeaningBox = ({
     meaningContent,
     tokenizeMiteiru,
   );
-  const speechText = useMemo(
-    () => romajiedData[0]?.romajied.map((token) => token.origin).join('') || meaning,
-    [meaning, romajiedData],
-  );
+  // Taken from the entry on screen. The header's ruby loads after it, and until then still holds the previous word.
+  // A Chinese entry can list several written forms, and only the one looked up is read.
+  const forms = lang === videoConstants.japaneseLang
+    ? meaningContent.single.map(form => form.text)
+    : (meaningContent.simplified?.includes(meaning) ? meaningContent.simplified : meaningContent.content)?.split('，') ?? [];
+  const written = (forms.includes(meaning) ? meaning : forms[0]) || meaning;
+  // A flashcard's front can still be heard, because the learner may want that hint. Vietnamese spelling already shows the sound.
+  const givesAway = !showMeaning && lang !== videoConstants.vietnameseLang;
+  const caution = givesAway ? 'This gives away its reading.' : undefined;
+  // This panel also opens over videos and flashcards, where Windows Live Captions can go on listening, so it looks for itself.
+  const captioning = useCaptioning(isOpen);
+  const spoken = useSpokenText({
+    lang, text: isOpen ? spokenWord(lang, written, otherMeanings, meaningIndex) : '', active: isOpen, captioning, what: 'word', caution,
+  });
+  const { speech } = spoken;
+  const { stop: stopSpeech } = speech;
+  // Two entries can be spelled and read alike, so moving to another one stops the sound itself.
+  useLayoutEffect(() => stopSpeech(), [meaningIndex, stopSpeech]);
+  // On Windows only an installed voice ever reads a word. There is no way back to the browser's, which may be online.
+  const offline = speech.supported;
+  const browser = useSpeech(!offline);
+  const speaking = offline ? !!speech.speaking : browser.speaking;
+  const [helpFor, setHelpFor] = useState('');
 
   useMeaningCopyShortcuts(isOpen, meaning, rubyHtmlContent);
 
@@ -157,13 +179,20 @@ const MeaningBox = ({
     userNote,
   });
 
-  const handleSpeak = useCallback(() => {
-    if (speaking) {
-      stop();
-    } else {
-      speak(speechText, { lang, voice: selectedVoice });
-    }
-  }, [lang, selectedVoice, speak, speaking, speechText, stop]);
+  const unavailable = lacksVoice(speech) || (speech.error === 'failed' && !speech.voices);
+  const speakInBrowser = () => browser.speak(written, { lang, voice: selectedVoice });
+  const handleSpeak = () => {
+    if (speaking) (offline ? speech : browser).stop();
+    else if (!offline) speakInBrowser();
+    else if (unavailable) setHelpFor(meaning);
+    else spoken.listen();
+  };
+  // Help for a missing voice waits until the learner asks to hear this word.
+  const helping = offline && helpFor === meaning;
+  const checkVoices = () => void spoken.checkVoices();
+  const speechNote = helping && (lacksVoice(speech) || spoken.check === 'checking')
+    ? <VoiceHelp lang={lang} check={spoken.check} onCheck={checkVoices} />
+    : offline && speech.error === 'failed' && (helping || speech.voices) ? <SpeechFailure voices={speech.voices} onCheck={checkVoices} /> : null;
 
   const handleClose = useCallback(() => setMeaning(''), [setMeaning]);
 
@@ -207,7 +236,7 @@ const MeaningBox = ({
   useAppControls(isOpen ? {
     scope: 'lookup', modal: popup && 'lookup',
     state: {
-      ...(privateLookup ? {privateLookup: true} : {word: meaning}), lang, speaking, level: getLearningState?.(meaning),
+      ...(privateLookup ? {privateLookup: true} : {word: meaning}), lang, speaking, ...(offline && {speech: spoken.state.speech}), level: getLearningState?.(meaning),
       entry: meaningIndex + 1, count: otherMeanings.length, exporting: isExportingAnki,
       ...(showMeaning && !privateEntry && !privateLookup && {
         notFound: !!meaningContent.notFound, definitions: getDictionaryDefinitions(meaningContent, lang).slice(0, 30),
@@ -229,12 +258,17 @@ const MeaningBox = ({
         },
         run: ({level}) => setLearningLevel(meaning, level),
       },
-      speak: supported && !speaking && {
+      speak: offline ? spoken.actions.listen && {
+        ...spoken.actions.listen,
+        label: 'Pronounce this word with a voice installed on this PC. This returns once it starts. '
+          + 'Check state.lookup.speech for a failure, and use lookup.stop at any time.',
+      } : browser.supported && !speaking && {
         label: 'Pronounce this word',
-        confirm: 'Read this term aloud? Your selected speech service may process it online.',
-        run: handleSpeak,
+        confirm: ['Read this term aloud? Your selected speech service may process it online.', caution].filter(Boolean).join(' '),
+        run: speakInBrowser,
       },
-      stop: speaking && {label: 'Stop pronunciation', run: stop},
+      stop: offline ? spoken.actions.stop : speaking && {label: 'Stop pronunciation', run: browser.stop},
+      checkVoices: offline && spoken.actions.checkVoices,
       anki: !isExportingAnki && {
         label: 'Preview this word for Anki (learner confirms in Miteiru)', run: () => { void exportToAnki(); },
       },
@@ -264,8 +298,10 @@ const MeaningBox = ({
             setMeaning={setMeaning}
             subtitleStyling={headerStyling}
             speaking={speaking}
-            speechSupported={supported}
+            canSpeak={offline ? speaking || unavailable || spoken.state.speech.available : browser.supported}
             onSpeak={handleSpeak}
+            speakHint={givesAway ? 'Hear it · gives away the reading' : undefined}
+            speechNote={speechNote}
             onPrevious={goToPreviousMeaning}
             onNext={goToNextMeaning}
             getLearningState={getLearningState}

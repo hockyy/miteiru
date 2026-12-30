@@ -16,6 +16,7 @@ interface SpeechInput {
   lang: string;
   text: string;
   active: boolean;
+  refreshOnOpen?: boolean;
 }
 
 interface ReadAloud {
@@ -33,6 +34,21 @@ interface ReadAloud {
 const windows = () => typeof window !== 'undefined' && window.miteiru?.platform === 'win32';
 const voiceKey = (lang: string) => `tts.voice.${lang}`;
 const installed = (lang: string) => invoke<SpeechVoice[]>('speech_voices', {lang});
+// Share in-flight discovery too, so a quick succession of popups needs just one Windows call.
+// Only the installed voices belong here. Each opening reads the learner's current selection.
+const voiceLists = new Map<string, Promise<SpeechVoice[]>>();
+function voicesFor(lang: string) {
+  const cached = voiceLists.get(lang);
+  if (cached) return cached;
+  const pending = installed(lang);
+  voiceLists.set(lang, pending);
+  const forget = () => {
+    if (voiceLists.get(lang) === pending) voiceLists.delete(lang);
+  };
+  void pending.then(list => { if (!list?.length) forget(); }, forget);
+  return pending;
+}
+
 const synthesize = (lang: string, text: string, voice: string, slow: boolean) =>
   invoke<ArrayBuffer>('speech_synthesize', {lang, text, voice, slow});
 
@@ -69,7 +85,7 @@ function wav(bytes: ArrayBuffer) {
   return {audio, url, release};
 }
 
-export function useReadAloud({lang, text, active}: SpeechInput): ReadAloud {
+export function useReadAloud({lang, text, active, refreshOnOpen = false}: SpeechInput): ReadAloud {
   const supported = windows();
   const enabled = supported && active;
   const [voices, setVoices] = useState<SpeechVoice[] | null>(null);
@@ -100,11 +116,12 @@ export function useReadAloud({lang, text, active}: SpeechInput): ReadAloud {
   useLayoutEffect(() => {
     current.current = source;
     setSpeaking(null);
-    setError(null);
+    // Changing lines clears a playback error, but can't fix a failed voice lookup.
+    if (!source || selected.current) setError(null);
     return () => { current.current = null; release(); };
   }, [release, source]);
 
-  const reloadVoices = useCallback(async () => {
+  const discover = useCallback(async () => {
     if (!enabled || current.current?.lang !== lang) return;
     const ticket = ++discovery.current;
     stop();
@@ -112,7 +129,7 @@ export function useReadAloud({lang, text, active}: SpeechInput): ReadAloud {
     select('');
     setError(null);
     try {
-      const [list, saved] = await Promise.all([installed(lang), savedVoice(lang)]);
+      const [list, saved] = await Promise.all([voicesFor(lang), savedVoice(lang)]);
       if (ticket !== discovery.current) return;
       setVoices(list);
       select(list.find(item => item.id === saved)?.id ?? list[0]?.id ?? '');
@@ -124,11 +141,17 @@ export function useReadAloud({lang, text, active}: SpeechInput): ReadAloud {
       setError(failure);
     }
   }, [enabled, lang, select, stop]);
+  const reloadVoices = useCallback(async () => {
+    if (!enabled || current.current?.lang !== lang) return;
+    voiceLists.delete(lang);
+    await discover();
+  }, [enabled, lang, discover]);
 
   useLayoutEffect(() => {
-    void reloadVoices();
+    if (refreshOnOpen) void reloadVoices();
+    else void discover();
     return () => { discovery.current++; };
-  }, [reloadVoices]);
+  }, [discover, refreshOnOpen, reloadVoices]);
 
   function setVoice(id: string) {
     if (!source || current.current !== source || voice !== selected.current || id === voice || !voices?.some(item => item.id === id)) return;
@@ -152,7 +175,7 @@ export function useReadAloud({lang, text, active}: SpeechInput): ReadAloud {
     function finish(failure?: SpeechError) {
       if (ticket !== request.current) return;
       stop();
-      if (failure === 'no-voice') { setVoices([]); select(''); }
+      if (failure === 'no-voice') { voiceLists.delete(lang); setVoices([]); select(''); }
       if (failure) setError(failure);
     }
     try {
