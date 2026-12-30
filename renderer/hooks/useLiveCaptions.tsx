@@ -9,6 +9,7 @@ import {
   maxCaptionApps
 } from "../types/liveCaptions";
 import {CAPTIONS_PACK_ID, captionModel} from "../utils/languagePacks";
+import {useFloatingCaptions} from "./useFloatingCaptions";
 
 const trimDebugMessages = (messages: string[]) => messages.slice(-maxLiveCaptionDebugMessages);
 
@@ -119,12 +120,16 @@ function useCaptionHistory(state: LiveCaptionsApiState, caption: string) {
   }), [open, entries, clear, error, state.running, state.hasHistory]);
 }
 
-const useLiveCaptions = () => {
+const useLiveCaptions = (lang = "") => {
   const [liveCaptionsState, setLiveCaptionsState] = useState<LiveCaptionsApiState>(initialState);
   const [caption, setCaption] = useState("");
   const history = useCaptionHistory(liveCaptionsState, caption);
   const source = useCaptionSource(liveCaptionsState);
   const [error, setError] = useState("");
+  const floating = useFloatingCaptions(
+    !!source && liveCaptionsState.state === "running" && liveCaptionsState.running && !error,
+    {text: caption.trim(), lang, mic: source?.options.kind === "mic"}
+  );
   const [debugMessages, setDebugMessages] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(defaultLiveCaptionRefreshIntervalMs);
   const latestCaptionRef = useRef("");
@@ -286,6 +291,7 @@ const useLiveCaptions = () => {
     running: liveCaptionsState.running,
     starting: liveCaptionsState.state === "starting",
     caption,
+    floating,
     history,
     source,
     error,
@@ -295,6 +301,7 @@ const useLiveCaptions = () => {
     toggle
   }), [
     caption,
+    floating,
     history,
     source,
     debugMessages,

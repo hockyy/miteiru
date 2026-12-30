@@ -1,0 +1,94 @@
+/* The words in the pop-out window (FloatingCaptionText).
+   captionMotion.ts decides what moves and when; the times arrive here as variables.
+
+   cubic-bezier(.333, 1 + s/3, .667, 1) approximates "back out" easing with overshoot s.
+   cubic-bezier(.333, 1, .667, 1) approximates cubic ease out. */
+.caption-text {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  pointer-events: none;
+}
+
+.caption-stage {
+  position: absolute;
+  inset: 0;
+  font-family: Fredoka, "Nunito Variable", var(--miteiru-cjk-font), sans-serif;
+  /* Three lines in the default window. More height gives more lines, more of both gives larger words. */
+  font-size: clamp(22px, min(5.6cqi, 23.6cqb), 120px);
+  font-weight: 700;
+  line-height: 1.36;
+  white-space: pre;
+}
+
+.caption-edges, .caption-rims, .caption-inks {
+  position: absolute;
+  inset: 0;
+}
+.caption-edges { color: #4d1f47; filter: drop-shadow(0 .11em .07em #32112e90); }
+.caption-rims { color: #ad60a2; }
+.caption-inks { color: #ffe2f9; }
+.caption-inks > [data-active] { color: #fbd2f3; }
+
+/* Each kind of motion has a property to itself, so none interrupts another: translate for the place on
+   the line, scale for the entrance, transform and rotate for the active word, clip-path for the wipes. */
+.caption-word {
+  --hand-back: 133ms cubic-bezier(.333, 1, .667, 1);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  animation: var(--enter, none), var(--leave, none), var(--sway, none);
+  transition: transform var(--hand-back), rotate var(--hand-back), color var(--hand-back);
+}
+
+/* The word being said stands out until the next one takes over. */
+.caption-word[data-active] {
+  --sway: caption-sway 1.8s ease-in-out 3;
+  transform: scale(calc(1 + var(--swell)));
+  rotate: var(--lean);
+}
+
+.caption-stage[data-still] > div > .caption-word { transition: none; }
+
+.caption-word[data-entry="pop"] { --enter: caption-bounce 200ms cubic-bezier(.333, 1.8, .667, 1) var(--delay) both; }
+.caption-word[data-entry="pop"][data-opens] { --enter: caption-open 240ms cubic-bezier(.333, 1.567, .667, 1) var(--delay) both; }
+.caption-word[data-entry="wipe"] { --enter: caption-reveal var(--span) linear var(--delay) both; }
+.caption-word[data-entry="calm"] { --enter: caption-appear var(--fade) ease-out var(--delay) both; }
+.caption-word[data-exit="wipe"] { --leave: caption-wipe var(--exit-span) linear var(--exit-delay) both; }
+.caption-word[data-exit="fade"] { --leave: caption-vanish var(--exit-span) ease-in both; }
+
+/* Their origin lies below the letters, so growing also lifts them. The first word of a line starts from nothing. */
+@keyframes caption-bounce { from { opacity: 0; scale: .6; } 1% { opacity: 1; } }
+@keyframes caption-open { from { opacity: 0; scale: 0; } 25% { opacity: 1; } }
+@keyframes caption-sway { 50% { rotate: calc(.3 * var(--lean)); } }
+@keyframes caption-appear { from { opacity: 0; } }
+@keyframes caption-vanish { to { opacity: 0; } }
+
+/* Both wipes run left to right. The margins let the outline through. */
+@keyframes caption-reveal {
+  from { clip-path: inset(-.5em calc(100% - var(--from, -.16em)) -.5em -.16em); }
+  to { clip-path: inset(-.5em -.16em); }
+}
+@keyframes caption-wipe {
+  from { clip-path: inset(-.5em var(--exit-hidden, -.16em) -.5em var(--exit-from, -.16em)); }
+  to { clip-path: inset(-.5em var(--exit-hidden, -.16em) -.5em calc(100% + .16em)); }
+}
+
+/* The light on the edge of the wipe, just inside the part already revealed. */
+.caption-inks > .caption-word[data-entry="wipe"]::after {
+  content: "";
+  position: absolute;
+  inset: .08em auto .08em 0;
+  width: .08em;
+  border-radius: 1em;
+  background: #fff;
+  box-shadow: 0 0 .12em .03em #fbd2f3;
+  opacity: 0;
+  animation: caption-edge var(--span) linear var(--delay) backwards;
+}
+@keyframes caption-edge {
+  from { left: calc(var(--from, -.16em) - .08em); opacity: 1; }
+  to { left: calc(100% + .08em); opacity: 1; }
+}

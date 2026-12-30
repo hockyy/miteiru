@@ -1,0 +1,94 @@
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+/* Scope transparency to the detached window, including its first static paint. */
+body:has(.caption-float) {
+  background: transparent;
+  overflow: hidden;
+}
+
+.caption-float {
+  height: 100dvh;
+  padding: 46px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  cursor: grab;
+  user-select: none;
+}
+
+.caption-float-viewport {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.caption-float-tools {
+  position: absolute;
+  top: 5px;
+  align-self: center;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgb(255 255 255 / .2);
+  border-radius: 9999px;
+  background: rgb(40 18 37 / .94);
+  box-shadow: 0 3px 12px rgb(0 0 0 / .25);
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.caption-float-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  border-radius: 9999px;
+  padding: 0 9px;
+  cursor: pointer;
+}
+
+.caption-float-tools button[aria-pressed="true"] {
+  background: #ffe2f9;
+  color: #4d1f47;
+}
+
+.caption-float-tools button:hover { box-shadow: inset 0 0 0 1px #fbd2f3; }
+.caption-float-tools button:focus-visible { outline: 2px solid #ffe2f9; }
+.caption-float-tools button:disabled { opacity: .65; cursor: default; }
+
+.caption-float-resize {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(135deg, transparent 52%, #fff 52% 59%, transparent 59% 68%, #fff 68% 75%, transparent 75%);
+  filter: drop-shadow(0 1px 2px #32112e);
+  cursor: nwse-resize;
+}
+
+.caption-float-tools, .caption-float-resize { transition: opacity 100ms ease; }
+.caption-float[data-listening]:not(:hover, :has(:focus-visible)) :is(.caption-float-tools, .caption-float-resize) {
+  opacity: 0;
+  transition-delay: 1s;
+}
+.caption-float[data-through] :is(.caption-float-tools, .caption-float-resize) { visibility: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .caption-float { animation: caption-window-pop 240ms ease-out; transform-origin: 50% 90%; }
+  @keyframes caption-window-pop {
+    from { opacity: 0; transform: scale(.92); }
+    65% { opacity: 1; transform: scale(1.016); }
+    to { transform: none; }
+  }
+}

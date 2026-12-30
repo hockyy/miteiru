@@ -15,6 +15,8 @@ import '@fontsource-variable/noto-sans-jp/wght.css'
 import '@fontsource-variable/noto-sans-sc/wght.css'
 import '@fontsource-variable/noto-sans-tc/wght.css'
 import '../styles/globals.css'
+import '../styles/floating-captions.css'
+import '../styles/floating-caption-text.css'
 
 function AppContents({ Component, pageProps, router }: AppProps) {
   const [appFont] = useAppFont()
@@ -39,6 +41,10 @@ function AppContents({ Component, pageProps, router }: AppProps) {
 }
 
 function MyApp(props: AppProps) {
+  if (props.router.pathname === '/captions') {
+    const { Component, pageProps } = props
+    return <AppErrorBoundary><Component {...pageProps} /></AppErrorBoundary>
+  }
   return <AppErrorBoundary><AppContents {...props} /></AppErrorBoundary>
 }
 

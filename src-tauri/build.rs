@@ -1,6 +1,7 @@
 /// The commands the frontend may call; permissions/app-commands.toml grants them (capabilities/).
 const COMMANDS: &[&str] = &[
     "sys_info",
+    "set_caption_window",
     "drop_paths_take",
     "smoke_test_exit",
     "fs_read_text",

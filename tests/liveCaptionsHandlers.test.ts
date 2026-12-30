@@ -200,6 +200,83 @@ test("late Hong Kong conversions never overwrite a newer revision or reopen stop
   assert.equal((await invoke("getState") as LiveCaptionsApiState).state, "stopped");
 });
 
+test("short pauses keep context on screen while only the latest draft changes", async () => {
+  const {invoke, send, captions} = setupBridge("kuromoji");
+  await invoke("start", {kind: "apps", ids: ["42:900"]});
+  const say = (text: string, final = false) => send({type: "caption", text, final});
+  say("今日は", true);
+  say("駅で");
+  assert.equal(captions.at(-1), "今日は 駅で");
+  say("駅の前で");
+  say("駅の前で待ってる。", true);
+  say("うん", true);
+  say("うん", true);
+  say("今");
+  assert.equal(captions.at(-1), "今日は 駅の前で待ってる。 うん うん 今");
+  assert.equal((await invoke("getState") as LiveCaptionsApiState).latestCaption, captions.at(-1));
+  assert.deepEqual((await invoke("getHistory") as LiveCaptionEntry[]).map(row => row.text),
+    ["今日は", "駅の前で待ってる。", "うん", "うん", "今"]);
+  await invoke("stop");
+  await invoke("start", {kind: "mic", ids: ["desk"]});
+  say("次の話", true);
+  assert.equal(captions.at(-1), "次の話");
+  await invoke("stop");
+});
+
+test("unpunctuated local speech rolls at a phrase boundary and retains the newest words", async () => {
+  const {invoke, send, captions} = setupBridge("jieba");
+  await invoke("start", {kind: "system", ids: []});
+  const first = "一".repeat(15);
+  const second = "二".repeat(32);
+  const third = "三".repeat(21);
+  for (const text of [first, second, third]) send({type: "caption", text, final: true});
+  assert.equal(captions.at(-1), [first, second, third].join(" "));
+  send({type: "caption", text: "现在", final: false});
+  assert.equal(captions.at(-1), [second, third, "现在"].join(" "));
+  const long = "𠵱".repeat(84) + "最后";
+  send({type: "caption", text: long, final: true});
+  assert.equal(captions.at(-1), "𠵱".repeat(68) + "最后");
+  assert.equal((await invoke("getHistory") as LiveCaptionEntry[]).at(-1)!.text, long);
+  await invoke("stop");
+});
+
+test("a Japanese sentence boundary counts the following space before dropping context", async () => {
+  const {invoke, send, captions} = setupBridge("kuromoji");
+  await invoke("start", {kind: "system", ids: []});
+  const first = "東京".repeat(10) + "。";
+  const draft = "か\u3099".repeat(49); // Each kana plus combining dakuten is one grapheme.
+  send({type: "caption", text: first, final: true});
+  send({type: "caption", text: draft, final: false});
+  assert.equal(captions.at(-1), first.slice(1) + " " + draft);
+  send({type: "caption", text: draft + "駅", final: true});
+  assert.equal(captions.at(-1), draft + "駅");
+  await invoke("stop");
+});
+
+test("out-of-order Cantonese conversions preserve completed context and discard stale drafts", async () => {
+  const {invoke, send, captions, mock} = setupBridge("cantonese");
+  const pending: Array<(result: string[]) => void> = [];
+  mock.convert = () => new Promise(resolve => pending.push(resolve));
+  await invoke("start", {kind: "system", ids: []});
+  send({type: "caption", text: "你去边", final: true});
+  send({type: "caption", text: "唔", final: false});
+  send({type: "caption", text: "唔识路", final: false});
+  pending[2](["唔識路"]);
+  pending[0](["你去邊"]);
+  pending[1](["唔"]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(captions.at(-1), "你去邊 唔識路");
+  await invoke("clearHistory");
+  send({type: "caption", text: "唔识路呀", final: true});
+  pending[3](["唔識路呀"]);
+  send({type: "caption", text: "呢边", final: true});
+  pending[4](["呢邊"]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(captions.at(-1), "呢邊");
+  assert.deepEqual((await invoke("getHistory") as LiveCaptionEntry[]).map(row => row.text), ["呢邊"]);
+  await invoke("stop");
+});
+
 test("a failed script conversion falls back to the recognized text", async () => {
   const {invoke, send, captions, mock} = setupBridge("cantonese");
   mock.convert = async () => { throw new Error("Unavailable"); };

@@ -101,7 +101,7 @@ function Learn() {
   } = useMiteiruTokenizer();
   const hasApiKey = openRouterApiKey.trim() !== '';
   const [view, setView] = useState<StudyView>('closed');
-  const liveCaptions = useLiveCaptions();
+  const liveCaptions = useLiveCaptions(lang);
   const [liveRuby, setLiveRuby] = useRubyCopy();
   const liveOpen = view === 'live';
   const readOpen = view === 'closed';

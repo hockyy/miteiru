@@ -10,6 +10,7 @@ import {CopyButton} from '../Utils/CopyButton';
 import {LiveCaptionHistory} from '../Subtitle/LiveCaptionHistory';
 import {LiveCaptionActivity} from '../Subtitle/LiveCaptionActivity';
 import {LiveCaptionSource} from '../Subtitle/LiveCaptionSource';
+import {CaptionClickThrough, FloatCaptionButton} from '../Subtitle/FloatCaptionButton';
 
 interface LearnLiveCaptionControlProps {
   liveCaptions: ReturnType<typeof useLiveCaptions>;
@@ -22,7 +23,7 @@ interface LearnLiveCaptionControlProps {
 export function LearnLiveCaptionControl({
   liveCaptions, liveOverlay, onCopyCaption, onOpenHistory,
 }: LearnLiveCaptionControlProps) {
-  const {supported, running, starting, error, caption, history, refreshIntervalMs, setRefreshIntervalMs, toggle, source} = liveCaptions;
+  const {supported, running, starting, error, caption, history, refreshIntervalMs, setRefreshIntervalMs, toggle, source, floating} = liveCaptions;
   const {setOpen} = history;
   const compact = !!onOpenHistory;
   useEffect(() => {
@@ -50,7 +51,7 @@ export function LearnLiveCaptionControl({
             {mic && compact ? 'Mic captions' : 'Live captions'}
             {active && <LiveCaptionActivity local={!!local}/>}
           </h2>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {!compact && <label className="flex items-center gap-2 text-xs font-bold text-blue-800">
               <span className="hidden whitespace-nowrap @min-[460px]:inline">Update every</span>
               <select className={`${UI_SELECT} w-auto`} value={refreshIntervalMs} aria-label="Caption refresh"
@@ -58,6 +59,7 @@ export function LearnLiveCaptionControl({
                 {liveCaptionRefreshIntervals.map(ms => <option key={ms} value={ms}>{ms === 1000 ? '1 s' : `${ms} ms`}</option>)}
               </select>
             </label>}
+            {active && floating && <FloatCaptionButton control={floating}/>}
             {onOpenHistory && (
               <Button type="secondary" size="small" onPress={onOpenHistory}>
                 <History size={15} aria-hidden="true"/>History
@@ -70,10 +72,14 @@ export function LearnLiveCaptionControl({
             </Button>
           </div>
         </div>
-        {(running || starting) && (!compact || local) && (
-          <p className="truncate bg-white px-3 pt-2 text-xs font-bold text-blue-800" title={selected}>
-            {provider}{local && ` · ${input}`}{selected && ` · ${selected}`}
-          </p>
+        {floating?.error && <p role="alert" className="bg-amber-50 px-3 py-2 text-xs text-amber-900">{floating.error}</p>}
+        {(running || starting) && (!compact || local || floating?.open) && (
+          <div className="flex items-center gap-2 bg-white px-3 pt-2 text-xs font-bold text-blue-800">
+            <p className="mr-auto truncate" title={selected}>
+              {provider}{local && ` · ${input}`}{selected && ` · ${selected}`}
+            </p>
+            {floating && <CaptionClickThrough control={floating}/>}
+          </div>
         )}
         {!compact && !running && !starting && <LiveCaptionSource source={source} disabled={false}/>}
         <div className="bg-white">

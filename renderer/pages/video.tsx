@@ -245,7 +245,7 @@ function Video() {
     audioPickerReason,
     playingAudioIndex
   } = useMediaAnalysis(videoSrc.path, videoSrc);
-  const liveCaptions = useLiveCaptions();
+  const liveCaptions = useLiveCaptions(lang);
   const visibleLiveCaption = liveCaptions.caption.trim();
   const hasVideo = Boolean(videoSrc.path && videoSrc.path !== '');
   const showPrimarySubtitle = useMemo(
@@ -613,6 +613,7 @@ function Video() {
             />
             <LiveCaptionOverlay
                 caption={liveCaptions.caption}
+                localVideo={!!liveCaptions.source && liveCaptions.source.options.kind !== "windows"}
                 subtitleStyling={primaryStyling}
                 lang={lang}
                 tokenizeMiteiru={tokenizeMiteiru}
@@ -631,6 +632,7 @@ function Video() {
               state={liveCaptions.state}
               error={liveCaptions.error}
               history={liveCaptions.history}
+              floating={liveCaptions.floating}
               source={liveCaptions.source}
               settingsOpen={showCaptionSettings}
               onSettingsOpenChange={setShowCaptionSettings}

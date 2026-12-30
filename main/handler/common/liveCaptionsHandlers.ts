@@ -8,6 +8,7 @@ import {alternativeCaptionPackId, CAPTIONS_PACK_ID, isCaptionPack, type Language
 import type {LiveCaptionDevices, LiveCaptionOptions, LiveCaptionsApiState, LiveCaptionsState} from "../../../renderer/types/liveCaptions";
 import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale, localCaptionArguments, localCaptionLanguage} from "../../helpers/liveCaptionsSupport";
 import {createLiveCaptionHistory} from "../../helpers/liveCaptionHistory";
+import {appendLocalCaption} from "../../helpers/liveCaptionWindow";
 
 interface LiveCaptionsBridgeMessage {
   type?: "caption" | "state" | "error" | "debug" | "level";
@@ -28,6 +29,7 @@ let pendingStart: {source: LiveCaptionOptions; tokenizer: string} | undefined;
 let activeTokenizer = "";
 let state: LiveCaptionsState = supported ? "stopped" : "unsupported";
 let latestCaption = "";
+let localContext: string | Promise<string> = "";
 let captionRevision = 0;
 // Follow every native revision, even when the user leaves the player for Study.
 // No transcript is written to the store or included in the diagnostic log.
@@ -80,6 +82,7 @@ function terminateHelper(child: ChildProcessWithoutNullStreams) {
 
 function finishCaption() {
   ++captionRevision;
+  localContext = "";
   latestCaption = "";
   history.finishUtterance();
   history.update("");
@@ -214,16 +217,20 @@ const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void)
     const revision = ++captionRevision;
     const text = message.text ?? "";
     if (typeof message.final === "boolean") {
-      const display = cantonese && text ? hongKongScript(text) : text;
-      history.updateUtterance(display, message.final);
-      if (typeof display !== "string") {
-        void display.then(converted => {
-          if (revision === captionRevision) publishCaption(converted, true);
-        });
-        return;
-      }
-    } else history.update(message.historyText ?? text);
-    publishCaption(text, message.historyText !== undefined || message.final !== undefined);
+      // A short pause ends a History row, not the reader's view. Revisions
+      // replace only the draft, even if the renderer skips an intermediate update.
+      const phrase = cantonese && text ? hongKongScript(text) : text;
+      const retained = history.updateUtterance(phrase, message.final);
+      const display = appendLocalCaption(localContext, phrase);
+      if (message.final && retained) localContext = display;
+      if (typeof display === "string") publishCaption(display, true);
+      else void display.then(converted => {
+        if (revision === captionRevision) publishCaption(converted, true);
+      });
+      return;
+    }
+    history.update(message.historyText ?? text);
+    publishCaption(text, message.historyText !== undefined);
     return;
   }
 
@@ -440,6 +447,7 @@ export function registerLiveCaptionsHandlers(nextGetTokenizer: () => string = ()
   ipcMain.handle("live-captions:list-sources", listSources);
   ipcMain.handle("live-captions:clear-history", () => {
     ++captionRevision;
+    localContext = "";
     history.clear();
     sendToRenderers("live-captions:state", getState());
   });

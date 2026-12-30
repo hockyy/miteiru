@@ -263,6 +263,31 @@ html.miteiru-native-video #__next {
   --subtitle-inset-top: 0px;
 }
 
+/* Keep the newest words above the live caption toolbar, even when readings
+   make the rolling transcript taller than the player. */
+.local-video-caption > div {
+  --top-edge: max(var(--caption-top, 0px), var(--subtitle-inset-top, 0px));
+  --bottom-edge: max(var(--caption-bottom, 0px), 8.5rem);
+  --caption-height: max(5rem, calc(100dvh - var(--top-edge) - var(--bottom-edge)));
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  max-height: var(--caption-height);
+}
+
+.local-video-caption[data-bottom] > div {
+  bottom: var(--bottom-edge) !important;
+}
+
+.local-video-caption .subtitle-stroke-shadow {
+  flex-shrink: 0;
+}
+
+.local-video-caption[data-compact] .subtitle-stroke-shadow {
+  /* Aim for three annotated rows (about 10em plus padding), never enlarge the user's font. */
+  font-size: min(1em, clamp(20px, 3.5vw, (var(--caption-height) - 0.75rem) / 10)) !important;
+}
+
 :root[data-controls-idle],
 :root[data-controls-idle] * {
   cursor: none !important;

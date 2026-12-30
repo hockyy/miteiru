@@ -72,7 +72,7 @@ test('Live opens history without starting capture, keeps it after Stop and close
   const changes: boolean[] = [];
   const props: React.ComponentProps<typeof LearnLiveCaptionControl> = {
     liveCaptions: {
-      supported: true, source: undefined, state: 'stopped', running: false, starting: false, error: '', caption: '',
+      supported: true, source: undefined, floating: undefined, state: 'stopped', running: false, starting: false, error: '', caption: '',
       debugMessages: [], refreshIntervalMs: 250, setRefreshIntervalMs() {}, async toggle() {assert.fail('started on mount');},
       history: {
         available: true, open: false, setOpen: value => changes.push(Boolean(value)), async clear() {}, error: '',
@@ -96,6 +96,11 @@ test('Live opens history without starting capture, keeps it after Stop and close
   Object.assign(live, {state: 'running', starting: false, caption: '今'});
   assert.match(read(), /Live captions on/);
   assert.match(read(), /Stop[\s\S]*Current words.*Add to Read.*Caption history/);
+  live.floating = {open: false, busy: false, error: '', toggle() {}, clickThrough: false, setClickThrough() {}};
+  assert.match(read(), /aria-label="Float captions"/);
+  live.floating.open = true;
+  assert.match(read(), /aria-label="Close floating captions".*Click-through/);
+  live.floating = undefined;
   Object.assign(live, {state: 'stopped', running: false, caption: ''});
   assert.match(read(), /Start captions.*おはよう。/);
   assert.deepEqual(changes, [true]);

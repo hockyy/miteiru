@@ -42,9 +42,29 @@ static void CheckSpeech(string directory, string language, string expected)
     Console.WriteLine($"{label} meter: {levels.Count} updates, {levels.Count(item => item.Speech)} with voice, ended quiet.");
 }
 
+// The Japanese sample has about 100 ms of quiet after 場合は at 3.75 s.
+// Extend that break without removing any speech. A short hesitation should
+// keep one row, but a longer pause should still finalize the first clause.
+var japanese = Sample("ja");
+const int clauseBreak = 60_000;
+foreach (var (extraMs, expectedRows) in new[] { (500, 1), (1100, 2) })
+{
+    var rows = new List<string>();
+    using (var recognizer = new LocalRecognizer(model, "ja", (text, final) =>
+    {
+        if (final) rows.Add(text.Replace(" ", ""));
+    }))
+    {
+        Play(recognizer, [.. japanese[..clauseBreak], .. new float[extraMs * 16], .. japanese[clauseBreak..]]);
+    }
+    if (rows.Count != expectedRows || !rows[0].Contains("場合は") || !rows[^1].Contains("パン"))
+        throw new Exception($"Unexpected Japanese rows after {extraMs} ms added silence: {string.Join(" / ", rows)}");
+    Console.WriteLine($"Japanese with {extraMs} ms added silence: {rows.Count} row(s).");
+}
+
 // Loop a voiced excerpt without the clip's leading / trailing silence. One row
 // must finish while speech continues and the last must close on disposal.
-var voice = Sample("ja")[16000..32000];
+var voice = japanese[16000..32000];
 var finals = 0;
 using (var recognizer = new LocalRecognizer(model, "ja", (_, final) =>
 {

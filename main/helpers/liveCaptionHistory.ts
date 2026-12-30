@@ -80,7 +80,10 @@ export function createLiveCaptionHistory() {
       else pending.set(row, value.then(converted => { row.text = bounded(converted.trim()); }));
       utterance = row;
     }
+    // A phrase cleared mid-draft must not become context for the next one.
+    const retained = !!utterance;
     if (final) finishUtterance();
+    return retained;
   }
 
   function finishUtterance() {

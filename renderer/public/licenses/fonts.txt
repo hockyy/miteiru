@@ -1,4 +1,8 @@
-Fonts bundled with Miteiru (renderer/utils/fonts.ts). The Noto Sans and Nunito fonts are licensed under the SIL Open Font License 1.1, reproduced with its copyright notice below. The flag font at the end has its own notice.
+The Noto Sans and Nunito fonts are licensed under the SIL Open Font License 1.1, reproduced with each copyright notice below. The flag font at the end has its own notice.
+
+Floating captions use Fredoka (fonts/Fredoka.ttf).
+Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+The SIL Open Font License 1.1 for this font is included in OFL-Fredoka.txt.
 
 ================================================================
 @fontsource-variable/nunito 5.3.0

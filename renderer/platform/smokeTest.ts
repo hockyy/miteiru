@@ -9,6 +9,8 @@
  */
 import {mountYoutubeEmbed} from '../utils/youtubePlayer';
 import {Channel, invoke} from '@tauri-apps/api/core';
+import {emitTo} from '@tauri-apps/api/event';
+import {getCurrentWebviewWindow} from '@tauri-apps/api/webviewWindow';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
 import {isCaptionPack, isTranslationPack, translationPackId} from '../utils/languagePacks';
@@ -26,6 +28,35 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> => Promise.
   promise,
   new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms))
 ]);
+
+// Exercise the packaged child page and its restricted permissions without opening an audio input.
+async function checkFloatingCaptions() {
+  const fonts = await document.fonts.load('700 32px Fredoka', 'Live');
+  if (!fonts.length) throw new Error('Floating caption font missing');
+  const main = getCurrentWebviewWindow();
+  const waitFor = async (name: string, action: () => Promise<void>) => {
+    let receive: (payload: unknown) => void;
+    const reply = new Promise(resolve => { receive = resolve; });
+    const unlisten = await main.listen(name, event => receive(event.payload));
+    try {
+      await action();
+      return await withTimeout(reply, 6000);
+    } finally {
+      unlisten();
+    }
+  };
+  try {
+    await waitFor('caption-window-ready', () => invoke('set_caption_window', {open: true}));
+    for (const clickThrough of [true, false]) {
+      const result = await waitFor('caption-window-through', () => emitTo('captions', 'caption-line',
+        {text: clickThrough ? '今日は雨' : '今日は晴れ', lang: 'ja', mic: false, clickThrough}));
+      if (result !== clickThrough) throw new Error('Could not change click-through');
+    }
+  } finally {
+    await waitFor('caption-window-closed', () => invoke('set_caption_window', {open: false}));
+  }
+  return 'Opened, received revisions, toggled click-through, closed';
+}
 
 const decodeBase64 = (text: string) => new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)));
 
@@ -647,6 +678,7 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
     if (mcp.status !== 200 || !Array.isArray(tools) || tools.length === 0) throw new Error(`MCP tools/list answered ${mcp.status}`);
     return {port: registration.port, plugins: body.supportedPlugins?.length, mcpTools: tools.length};
   }, 20000);
+  if (platform === 'win32') await step('floatingCaptions', checkFloatingCaptions, 30000);
   await step('player', () => checkPlayer(platform), 30000);
   await step('youtube', () => checkYouTube('-yslFBRBM2c').catch((error: Error) => {
     const code = Number(/error (\d+)/.exec(error.message)?.[1]);

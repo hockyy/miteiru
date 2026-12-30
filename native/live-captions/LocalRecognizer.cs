@@ -58,7 +58,9 @@ internal sealed class LocalRecognizer : IDisposable
         var detector = new VadModelConfig();
         detector.SileroVad.Model = ModelFile("silero_vad.onnx");
         detector.SileroVad.MinSpeechDuration = 0.16f;
-        detector.SileroVad.MinSilenceDuration = 0.48f;
+        // Keep a Japanese clause and its continuation together across a
+        // roughly 600 ms pause, while still showing drafts during speech.
+        detector.SileroVad.MinSilenceDuration = language == "ja" ? 0.72f : 0.48f;
         detector.SileroVad.MaxSpeechDuration = 6f;
 
         // Keep at most two seconds of unprocessed audio. If the CPU falls behind,

@@ -1,4 +1,6 @@
 mod analyzer;
+#[cfg(windows)]
+mod caption_window;
 #[cfg(target_os = "macos")]
 mod macos_drop;
 #[cfg(windows)]
@@ -44,12 +46,16 @@ pub fn run() {
     .on_window_event(|window, event| {
       if let tauri::WindowEvent::Destroyed = event {
         player::on_window_destroyed(window.app_handle(), window.label());
+        #[cfg(windows)]
+        caption_window::on_destroyed(window.app_handle(), window.label());
         #[cfg(target_os = "macos")]
         macos_drop::forget(window.label());
       }
     })
     .invoke_handler(tauri::generate_handler![
       info::sys_info,
+      #[cfg(windows)]
+      caption_window::set_caption_window,
       #[cfg(target_os = "macos")]
       macos_drop::drop_paths_take,
       info::smoke_test_exit,
@@ -135,7 +141,10 @@ pub fn run() {
     // (the live-captions helper, yt-dlp), so they are stopped as the new page starts loading. The first
     // load has none yet.
     .on_page_load(|webview, payload| {
-      if matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+      // A second webview merely displays the main worker's live captions.
+      if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+        #[cfg(windows)]
+        caption_window::reset(webview.app_handle());
         if let Some(procs) = webview.try_state::<proc::Procs>() {
           proc::kill_all(&procs);
         }

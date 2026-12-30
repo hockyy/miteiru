@@ -6,6 +6,7 @@ import {LiveCaptionControl} from '../renderer/components/Subtitle/LiveCaptionCon
 import {LiveCaptionSource} from '../renderer/components/Subtitle/LiveCaptionSource';
 import {filterCaptionHistory} from '../renderer/components/Subtitle/LiveCaptionHistory';
 import {buildLiveCaptionSubtitle} from '../renderer/components/Subtitle/useLiveCaptionSubtitle';
+import {defaultPrimarySubtitleStyling} from '../renderer/utils/CJKStyling';
 import {maxCaptionApps} from '../renderer/types/liveCaptions';
 import type {LiveCaptionDevices, LiveCaptionLevel, LiveCaptionOptions} from '../renderer/types/liveCaptions';
 import {alternativeCaptionPackId, CAPTIONS_PACK_ID, captionModel} from '../renderer/utils/languagePacks';
@@ -38,6 +39,19 @@ test('the player offers history and settings before the first caption without st
   assert.equal(render({supported: false, state: 'unsupported'}), '');
 });
 
+test('floating controls only appear during capture and click-through always has a way back', () => {
+  const floating = {open: false, busy: false, clickThrough: false, error: '', toggle() {}, setClickThrough() {}};
+  assert.doesNotMatch(render({floating}), /Float captions|Click-through/);
+  const active = {running: true, state: 'running' as const, settingsOpen: true};
+  assert.doesNotMatch(render(active), /Float captions|Click-through/);
+  const closed = render({...active, floating});
+  assert.match(closed, /aria-label="Float captions"/);
+  assert.doesNotMatch(closed, /Click-through/);
+  const open = render({...active, floating: {...floating, open: true, clickThrough: true}});
+  assert.match(open, /aria-label="Close floating captions"/);
+  assert.match(open, /<input type="checkbox" checked="".*Click-through/);
+});
+
 test('a stopped session keeps searchable history with the newest quote first', () => {
   const entries = [{id: 1, time: 1000, text: '講嘅'}, {id: 2, time: 2000, text: '唔到'}];
   const player = render({history: {...history, open: true, entries}});
@@ -66,6 +80,50 @@ test('live learning overlays retain their language and fall back to the original
   assert.equal(empty.lines[0].content, caption);
   const failed = await buildLiveCaptionSubtitle(caption, 'yue', async () => { throw new Error('offline'); });
   assert.equal(failed.lines[0].content, caption);
+});
+
+test('only local player captions compact on overflow and stay steady until resize', async t => {
+  const host = new HookHost();
+  const {LiveCaptionOverlay} = loadHooks('renderer/components/Subtitle/LiveCaptionOverlay.tsx', host);
+  const globals = globalThis as Record<string, any>;
+  const previous = {window: globals.window, ResizeObserver: globals.ResizeObserver};
+  t.after(() => {
+    host.dispose();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globals[key];
+      else globals[key] = value;
+    }
+  });
+  let measure: (() => void) | undefined;
+  globals.window = new EventTarget();
+  globals.ResizeObserver = class {
+    constructor(private notify: () => void) {}
+    observe() {measure = this.notify;}
+    disconnect() {measure = undefined;}
+  };
+  const tokenizeMiteiru = async () => [];
+  const read = (localVideo = false) => host.render(() => LiveCaptionOverlay.type({
+    caption: '明日は雨です', lang: 'ja', subtitleStyling: defaultPrimarySubtitleStyling,
+    tokenizeMiteiru, localVideo, setMeaning() {}, setRubyCopyContent() {},
+  }));
+  read();
+  await flushPromises();
+  assert.equal(read().props.subtitleStyling, defaultPrimarySubtitleStyling);
+  const box = {scrollHeight: 200, clientHeight: 210};
+  const dataset: Record<string, string> = {};
+  const release = read(true).props.ref({firstElementChild: box, dataset});
+  measure!();
+  assert.equal(dataset.compact, undefined);
+  box.scrollHeight = 600;
+  measure!();
+  assert.equal(dataset.compact, '');
+  assert.equal(measure, undefined);
+  window.dispatchEvent(new Event('resize'));
+  assert.equal(dataset.compact, undefined);
+  assert.equal(typeof measure, 'function');
+  release();
+  window.dispatchEvent(new Event('resize'));
+  assert.equal(measure, undefined);
 });
 
 test('starting the helper takes priority over its running flag and errors leave retry available', () => {

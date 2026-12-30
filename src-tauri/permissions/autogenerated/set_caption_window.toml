@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-caption-window"
+description = "Enables the set_caption_window command without any pre-configured scope."
+commands.allow = ["set_caption_window"]
+
+[[permission]]
+identifier = "deny-set-caption-window"
+description = "Denies the set_caption_window command without any pre-configured scope."
+commands.deny = ["set_caption_window"]

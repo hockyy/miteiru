@@ -5,6 +5,7 @@ import {useLiveCaptionSubtitle} from "./useLiveCaptionSubtitle";
 
 interface LiveCaptionOverlayProps {
   caption: string;
+  localVideo?: boolean;
   subtitleStyling: CJKStyling;
   lang: string;
   tokenizeMiteiru: (text: string) => Promise<any[]>;
@@ -15,8 +16,31 @@ interface LiveCaptionOverlayProps {
   setRubyCopyContent: any;
 }
 
+// The fixed subtitle box grows until it reaches the player controls. Only
+// compact it on actual overflow, then keep the size steady across phrases.
+function watchCaptionHeight(host: HTMLDivElement | null) {
+  const box = host?.firstElementChild;
+  if (!host || !box) return;
+  const observer = new ResizeObserver(() => {
+    if (box.scrollHeight <= box.clientHeight) return;
+    observer.disconnect();
+    host.dataset.compact = "";
+  });
+  const reset = () => {
+    delete host.dataset.compact;
+    observer.observe(box);
+  };
+  reset();
+  window.addEventListener("resize", reset);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("resize", reset);
+  };
+}
+
 export const LiveCaptionOverlay = memo(({
   caption,
+  localVideo,
   subtitleStyling,
   lang,
   tokenizeMiteiru,
@@ -30,7 +54,7 @@ export const LiveCaptionOverlay = memo(({
 
   if (!caption || liveSubtitle.lines.length === 0) return null;
 
-  return (
+  const overlay = (
     <PrimarySubtitle
       currentTime={0}
       subtitle={liveSubtitle}
@@ -43,6 +67,14 @@ export const LiveCaptionOverlay = memo(({
       setRubyCopyContent={setRubyCopyContent}
     />
   );
+  if (!localVideo) return overlay;
+
+  const offset = subtitleStyling.positionFromTop ? "--caption-top" : "--caption-bottom";
+  return <div className="contents local-video-caption" ref={watchCaptionHeight}
+    data-bottom={!subtitleStyling.positionFromTop || undefined}
+    style={{[offset]: subtitleStyling.position} as React.CSSProperties}>
+    {overlay}
+  </div>;
 });
 
 LiveCaptionOverlay.displayName = "LiveCaptionOverlay";

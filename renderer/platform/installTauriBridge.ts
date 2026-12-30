@@ -2,6 +2,8 @@
 // A no-op during static export / SSR and outside the Tauri app.
 import {installTauriBridge} from './tauriBridge';
 
-if (typeof window !== 'undefined') {
+// The detached display receives text only. A second backend would own its own
+// capture process, language packs and database connections.
+if (typeof window !== 'undefined' && !/^\/captions\/?$/.test(window.location.pathname)) {
   installTauriBridge();
 }

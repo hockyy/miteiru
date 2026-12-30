@@ -47,12 +47,14 @@ pub fn create_main(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     // macOS and Linux the handler also sees the YouTube player's frames, so it is not set there.
     #[cfg(windows)]
     {
-        let home = match &config.url {
-            WebviewUrl::External(url) => Some(url.origin()),
-            _ => app.config().build.dev_url.as_ref().map(|url| url.origin()),
+        let frontend = match &config.url {
+            WebviewUrl::External(url) => url,
+            _ => app.config().build.dev_url.as_ref().ok_or("missing frontend URL")?,
         };
+        crate::caption_window::register(app, frontend)?;
+        let home = frontend.origin();
         builder = builder.on_navigation(move |url| {
-            let allowed = url.scheme() == "about" || home.as_ref().is_none_or(|home| url.origin() == *home);
+            let allowed = url.scheme() == "about" || url.origin() == home;
             if !allowed {
                 log::warn!("kept the main window from navigating to {url}");
             }
