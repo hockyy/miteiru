@@ -264,7 +264,7 @@ fn validate_draft(id: &str, revision: &str) -> SourceResult<u64> {
   revision.parse::<u64>().ok().filter(|&r| r <= 9_007_199_254_740_991).ok_or_else(|| INVALID_DRAFT.into())
 }
 
-fn export(profile: &Path, id: &str, revision: u64, png: &[u8]) -> SourceResult<Export> {
+fn export(profile: &Path, png: &[u8]) -> SourceResult<Export> {
   let decoder = still_png(png, limits(1440, 16000)).map_err(|_| INVALID_CANVAS)?;
   let (width, height) = decoder.dimensions();
   if width == 0
@@ -288,7 +288,8 @@ fn export(profile: &Path, id: &str, revision: u64, png: &[u8]) -> SourceResult<E
   let mut token = [0u8; 16];
   getrandom::fill(&mut token).map_err(|_| "Could not create a unique export name.")?;
   let unique = u128::from_le_bytes(token);
-  let path = profile.join(files::EXPORTS).join(format!("Infographic-{id}-r{revision}-{unique:032x}.avif"));
+  // A filename must not link a private sheet to the draft ID visible in window controls.
+  let path = profile.join(files::EXPORTS).join(format!("Infographic-{unique:032x}.avif"));
   files::save(&path, &encoded.avif_file)?;
   Ok(Export { path: path.to_string_lossy().into_owned(), width, height, bytes: encoded.avif_file.len() })
 }
@@ -297,11 +298,10 @@ fn export(profile: &Path, id: &str, revision: u64, png: &[u8]) -> SourceResult<E
 pub async fn infographic_export(request: Request<'_>) -> SourceResult<Export> {
   let _permit = EXPORT.try_acquire().map_err(|_| BUSY)?;
   let header = |key: &str| request.headers().get(key).and_then(|v| v.to_str().ok()).ok_or(INVALID_DRAFT);
-  let id = header("x-draft-id")?.to_owned();
-  let revision = validate_draft(&id, header("x-revision")?)?;
+  validate_draft(header("x-draft-id")?, header("x-revision")?)?;
   let png = match request.body() {
     InvokeBody::Raw(bytes) if bytes.len() <= MAX_CANVAS_BYTES => bytes.clone(),
     _ => return Err(INVALID_CANVAS.into()),
   };
-  blocking(move || export(&profile()?, &id, revision, &png)).await
+  blocking(move || export(&profile()?, &png)).await
 }

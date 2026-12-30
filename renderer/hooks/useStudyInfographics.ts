@@ -80,25 +80,28 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
       }
     }
   };
-  const show = (row: Draft | null) => {
+  const show = (row: Draft | null, saved = false) => {
     setDraft(row);
     setDirty(false);
     setOpen(true);
     setOutput(null);
-    if (row) setDrafts(list => [row, ...list.filter(item => item.id !== row.id)]);
+    // Only writes move a sheet to the front. Reopening keeps the visible numbers stable.
+    if (row) setDrafts(list => saved
+      ? [row, ...list.filter(item => item.id !== row.id)]
+      : list.map(item => item.id === row.id && item.revision < row.revision ? row : item));
   };
   const ensureSaved = () => {
     if (unsaved.current) throw new Error('Save the fields you are editing first.');
   };
   async function save(row: Draft, change: DraftChange) {
     const next: Draft = await window.backend.invoke('infographic:commit', row.id, row.revision, change);
-    show(next);
+    show(next, true);
     void refresh();
   }
   const create = (source: string, kind?: InfographicContent['kind'], shared = false, review?: PracticeFeedback) => run('create', async () => {
     if (unsaved.current) consent(discard);
     const row: Draft = await window.backend.invoke('infographic:create', {source, kind, shared});
-    show(row);
+    show(row, true);
     // An absent optional pack should never prevent creating a draft.
     const facts = await window.backend.invoke('infographic:enrich', row.source).catch(() => null);
     if (review || (facts && Object.keys(facts).length)) {

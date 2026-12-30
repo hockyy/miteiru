@@ -490,7 +490,7 @@ function Learn() {
                   hasApiKey={hasApiKey} isAnalyzing={isAnalyzing} isBuildingAnkiCard={isBuildingAnkiCard}
                   onAnalyze={handleAnalyzeSentence} onBuildAnkiCard={handleBuildAnkiCard} onOpenSettings={openSettings}
                   onStudySheet={canMakeSheets ? () => openStudySheet(directInput) : undefined} hasStudySheet={!!sheetFor(directInput)}
-                  studySheets={canMakeSheets && <StudySheets studio={studio}/>}
+                  studySheets={canMakeSheets && <StudySheets studio={studio} visible={reading}/>}
                 />}
               </div>
             </div>

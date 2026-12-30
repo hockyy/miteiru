@@ -25,8 +25,8 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
   } : {};
   const replacement = draft?.requestId ? 'always' as const : undefined;
   const valid = current && draft.raw === undefined && !draft.issues.length;
-  // The visible record is identified without publishing its fields. A private export is
-  // saved locally and never advertises its file location to clients.
+  // The visible record is identified without publishing its fields. A private export never
+  // advertises its location, or its exact size, which would single out the file.
   return {
     scope: 'infographic', modal: open,
     dirty: dirty ? 'unsaved infographic edits' : busy ? 'an infographic operation in progress' : undefined,
@@ -37,7 +37,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         issues: draft.issues.length, hasImage: !!draft.image, rendering: studio.rendering,
         requestId: draft.requestId ?? null, previewFailed: !!studio.previewError,
         preview: canvas && {width: canvas.width, height: canvas.height},
-        file: !file ? null : draft.shared ? file : {width: file.width, height: file.height, bytes: file.bytes},
+        file: !file ? null : draft.shared ? file : {width: file.width, height: file.height},
         ...(draft.shared && importDirectory && {importDirectory}),
       }),
     },
@@ -49,7 +49,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         run: ({source, kind}) => done(createShared(source, kind)),
       },
       fromRead: editable && !open && !!selectedLine.trim() && {
-        label: 'Make a private local infographic from the selected line in Read.',
+        label: 'Make a new private local infographic from the selected line in Read. Use sheets.open for one that is already saved.',
         run: () => done(studio.begin(selectedLine)),
       },
       open: editable && shared.length > 0 && {
@@ -117,7 +117,11 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         run: () => done(studio.preview()),
       },
       export: ready && valid && !!canvas && {
-        label: 'Write a unique local AVIF in the app profile. Only shared drafts return a file path. No external delivery.',
+        label: 'Write a unique local AVIF in the app profile. Only shared drafts return a file path. A private one asks the learner first. '
+          + 'No external delivery.',
+        // The picture holds the text that a private draft keeps from clients, and any program here can open it.
+        confirm: draft.shared ? undefined
+          : 'Save this private study sheet as a picture in Miteiru’s Exports folder? Other programs on this PC can open it there.',
         args: guard, run: () => done(studio.exportAvif()),
       },
       close: open && !busy && !dirty && {label: 'Close the saved infographic editor.', run: studio.close},

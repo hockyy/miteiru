@@ -10,7 +10,8 @@ import {captionCloseState, guardPracticeClose, type CaptionCloseState} from '../
 import {measureSpeech} from './useReadAloud';
 
 export const ASSISTANT_OPEN_VIDEO_EVENT = 'assistant:open-video';
-const ask = (question: string) => window.confirm(question);
+// A hidden, disposable MCP test window has no learner to decide. Always decline.
+const ask = (question: string) => window.__MITEIRU_MCP_TEST__ !== true && window.confirm(question);
 const updating = () => ['downloading', 'installing'].includes(getUpdateState().kind);
 const captionIdle = async () => captionCloseState(await window.miteiru.liveCaptions.getState()) === 'idle';
 
