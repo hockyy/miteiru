@@ -296,6 +296,13 @@ The [isolated test](../scripts/testAppMcp.mjs) silently decodes fixed Windows vo
 
 Opening a record starts no provider request. The assistant cannot remove records or recover an unreadable file. `list_practice_requests` only lists pending Assistant requests. Never send private work to the Assistant inbox or OpenRouter without the learner's decision. `state.app.practicePending` guards a paid exercise or unsaved result across page changes. Keep the app open while it is true. If `practice.saveAgain` appears, it retries only the local write, free of charge. Verify that the save finishes before closing the app.
 
+#### Open a correction covered
+
+1. Open `practice.history`, wait for loading to finish and use `history.filter` with `{"show":"retry"}`. The list starts with the oldest last attempt. The newest review on each card determines whether it still needs work. Waiting and full cards are excluded.
+2. Read `state.history.first` and `last` for the displayed numbers. The retry view omits row IDs, provider flags and text. For a different page use `history.page` and inspect again. Use the number the learner chooses and the **current** `state.history.token`. For example, on a full second page the first row is `history.open` with `{"token":"<current page token>","number":26}`. A changed list invalidates its token. Recheck the selection before continuing.
+3. Verify `state.practice.phase` is `again`, `peeking` is false and the suggestion is hidden. A previously typed answer can remain when reopening its own card. If a paid result could not be saved, its card stays in `review` with `failed: true`. Let the learner save it again before retrying. Never submit another paid check as a workaround.
+4. Use `practice.peek` only on request. With `practice.try`, use the fresh card and the learner's exact answer. Sharing a private sentence starts a separate Assistant record and needs consent. Paid checks also need consent. Use `practice.history` to go back to the retry list without requesting a new sentence.
+
 ### Languages
 
 The dictionary and language tools use these `language` codes.

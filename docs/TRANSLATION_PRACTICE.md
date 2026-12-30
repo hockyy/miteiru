@@ -52,6 +52,14 @@ OpenRouter receives the text of a paid request. Miteiru keeps the resulting sent
 
 You can leave Practice while a paid request runs. Return to History for the result. **Cancel** stops waiting for it, although a provider may still charge for a request already sent. If a write fails, keep the app open and use **Save again** to retry the local save without another paid request. Miteiru checks space before requesting new work at 32 MiB and reserves space up to 40 MiB for existing records. If the file is unreadable, paid requests pause until you restore the file or explicitly choose to set it aside. Keep private backups outside the project.
 
+### To retry
+
+Choose **History → To retry** to practice sentences that still need work, starting with your oldest attempt. A sentence appears when its latest check suggests a correction and you have room for another try. Waiting answers and cards with all ten reviews stay in the other filters. A word map does not move a card down the list. Results in Assistant and Private stay separate, so you may see the same sentence twice.
+
+Choose **Try again** for a blank answer with the suggestion covered. **Peek** shows the review, and covering it again keeps what you typed. You can return to the list for free. A successful review takes that card off the list. A correction moves it to the end. This feature never grades an answer itself. Checking with OpenRouter or asking it for another sentence can cost money, including when you repeat an answer.
+
+For a spoken retry, tell the assistant which [number to open](LOCAL_API.md#open-a-correction-covered). Opening the card sends nothing. Confirm only if you want to share it for review.
+
 ### Try it over MCP
 
 1. [Select and load Japanese, open Study a text and go to Practice](LOCAL_API.md#operating-the-open-app). In an empty exercise use `app_action` with `id` of `practice.draft` and `inputs` of `{"sentence":"I bought two books."}`. Skip the draft step when answering the current sentence. Call `inspect_app` and take `instance` and `state.practice.card` from the latest snapshot.

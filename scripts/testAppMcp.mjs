@@ -69,6 +69,7 @@ async function connect() {
   const {tools} = await rpc('tools/list');
   const names = tools.map(tool => tool.name);
   assert.ok(names.length >= 18 && names.includes('inspect_app') && names.includes('app_action'));
+  assert.match(tools.find(t => t.name === 'inspect_app').description, /history\.filter.*retry/);
   if (process.platform === 'win32') {
     const {description} = tools.find(t => t.name === 'app_action');
     assert.match(description, /review\.listen/);

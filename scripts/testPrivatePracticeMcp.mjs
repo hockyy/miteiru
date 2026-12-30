@@ -30,7 +30,17 @@ export function seedPrivateHistory(profile) {
     id: randomUUID(), createdAt: 10 + index, updatedAt: 10 + index, lang: 'ja', toEnglish: false,
     level: 'Beginner', generated: true, sentence: 'Another lamp ' + index, tries: [],
   }));
-  const contents = JSON.stringify({version: 1, records: [row, ...unanswered]});
+  // Fill the first retry page with private checks. The real Inbox check should be alone on page two.
+  const retry = Array.from({length: 25}, (_, index) => {
+    const at = 50 + index;
+    const prompt = sentence + ' (' + index + ')';
+    return {
+      id: randomUUID(), createdAt: at, updatedAt: at, lang: 'ja', toEnglish: false,
+      level: 'Beginner', generated: false, sentence: prompt,
+      tries: [{id: randomUUID(), createdAt: at, attempt: original, feedback: {...tries[0].feedback, sentence: prompt}}],
+    };
+  });
+  const contents = JSON.stringify({version: 1, records: [row, ...unanswered, ...retry]});
   writeFileSync(file, contents, {flag: 'wx'});
 
   return async ({act, tool, waitFor, control, getSnapshot}) => {
@@ -60,7 +70,7 @@ export function seedPrivateHistory(profile) {
       assert.ok(!control('history.remove') && !control('history.recover'));
       await perform('history.filter', {show: 'private'});
       const {items, pages} = getSnapshot().state.history;
-      assert.equal(pages, 2);
+      assert.equal(pages, 3);
       assert.equal(items.length, 25);
       assert.deepEqual(items[0], {id, number: 1, private: true});
     };
@@ -114,8 +124,64 @@ export function seedPrivateHistory(profile) {
     assert.equal(getSnapshot().state.practice.feedback.hasExplanation, true);
     await perform('practice.showMap', {number: 2});
     assert.equal(getSnapshot().state.practice.feedback.hasExplanation, false);
+    await checkRetryHistory({perform, getSnapshot, waitFor, control, tool});
     await perform('study.view', {view: 'inbox'});
     assert.ok(!JSON.stringify(getSnapshot().state.inbox).includes(id));
     assert.equal(readFileSync(file, 'utf8'), contents);
   };
+}
+
+async function checkRetryHistory({perform, getSnapshot, waitFor, control, tool}) {
+  const history = () => getSnapshot().state.history;
+  const back = async () => {
+    await perform('practice.history');
+    await waitFor(s => s.state.history && !s.state.history.loading, 'retry list loaded');
+  };
+  const expectPage = (page, first, last) => {
+    const view = history();
+    assert.deepEqual(Object.keys(view).sort(), ['failed', 'filter', 'first', 'last', 'loading', 'page', 'pages', 'token', 'unreadable']);
+    assert.ok(view.token);
+    assert.deepEqual([view.filter, view.page, view.pages, view.first, view.last], ['retry', page, 2, first, last]);
+    assert.deepEqual(Object.keys(control('history.open').inputs).sort(), ['number', 'token']);
+    return view.token;
+  };
+  const covered = provider => {
+    const {state, controls, unsaved} = getSnapshot();
+    const {practice} = state;
+    assert.equal(practice.provider, provider);
+    assert.equal(practice.phase, 'again');
+    assert.equal(practice.peeking, false);
+    assert.ok(!practice.hasAttempt && !practice.feedback && !state.review && !unsaved.length);
+    assert.ok(!controls.some(c => c.id.startsWith('review.')));
+    assert.ok(!control('practice.infographic'));
+    assert.ok(control('practice.try').requiresDecision);
+    assert.ok(!state.app.practicePending);
+  };
+  await back();
+  await perform('history.filter', {show: 'retry'});
+  const token = expectPage(1, 1, 25);
+  await perform('history.page', {page: 2});
+  const second = expectPage(2, 26, 26);
+  assert.notEqual(token, second);
+  const open = inputs => tool('app_action', {instance: getSnapshot().instance, id: 'history.open', inputs});
+  await assert.rejects(open({token, number: 26}), /must be one of|changed|expired/);
+  await assert.rejects(open({token: second, number: 1}));
+  await perform('history.open', {token: second, number: 26});
+  covered('assistant');
+  await perform('practice.peek');
+  assert.equal(getSnapshot().state.practice.feedback.correct, false);
+  await perform('practice.peek');
+  covered('assistant');
+  await back();
+  expectPage(2, 26, 26);
+  await perform('history.page', {page: 1});
+  const fresh = expectPage(1, 1, 25);
+  assert.notEqual(fresh, token);
+  await perform('history.open', {token: fresh, number: 1});
+  covered('openrouter');
+  assert.ok(!control('practice.submit'), 'no paid request without a configured key');
+  await perform('practice.peek');
+  assert.equal(getSnapshot().state.practice.feedback.correct, false);
+  await perform('practice.peek');
+  covered('openrouter');
 }
