@@ -259,7 +259,12 @@ async function checkWatching() {
   await waitFor(() => state().view === 'watch' && state().player.seconds > 5.2, 'the clip with the learner’s subtitles');
   assert.deepEqual(state().subtitles, ['ja', 'id']);
   await go('subtitles', {track: 'ja', on: false});
+  // Replay pauses mpv while seeking. Observe both plays so that this brief
+  // pause cannot pass for the end of the clip or an earlier play for the new one.
+  await stopsAt(6, 'first viewing ends with the clip');
   await go('watch', {line: 4});
+  await waitFor(() => state().player.playing && state().player.seconds >= 5.2 && state().player.seconds < 5.9,
+    'watching the last line again');
   assert.deepEqual(state().subtitles, ['id']);
   await stopsAt(6, 'watching ends with the clip');
   await go('lines');
