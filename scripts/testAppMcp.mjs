@@ -201,6 +201,44 @@ async function checkPractice() {
 }
 
 // The assistant receives a dictated answer as text. No audio capture, credentials or provider calls.
+async function resumeWaitingCheck(request) {
+  const previous = snapshot.instance;
+  await act('study.view', {view: 'inbox'});
+  const history = savedInbox();
+  const item = history.find(row => row.requestId === request);
+  assert.ok(item && !item.feedback && item.earlier.length === 2);
+  assert.ok(control('app.quit') && !snapshot.unsaved.length);
+  await act('app.quit');
+  assert.equal(snapshot.closeRequested, true);
+  for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
+  assert.equal(app.exitCode, 0);
+  assert.deepEqual(savedInbox(), history);
+  await start();
+  await waitFor(s => s.instance !== previous && s.state.home?.selected?.code === 'ja', 'reopened waiting profile');
+  await act('home.study');
+  await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === history.length, 'restored pending check');
+  await act('study.view', {view: 'inbox'});
+  const controlIds = control('inbox.open').inputs.id.enum;
+  assert.ok(controlIds.includes(item.id));
+  assert.ok(history.filter(row => row.type === 'generate' && !row.generated).every(row => !controlIds.includes(row.id)));
+  await act('inbox.open', {id: item.id});
+  const resumed = snapshot.state.practice;
+  assert.equal(resumed.phase, 'waiting');
+  assert.equal(resumed.inboxId, item.id);
+  assert.equal(resumed.requestId, request);
+  assert.equal(resumed.tries, 3);
+  assert.ok(!resumed.feedback);
+  await act('practice.showTry', {number: 1});
+  assert.equal(snapshot.state.practice.shownTry, 1);
+  assert.equal(snapshot.state.practice.feedback.words, 1);
+  assert.equal(snapshot.state.practice.feedback.correct, false);
+  assert.ok(control('practice.infographic'));
+  await act('review.tab', {tab: 'Word by word'});
+  assert.equal(snapshot.state.review.tab, 'Word by word');
+  assert.equal(snapshot.state.practice.waiting, true);
+  assert.deepEqual(savedInbox(), history);
+}
+
 async function checkSpokenPractice() {
   await act('home.study');
   await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 1, 'first completed review');
@@ -276,6 +314,11 @@ async function checkSpokenPractice() {
     assert.equal(pending.spoken, true);
     assert.match(pending.instructions, /spoken|speech|transcri/i);
     const correct = index === attempts.length - 1;
+    const resumed = correct && process.platform === 'win32';
+    if (resumed) {
+      await resumeWaitingCheck(id);
+      redacted();
+    }
     const response = JSON.stringify({
       correct, translation: attempts.at(-1), explanation: reasons[index],
       changes: correct ? [] : [{source: 'used to', original: index ? 'しました' : 'しています', replacement: 'していました',
@@ -285,6 +328,15 @@ async function checkSpokenPractice() {
     assert.ok((await tool('answer_practice_request', {id, response})).answered);
     await waitFor(s => s.state.practice?.phase === 'review' && s.state.practice.tries === index + 1,
       'feedback on the same Practice card');
+    if (resumed) {
+      assert.equal(snapshot.state.practice.shownTry, 1, 'A late reply must leave the earlier try visible');
+      assert.equal(snapshot.state.practice.feedback.correct, false);
+      assert.equal(snapshot.state.practice.reviewReady, true);
+      assert.equal(snapshot.state.review.tab, 'Word by word');
+      await act('practice.showTry', {number: 3});
+      assert.equal(snapshot.state.practice.reviewReady, false);
+      assert.equal(snapshot.state.review.tab, 'Word by word');
+    }
     assert.equal(snapshot.state.practice.feedback.correct, correct);
     assert.equal(snapshot.state.practice.spoken, true);
     redacted();

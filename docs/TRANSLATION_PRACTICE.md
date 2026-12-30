@@ -20,7 +20,13 @@ After a review, choose **Say it again** to keep the marks on your last attempt, 
 
 Open **Study a text → Inbox** in the same language and Windows profile. Choose **Review** for a completed check or **Translate** for a generated sentence. The review lets you switch between tries. Replaced answers stay under **Earlier answers** without a grade. An assistant can select a review with `practice.showTry` and `{"number":1}` for the first one. Verify `state.practice.shownTry` after switching.
 
-When a submission succeeds, the app has saved the original sentence and answer in the local profile. A successful reply saves the translation, marks, explanations and word links together. These records survive a normal restart or in-place update. Existing rows keep their IDs. The first retry of an old check moves its original answer and review into the same row's history. A waiting retry can still receive its reply after a restart. Opening that row's reviews requires the pending reply to arrive first.
+When a submission succeeds, the app has saved the original sentence and answer in the local profile. A successful reply saves the translation, marks, explanations and word links together. These records survive a normal restart or in-place update. Existing rows keep their IDs. The first retry of an old check moves its original answer and review into the same row's history.
+
+### Resume a waiting check
+
+Choose **Resume** in Inbox to see an answer that is still waiting, even after restarting. Select a numbered try to read its review or compare word links. **Edit answer** keeps the sent answer in the queue while you type. Sending a replacement retires the old request. If a reply arrives while you edit or read an earlier review, your work stays in place. Choose the newly marked try when you are ready.
+
+With MCP, use `inbox.open` with the **row** ID of a waiting check. Waiting sentence and word-map requests cannot be opened until a reply arrives. In `state.practice`, `tries` includes the waiting answer. Use `practice.showTry` with `{"number":1}` to select the first review, then `review.tab` with `{"tab":"Word by word"}` to see word links. The tab stays selected when switching between reviews. `shownTry` is one-based and `feedback` describes only the visible review. A covered answer has no visible feedback. Watch `waiting` and `reviewReady` for a reply while editing or reading an earlier try. Match the current **request** ID before replying.
 
 Miteiru refuses new work at the limits of 50 rows, ten reviews per check and ten replaced pending answers per check. It never removes an older review to make room. Removing a row in the app removes its history after the learner's decision. Draft edits that haven't been submitted are separate from saved history.
 

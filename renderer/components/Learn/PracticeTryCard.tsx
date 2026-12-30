@@ -26,9 +26,26 @@ function SentenceHeading({languages, number, children}: Pick<CardProps, 'languag
   );
 }
 
+/** The answer below belongs to this sentence. Changing the sentence starts another exercise, so it takes a separate step. */
+export function FixedSentence({languages, sourceLang, number, disabled, sentence, onEditSentence}: Omit<CardProps, 'targetLang'> & {
+  sentence: string; onEditSentence: () => void;
+}) {
+  return (
+    <section className="border-b border-blue-200 p-3 @min-[540px]:p-5">
+      <SentenceHeading languages={languages} number={number}>
+        <button type="button" className={`${UI_ACTION_BTN} ml-auto`} disabled={disabled} onClick={onEditSentence}
+          title="Start another exercise with a changed sentence">
+          <PencilLine size={13} aria-hidden="true" /> Edit sentence
+        </button>
+      </SentenceHeading>
+      <p lang={sourceLang} className={practiceLine}>{sentence}</p>
+    </section>
+  );
+}
+
 /** A queued answer keeps its card, so the learner can check what was heard before the review lands here. */
 export function WaitingTry({languages, sourceLang, targetLang, number, disabled, sentence, attempt, spoken, requestId, onEdit, onReset}: CardProps & {
-  sentence: string; attempt: string; spoken: boolean; requestId: string; onEdit: () => void; onReset: () => void;
+  sentence: string; attempt: string; spoken: boolean; requestId: string; onEdit?: () => void; onReset: () => void;
 }) {
   return (
     <article className={`${UI_SECTION} divide-y divide-blue-200`}>
@@ -47,12 +64,13 @@ export function WaitingTry({languages, sourceLang, targetLang, number, disabled,
       </section>
       <div className="flex flex-wrap items-center gap-2 bg-blue-50 p-3 @min-[540px]:px-5">
         <p className="basis-full text-sm leading-relaxed text-blue-900">
-          {spoken && 'Misheard? Say it again, or edit the answer. '}
-          Your assistant’s review appears here. If you edit the answer or leave this card, look for it in Inbox.
+          {spoken && onEdit && 'Misheard? Say it again, or edit the answer. '}
+          Your assistant’s review appears here. You can leave and resume this card from Inbox.
+          {!onEdit && ' You’ve replaced this answer 10 times, so wait for its review before sending another.'}
         </p>
-        <Button type="secondary" size="small" disabled={disabled} onPress={onEdit}>
+        {onEdit && <Button type="secondary" size="small" disabled={disabled} onPress={onEdit}>
           <PencilLine size={15} aria-hidden="true" /> Edit answer
-        </Button>
+        </Button>}
         <Button type="secondary" size="small" disabled={disabled} onPress={onReset}>
           <Plus size={15} aria-hidden="true" /> My own sentence
         </Button>
@@ -137,18 +155,34 @@ export function ReplacedAnswers({answers, lang}: { answers: PracticeAttempt[]; l
   );
 }
 
-/** Reviewed tries share one Inbox row. Each keeps its own review. */
-export function TryPicker({tries, shown, onShow}: { tries: PracticeTry[]; shown: number; onShow: (index: number) => void }) {
+const tryButton = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-bold tabular-nums transition-colors aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100 aria-pressed:ring-1 aria-pressed:ring-yellow-300';
+
+/** Tries share one Inbox row. Each review stays here, next to an answer that is still waiting for one. */
+export function TryPicker({tries, waiting, ready, shown, onShow}: {
+  tries: PracticeTry[]; waiting: boolean;
+  /** The newest review arrived while something else was on screen. */
+  ready: boolean;
+  /** Zero-based, or -1 while an answer is being edited. */
+  shown: number; onShow: (index: number) => void;
+}) {
+  const plain = 'border-blue-200 bg-white text-blue-900 hover:bg-yellow-100';
   return (
     <div role="group" aria-label="Tries at this sentence" className="flex flex-wrap items-center gap-1.5 px-1">
       <span className="mr-0.5 text-xs font-bold text-blue-800" aria-hidden="true">Tries</span>
-      {tries.map(({id, feedback}, index) => (
-        <button key={id} type="button" aria-pressed={index === shown} onClick={() => onShow(index)}
-          aria-label={`Try ${index + 1}${feedback.correct ? ', works' : ''}`}
-          className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-white px-2 text-sm font-bold tabular-nums text-blue-900 transition-colors hover:bg-yellow-100 aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100 aria-pressed:ring-1 aria-pressed:ring-yellow-300">
-          {index + 1}{feedback.correct && <CheckCircle2 size={14} className="text-emerald-700" aria-hidden="true" />}
-        </button>
-      ))}
+      {tries.map(({id, feedback}, index) => {
+        const landed = ready && index === tries.length - 1;
+        return (
+          <button key={id} type="button" aria-pressed={index === shown} onClick={() => onShow(index)}
+            aria-label={`Try ${index + 1}${landed ? ' ready' : ''}${feedback.correct ? ', works' : ''}`}
+            className={`${tryButton} ${landed ? 'border-emerald-300 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-300 hover:bg-emerald-100' : plain}`}>
+            {landed ? `Try ${index + 1} ready` : index + 1}{feedback.correct && <CheckCircle2 size={14} className="text-emerald-700" aria-hidden="true" />}
+          </button>
+        );
+      })}
+      {waiting && <button type="button" aria-pressed={shown === tries.length} onClick={() => onShow(tries.length)}
+        aria-label={`Try ${tries.length + 1}, waiting for review`} className={`${tryButton} ${plain}`}>
+        {tries.length + 1} <Clock size={13} aria-hidden="true" /> waiting
+      </button>}
     </div>
   );
 }

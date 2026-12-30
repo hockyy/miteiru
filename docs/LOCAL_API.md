@@ -264,6 +264,8 @@ Keep Miteiru open and ask a connected assistant such as Astra to “check my Mit
 
 For a particular request, use `list_practice_requests` with `{"id":"<request id>"}`. The filtered `total` is 0 or 1 regardless of its position in the queue. Read `state.inbox.queuedId` for the last submission in this window. Each pending row also shows its current `requestId`. The first request uses the row's `id`. Further tries get fresh request IDs while the row keeps its original `id` for `inbox.open`. A check with `spoken: true` carries instructions for reviewing a transcript.
 
+Use `inbox.open` to [resume a waiting check](TRANSLATION_PRACTICE.md#resume-a-waiting-check) by row ID. Earlier tries and word links remain available while a new answer is pending. Reading a previous review keeps it on screen when the new reply arrives.
+
 The inbox stores up to 50 items in the local app profile, including completed work. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The tools cannot read unsubmitted drafts, replaced answers or completed reviews.
 
 ### Languages

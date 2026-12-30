@@ -31,23 +31,31 @@ const emptyDraft = {
   sentence: '', attempt: '', feedback: null as PracticeFeedback | null, assistantDraft: false, inboxId: '',
   phase: 'edit' as Phase, requestId: '', tries: [] as PracticeTry[], spoken: false, peeking: false,
   sentenceCleared: false, typedAnswer: false, superseded: [] as PracticeAttempt[],
+  // An edit can diverge from the sent answer. A null selection follows the newest try, including a waiting one.
+  waitingAttempt: '', pickedTry: null as number | null, reviewReady: false,
 };
 
+export function canOpenPracticeItem(item: PracticeItem) {
+  return item.type === 'check' || !!(item.generated || item.feedback);
+}
+
+function reviewedTry({ id, requestId, createdAt, attempt, spoken, feedback }: PracticeItem): PracticeTry {
+  return { id: requestId ?? id, createdAt, attempt, spoken, feedback };
+}
+
 function checkDraft(item: PracticeItem, sentenceCleared: boolean): typeof emptyDraft {
-  const { sentence, attempt, createdAt, spoken, feedback } = item;
-  const id = item.requestId ?? item.id;
+  const { sentence, attempt, spoken, feedback } = item;
   const tries = [...(item.earlier ?? [])];
-  if (feedback) tries.push({ id, createdAt, attempt, spoken, feedback });
+  if (feedback) tries.push(reviewedTry(item));
   return {
     ...emptyDraft, sentence, attempt, sentenceCleared, spoken: !!spoken, feedback: feedback ?? null,
-    inboxId: item.id, requestId: id, tries, superseded: item.superseded ?? [], phase: feedback ? 'review' : 'waiting',
+    inboxId: item.id, requestId: item.requestId ?? item.id, tries, superseded: item.superseded ?? [],
+    phase: feedback ? 'review' : 'waiting', waitingAttempt: feedback ? '' : attempt,
   };
 }
 
 function leaveCard(current: typeof emptyDraft) {
-  if (current.phase === 'waiting') {
-    return { ...emptyDraft, sentence: current.sentence, attempt: current.attempt, typedAnswer: !!current.attempt };
-  }
+  // Returning to the same card reconnects to its request, but permission to share ends on leaving.
   return { ...current, sentenceCleared: false };
 }
 
@@ -55,7 +63,7 @@ function unsaved(draft: typeof emptyDraft, toEnglish: boolean, items: PracticeIt
   if (!draft.sentence && !draft.attempt) return false;
   if (draft.phase === 'again' && !draft.attempt.trim() && items.some(item => item.id === draft.inboxId)) return false;
   return !items.some(item => item.toEnglish === toEnglish && (item.generated || item.sentence) === draft.sentence
-    && item.attempt === draft.attempt && (!draft.feedback || item.id === draft.inboxId));
+    && item.attempt === draft.attempt && (!(draft.feedback || draft.requestId) || item.id === draft.inboxId));
 }
 
 export function useTranslationPractice(
@@ -108,15 +116,21 @@ export function useTranslationPractice(
 
   const row = inbox?.items.find(item => item.id === draft.inboxId);
   useEffect(() => {
-    if (!active || !inbox || inbox.saving || draft.phase !== 'waiting' || currentCard.current !== card) return;
+    if (!active || !inbox || inbox.saving || !draft.waitingAttempt || currentCard.current !== card) return;
     if (!row && (inbox.loading || inbox.error)) return;
-    if (!row || (row.requestId ?? row.id) !== draft.requestId || row.lang !== lang || row.toEnglish !== toEnglish
-      || row.sentence !== draft.sentence || row.attempt !== draft.attempt) {
+    if (row?.type !== 'check' || (row.requestId ?? row.id) !== draft.requestId || row.lang !== lang || row.toEnglish !== toEnglish
+      || row.sentence !== draft.sentence || row.attempt !== draft.waitingAttempt) {
       newCard();
-      setDraft(leaveCard);
+      setDraft({ ...emptyDraft, sentence: draft.sentence, attempt: draft.attempt, typedAnswer: !!draft.attempt });
     } else if (row.feedback) {
       newCard();
-      setDraft(checkDraft(row, draft.sentenceCleared));
+      // Preserve the exact review being read (including its object identity for focus), or the editor and its text.
+      setDraft(current => ({
+        ...current, waitingAttempt: '', tries: [...current.tries, reviewedTry(row)],
+        phase: current.phase === 'waiting' ? 'review' : current.phase,
+        feedback: current.phase === 'waiting' ? row.feedback : null,
+        reviewReady: current.phase === 'edit' || current.pickedTry !== null,
+      }));
     }
   }, [active, card, draft, inbox, lang, newCard, row, row?.feedback, row?.requestId, toEnglish]);
 
@@ -128,10 +142,11 @@ export function useTranslationPractice(
       if (patch.sentence !== undefined) {
         return { ...emptyDraft, attempt, typedAnswer: !!attempt, sentence: patch.sentence };
       }
-      const keepReview = current.tries.length > 0 && current.phase !== 'waiting';
+      const again = !!current.requestId && (current.phase === 'review' || current.phase === 'again');
       return {
-        ...(keepReview ? current : emptyDraft), sentence: current.sentence, attempt, feedback: null,
-        phase: keepReview ? 'again' : 'edit', sentenceCleared: current.sentenceCleared,
+        ...(current.requestId ? current : emptyDraft), sentence: current.sentence, attempt, feedback: null,
+        phase: again ? 'again' : 'edit', sentenceCleared: current.sentenceCleared,
+        pickedTry: null, reviewReady: !again && current.reviewReady,
         assistantDraft: false, typedAnswer: !!attempt, spoken: false, peeking: false,
       };
     });
@@ -169,7 +184,7 @@ export function useTranslationPractice(
   }
 
   function openItem(item: PracticeItem) {
-    if (item.lang !== lang || (!item.generated && !item.feedback)) return;
+    if (item.lang !== lang || !canOpenPracticeItem(item)) return;
     const local = item.toEnglish === toEnglish ? draft : otherDirection;
     setLevel(item.level);
     // A word map contains no attempt. Keep the draft the learner did not share.
@@ -183,6 +198,28 @@ export function useTranslationPractice(
   function again() {
     if (draft.phase !== 'review' || !draft.feedback?.attempt) return;
     edit({ attempt: '' });
+  }
+
+  const waiting = !!draft.waitingAttempt;
+  // The editor stays attached even if the sent answer is graded before the learner finishes typing.
+  const editingWaiting = draft.phase === 'edit' && !!draft.requestId;
+  const latestTry = draft.tries.length - (waiting ? 0 : 1);
+  const shownTry = draft.pickedTry ?? latestTry;
+  const shownReview = draft.phase === 'review' || draft.phase === 'waiting' || draft.peeking
+    ? draft.tries[shownTry]?.feedback ?? draft.feedback : null;
+
+  function showTry(index: number) {
+    if (!Number.isInteger(index) || index < 0 || index > latestTry || currentCard.current !== card) return;
+    setDraft(current => ({
+      ...current, pickedTry: index === latestTry ? null : index,
+      peeking: (current.phase === 'again' || editingWaiting) && index < current.tries.length,
+      reviewReady: current.reviewReady && index !== latestTry,
+    }));
+  }
+
+  function peek() {
+    if (draft.peeking) setDraft(current => ({ ...current, peeking: false, pickedTry: null }));
+    else showTry(draft.tries.length - 1);
   }
 
   async function sendTry(answer: string, spoken: boolean): Promise<boolean> {
@@ -253,7 +290,7 @@ export function useTranslationPractice(
   return {
     ...draft, languages, toEnglish, swapDirection, level, setLevel, busy, error, setupMessage, cancel, openItem, loadSelectedLine,
     card, again, sendTry, previous: draft.tries.at(draft.feedback ? -2 : -1)?.feedback ?? null,
-    peek: () => setDraft(current => ({ ...current, peeking: !current.peeking })),
+    waiting, editingWaiting, shownTry, shownReview, showTry, peek,
     hasUnsavedDraft: (items: PracticeItem[], direction: boolean) => unsaved(direction === toEnglish ? draft : otherDirection, direction, items),
     setAssistantDraft: (sentence: string, attempt = '', direction = false) =>
       replaceDraft({ ...emptyDraft, sentence: sentence.trim(), attempt: attempt.trim(), assistantDraft: true, sentenceCleared: true }, direction),

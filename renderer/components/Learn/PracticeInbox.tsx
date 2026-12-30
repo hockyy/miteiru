@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Ear, Trash2 } from 'lucide-react';
 import type { PracticeItem } from '../../../main/mcp/practiceInbox';
 import type { usePracticeInbox } from '../../hooks/usePracticeInbox';
 import { useAppControls } from '../../hooks/useAppControls';
+import { canOpenPracticeItem } from '../../hooks/useTranslationPractice';
 import { getPracticeLanguages } from '../../utils/translationPractice';
 import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL } from '../UI';
 import { Button } from '../Utils/Button';
@@ -13,7 +14,9 @@ export type InboxState = ReturnType<typeof usePracticeInbox>;
 const assistantRequest = 'Please check my Miteiru practice inbox. Call list_practice_requests, then use answer_practice_request for each pending exercise. Include the word mappings and explain the edits.';
 
 export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = true, hasDraft}: {
-  inbox: InboxState; busy: boolean; onOpen: (item: PracticeItem) => void; onOpenSettings: () => void;
+  inbox: InboxState; busy: boolean; onOpenSettings: () => void;
+  /** `approved` when the learner has already agreed that this may replace an unsaved draft. */
+  onOpen: (item: PracticeItem, approved?: boolean) => void;
   visible?: boolean; hasDraft?: (direction: boolean) => boolean;
 }) {
   const [removing, setRemoving] = useState('');
@@ -23,7 +26,8 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
     const ready = !!(generated || feedback);
     return { id, type, toEnglish, ready, tries: type === 'check' ? earlier.length + 1 : 0, ...(!ready && { requestId }) };
   });
-  const ready = items.filter(item => item.ready).map(item => item.id);
+  // A waiting check holds an answer and its earlier reviews. A waiting sentence or word map has nothing to show yet.
+  const openable = inbox.items.filter(canOpenPracticeItem).map(item => item.id);
   const removalPending = items.some(item => item.id === removing);
   useAppControls(!visible ? null : {
     scope: 'inbox',
@@ -31,17 +35,17 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
       items, queuedId: inbox.queuedId || null, loading: inbox.loading, saving: inbox.saving, failed: !!inbox.error, removalPending,
     },
     actions: {
-      open: !locked && !removalPending && ready.length > 0 && {
-        label: 'Open a ready sentence or review in Practice.',
-        args: { id: { type: 'string', enum: ready } },
+      open: !locked && !removalPending && openable.length > 0 && {
+        label: 'Open a ready sentence or review in Practice, or resume a check that is still waiting (ready: false).',
+        args: { id: { type: 'string', enum: openable } },
         confirm: hasDraft ? ({id}) => {
           const item = items.find(row => row.id === id);
-          if (item && hasDraft(item.toEnglish)) return 'Open this reply? It may replace an unsaved draft in Practice.';
+          if (item && hasDraft(item.toEnglish)) return 'Open this card? It may replace an unsaved draft in Practice.';
         } : undefined,
         run: ({id}) => {
           const item = inbox.items.find(row => row.id === id);
-          if (!item?.generated && !item?.feedback) throw new Error('The practice reply is not ready.');
-          onOpen(item);
+          if (!item || !canOpenPracticeItem(item)) throw new Error('The practice reply is not ready.');
+          onOpen(item, true);
         },
       },
       requestRemoval: !locked && !removalPending && items.length > 0 && {
@@ -110,8 +114,8 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
               <button type="button" className={UI_ACTION_BTN} disabled={locked} onClick={() => setRemoving('')}>Keep</button>
               <Button type="danger" size="small" disabled={locked} onPress={() => void inbox.remove(item.id)}>Remove</Button>
             </> : <>
-              {ready && <Button size="small" disabled={locked} onPress={() => onOpen(item)}>
-                {item.feedback ? 'Review' : 'Translate'}
+              {canOpenPracticeItem(item) && <Button size="small" type={ready ? 'primary' : 'secondary'} disabled={locked} onPress={() => onOpen(item)}>
+                {item.feedback ? 'Review' : item.generated ? 'Translate' : 'Resume'}
               </Button>}
               <button type="button" aria-label="Remove request" className={UI_ACTION_BTN} disabled={locked} onClick={() => setRemoving(item.id)}>
                 <Trash2 size={14} aria-hidden="true" />

@@ -142,12 +142,16 @@ interface ReviewProps {
   targetLang: string;
   onMoveToAnalyzer: () => void;
   onLookup: (word: string) => void;
+  /** The tool chosen on another try at this sentence, so the same kind of note can be compared. */
+  initialTab?: string;
+  onTab?: (tab: string) => void;
 }
 
-export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, visible = true}: ReviewProps) {
+export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true}: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
-  const [tab, setTab] = useState(mapOnly ? 'Word by word' : 'Notes');
+  const [tab, showTab] = useState(mapOnly ? 'Word by word' : initialTab);
+  const setTab = (next: string) => { showTab(next); onTab?.(next); };
   const [active, highlight] = useState<number[]>([]);
   const [selected, explain] = useState<number | null>(null);
   const {sentence, attempt, translation, correct} = feedback;

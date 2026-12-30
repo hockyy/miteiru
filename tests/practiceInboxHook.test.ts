@@ -138,6 +138,9 @@ const retry: PracticeItem = {
   ...item, requestId: 'two', spoken: true, createdAt: 2, attempt: 'にさつ',
   earlier: [{ id: item.id, createdAt: item.createdAt, attempt: item.attempt, feedback }],
 };
+const answered: PracticeItem = {
+  ...retry, feedback: parsePracticeFeedback('{"correct":true,"explanation":"Second review."}', item.sentence, retry.attempt),
+};
 
 test('a retry replays over an old list but never overwrites a faster answer or a different request', async t => {
   const older = deferred();
@@ -165,9 +168,6 @@ test('a retry replays over an old list but never overwrites a faster answer or a
 
 test('on-card feedback survives a fast answer, a failed save, retry and a duplicate submission', async t => {
   const delayed = deferred();
-  const answered = {
-    ...retry, feedback: parsePracticeFeedback('{"correct":true,"explanation":"Second review."}', item.sentence, retry.attempt),
-  };
   const { card, calls, changed } = inbox(t, [], item, [reviewed], new Error('Disk full'), delayed.promise, [answered]);
   card().setAssistantDraft(item.sentence);
   const initial = card();
@@ -222,16 +222,14 @@ test('on-card feedback survives a fast answer, a failed save, retry and a duplic
   assert.equal(calls.length, 6);
 });
 
-for (const action of ['source', 'attempt', 'swap', 'inbox', 'close', 'hide', 'supersede', 'remove']) {
-  test(`a late reply cannot reattach to Practice after ${action}`, async t => {
-    const rows = action === 'supersede' ? [retry] : action === 'remove' ? [] : [reviewed];
-    const { card, changed, options } = inbox(t, [], item, rows, [reviewed]);
+for (const action of ['swap', 'inbox', 'close', 'hide']) {
+  test(`returning after ${action} reconnects the same waiting try without restoring permission to share`, async t => {
+    const { card, changed, options } = inbox(t, [], item, [reviewed]);
     card().setAssistantDraft(item.sentence);
     await card().sendTry(item.attempt, false);
     const waiting = card();
     assert.equal(waiting.phase, 'waiting');
-    if (action === 'source') waiting.setSentence('Different sentence.');
-    if (action === 'attempt') waiting.setAttempt('Changed answer.');
+    assert.equal(waiting.sentenceCleared, true);
     if (action === 'swap') waiting.swapDirection();
     if (action === 'inbox') options.view = 'inbox';
     if (action === 'close') options.open = false;
@@ -244,16 +242,142 @@ for (const action of ['source', 'attempt', 'swap', 'inbox', 'close', 'hide', 'su
     if (action === 'swap') card().swapDirection();
     options.view = 'practice';
     options.open = options.visible = true;
-    card();
+    const returned = card();
+    assert.equal(returned.requestId, item.id);
+    assert.equal(returned.phase, 'review');
+    assert.deepEqual(returned.shownReview, feedback);
+    assert.equal(returned.sentenceCleared, false);
+    assert.equal(returned.reviewReady, false);
+    assert.equal(returned.waiting, false);
+    assert.equal(await waiting.sendTry('stale', false), false);
+  });
+}
+
+for (const action of ['source', 'supersede', 'remove']) {
+  test(`a late reply cannot reattach to Practice after ${action}`, async t => {
+    const rows = action === 'supersede' ? [retry] : action === 'remove' ? [] : [reviewed];
+    const { card, changed } = inbox(t, [], item, rows, [reviewed]);
+    card().setAssistantDraft(item.sentence);
+    await card().sendTry(item.attempt, false);
+    card().revise();
+    card().setAttempt('Changed answer.');
+    if (action === 'source') card().setSentence('Different sentence.');
+    changed();
+    await flushPromises();
+    assert.equal(card().requestId, '');
     changed();
     await flushPromises();
     assert.equal(card().feedback, null);
     assert.equal(card().phase, 'edit');
     assert.equal(card().requestId, '');
     assert.equal(card().sentence, action === 'source' ? 'Different sentence.' : item.sentence);
-    assert.equal(card().attempt, action === 'attempt' ? 'Changed answer.' : item.attempt);
+    assert.equal(card().attempt, 'Changed answer.');
+    assert.equal(card().typedAnswer, true);
+    assert.equal(card().sentenceCleared, false);
+    assert.equal(card().hasUnsavedDraft(card().inbox.items, false), true);
   });
 }
+
+test('reopening a waiting check follows its current request and pins an older review across a late reply', async t => {
+  const { card, options, changed, calls } = inbox(t, [retry], [structuredClone(answered)]);
+  options.view = 'inbox';
+  card();
+  await flushPromises();
+  for (const type of ['generate', 'map'] as const) {
+    card().openItem({ ...item, type, attempt: '' });
+    assert.equal(card().inboxId, '');
+  }
+  card().openItem({ ...retry, lang: 'vi' });
+  assert.equal(card().inboxId, '');
+  card().openItem(retry);
+  options.view = 'practice';
+  const resumed = card();
+  assert.equal(resumed.phase, 'waiting');
+  assert.equal(resumed.attempt, retry.attempt);
+  assert.equal(resumed.spoken, true);
+  assert.equal(resumed.requestId, retry.requestId);
+  assert.equal(resumed.sentenceCleared, false);
+  assert.equal(resumed.shownTry, 1);
+  assert.equal(resumed.shownReview, null);
+  assert.equal(resumed.hasUnsavedDraft(resumed.inbox.items, false), false);
+  resumed.showTry(0);
+  assert.equal(card().shownReview, feedback);
+  assert.equal(card().phase, 'waiting');
+  card().showTry(1);
+  assert.equal(card().shownReview, null);
+  card().showTry(0);
+  options.visible = false;
+  card();
+  changed();
+  await flushPromises();
+  options.visible = true;
+  const ready = card();
+  assert.equal(ready.phase, 'review');
+  assert.equal(ready.waiting, false);
+  assert.equal(ready.shownTry, 0);
+  assert.equal(ready.shownReview, feedback);
+  assert.equal(ready.reviewReady, true);
+  assert.deepEqual(ready.feedback, answered.feedback);
+  assert.equal(ready.tries.length, 2);
+  ready.showTry(2);
+  assert.equal(card().shownTry, 0);
+  card().showTry(1);
+  assert.equal(card().reviewReady, false);
+  assert.deepEqual(card().shownReview, answered.feedback);
+  assert.deepEqual(calls, [['practice:list'], ['practice:list']]);
+});
+
+test('a late reply during editing can be read without replacing the draft, and the next send uses the graded row', async t => {
+  const next = {
+    ...retry, requestId: 'three', createdAt: 3, attempt: 'Private edit', spoken: false,
+    earlier: [...retry.earlier, { id: 'two', createdAt: 2, attempt: retry.attempt, spoken: true, feedback: answered.feedback }],
+  };
+  const { card, changed, calls } = inbox(t, [retry], [answered], new Error('Disk full'), next);
+  card();
+  await flushPromises();
+  card().openItem(retry);
+  card().revise();
+  assert.equal(card().attempt, retry.attempt);
+  assert.equal(card().editingWaiting, true);
+  assert.equal(card().waiting, true);
+  card().setAttempt(next.attempt);
+  const editing = card();
+  const duplicate = { ...item, id: 'other', attempt: next.attempt };
+  assert.equal(editing.hasUnsavedDraft([retry, duplicate], false), true);
+  changed();
+  await flushPromises();
+  const ready = card();
+  assert.equal(ready.phase, 'edit');
+  assert.equal(ready.editingWaiting, true);
+  assert.equal(ready.waiting, false);
+  assert.equal(ready.reviewReady, true);
+  assert.equal(ready.typedAnswer, true);
+  assert.equal(ready.shownReview, null);
+  assert.equal(ready.feedback, null);
+  assert.equal(ready.attempt, next.attempt);
+  assert.equal(await editing.sendTry('stale', true), false);
+  ready.showTry(0);
+  assert.equal(card().shownReview, feedback);
+  assert.equal(card().reviewReady, true);
+  card().peek();
+  assert.equal(card().shownReview, null);
+  card().peek();
+  assert.equal(card().shownReview, answered.feedback);
+  assert.equal(card().peeking, true);
+  assert.equal(card().reviewReady, false);
+  card().peek();
+  assert.equal(card().attempt, next.attempt);
+  assert.equal(card().shownReview, null);
+  assert.equal(await card().sendTry(next.attempt, false), false);
+  assert.equal(card().attempt, next.attempt);
+  assert.equal(card().editingWaiting, true);
+  assert.equal(await card().sendTry(next.attempt, false), true);
+  assert.equal(card().editingWaiting, false);
+  assert.equal(card().phase, 'waiting');
+  assert.deepEqual(card().tries, next.earlier);
+  assert.equal(card().requestId, 'three');
+  assert.deepEqual(calls.slice(2), Array(2).fill(['practice:try', 'one', 'two', { attempt: next.attempt, spoken: false }]));
+});
 
 test('leaving or editing during a save never replaces the new draft when the write finishes', async t => {
   const save = deferred();

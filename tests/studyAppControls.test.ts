@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {test, type TestContext} from 'node:test';
 import React from 'react';
 import {flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
-import {parsePracticeFeedback} from '../renderer/utils/translationPractice';
 import {createPracticeInbox, type PracticeItem} from '../main/mcp/practiceInbox';
 import type {GrammarNotesDatabase, JpGrammarEntry} from '../renderer/types/jpGrammar';
 import {studyViewDecision} from '../renderer/components/Learn/StudyWorkspace';
@@ -17,7 +16,7 @@ function find(node: React.ReactNode, match: (element: React.ReactElement<any>) =
   }
 }
 
-function study(t: TestContext) {
+function study(t: TestContext, items: PracticeItem[] = []) {
   const host = new HookHost();
   t.after(() => host.dispose());
   const {appControls, TranslationPractice, PracticeInbox} = loadHooks<typeof import('./helpers/studyControlsFixture')>(
@@ -25,7 +24,6 @@ function study(t: TestContext) {
   );
   appControls.register(Symbol(), {scope: 'app', state: {view: 'learn'}, actions: {}});
   const {instance} = appControls.inspect();
-  const items: PracticeItem[] = [];
   const prompts: string[] = [];
   const queue = createPracticeInbox(() => {}, async () => ({
     get: () => items,
@@ -72,8 +70,8 @@ test('returning to Read asks before restarting the Google timer and preserves th
   assert.match(studyViewDecision('live', 'closed', false, true), /history/);
 });
 
-test('a native Practice draft uses the assistant even with a saved key and opens only a ready reply', async t => {
-  const {act, render, items, inspect} = study(t);
+test('a native Practice draft uses the assistant even with a saved key and reopens a waiting check or its review', async t => {
+  const {act, render, items, inspect, props, queue} = study(t);
   const snapshot = await act('practice.draft', draft);
   assert.equal(Reflect.get(snapshot.state.practice, 'provider'), 'assistant');
   const editor = render();
@@ -86,12 +84,19 @@ test('a native Practice draft uses the assistant even with a saved key and opens
   assert.deepEqual([pending.id, pending.type, pending.toEnglish, pending.ready], [id, 'check', false, false]);
   assert.equal(queued.unsaved.length, 0);
   await assert.rejects(act('practice.submit', {type: 'check'}));
-  await assert.rejects(act('inbox.open', {id}));
+  const waiting = await act('inbox.open', {id});
+  assert.equal(Reflect.get(waiting.state.practice, 'phase'), 'waiting');
+  assert.equal(Reflect.get(waiting.state.practice, 'requestId'), id);
+  assert.equal(Reflect.get(waiting.state.practice, 'provider'), 'assistant');
+  assert.equal(waiting.unsaved.length, 0);
+  assert.doesNotMatch(JSON.stringify(waiting), /test-secret|I bought|本を/);
   assert.equal(items.length, 1);
-  items[0].feedback = parsePracticeFeedback(JSON.stringify({
+  props.view = 'inbox';
+  render();
+  await queue.answer(id, JSON.stringify({
     correct: false, translation: '本を買った。', explanation: 'Use the past tense.',
     changes: [{original: '買う', replacement: '買った', explanation: 'Past tense.'}],
-  }), draft.sentence, draft.attempt);
+  }));
   render();
   assert.equal(Reflect.get(inspect().state.inbox, 'items')[0].ready, true);
   const review = await act('inbox.open', {id});
@@ -99,6 +104,114 @@ test('a native Practice draft uses the assistant even with a saved key and opens
   assert.deepEqual(Reflect.get(review.state.practice, 'feedback'), {correct: false, changes: 1, words: 0, hasExplanation: true});
   assert.doesNotMatch(JSON.stringify(review), /past tense|I bought|本を/);
   assert.equal(review.unsaved.length, 0);
+});
+
+test('a waiting check exposes earlier reviews and makes a private sheet from exactly the try on screen', async t => {
+  const {act, render, inspect, props, queue, items} = study(t);
+  const first = await queue.enqueue({...draft, type: 'check', lang: 'ja', toEnglish: false, level: 'Beginner'});
+  await queue.answer(first.id, JSON.stringify({correct: true, explanation: 'Private first review.'}));
+  const second = await queue.retry(first.id, first.id, {attempt: '本を買いました。', spoken: true});
+  const sheets: string[] = [];
+  props.onInfographic = async review => { sheets.push(review.attempt); return true; };
+  props.view = 'inbox';
+  render();
+  const state = () => inspect().state.practice as {
+    card: string; requestId: string; phase: string; tries: number; shownTry: number; feedback: object;
+  };
+  const makeSheet = (number: number) => act('practice.infographic', {card: state().card, number});
+  await act('inbox.open', {id: first.id});
+  assert.equal(state().requestId, second.requestId);
+  assert.equal(state().tries, 2);
+  assert.equal(state().feedback, null);
+  await assert.rejects(makeSheet(1));
+  await act('practice.showTry', {number: 1});
+  assert.equal(state().shownTry, 1);
+  assert.equal(state().phase, 'waiting');
+  await assert.rejects(makeSheet(2));
+  await makeSheet(1);
+  assert.equal((await queue.pending(10)).total, 1);
+  await queue.answer(second.requestId, JSON.stringify({correct: true, explanation: 'Private second review.'}));
+  render();
+  assert.equal(state().phase, 'review');
+  assert.equal(state().shownTry, 1);
+  assert.equal(state().tries, 2);
+  await makeSheet(1);
+  await act('practice.showTry', {number: 2});
+  await assert.rejects(makeSheet(1));
+  await makeSheet(2);
+  assert.deepEqual(sheets, [first.attempt, first.attempt, second.attempt]);
+  assert.equal(items.length, 1);
+  assert.equal((await queue.pending(10)).total, 0);
+  assert.doesNotMatch(JSON.stringify(inspect()), /Private|本を|I bought|test-secret/);
+});
+
+test('editing a resumed check protects the private draft and replaces only the pending try after approval', async t => {
+  const {act, render, inspect, props, queue, items, prompts} = study(t);
+  const other = await queue.enqueue({...draft, type: 'check', lang: 'ja', toEnglish: false, level: 'Beginner'});
+  const {id} = await queue.enqueue(other);
+  await queue.answer(id, JSON.stringify({correct: true, explanation: 'Private grade.'}));
+  const old = await queue.retry(id, id, {attempt: 'Retired transcript', spoken: true});
+  const pending = await queue.retry(id, old.requestId, {attempt: 'Waiting transcript', spoken: true});
+  props.view = 'inbox';
+  render();
+  await act('inbox.open', {id});
+  await act('practice.revise', {}, true);
+  const editor = () => find(render(), element => element.props.id === 'practice-attempt');
+  assert.equal(editor().props.value, pending.attempt);
+  editor().props.onChange({target: {value: 'Private edit'}});
+  render();
+  assert.equal(inspect().unsaved.length, 1);
+  const card = Reflect.get(inspect().state.practice, 'card');
+  await assert.rejects(act('practice.try', {card, attempt: 'Unapproved'}), /approve/);
+  assert.match(prompts.at(-1), /waiting/i);
+  props.view = 'inbox';
+  render();
+  await assert.rejects(act('inbox.open', {id: other.id}), /approve/);
+  props.view = 'practice';
+  render();
+  await assert.rejects(act('practice.submit', {type: 'check'}), /approve/);
+  assert.equal(editor().props.value, 'Private edit');
+  assert.equal(items[0].requestId, pending.requestId);
+  await act('practice.submit', {type: 'check'}, true);
+  assert.equal(items.length, 2);
+  assert.deepEqual(items[1], other);
+  const [saved] = items;
+  assert.equal(saved.id, id);
+  assert.notEqual(saved.requestId, pending.requestId);
+  assert.equal(saved.attempt, 'Private edit');
+  assert.deepEqual(saved.earlier, pending.earlier);
+  assert.deepEqual(saved.superseded.map(entry => [entry.attempt, entry.spoken]), [[old.attempt, true], [pending.attempt, true]]);
+  assert.equal(inspect().unsaved.length, 0);
+  await assert.rejects(queue.answer(pending.requestId, '{}'), /no longer pending/);
+  const page = await queue.pending(10, saved.requestId);
+  assert.equal(page.total, 1);
+  assert.equal(page.requests[0].id, saved.requestId);
+  assert.doesNotMatch(JSON.stringify(page), /transcript|grade|本を|superseded|earlier/);
+  assert.doesNotMatch(JSON.stringify(inspect()), /transcript|Private|本を|I bought|test-secret/);
+
+  // A new window has only the saved rows. A reply during the next edit must turn the sent answer into a graded try.
+  const reopened = study(t, structuredClone(items));
+  reopened.props.view = 'inbox';
+  reopened.render();
+  await reopened.act('inbox.open', {id});
+  await reopened.act('practice.revise');
+  const field = () => find(reopened.render(), element => element.props.id === 'practice-attempt');
+  assert.equal(field().props.value, saved.attempt);
+  field().props.onChange({target: {value: 'Still writing'}});
+  reopened.render();
+  await reopened.queue.answer(saved.requestId, JSON.stringify({correct: true, explanation: 'Late grade.'}));
+  assert.equal(field().props.value, 'Still writing');
+  assert.equal(Reflect.get(reopened.inspect().state.practice, 'reviewReady'), true);
+  await reopened.act('practice.showTry', {number: 2});
+  await reopened.act('practice.peek');
+  assert.equal(field().props.value, 'Still writing');
+  await reopened.act('practice.submit', {type: 'check'}, true);
+  const [next] = reopened.items;
+  assert.equal(next.id, id);
+  assert.equal(next.attempt, 'Still writing');
+  assert.deepEqual(next.earlier.map(entry => entry.feedback.explanation), ['Private grade.', 'Late grade.']);
+  assert.deepEqual(next.superseded, saved.superseded);
+  assert.deepEqual(reopened.items.slice(1), [other]);
 });
 
 test('a learner edit revokes automatic sharing, survives hidden views and cannot be silently replaced', async t => {
