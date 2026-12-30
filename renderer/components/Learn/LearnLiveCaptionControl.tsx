@@ -11,6 +11,7 @@ import {LiveCaptionHistory} from '../Subtitle/LiveCaptionHistory';
 import {LiveCaptionActivity} from '../Subtitle/LiveCaptionActivity';
 import {LiveCaptionSource} from '../Subtitle/LiveCaptionSource';
 import {CaptionClickThrough, FloatCaptionButton} from '../Subtitle/FloatCaptionButton';
+import {FloatingFontPicker} from '../Subtitle/FloatingFontPicker';
 
 interface LearnLiveCaptionControlProps {
   liveCaptions: ReturnType<typeof useLiveCaptions>;
@@ -82,6 +83,7 @@ export function LearnLiveCaptionControl({
           </div>
         )}
         {!compact && !running && !starting && <LiveCaptionSource source={source} disabled={false}/>}
+        {!compact && liveCaptions.floatingFont && <FloatingFontPicker font={liveCaptions.floatingFont}/>}
         <div className="bg-white">
           {error ? (
             <p role="alert" className="select-text bg-red-50 px-4 py-3 text-sm text-red-800 [overflow-wrap:anywhere]">{error}</p>

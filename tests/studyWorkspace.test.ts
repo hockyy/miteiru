@@ -4,6 +4,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {StudyWorkspace} from '../renderer/components/Learn/StudyWorkspace';
 import {LearnLiveCaptionControl} from '../renderer/components/Learn/LearnLiveCaptionControl';
+import {DEFAULT_FLOATING_FONT} from '../renderer/utils/fonts';
 import {HookHost, loadHooks} from './helpers/reactHookHost';
 
 test('Study adapts to multiple lines and keeps explicit panel choices when resizing', t => {
@@ -73,6 +74,7 @@ test('Live opens history without starting capture, keeps it after Stop and close
   const props: React.ComponentProps<typeof LearnLiveCaptionControl> = {
     liveCaptions: {
       supported: true, source: undefined, floating: undefined, state: 'stopped', running: false, starting: false, error: '', caption: '',
+      floatingFont: {value: DEFAULT_FLOATING_FONT, async choose() {}, async preset() {}, failed: false, error: ''},
       debugMessages: [], refreshIntervalMs: 250, setRefreshIntervalMs() {}, async toggle() {assert.fail('started on mount');},
       history: {
         available: true, open: false, setOpen: value => changes.push(Boolean(value)), async clear() {}, error: '',
@@ -88,6 +90,7 @@ test('Live opens history without starting capture, keeps it after Stop and close
   };
   const stopped = read();
   assert.match(stopped, /Start captions.*Caption history.*おはよう。.*Add to Read/);
+  assert.match(stopped, /role="combobox" aria-label="Floating caption font".*value="Fredoka"/);
   assert.doesNotMatch(stopped, /Close caption history|Current words/);
   assert.deepEqual(changes, [true]);
   const live = props.liveCaptions;
@@ -105,6 +108,6 @@ test('Live opens history without starting capture, keeps it after Stop and close
   assert.match(read(), /Start captions.*おはよう。/);
   assert.deepEqual(changes, [true]);
   props.onOpenHistory = () => {};
-  assert.doesNotMatch(read(), /Caption history|おはよう。/);
+  assert.doesNotMatch(read(), /Caption history|おはよう。|Floating caption font/);
   assert.deepEqual(changes, [true, false]);
 });

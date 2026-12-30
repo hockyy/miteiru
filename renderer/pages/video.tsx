@@ -750,6 +750,7 @@ function Video() {
               error={liveCaptions.error}
               history={liveCaptions.history}
               floating={liveCaptions.floating}
+              floatingFont={liveCaptions.floatingFont}
               source={liveCaptions.source}
               settingsOpen={showCaptionSettings}
               onSettingsOpenChange={setShowCaptionSettings}

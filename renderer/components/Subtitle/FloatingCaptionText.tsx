@@ -1,4 +1,5 @@
-import React, {memo, useEffect, useLayoutEffect, useRef, useState} from "react";
+import React, {memo, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import {DEFAULT_FLOATING_FONT} from "../../utils/fonts";
 import {
   advanceCaption, captionRest, emptyCaption, fadeMs, layoutCaption, settleCaption,
   type CaptionSpot, type CaptionWord, type MeasureWord
@@ -7,6 +8,7 @@ import {
 interface FloatingCaptionTextProps {
   text: string;
   lang: string;
+  fontFamily?: string;
   /** Off for people who turned animation off, here or in Windows: words simply appear. */
   motion: boolean;
 }
@@ -26,14 +28,19 @@ const layers = [
 ];
 const percent = (part?: number) => part ? `${part * 100}%` : undefined;
 
-let ruler: CanvasRenderingContext2D | null;
 /** Latin words only, to pace a wipe before the new word is on the page. */
-const measure: MeasureWord = text => {
-  if (typeof document !== "undefined") ruler ??= document.createElement("canvas").getContext("2d");
-  if (!ruler) return text.length * .55;
-  ruler.font = '700 100px Fredoka, "Nunito Variable", sans-serif';
-  return ruler.measureText(text).width / 100;
-};
+function captionRuler(fontFamily: string, lang: string): MeasureWord | undefined {
+  if (typeof document === "undefined") return;
+  const canvas = document.createElement("canvas");
+  canvas.lang = lang;
+  const ruler = canvas.getContext("2d");
+  if (!ruler) return;
+  // Canvas font strings can't resolve the language-specific CSS variables.
+  const root = getComputedStyle(document.documentElement);
+  const stack = fontFamily.replace(/var\((--miteiru-[\w-]+)\)/g, (_, name) => root.getPropertyValue(name));
+  ruler.font = `700 100px ${stack}`;
+  return text => ruler.measureText(text).width / 100;
+}
 
 const Word = memo(function Word({word}: {word: CaptionWord}) {
   const {text, entry, exit, active} = word;
@@ -46,7 +53,6 @@ const Word = memo(function Word({word}: {word: CaptionWord}) {
       "--exit-span": exit && `${exit.span}ms`,
       "--exit-from": percent(exit?.from),
       "--exit-hidden": percent(exit?.hidden),
-      "--swell": active?.swell,
       "--lean": active && `${active.lean}deg`
     } as React.CSSProperties}>{text}</span>;
 });
@@ -56,12 +62,20 @@ function trackLayout(stage: HTMLElement) {
   let words: readonly CaptionWord[] = [];
   let spots = new Map<number, CaptionSpot>();
   let moving = false;
+  let family = "";
   let sizes = new WeakMap<Element, {text: string; em: number; longest: number; width: number}>();
   const slides = new WeakMap<Element, Animation>();
 
   /** Words keep to the lines they had `before`. Without any, as for a new window size, all are set afresh. */
   const place = (before: ReadonlyMap<number, CaptionSpot>) => {
-    const em = parseFloat(getComputedStyle(stage).fontSize);
+    const style = getComputedStyle(stage);
+    const em = parseFloat(style.fontSize);
+    if (family !== style.fontFamily) {
+      // A different face can change line breaks even when the text and window size stay the same.
+      family = style.fontFamily;
+      sizes = new WeakMap();
+      before = new Map();
+    }
     const width = stage.clientWidth;
     const longest = width - 1.2 * em;
     const row = Math.round(em * lineHeight);
@@ -141,12 +155,17 @@ function trackLayout(stage: HTMLElement) {
       const first = next.get(words[i].id);
       do end++; while (words[end]?.group === words[i].group && next.get(words[end].id)?.row === first?.row);
       const last = next.get(words[end - 1].id);
-      if (!first || !last || before.has(words[i].id)) continue;
-      const middle = first.x + (last.x + widths[end - 1] - first.x) * .25;
+      const placed = before.has(words[i].id);
+      if (!first || !last || (placed && !words[i].active)) continue;
+      const size = last.x + widths[end - 1] - first.x;
+      const middle = first.x + size * .25;
       for (let j = i; j < end; j++) {
+        const active = words[j].active;
         for (const element of copies[j]) {
+          // A wider face still has the same half-em of room to grow.
+          if (active) element.style.setProperty("--swell", String(Math.min(active.swell, .5 * em / size)));
           element.style.transformOrigin = `${middle - (next.get(words[j].id)?.x ?? middle)}px 1.555em`;
-          element.toggleAttribute("data-opens", first.start);
+          if (!placed) element.toggleAttribute("data-opens", first.start);
         }
       }
     }
@@ -178,11 +197,18 @@ function trackLayout(stage: HTMLElement) {
  * and the newest stays a little larger, a corrected word is wiped away as the right one is wiped in,
  * and everything else stays where it is.
  */
-export function FloatingCaptionText({text, lang, motion}: FloatingCaptionTextProps) {
+export function FloatingCaptionText({text, lang, motion, fontFamily = DEFAULT_FLOATING_FONT}: FloatingCaptionTextProps) {
+  const measure = useMemo(() => captionRuler(fontFamily, lang), [fontFamily, lang]);
   const [shown, setShown] = useState(emptyCaption);
   let caption = shown;
   if (text !== shown.text || motion === shown.still) {
-    caption = advanceCaption(shown, {text, lang, now: performance.now(), still: !motion, measure});
+    // A font may have changed or finished loading since the outgoing words were measured.
+    const words = shown.words.map(word => {
+      if (!measure || word.wide) return word;
+      const size = measure(word.text);
+      return word.size === size ? word : {...word, size};
+    });
+    caption = advanceCaption({...shown, words}, {text, lang, now: performance.now(), still: !motion, measure});
     setShown(caption);
   }
 
@@ -192,7 +218,7 @@ export function FloatingCaptionText({text, lang, motion}: FloatingCaptionTextPro
     const tracker = layout.current = trackLayout(stage.current!);
     return () => tracker.stop();
   }, []);
-  useLayoutEffect(() => layout.current!.show(caption.words, motion), [caption, motion]);
+  useLayoutEffect(() => layout.current!.show(caption.words, motion), [caption, motion, fontFamily, lang]);
 
   // Drop the words that left, and once nothing moves any more, the finished animations.
   useEffect(() => {
@@ -206,7 +232,7 @@ export function FloatingCaptionText({text, lang, motion}: FloatingCaptionTextPro
   return <div className="caption-text" lang={lang}>
     <p className="sr-only">{text}</p>
     <div ref={stage} className="caption-stage" aria-hidden="true" data-still={!motion || undefined}
-      style={{"--fade": `${fadeMs}ms`} as React.CSSProperties}>
+      style={{fontFamily, "--fade": `${fadeMs}ms`} as React.CSSProperties}>
       {layers.map(({name, textShadow}) => <div key={name} className={`caption-${name}`} style={{textShadow}}>
         {caption.words.map(word => <Word key={word.id} word={word}/>)}
       </div>)}

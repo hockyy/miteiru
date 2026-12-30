@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FloatingCaptionText} from '../renderer/components/Subtitle/FloatingCaptionText';
+import {DEFAULT_SUBTITLE_FONT, fontStackFor} from '../renderer/utils/fonts';
 import {
   advanceCaption, captionRest, emptyCaption, layoutCaption, popMs, settleCaption, splitCaption,
   type CaptionSpot, type CaptionState, type CaptionWord
@@ -270,4 +271,16 @@ test('screen readers get the caption once, as plain text', () => {
   assert.match(markup, /<div class="caption-text" lang="ja"><p class="sr-only">今日は &lt;OK&gt;<\/p>/);
   assert.equal(markup.match(/aria-hidden="true"/g)?.length, 1);
   assert.match(markup.slice(markup.indexOf('aria-hidden')), /caption-word/);
+});
+
+test('the floating caption face applies to all layers and keeps the language fallback', () => {
+  const render = (fontFamily?: string) => renderToStaticMarkup(createElement(FloatingCaptionText, {
+    text: '今日 Live', lang: 'yue', motion: true, fontFamily
+  }));
+  assert.match(render(), /font-family:&quot;Fredoka&quot;, &quot;Nunito Variable&quot;, var\(--miteiru-cjk-font\)/);
+  assert.match(render(DEFAULT_SUBTITLE_FONT), /font-family:var\(--miteiru-subtitle-font\)/);
+  const selected = render(fontStackFor('Microsoft JhengHei'));
+  assert.match(selected, /font-family:&quot;Microsoft JhengHei&quot;, var\(--miteiru-cjk-font\), sans-serif/);
+  assert.equal(selected.match(/font-family:/g)?.length, 1);
+  assert.doesNotMatch(selected, /Fredoka/);
 });

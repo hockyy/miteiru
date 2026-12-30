@@ -11,6 +11,7 @@ import {maxCaptionApps} from '../renderer/types/liveCaptions';
 import type {LiveCaptionDevices, LiveCaptionLevel, LiveCaptionOptions} from '../renderer/types/liveCaptions';
 import {alternativeCaptionPackId, CAPTIONS_PACK_ID, captionModel} from '../renderer/utils/languagePacks';
 import {deferred, flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
+import {fontStackFor} from '../renderer/utils/fonts';
 
 type Props = React.ComponentProps<typeof LiveCaptionControl>;
 
@@ -25,6 +26,15 @@ function render(overrides: Partial<Props> = {}) {
     onSettingsOpenChange() {}, onRefreshIntervalChange() {}, onToggle() {}, ...overrides,
   }));
 }
+
+test('floating font settings are available before and during capture and show a custom family', () => {
+  const floatingFont = {value: fontStackFor('Meiryo'), async choose() {}, async preset() {}, failed: false, error: ''};
+  assert.doesNotMatch(render({floatingFont}), /Floating caption font/);
+  for (const running of [true, false]) {
+    const html = render({settingsOpen: true, floatingFont, running, state: running ? 'running' : 'stopped'});
+    assert.match(html, /role="combobox" aria-label="Floating caption font".*value="Meiryo"/);
+  }
+});
 
 test('the player offers history and settings before the first caption without starting a session', () => {
   const closed = render();
@@ -267,7 +277,7 @@ test('an installed local alternative can run alone but cannot start after a lang
   const stopped = {supported: true, running: false, state: 'stopped', latestCaption: '', latestError: ''};
   const started: LiveCaptionOptions[] = [];
   const noop = () => () => {};
-  globals.window = {miteiru: {platform: 'win32', liveCaptions: {
+  globals.window = {miteiruStore: {get: async (_: string, value: unknown) => value}, miteiru: {platform: 'win32', liveCaptions: {
     getState: async () => stopped, onCaption: noop, onState: noop, onError: noop, onDebug: noop,
     listSources: async () => ({...devices}),
     start: async (options: LiveCaptionOptions) => {

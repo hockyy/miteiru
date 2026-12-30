@@ -19,7 +19,7 @@ it("shows first words immediately and throttles only live caption revisions", as
   let state!: (value: typeof running) => void;
   const running = {supported: true, running: true, state: "running", latestCaption: "", latestError: ""};
   const noop = () => () => {};
-  globals.window = {miteiru: {liveCaptions: {
+  globals.window = {miteiruStore: {get: async (_: string, value: unknown) => value}, miteiru: {liveCaptions: {
     getState: async () => running,
     onCaption: (listener: typeof caption) => { caption = listener; return () => {}; },
     onState: (listener: typeof state) => { state = listener; return () => {}; },
@@ -74,7 +74,7 @@ it("fetches history on demand after stop and ignores late replies after a clear"
   let clears = 0;
   let onState!: (state: typeof stopped) => void;
   const noop = () => () => {};
-  globals.window = {miteiru: {liveCaptions: {
+  globals.window = {miteiruStore: {get: async (_: string, value: unknown) => value}, miteiru: {liveCaptions: {
     getState: async () => stopped,
     getHistory: async () => ++requests === 1 ? old : late.promise,
     clearHistory: async () => { clears++; },
@@ -118,7 +118,7 @@ it("selecting a local source lists devices but requires Start and rejects stale 
   const started: unknown[] = [];
   let listings = 0;
   const noop = () => () => {};
-  globals.window = {miteiru: {platform: "win32", liveCaptions: {
+  globals.window = {miteiruStore: {get: async (_: string, value: unknown) => value}, miteiru: {platform: "win32", liveCaptions: {
     getState: async () => stopped,
     onCaption: noop, onState: noop, onError: noop, onDebug: noop,
     listSources: async () => ({

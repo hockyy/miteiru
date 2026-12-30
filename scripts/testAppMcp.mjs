@@ -94,6 +94,26 @@ async function act(id, inputs = {}) {
   console.log(id, '→', snapshot.view, snapshot.modal ?? snapshot.state.study?.view ?? '');
 }
 
+async function checkCaptionFont(expected, next) {
+  await waitFor(() => control('study.view')?.inputs.view.enum.includes('live'), 'Live captions tab');
+  await act('study.view', {view: 'live'});
+  await waitFor(() => control('captions.font'), 'floating caption font');
+  const choices = control('captions.font').inputs.font.enum;
+  assert.ok(choices.includes('Fredoka') && choices.includes('Nunito'));
+  assert.equal(snapshot.state.captions.status, 'stopped');
+  assert.equal(snapshot.state.captions.font, expected);
+  await assert.rejects(tool('app_action', {
+    instance: snapshot.instance, id: 'captions.font', inputs: {font: 'Unknown test font'}
+  }), /must be one of/);
+  snapshot = await tool('inspect_app');
+  assert.equal(snapshot.state.captions.font, expected);
+  await act('captions.font', {font: next});
+  assert.equal(snapshot.state.captions.font, next);
+  assert.equal(snapshot.state.captions.status, 'stopped');
+  await act('study.view', {view: 'read'});
+  assert.equal(snapshot.state.study.view, 'read');
+}
+
 async function checkPractice() {
   const sentence = 'I bought a book.';
   const attempt = '昨日、bookを買いました。';
@@ -318,6 +338,13 @@ async function checkVideo() {
   await act('video.continue');
   await waitFor(s => s.state.video.ready && s.state.video.primary.count === 1, 'video and subtitle loaded');
   await act('video.pause');
+  if (process.platform === 'win32') {
+    await act('video.captionSettings');
+    await waitFor(() => control('captions.font'), 'player caption font');
+    assert.equal(snapshot.state.captions.font, 'Nunito');
+    assert.equal(snapshot.state.captions.status, 'stopped');
+    await act('captionPanel.close');
+  }
   await act('video.seek', {seconds: 8});
   assert.ok(Math.abs(snapshot.state.video.seconds - 8) < 1);
   assert.ok(Math.abs(snapshot.state.video.playerSeconds - 8) < 0.25);
@@ -397,6 +424,7 @@ try {
   assert.ok(analysis.tokens.some(token => token.s === '猫'));
   await act('home.study');
   await waitFor(s => s.view === 'learn' && s.state.study.loaded && s.state.study.lang === 'ja', 'Study a text in Japanese');
+  if (process.platform === 'win32') await checkCaptionFont('Fredoka', 'Nunito');
   await checkPractice();
   await checkLearning();
   await checkVideo();
@@ -423,6 +451,7 @@ try {
   await assert.rejects(tool('app_action', {instance: oldInstance, id: 'home.watch'}), /window changed/);
   await act('home.study');
   await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 7, 'persisted reviews');
+  if (process.platform === 'win32') await checkCaptionFont('Nunito', 'Fredoka');
   await act('study.view', {view: 'inbox'});
   assert.deepEqual(savedInbox(), allReviews);
   assert.ok(snapshot.state.inbox.items.some(row => row.id === spokenRow && row.tries === 3 && row.ready));

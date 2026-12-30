@@ -14,6 +14,7 @@ import {getCurrentWebviewWindow} from '@tauri-apps/api/webviewWindow';
 import {holdScrollPosition, topWithin, VOCAB_EDGE_MARGIN} from '../components/VideoPlayer/vocabScroll';
 import {streamOpenRouterCompletion} from '../utils/openRouterClient';
 import {isCaptionPack, isTranslationPack, translationPackId} from '../utils/languagePacks';
+import {DEFAULT_FLOATING_FONT, fontStackFor} from '../utils/fonts';
 
 interface StepResult {
   ok: boolean;
@@ -49,7 +50,8 @@ async function checkFloatingCaptions() {
     await waitFor('caption-window-ready', () => invoke('set_caption_window', {open: true}));
     for (const clickThrough of [true, false]) {
       const result = await waitFor('caption-window-through', () => emitTo('captions', 'caption-line',
-        {text: clickThrough ? '今日は雨' : '今日は晴れ', lang: 'ja', mic: false, clickThrough}));
+        {text: clickThrough ? '今日は雨' : '今日は晴れ', lang: 'ja', mic: false, clickThrough,
+          fontFamily: clickThrough ? DEFAULT_FLOATING_FONT : fontStackFor('Noto Sans JP Variable')}));
       if (result !== clickThrough) throw new Error('Could not change click-through');
     }
   } finally {

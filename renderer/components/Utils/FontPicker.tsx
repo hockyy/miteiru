@@ -168,6 +168,8 @@ export const FontPicker = ({value, onChange, options, label, tone = "dark", samp
       {open && placement && createPortal(
         <ul id={listId} role="listbox" aria-label={label}
             style={{position: "fixed", ...placement}}
+            // The portal belongs to the open settings panel. Keep its outside-click handler from dismissing it.
+            onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.preventDefault()}
             className={`z-[300] overflow-y-auto rounded-xl border py-1 shadow-2xl ${colors.list}`}>
           {renderGroup("Recommended", items.recommended, 0)}

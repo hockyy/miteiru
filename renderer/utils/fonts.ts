@@ -13,6 +13,7 @@ export const CJK_FONT_STACK = "var(--miteiru-cjk-font)";
 export const DEFAULT_SUBTITLE_FONT = "var(--miteiru-subtitle-font)";
 /** Default interface font: Nunito, with Noto Sans for Japanese and Chinese text. */
 export const DEFAULT_APP_FONT = "var(--miteiru-ui-font)";
+export const DEFAULT_FLOATING_FONT = '"Fredoka", "Nunito Variable", var(--miteiru-cjk-font), sans-serif';
 
 export interface FontOption {
   /** CSS font-family value stored in the settings. */
@@ -53,6 +54,14 @@ export const SUBTITLE_FONT_OPTIONS: FontOption[] = [
   installed("PingFang SC", "PingFang SC", "Simplified Chinese (macOS)"),
   installed("PingFang TC", "PingFang TC", "Traditional Chinese (macOS)"),
 ];
+
+// Independent of the player's styled subtitles. The small pop-out menu and MCP
+// only offer bundled fonts. The full picker can also search installed families.
+export const FLOATING_FONT_OPTIONS: FontOption[] = [
+  {value: DEFAULT_FLOATING_FONT, label: "Fredoka", note: "Default · rounded letters with Noto Sans for Japanese and Chinese"},
+  ...SUBTITLE_FONT_OPTIONS,
+];
+export const FLOATING_FONT_PRESETS = FLOATING_FONT_OPTIONS.filter(option => !option.requires);
 
 export const APP_FONT_OPTIONS: FontOption[] = [
   {value: DEFAULT_APP_FONT, label: "Nunito + Noto Sans", note: "Built in · rounded and friendly; the default"},

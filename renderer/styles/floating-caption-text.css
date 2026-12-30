@@ -15,7 +15,6 @@
 .caption-stage {
   position: absolute;
   inset: 0;
-  font-family: Fredoka, "Nunito Variable", var(--miteiru-cjk-font), sans-serif;
   /* Three lines in the default window. More height gives more lines, more of both gives larger words. */
   font-size: clamp(22px, min(5.6cqi, 23.6cqb), 120px);
   font-weight: 700;

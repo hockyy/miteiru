@@ -10,6 +10,7 @@ import {
 } from "../types/liveCaptions";
 import {CAPTIONS_PACK_ID, captionModel} from "../utils/languagePacks";
 import {useFloatingCaptions} from "./useFloatingCaptions";
+import {useFloatingCaptionFont} from "./useFloatingCaptionFont";
 
 const trimDebugMessages = (messages: string[]) => messages.slice(-maxLiveCaptionDebugMessages);
 
@@ -125,10 +126,11 @@ const useLiveCaptions = (lang = "") => {
   const [caption, setCaption] = useState("");
   const history = useCaptionHistory(liveCaptionsState, caption);
   const source = useCaptionSource(liveCaptionsState);
+  const floatingFont = useFloatingCaptionFont(!!source);
   const [error, setError] = useState("");
   const floating = useFloatingCaptions(
-    !!source && liveCaptionsState.state === "running" && liveCaptionsState.running && !error,
-    {text: caption.trim(), lang, mic: source?.options.kind === "mic"}
+    !!floatingFont && liveCaptionsState.state === "running" && liveCaptionsState.running && !error,
+    {text: caption.trim(), lang, mic: source?.options.kind === "mic"}, floatingFont
   );
   const [debugMessages, setDebugMessages] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(defaultLiveCaptionRefreshIntervalMs);
@@ -292,6 +294,7 @@ const useLiveCaptions = (lang = "") => {
     starting: liveCaptionsState.state === "starting",
     caption,
     floating,
+    floatingFont,
     history,
     source,
     error,
@@ -302,6 +305,7 @@ const useLiveCaptions = (lang = "") => {
   }), [
     caption,
     floating,
+    floatingFont,
     history,
     source,
     debugMessages,

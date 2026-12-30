@@ -66,6 +66,25 @@ body:has(.caption-float) {
 .caption-float-tools button:focus-visible { outline: 2px solid #ffe2f9; }
 .caption-float-tools button:disabled { opacity: .65; cursor: default; }
 
+.caption-float-tools select {
+  width: 130px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: #4d1f47;
+  color: #ffe2f9;
+  font: inherit;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.caption-float-tools select:focus-visible { outline: 2px solid #ffe2f9; }
+@media (max-width: 450px) {
+  .caption-live-label, .caption-motion-label { display: none; }
+  .caption-float-tools select { width: clamp(84px, 32vw, 130px); }
+  .caption-float-tools button { padding-inline: 6px; }
+}
+
 .caption-float-resize {
   position: absolute;
   right: 1px;
@@ -78,7 +97,7 @@ body:has(.caption-float) {
 }
 
 .caption-float-tools, .caption-float-resize { transition: opacity 100ms ease; }
-.caption-float[data-listening]:not(:hover, :has(:focus-visible)) :is(.caption-float-tools, .caption-float-resize) {
+.caption-float[data-listening]:not(:hover, :has(:focus-visible), :has(select:focus)) :is(.caption-float-tools, .caption-float-resize) {
   opacity: 0;
   transition-delay: 1s;
 }
