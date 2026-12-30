@@ -223,6 +223,17 @@ async function checkWatching() {
   assert.ok(control('subtitling.save').requiresDecision, 'Only the learner saves a file');
 }
 
+async function checkMissedLines() {
+  assert.equal(state().missed, 1);
+  await go('redo');
+  assert.deepEqual([state().line.number, state().japanese.open, state().japanese.ending, state().hasText, state().missedLeft], [2, true, 'shown', false, 0]);
+  await go('write', {text: 'boushi ga tonda'});
+  await go('check');
+  assert.deepEqual([state().japanese.ending, state().missed], ['caught', 0]);
+  await go('next');
+  assert.deepEqual([state().line.number, state().missedLeft], [3, null]);
+}
+
 async function checkResume() {
   // Leave on the last line, visit another clip, then close Miteiru.
   await go('line', {number: 4, track: 'ja'});
@@ -245,7 +256,7 @@ async function checkResume() {
   await start();
   await openShelf();
   const card = state().clips.find(item => item.title === 'Hat trick');
-  assert.deepEqual([card.done, card.complete, card.missed, card.next], [{ja: 2, en: 1, id: 1}, 1, 1, 4]);
+  assert.deepEqual([card.done, card.complete, card.missed, card.next], [{ja: 2, en: 1, id: 1}, 1, 0, 4]);
   await go('open', {clip: card.id});
   await waitFor(() => state().player?.ready && state().player.playing, 'the clip where the learner left it');
   assert.deepEqual([state().line.number, state().track, state().hasText], [4, 'ja', true]);
@@ -265,7 +276,7 @@ try {
   await connect();
   await openShelf();
   for (const [name, step] of Object.entries({checkShelf, open: async () => { await go('open', {clip: clip('Hat trick')}); await waitFor(() => state().player?.ready, 'the player'); },
-    checkPlayback, checkJapanese, checkTranslation, checkWatching, checkResume})) {
+    checkPlayback, checkJapanese, checkTranslation, checkWatching, checkMissedLines, checkResume})) {
     const from = Date.now();
     await step();
     console.log(`${name} ✓ ${((Date.now() - from) / 1000).toFixed(1)} s`);

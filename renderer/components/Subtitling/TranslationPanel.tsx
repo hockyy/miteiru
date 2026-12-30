@@ -137,6 +137,7 @@ export function TranslationPanel({line, lang, text, busy, input, onText, onCompa
         <Button type="secondary" size="small" disabled={busy || !line.answer} onPress={onAsk}><MessageCircleQuestion size={16} aria-hidden="true"/> Ask for a review</Button>
       </div>}
     </section>}
+    {own.covered > 0 && <p className={`${UI_HINT_TEXT} px-1`}>{own.covered === 1 ? 'Your review comes' : `Your ${own.covered} reviews come`} back when the Japanese is finished again.</p>}
     {reviews[0] && <Review review={reviews[0]} number={reviews.length} lang={lang}/>}
     {reviews.length > 1 && <>
       <button type="button" className={UI_ACTION_BTN} aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>{earlier ? 'Hide' : 'Show'} {reviews.length - 1} earlier {reviews.length === 2 ? 'review' : 'reviews'}</button>

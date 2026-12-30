@@ -23,7 +23,7 @@ If you can't catch anything yet, **Show me the blanks** tells you how many words
 
 Enter also works with a Japanese input method: the first press chooses the kanji, the next one checks.
 
-**Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end you can go back to the lines you opened. Save any track as an `.srt` file from there.
+**Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end, **Practice the ones you opened** covers those lines again and takes you through them. Save any track as an `.srt` file from there.
 
 Miteiru remembers your place in every clip.
 

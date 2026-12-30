@@ -19,7 +19,7 @@ const draft = (text = '', done = false, subtitle = text) => ({text, subtitle, do
 const summary = (number: number, extra: Partial<LineSummary> = {}, drafts = {}): LineSummary => ({
   id: `l${number}`, number, startMs: number * 1000, endMs: number * 1000 + 800, ending: null, drafts: {ja: draft(), en: draft(), id: draft(), ...drafts}, ...extra,
 });
-const translation = (extra = {}) => ({text: '', offered: true, compared: false, verdict: null, waiting: null, reviews: [], ...extra});
+const translation = (extra = {}) => ({text: '', offered: true, compared: false, verdict: null, waiting: null, reviews: [], covered: 0, ...extra});
 const view = (ja = {}, extra: Partial<LineView> = {}): LineView => ({
   id: 'l1', number: 1, startMs: 1000, endMs: 3000, changed: false, translations: {en: translation(), id: translation()},
   ja: {text: '', open: true, ending: null, tries: [], ...ja}, ...extra,
@@ -135,6 +135,7 @@ test('a translation stays the learner’s call: compare, decide, then ask', () =
   assert.match(show(reviewed, 'Kucing terbang'), /This works Fun and clear\./);
   assert.doesNotMatch(show(reviewed, 'Kucing terbang'), /Want another opinion/);
   assert.match(show(reviewed, 'Kucing melayang'), /Changed it\?/);
+  assert.match(show(view({}, {translations: {en: translation(), id: translation({covered: 2})}}), 'x'), /Your 2 reviews come back when the Japanese is finished again/);
 });
 
 test('the timeline names every block and the shelf says where to go on', () => {
@@ -143,6 +144,9 @@ test('the timeline names every block and the shelf says where to go on', () => {
   const html = render(React.createElement(Timeline, {lines, current: 'l1', track: 'ja', clock, disabled: false, onGo: nothing}));
   for (const label of ['Line 1, Japanese, done', 'Line 2, Japanese, opened', 'Line 3, English, draft', 'Line 3, Indonesian, empty']) assert.ok(html.includes(`aria-label="${label}"`), label);
   assert.equal(html.match(/aria-current="true"/g)?.length, 1);
+  // A finished line that's being tried again must not show its old answer.
+  const again = render(React.createElement(Timeline, {lines: [summary(1, {ending: 'caught'}, {ja: draft('', true, 'ねこがとんだ')})], current: 'l1', track: 'ja', clock, disabled: false, onGo: nothing}));
+  assert.ok(again.includes('covered while you try again') && !again.includes('ねこ'));
   const card = {id: 'a', title: 'Clip', people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, missed: 1, next: 2, updatedAt: 1};
   const shelf = {folder: 'Subtitling', missing: false, standard: true, unpaired: ['x.huf'], clips: [card, {...card, id: 'b', complete: 2}, {...card, id: 'c', updatedAt: null}, {...card, id: 'd', problem: 'Broken.'}]};
   const page = text(render(React.createElement(ClipShelf, {shelf, busy: '', error: '', onHome: nothing, onOpen: nothing, onChoose: nothing, onStandard: nothing, onRefresh: nothing})));
@@ -150,7 +154,7 @@ test('the timeline names every block and the shelf says where to go on', () => {
   assert.match(page, /Mela · 2 lines · 1:05.*Continue at line 2.*Finished\. 1 line to hear again.*Not started Start.*Broken\./);
   assert.match(page, /1 file is missing a partner/);
   const watch = text(render(React.createElement(WatchPanel, {title: 'Clip', lines, clock, shown: ['ja'], ended: true, onShown: nothing, onPlay: nothing, onEdit: nothing, onSave: nothing, onRedo: nothing, onClose: nothing})));
-  assert.match(watch, /1 of 3 lines caught by ear, 1 opened with help.*Practice the 1 you opened/);
+  assert.match(watch, /1 of 3 lines caught by ear, 1 opened with help.*Practice the one you opened/);
 });
 
 const secret = ['猫が飛んだ', 'もこ', 'A private draft', 'The cat jumped', 'private title.mp4', 'C:/'];
@@ -163,7 +167,7 @@ function page(overrides: Record<string, unknown> = {}, line = view({text: 'も�
     desk: {shelf: {folder: 'Subtitling', missing: false, standard: true, unpaired: [], clips: [{id: 'c1', title: 'Clip', people: [], lines: 2, seconds: 5, done: {ja: 0, en: 0, id: 0}, complete: 0, missed: 0, next: 1, updatedAt: null}, {id: 'c2', title: 'Bad', problem: 'x'}]},
       clip, text: 'もこ', busy: '', error: '', saveState: 'saved', act: record('act'), edit: record('edit'), flush: record('flush'), openClip: record('openClip'), closeClip: record('closeClip'), refresh: record('refresh'), chooseFolder: record('chooseFolder'), ...overrides},
     player: {phase: 'ready', playing: false, speed: 1, loop: false, observed: () => 1.5, isPaused: () => true, pause: nothing, resume: nothing, changeSpeed: record('speed'), setLoop: record('loop')},
-    ready: true, watching: false, shown: ['ja'], playLine: nothing, openLine: record('openLine'), watch: record('watch'), stopWatching: nothing, setShown: nothing, save: record('save'),
+    ready: true, watching: false, shown: ['ja'], playLine: nothing, openLine: record('openLine'), watch: record('watch'), stopWatching: nothing, setShown: nothing, save: record('save'), missed: 0, drilling: null, redo: record('redo'),
   } as unknown as SubtitlingPage;
   return {page: result, calls};
 }

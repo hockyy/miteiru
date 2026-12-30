@@ -245,6 +245,7 @@ There are no inputs or force flags. The window waits for Inbox writes, saves set
 5. On `en` or `id`, write the learner's translation and run `subtitling.compare`. `translation.offered` says whether the clip has its own version. `subtitling.judge` records the learner's verdict, `works` or `again`.
 6. `subtitling.ask` puts the subtitle in the practice inbox. Pass `translation.waiting` as `id` to `list_practice_requests`, then answer it. The learner approves sharing anything they typed themselves.
 7. `subtitling.watch` plays the clip with the learner's subtitles. `subtitling.lines` returns to the line, and `subtitling.clips` saves and goes back to the list.
+8. `missed` counts lines the learner had to open. On request, `subtitling.redo` covers them and goes through them one by one. `subtitling.next` moves on, and `missedLeft` says how many remain.
 
 #### Reproduce the isolated desktop test
 

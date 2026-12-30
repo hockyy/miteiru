@@ -132,19 +132,21 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     };
   }
 
-  function translation(line: HufLine, lang: Translation, value?: TranslationDraft): TranslationView {
+  function translation(line: HufLine, lang: Translation, open: boolean, value?: TranslationDraft): TranslationView {
     const reference = line.translations[lang];
+    const reviews = value?.reviews ?? [];
     return {
       text: value?.text ?? "", offered: !!reference, compared: !!value?.compared, verdict: value?.verdict ?? null,
       ...(value?.compared && reference ? {reference} : {}),
-      waiting: value?.request ? {id: value.request.id, attempt: value.request.attempt} : null, reviews: value?.reviews ?? [],
+      waiting: value?.request ? {id: value.request.id, attempt: value.request.attempt} : null,
+      reviews: open ? [] : reviews, covered: open ? reviews.length : 0,
     };
   }
 
   /** Everything the window may know about one line. The one place that decides it. */
   async function view(line: HufLine, index: number, saved?: SavedLine): Promise<LineView> {
     const ja = saved?.ja ?? newJapanese();
-    const translations = Object.fromEntries(TRANSLATIONS.map(lang => [lang, translation(line, lang, saved?.translations?.[lang])])) as LineView["translations"];
+    const translations = Object.fromEntries(TRANSLATIONS.map(lang => [lang, translation(line, lang, ja.open, saved?.translations?.[lang])])) as LineView["translations"];
     const result: LineView = {
       id: line.id, number: index + 1, startMs: line.startMs, endMs: line.endMs, changed: !!saved && saved.ref !== fingerprint(line), translations,
       ja: {text: ja.text, open: ja.open, ending: ja.ending ?? null, tries: ja.tries, ...(ja.checked !== undefined ? {checked: ja.checked} : {})},

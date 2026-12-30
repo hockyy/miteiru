@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {Check} from 'lucide-react';
+import {Check, EyeOff} from 'lucide-react';
 import type {LineSummary, Track} from '../../../main/subtitling/types';
 import {type PlaybackClock, usePlaybackTick} from '../../utils/playbackClock';
 import {clockTime, isMissed, trackNames, TRACKS} from '../../utils/subtitling';
@@ -81,16 +81,18 @@ export function Timeline({lines, current, track, clock, disabled, onGo}: {
           {lines.map(line => {
             const {text, subtitle, done} = line.drafts[key];
             const colors = trackColors[key];
-            const own = subtitle || text.trim();
+            // Trying a finished line again: the earlier answer is right there in the learner's own words.
+            const covered = !text.trim() && !!subtitle;
+            const own = text.trim();
             const here = line.id === current && key === track;
             const missed = key === 'ja' && isMissed(line);
             return <button key={line.id} type="button" disabled={disabled} onClick={() => onGo(line.id, key)} aria-current={here || undefined}
-              aria-label={`Line ${line.number}, ${trackNames[key]}, ${done ? missed ? 'opened' : 'done' : text.trim() ? 'draft' : 'empty'}`}
+              aria-label={`Line ${line.number}, ${trackNames[key]}, ${covered ? 'covered while you try again' : done ? missed ? 'opened' : 'done' : own ? 'draft' : 'empty'}`}
               title={own || `Line ${line.number}`}
               className={`absolute z-[1] flex cursor-pointer items-center gap-1 overflow-hidden rounded-md border px-1.5 text-left text-[11px] font-semibold leading-none
-                ${done ? colors.done : text.trim() ? colors.draft : `${colors.empty} border-dashed`} ${here ? 'z-[2] outline-2 outline-offset-1 outline-blue-900' : ''}`}
+                ${done ? colors.done : own ? colors.draft : `${colors.empty} border-dashed`} ${here ? 'z-[2] outline-2 outline-offset-1 outline-blue-900' : ''}`}
               style={{left: x(line.startMs), width: Math.max(12, x(line.endMs - line.startMs) - 2), top: RULER + row * ROW + 3, height: ROW - 6}}>
-              {missed ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-yellow-300"/> : done && <Check size={11} strokeWidth={3.5} className="shrink-0" aria-hidden="true"/>}
+              {covered ? <EyeOff size={12} className="shrink-0" aria-hidden="true"/> : missed ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-yellow-300"/> : done && <Check size={11} strokeWidth={3.5} className="shrink-0" aria-hidden="true"/>}
               <span lang={key} className="min-w-0 truncate">{own}</span>
             </button>;
           })}

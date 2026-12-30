@@ -9,12 +9,16 @@ type Action = 'write' | 'check' | 'hint' | 'reveal' | 'accept' | 'again' | 'comp
 export function useSubtitling() {
   const [shelf, setShelf] = useState<Shelf | null>(null);
   const [clip, setClip] = useState<ClipView | null>(null);
+  // Steps can follow each other before React draws, such as opening a line and covering it. Each one starts from here.
+  const open = useRef<ClipView | null>(null);
+  const show = useCallback((view: ClipView | null) => {
+    open.current = view;
+    setClip(view);
+  }, []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
-  const open = useRef<ClipView | null>(null);
-  open.current = clip;
   const draft = useRef({text: '', saved: '', timer: undefined as ReturnType<typeof setTimeout> | undefined});
 
   const textOf = (view: ClipView) => view.track === 'ja' ? view.line.ja.text : view.line.translations[view.track].text;
@@ -37,6 +41,12 @@ export function useSubtitling() {
     return next;
   }), [guard]);
   useEffect(() => { void refresh(); }, [refresh]);
+  // Clips can be added while Miteiru is behind another window.
+  useEffect(() => {
+    const look = () => { if (!open.current) void refresh(); };
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [refresh]);
 
   const chooseFolder = useCallback(() => guard('folder', async () => {
     const next: Shelf | null = await window.backend.invoke('subtitling:choose-folder');
@@ -50,11 +60,12 @@ export function useSubtitling() {
   }), [guard]);
 
   /** Put an update where it belongs. A reply for a line the learner has left only changes the timeline. */
-  const apply = useCallback((clipId: string, {line, summary}: LineUpdate, move?: Track) => setClip(view => {
-    if (view?.id !== clipId) return view;
+  const apply = useCallback((clipId: string, {line, summary}: LineUpdate, move?: Track) => {
+    const view = open.current;
+    if (view?.id !== clipId) return;
     const lines = view.lines.map(item => item.id === summary.id ? summary : item);
-    return move || view.line.id === line.id ? {...view, lines, line, track: move ?? view.track} : {...view, lines};
-  }), []);
+    show(move || view.line.id === line.id ? {...view, lines, line, track: move ?? view.track} : {...view, lines});
+  }, [show]);
 
   /** Save what's in the editor now. Resolves to false when it could not be written, so nothing moves on without it. */
   const flush = useCallback(async () => {
@@ -86,18 +97,18 @@ export function useSubtitling() {
 
   const openClip = useCallback((id: string) => guard('open', async () => {
     const view: ClipView = await window.backend.invoke('subtitling:open', id);
-    setClip(view);
+    show(view);
     showText(textOf(view));
     return view;
-  }), [guard, showText]);
+  }), [guard, show, showText]);
 
   const closeClip = useCallback(async () => {
     if (!await flush()) return false;
-    setClip(null);
+    show(null);
     showText('');
     await refresh();
     return true;
-  }, [flush, refresh, showText]);
+  }, [flush, refresh, show, showText]);
 
   const go = useCallback(async (line: string, track: Track) => {
     const view = open.current;
@@ -117,12 +128,16 @@ export function useSubtitling() {
     // These carry the editor's text themselves, so a pending save would only write the same words twice.
     clearTimeout(draft.current.timer);
     if (!['check', 'compare', 'ask'].includes(action) && !await flush()) return null;
+    const typed = draft.current.text;
     return guard(action, async () => {
       const update: LineUpdate = await window.backend.invoke(`subtitling:${action}`, view.id, view.line.id, ...args);
       apply(view.id, update);
       const now = open.current;
       if (now?.id === view.id && now.line.id === view.line.id) {
-        showText(now.track === 'ja' ? update.line.ja.text : update.line.translations[now.track].text);
+        const kept = now.track === 'ja' ? update.line.ja.text : update.line.translations[now.track].text;
+        // A key pressed while this ran belongs to the learner. Keep it and save it next.
+        if (draft.current.text === typed) showText(kept);
+        else { draft.current.saved = kept; void flush(); }
       }
       return update;
     });

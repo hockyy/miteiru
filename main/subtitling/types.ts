@@ -97,6 +97,8 @@ export interface TranslationView {
   verdict: "works" | "again" | null;
   waiting: {id: string; attempt: string} | null;
   reviews: SubtitleReview[];
+  /** How many reviews are kept back while the learner tries the Japanese again. They quote the line. */
+  covered: number;
 }
 
 export interface LineView {

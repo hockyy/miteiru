@@ -19,6 +19,12 @@ export interface SubtitlingPage {
   stopWatching: () => void;
   setShown: (tracks: Track[]) => void;
   save: (track: Track) => Promise<unknown>;
+  /** Lines whose Japanese was opened rather than caught. */
+  missed: number;
+  /** While going through them again: how many are left after this one. */
+  drilling: number | null;
+  redo: () => Promise<unknown>;
+  nextLine?: () => Promise<unknown>;
 }
 
 const did = async (work: Promise<unknown>) => {
@@ -30,7 +36,7 @@ const did = async (work: Promise<unknown>) => {
  * or its translation. No action takes a file path.
  */
 export function subtitlingScope(page: SubtitlingPage, written: {current: string}): AppScope {
-  const {desk, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save} = page;
+  const {desk, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save, missed, drilling, redo, nextLine} = page;
   const {shelf, clip, text, busy, error, saveState, act, edit} = desk;
   const idle = ready && !busy;
   if (!clip) return {
@@ -67,7 +73,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       view: watching ? 'watch' : 'line', ready, busy: !!busy, failed: !!error || saveState === 'failed',
       clip: {id: clip.id, title: clip.title, lines: lines.length, done: Object.fromEntries(TRACKS.map(key => [key, lines.filter(item => item.drafts[key].done).length]))},
       line: {number: line.number, startSeconds: line.startMs / 1000, endSeconds: line.endMs / 1000, changed: line.changed},
-      track, hasText: !!text.trim(), saved: saveState === 'saved',
+      track, hasText: !!text.trim(), saved: saveState === 'saved', missed, missedLeft: drilling,
       japanese: {
         open: ja.open, ending: ja.ending, tries: ja.tries.length, checked: ja.checked !== undefined,
         ...(check ? {caught: check.caught, total: check.total, blanks, listenFor: check.notes.filter(note => !note.soft).map(note => note.kind)} : {}),
@@ -86,6 +92,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         args: {number: {type: 'integer', minimum: 1, maximum: lines.length}, track: {type: 'string', enum: TRACKS, optional: true}},
         run: args => did(openLine(args.number - 1, args.track as Track | undefined)),
       },
+      next: editing && !!nextLine && {label: drilling ? 'Go to the next missed line.' : 'Go to the next unfinished line.', run: () => did(nextLine())},
+      redo: idle && missed > 0 && {label: 'Cover the lines the learner had to open and go through them again.', run: () => did(redo())},
       track: editing && {
         label: 'Switch between the Japanese (ja), English (en) and Indonesian (id) subtitles of this line.',
         args: {track: {type: 'string', enum: TRACKS}}, run: args => did(openLine(index, args.track as Track)),

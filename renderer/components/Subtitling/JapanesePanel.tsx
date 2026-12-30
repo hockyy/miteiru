@@ -29,6 +29,8 @@ interface Props {
   onPlay: (part: {startMs: number; endMs: number}) => void;
   onTranslate: (lang: Translation) => void;
   onNext?: () => void;
+  /** Hearing missed lines again: the next one is the point, not another translation. */
+  drilling?: boolean;
   /** The language translated into last, offered first. */
   preferred: Translation;
   /** The clip's line with readings, drawn by Miteiru's own subtitle renderer. */
@@ -100,7 +102,7 @@ const endings = {
   shown: ['Here’s the line', 'border-yellow-200 bg-yellow-100 text-blue-950'],
 } as const;
 
-function Finished({line, text, busy, input, onText, onAgain, onAccept, onTranslate, onNext, preferred, renderLine}: Props) {
+function Finished({line, text, busy, input, onText, onAgain, onAccept, onTranslate, onNext, drilling, preferred, renderLine}: Props) {
   const {check, checked = '', tries, ending} = line.ja;
   const [active, setActive] = useState<number[]>([]);
   const [title, tone] = endings[ending ?? 'shown'];
@@ -113,7 +115,7 @@ function Finished({line, text, busy, input, onText, onAgain, onAccept, onTransla
       <h2 role="status" className="flex items-center gap-2 text-sm font-extrabold">
         {ending === 'shown' ? <Eye size={17} aria-hidden="true"/> : <CheckCircle2 size={17} aria-hidden="true"/>} {title}
       </h2>
-      {tries.length > 0 && <span className="text-xs font-semibold">{tries.length === 1 ? 'First try' : `${tries.length} tries`}</span>}
+      {tries.length > 0 && <span className="text-xs font-semibold">{tries.length > 1 ? `${tries.length} tries` : ending === 'caught' && 'First try'}</span>}
       <Button type="secondary" size="small" className="ml-auto" disabled={busy} onPress={onAgain}><Repeat2 size={15} aria-hidden="true"/> Try it again</Button>
     </div>
     {renderLine(answer)}
@@ -134,12 +136,14 @@ function Finished({line, text, busy, input, onText, onAgain, onAccept, onTransla
         {text.trim() !== answer.trim() && <button type="button" className={UI_ACTION_BTN} onClick={() => onText(answer)}>Use the clip’s line</button>}
       </div>
       <textarea id="subtitling-ja" ref={input} lang="ja" rows={1} spellCheck={false} maxLength={1000} className={field} value={text}
-        onChange={event => onText(event.target.value)} onKeyDown={onEnter(() => onTranslate(preferred))}/>
+        onChange={event => onText(event.target.value)} onKeyDown={onEnter(() => drilling && onNext ? onNext() : onTranslate(preferred))}/>
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t border-blue-200 bg-blue-50 px-4 py-3">
-      <Button onPress={() => onTranslate(preferred)}>Put it in {trackNames[preferred]} <ArrowRight size={16} aria-hidden="true"/></Button>
-      <Button type="secondary" onPress={() => onTranslate(other)}>{trackNames[other]}</Button>
-      {onNext && <Button type="secondary" className="ml-auto" onPress={onNext}>Next line</Button>}
+      {drilling && onNext ? <Button className="ml-auto" onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button> : <>
+        <Button onPress={() => onTranslate(preferred)}>Put it in {trackNames[preferred]} <ArrowRight size={16} aria-hidden="true"/></Button>
+        <Button type="secondary" onPress={() => onTranslate(other)}>{trackNames[other]}</Button>
+        {onNext && <Button type="secondary" className="ml-auto" onPress={onNext}>Next line</Button>}
+      </>}
     </div>
   </section>;
 }

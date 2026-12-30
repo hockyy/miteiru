@@ -51,7 +51,7 @@ export function WatchPanel({title, lines, clock, shown, ended, onShown, onPlay, 
       <p className="text-sm font-semibold text-blue-900">{caught} of {lines.length} lines caught by ear{missed > 0 && `, ${missed} opened with help`}.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="small" onPress={() => onPlay(0)}><Play size={15} aria-hidden="true"/> Watch again</Button>
-        {onRedo && <Button type="secondary" size="small" onPress={onRedo}><Repeat2 size={15} aria-hidden="true"/> Practice the {missed} you opened</Button>}
+        {onRedo && <Button type="secondary" size="small" onPress={onRedo}><Repeat2 size={15} aria-hidden="true"/> {missed === 1 ? 'Practice the one you opened' : `Practice the ${missed} you opened`}</Button>}
       </div>
     </div>}
     <ol ref={list} className="min-h-0 flex-1 overflow-y-auto p-2">

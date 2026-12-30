@@ -219,6 +219,13 @@ test('a review goes out only when asked, quotes no covered line, and comes back 
   await assert.rejects(tools.answer(request, response), /no longer pending/);
   const {translations} = (await service.open(id)).line;
   assert.deepEqual([translations.id.waiting, translations.id.reviews.length, translations.id.reviews[0].feedback.translation], [null, 1, 'Kucing terbang']);
+  // The review quotes the line, so covering the line covers the review.
+  const again = await service.again(id, line, 'ja');
+  assert.deepEqual([again.line.translations.id.reviews, again.line.translations.id.covered], [[], 1]);
+  private_(again.line);
+  private_((await service.open(id)).line);
+  const back = await service.check(id, line, 'neko ga tonda');
+  assert.deepEqual([back.line.translations.id.reviews.length, back.line.translations.id.covered], [1, 0]);
   // Neighbouring lines go along only once the learner has finished them.
   await service.reveal(id, 'l2');
   await service.compare(id, 'l2', 'en', 'On the roof');
