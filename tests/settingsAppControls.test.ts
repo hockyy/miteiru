@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {test, type TestContext} from 'node:test';
+import React from 'react';
 import {HookHost, flushPromises, loadHooks} from './helpers/reactHookHost';
 import {defaultLearningStyling, type CJKStyling} from '../renderer/utils/CJKStyling';
 import {videoConstants} from '../renderer/utils/constants';
+import {DEFAULT_OPENROUTER_MODEL} from '../renderer/utils/openRouterConstants';
 import {INITIAL_MEANING_CONTENT} from '../renderer/components/Meaning/MeaningBox/constants';
 
 function fixture(t: TestContext) {
@@ -177,6 +179,110 @@ test('AI settings never return credentials and require approval before changing 
   await act('aiSettings.model', {value: 'example/model'}, true);
   assert.deepEqual(writes, [['openrouter.model', 'example/model']]);
   assert.equal(Reflect.get(controls.inspect().state.aiSettings, 'requestedModelApplied'), true);
+});
+
+function descendants(node: React.ReactNode): React.ReactElement<any>[] {
+  if (!React.isValidElement<any>(node)) return [];
+  const {children} = node.props as {children?: React.ReactNode};
+  return [node, ...React.Children.toArray(children).flatMap(descendants)];
+}
+
+test('the default model is saved only when the learner asks, and showing it is not an unsaved change', async t => {
+  const globals = globalThis as Record<string, any>;
+  const old = globals.window;
+  const stored = new Map<string, unknown>();
+  let readable = true;
+  let writable = true;
+  globals.window = {miteiruStore: {
+    get: async (key: string, fallback: unknown) => {
+      if (!readable) throw new Error('unreadable');
+      return stored.has(key) ? stored.get(key) : fallback;
+    },
+    set: async (key: string, value: unknown) => {
+      if (!writable) throw new Error('full');
+      stored.set(key, value);
+    },
+  }};
+  t.after(() => {
+    if (old === undefined) delete globals.window;
+    else globals.window = old;
+  });
+  const open = () => {
+    const {ui, mount, draw, controls, act} = fixture(t);
+    let view: React.ReactNode;
+    mount(() => { view = ui.OpenRouterSettings(); });
+    const settle = async () => {
+      await flushPromises();
+      draw();
+    };
+    const input = () => descendants(view).find(node => node.type === 'input' && node.props.type === 'text')!.props;
+    return {
+      controls, act, settle, input,
+      save: () => descendants(view).find(node => node.props.children === 'Save')!.props,
+      type: (value: string) => {
+        input().onChange({target: {value}});
+        draw();
+      },
+    };
+  };
+
+  const page = open();
+  assert.equal(page.save().disabled, true, 'a saved model may still be on its way');
+  await page.settle();
+  assert.equal(page.input().value, DEFAULT_OPENROUTER_MODEL);
+  assert.equal(page.save().disabled, false);
+  assert.equal(stored.size, 0, 'showing the default does not choose it');
+  assert.deepEqual([page.controls.inspect().unsaved, page.controls.inspect().modal], [[], null]);
+  page.type('  ');
+  assert.equal(page.save().disabled, true);
+  page.input().onKeyDown({key: 'Enter'});
+  page.type(DEFAULT_OPENROUTER_MODEL);
+  await page.settle();
+  assert.equal(stored.size, 0);
+  page.save().onPress();
+  await page.settle();
+  assert.deepEqual([...stored], [['openrouter.model', DEFAULT_OPENROUTER_MODEL]]);
+  assert.equal(page.save().disabled, true, 'there is nothing left to save');
+  page.type('example/model');
+  assert.equal(page.save().disabled, false);
+  assert.equal(page.controls.inspect().unsaved.length, 1);
+
+  stored.set('openrouter.model', 'example/saved');
+  const again = open();
+  await again.settle();
+  assert.deepEqual([again.input().value, again.save().disabled], ['example/saved', true]);
+
+  stored.clear();
+  const keyboard = open();
+  await keyboard.settle();
+  keyboard.input().onKeyDown({key: 'Enter'});
+  await keyboard.settle();
+  assert.equal(stored.get('openrouter.model'), DEFAULT_OPENROUTER_MODEL);
+
+  // Nobody knows what is saved, so the default must not replace it.
+  readable = false;
+  const unread = open();
+  await unread.settle();
+  assert.equal(unread.save().disabled, true);
+  stored.clear();
+  unread.input().onKeyDown({key: 'Enter'});
+  await unread.settle();
+  assert.equal(stored.size, 0);
+
+  // An assistant needs approval for the default as well, and learns whether it was really saved.
+  readable = true;
+  writable = false;
+  t.mock.method(console, 'error', () => {});
+  const assisted = open();
+  await assisted.settle();
+  await assert.rejects(assisted.act('aiSettings.model', {value: DEFAULT_OPENROUTER_MODEL}));
+  await assisted.act('aiSettings.model', {value: DEFAULT_OPENROUTER_MODEL}, true);
+  const applied = () => Reflect.get(assisted.controls.inspect().state.aiSettings, 'requestedModelApplied');
+  assert.equal(applied(), false);
+  writable = true;
+  await assisted.act('aiSettings.model', {value: DEFAULT_OPENROUTER_MODEL}, true);
+  assert.equal(applied(), true);
+  assert.equal(stored.get('openrouter.model'), DEFAULT_OPENROUTER_MODEL);
 });
 
 test('a flashcard withholds its answer and leaves grading accessible, while a word lookup is modal', async t => {

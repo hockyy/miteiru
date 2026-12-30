@@ -12,6 +12,7 @@ import {LiveCaptionActivity} from '../Subtitle/LiveCaptionActivity';
 import {LiveCaptionSource} from '../Subtitle/LiveCaptionSource';
 import {CaptionClickThrough, FloatCaptionButton} from '../Subtitle/FloatCaptionButton';
 import {FloatingFontPicker} from '../Subtitle/FloatingFontPicker';
+import {ShareCaptionsButton} from '../Subtitle/CaptionSharing';
 
 interface LearnLiveCaptionControlProps {
   liveCaptions: ReturnType<typeof useLiveCaptions>;
@@ -61,6 +62,7 @@ export function LearnLiveCaptionControl({
               </select>
             </label>}
             {active && floating && <FloatCaptionButton control={floating}/>}
+            {liveCaptions.sharing && <ShareCaptionsButton sharing={liveCaptions.sharing}/>}
             {onOpenHistory && (
               <Button type="secondary" size="small" onPress={onOpenHistory}>
                 <History size={15} aria-hidden="true"/>History

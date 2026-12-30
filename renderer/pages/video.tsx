@@ -751,6 +751,7 @@ function Video() {
               history={liveCaptions.history}
               floating={liveCaptions.floating}
               floatingFont={liveCaptions.floatingFont}
+              sharing={liveCaptions.sharing}
               source={liveCaptions.source}
               settingsOpen={showCaptionSettings}
               onSettingsOpenChange={setShowCaptionSettings}

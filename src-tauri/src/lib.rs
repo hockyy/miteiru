@@ -1,5 +1,7 @@
 mod analyzer;
 #[cfg(windows)]
+mod caption_share;
+#[cfg(windows)]
 mod caption_window;
 #[cfg(target_os = "macos")]
 mod macos_drop;
@@ -49,6 +51,10 @@ pub fn run() {
         player::on_window_destroyed(window.app_handle(), window.label());
         #[cfg(windows)]
         caption_window::on_destroyed(window.app_handle(), window.label());
+        #[cfg(windows)]
+        if window.label() == "main" {
+          caption_share::reset(window.app_handle());
+        }
         #[cfg(target_os = "macos")]
         macos_drop::forget(window.label());
       }
@@ -57,6 +63,22 @@ pub fn run() {
       info::sys_info,
       #[cfg(windows)]
       caption_window::set_caption_window,
+      #[cfg(windows)]
+      caption_share::caption_share_addresses,
+      #[cfg(windows)]
+      caption_share::caption_share_status,
+      #[cfg(windows)]
+      caption_share::caption_share_start,
+      #[cfg(windows)]
+      caption_share::caption_share_stop,
+      #[cfg(windows)]
+      caption_share::caption_share_revoke,
+      #[cfg(windows)]
+      caption_share::caption_share_pair_code,
+      #[cfg(windows)]
+      caption_share::caption_share_publish,
+      #[cfg(windows)]
+      caption_share::caption_share_test,
       #[cfg(target_os = "macos")]
       macos_drop::drop_paths_take,
       info::smoke_test_exit,
@@ -150,6 +172,8 @@ pub fn run() {
       if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
         #[cfg(windows)]
         caption_window::reset(webview.app_handle());
+        #[cfg(windows)]
+        caption_share::reset(webview.app_handle());
         if let Some(procs) = webview.try_state::<proc::Procs>() {
           proc::kill_all(&procs);
         }
@@ -172,6 +196,8 @@ pub fn run() {
           }
         });
       }
+      #[cfg(windows)]
+      caption_share::register(app);
       window::create_main(app)?;
       Ok(())
     })

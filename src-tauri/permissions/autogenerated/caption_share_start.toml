@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-caption-share-start"
+description = "Enables the caption_share_start command without any pre-configured scope."
+commands.allow = ["caption_share_start"]
+
+[[permission]]
+identifier = "deny-caption-share-start"
+description = "Denies the caption_share_start command without any pre-configured scope."
+commands.deny = ["caption_share_start"]

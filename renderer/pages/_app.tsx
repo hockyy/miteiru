@@ -5,6 +5,7 @@ import type { AppProps } from 'next/app'
 import { UserNotesProvider } from '../hooks/useUserNotes'
 import { useAppFont } from '../hooks/useAppFont'
 import { UpdateNotice } from '../components/UI/UpdateNotice'
+import { CaptionShareStatusBar } from '../components/Subtitle/CaptionSharing'
 import {disableDefaultContextMenu} from '../utils/contextMenu'
 import {AppErrorBoundary} from '../components/UI/AppErrorBoundary'
 import {useAssistantWindow} from '../hooks/useAssistantWindow'
@@ -36,6 +37,7 @@ function AppContents({ Component, pageProps, router }: AppProps) {
     <UserNotesProvider>
       <Component {...pageProps} />
       <UpdateNotice />
+      <CaptionShareStatusBar raised={router.pathname === '/video'} />
     </UserNotesProvider>
   )
 }

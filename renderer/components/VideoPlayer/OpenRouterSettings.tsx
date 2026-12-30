@@ -22,7 +22,9 @@ import {
 
 export const OpenRouterSettings = () => {
   const [apiKey, setApiKey] = useStoreData('openrouter.apiKey', '');
-  const [model, setModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
+  const [savedModel, setModel, modelLoaded, modelUnreadable] = useStoreData('openrouter.model', '');
+  // The AI tools use the default until a model is saved. Sharing paid translations needs a saved one, as the learner's choice.
+  const model = savedModel || DEFAULT_OPENROUTER_MODEL;
   const [thinking, setThinking] = useStoreData<OpenRouterThinking>(OPENROUTER_THINKING_KEY, DEFAULT_OPENROUTER_THINKING);
   const [modelDraft, setModelDraft] = useState(model);
   const [requestedModel, setRequestedModel] = useState<string>();
@@ -39,6 +41,8 @@ export const OpenRouterSettings = () => {
     setModel(modelDraft.trim());
   }, [modelDraft, setModel]);
   const modelChanged = modelDraft.trim() !== model;
+  // The default can be saved as it is. It is no unsaved change, though, and nothing but Save stores it.
+  const canSaveModel = !!modelDraft.trim() && (modelChanged || (modelLoaded && !modelUnreadable && !savedModel));
   const visible = React.useContext(SettingsVisible);
   // Keep the key and any unsubmitted model text out of the assistant's state.
   useAppControls(visible || modelChanged ? {
@@ -47,7 +51,7 @@ export const OpenRouterSettings = () => {
     modal: modelChanged,
     state: {
       thinking: thinking === 'model', modelChanged, credentials: 'learner only',
-      ...(requestedModel && {requestedModelApplied: model === requestedModel}),
+      ...(requestedModel && {requestedModelApplied: savedModel === requestedModel}),
     },
     actions: {
       discardModel: modelChanged && {
@@ -115,12 +119,11 @@ export const OpenRouterSettings = () => {
           value={modelDraft}
           onChange={(e) => setModelDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && modelChanged && modelDraft.trim()) saveModel();
+            if (e.key === "Enter" && canSaveModel) saveModel();
           }}
           className={SIDEBAR_FIELD_INPUT}
         />
-        <Button type="primary" size="small" className="shrink-0" onPress={saveModel}
-                disabled={!modelChanged || !modelDraft.trim()}>
+        <Button type="primary" size="small" className="shrink-0" onPress={saveModel} disabled={!canSaveModel}>
           Save
         </Button>
       </div>

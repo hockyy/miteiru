@@ -87,6 +87,12 @@ class BackendHost {
   }
 
   private forwardProcessEvents() {
+    // A wakeup only. The worker reads authorized demand back from the native service.
+    for (const name of ['caption-share-status', 'caption-share-sample']) {
+      getCurrentWebview().listen(name, ({payload}) => this.send(name, [payload])).catch(() => {
+        console.warn('[backend] Caption sharing status is unavailable.');
+      });
+    }
     // Rust emits these for the worker (child processes it spawned, analyzer API requests); a worker
     // cannot listen to Tauri events itself.
     for (const event of ['data', 'exit'] as const) {

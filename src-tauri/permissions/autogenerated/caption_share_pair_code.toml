@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-caption-share-pair-code"
+description = "Enables the caption_share_pair_code command without any pre-configured scope."
+commands.allow = ["caption_share_pair_code"]
+
+[[permission]]
+identifier = "deny-caption-share-pair-code"
+description = "Denies the caption_share_pair_code command without any pre-configured scope."
+commands.deny = ["caption_share_pair_code"]

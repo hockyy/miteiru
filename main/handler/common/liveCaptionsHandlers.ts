@@ -9,6 +9,7 @@ import type {LiveCaptionDevices, LiveCaptionOptions, LiveCaptionsApiState, LiveC
 import {isLiveCaptionsSupported, getLiveCaptionsBridgeCandidates, getLiveCaptionsAppleLocale, localCaptionArguments, localCaptionLanguage} from "../../helpers/liveCaptionsSupport";
 import {createLiveCaptionHistory} from "../../helpers/liveCaptionHistory";
 import {appendLocalCaption} from "../../helpers/liveCaptionWindow";
+import {captionLifetimeMs, type CaptionInput} from "../../helpers/captionStream";
 
 interface LiveCaptionsBridgeMessage {
   type?: "caption" | "state" | "error" | "debug" | "level";
@@ -38,6 +39,61 @@ let latestError = "";
 let latestDebugMessages: string[] = [];
 let startupWatchdog: NodeJS.Timeout | null = null;
 
+type CaptionSink = (value: CaptionInput | null, atMs: number) => void;
+type Listener = {sink: CaptionSink; onLive?: (live: boolean) => void; live?: boolean; initial?: boolean};
+let listener: Listener | undefined;
+// Keep only the latest native buffer to seed a newly attached reader. Never
+// replay prior history rows, converted text or the local overlay's context.
+let latestInput: LiveCaptionsBridgeMessage | null = null;
+let latestInputAt = 0;
+
+export function isCaptionCaptureActive() {
+  return !!bridgeProcess && (state === "running" || (state === "starting" && !!latestInput));
+}
+
+function notifyCaptionSink(input?: LiveCaptionsBridgeMessage | null, atMs = Date.now()) {
+  const active = listener;
+  if (!active) return;
+  try {
+    const live = isCaptionCaptureActive();
+    if (active.live !== live) {
+      active.live = live;
+      active.onLive?.(live);
+    }
+    if (listener !== active || input === undefined) return;
+    if (input === null) {
+      active.initial = false;
+      return active.sink(null, atMs);
+    }
+    // Only pass the raw fields the reducer needs. Never forward helper metadata.
+    const {text = "", historyText, final} = input;
+    const initial = active.initial;
+    active.initial = false;
+    active.sink(typeof final === "boolean" ? {text, final}
+      : {text, ...(typeof historyText === "string" && {historyText}), ...(initial && {initial})}, atMs);
+  } catch {
+    // A failed consumer must never interrupt capture or put transcript text into a log.
+    if (listener === active) listener = undefined;
+  }
+}
+
+/** One sharing coordinator, independent of capture start/stop and history. */
+export function installCaptionSink(sink: CaptionSink, onLive?: (live: boolean) => void) {
+  // An already-running Windows capture may carry lines from before the
+  // audience joined, including when the last update is too old to seed.
+  const current: Listener = {sink, onLive, initial: isCaptionCaptureActive() && !!latestInput};
+  listener = current;
+  const fresh = isCaptionCaptureActive() && Date.now() - latestInputAt < captionLifetimeMs;
+  notifyCaptionSink(fresh && latestInput ? latestInput : undefined, latestInputAt);
+  return () => { if (listener === current) listener = undefined; };
+}
+
+function resetCaptionSink() {
+  latestInput = null;
+  latestInputAt = 0;
+  if (listener) notifyCaptionSink(null);
+}
+
 const sendToRenderers = (channel: string, payload: unknown) => {
   BrowserWindow.getAllWindows().forEach((window) => {
     window.webContents.send(channel, payload);
@@ -54,6 +110,8 @@ const addDebugMessage = (message: string) => {
 
 const setState = (nextState: LiveCaptionsState) => {
   state = supported ? nextState : "unsupported";
+  if ((state === "stopped" || state === "error") && latestInput) resetCaptionSink();
+  else if (listener) notifyCaptionSink();
   addDebugMessage(`State changed to ${state}`);
   sendToRenderers("live-captions:state", getState());
 };
@@ -82,6 +140,7 @@ function terminateHelper(child: ChildProcessWithoutNullStreams) {
 
 function finishCaption() {
   ++captionRevision;
+  resetCaptionSink();
   localContext = "";
   latestCaption = "";
   history.finishUtterance();
@@ -216,6 +275,11 @@ const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void)
   if (message.type === "caption") {
     const revision = ++captionRevision;
     const text = message.text ?? "";
+    if (typeof text !== "string") return;
+    // Raw input first. In particular, do not wait for Cantonese script conversion.
+    latestInput = message;
+    latestInputAt = Date.now();
+    if (listener) notifyCaptionSink(latestInput, latestInputAt);
     if (typeof message.final === "boolean") {
       // A short pause ends a History row, not the reader's view. Revisions
       // replace only the draft, even if the renderer skips an intermediate update.
@@ -237,6 +301,7 @@ const handleBridgeLine = (line: string, cantonese: boolean, onError: () => void)
   if (message.type === "state") {
     addDebugMessage(`Helper state: ${message.message ?? "unknown"}`);
     if (message.message === "started" || message.message === "restarted") {
+      if (message.message === "restarted" || latestInput) resetCaptionSink();
       history.update("");
       latestError = "";
       clearStartupWatchdog();
@@ -448,6 +513,7 @@ export function registerLiveCaptionsHandlers(nextGetTokenizer: () => string = ()
   ipcMain.handle("live-captions:clear-history", () => {
     ++captionRevision;
     localContext = "";
+    resetCaptionSink();
     history.clear();
     sendToRenderers("live-captions:state", getState());
   });
@@ -464,5 +530,6 @@ export function registerLiveCaptionsHandlers(nextGetTokenizer: () => string = ()
       terminateHelper(bridgeProcess);
       bridgeProcess = null;
     }
+    resetCaptionSink();
   });
 }

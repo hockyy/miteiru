@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" class="viewer">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#170a15">
+  <!-- Safari would turn times and numbers in the captions into links. -->
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+  <!-- Added to the Home Screen, the page fills an iPhone without Safari's bars. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Miteiru · Live captions</title>
+  <link rel="stylesheet" href="/viewer.css">
+  <script type="module" src="/viewer.js"></script>
+</head>
+<body data-state="connecting">
+  <header>
+    <p id="status" class="pill" role="status">Connecting…</p>
+    <button id="stop-demo" class="small" type="button" hidden>Stop demo</button>
+    <details id="options">
+      <summary aria-label="Display options"><span aria-hidden="true" lang="ja">あA</span></summary>
+      <div class="panel">
+        <fieldset>
+          <legend>Text size</legend>
+          <div class="sizes">
+            <label title="Small"><input type="radio" name="size" value="s" aria-label="Small"><span aria-hidden="true" lang="ja">あ</span></label>
+            <label title="Medium"><input type="radio" name="size" value="m" aria-label="Medium"><span aria-hidden="true" lang="ja">あ</span></label>
+            <label title="Large"><input type="radio" name="size" value="l" aria-label="Large"><span aria-hidden="true" lang="ja">あ</span></label>
+            <label title="Extra large"><input type="radio" name="size" value="xl" aria-label="Extra large"><span aria-hidden="true" lang="ja">あ</span></label>
+          </div>
+        </fieldset>
+        <label class="choice">
+          <span>Readings<small>Furigana, pinyin or jyutping above the words</small></span>
+          <input id="readings" type="checkbox" role="switch">
+        </label>
+        <label class="choice">
+          <span>Translation<small>Finished lines only. Uses the paid translation on your PC</small></span>
+          <select id="translate">
+            <option value="">Off</option>
+            <option value="en">English</option>
+            <option value="ja">Japanese</option>
+            <option value="zh-Hans">Mandarin (Simplified)</option>
+            <option value="zh-Hant">Mandarin (Traditional)</option>
+            <option value="yue">Cantonese</option>
+            <option value="vi">Vietnamese</option>
+          </select>
+        </label>
+        <p id="notice" class="notice" role="status" hidden></p>
+        <div class="demos">
+          <button id="demo" class="small" type="button">Play a demo</button>
+          <button id="overlay-demo" class="small" type="button" hidden>Preview the OBS look</button>
+        </div>
+        <p id="sleep-tip" class="tip">Does the screen turn itself off? While you watch, set Auto-Lock to Never in Settings → Display &amp; Brightness.</p>
+      </div>
+    </details>
+  </header>
+
+  <main id="stage">
+    <div id="idle">
+      <p id="message"></p>
+      <p id="obs-next" class="tip" hidden>This source is paired. In its properties, change the address to the captions-only one before you go live.</p>
+      <button id="retry" class="main" type="button" hidden>Try again</button>
+    </div>
+    <div id="lines" class="lines"></div>
+  </main>
+
+  <section id="pair" aria-labelledby="pair-title" hidden>
+    <h1 id="pair-title">Captions from your PC</h1>
+    <p>In Miteiru, open <b>Share captions</b> and choose <b>Show a pairing code</b>.</p>
+    <!-- The field has no name, so the code can't end up in an address even if the script fails to load. -->
+    <form id="pair-form" method="post" novalidate>
+      <label for="code">Pairing code</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" spellcheck="false"
+        placeholder="••••••" aria-describedby="pair-error">
+      <button id="connect" class="main" type="submit">Connect</button>
+      <p id="pair-error" class="notice" role="alert"></p>
+    </form>
+    <button id="first-demo" class="quiet" type="button">See a demo first</button>
+  </section>
+
+  <!-- Miteiru's kiwi and pomegranate, watching the captions from their sofa. -->
+  <svg id="sofa" viewBox="0 0 360 92" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+    <g stroke="#1f0c1c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#7b5a40" d="M92 70V30h72v40z"/>
+      <ellipse fill="#a9d873" cx="128" cy="30" rx="36" ry="12"/>
+      <path fill="#d99a3c" d="m213 21-6-15 11 7 6-11 6 11 11-7-6 15z"/>
+      <path fill="#b23a3f" d="M224 18c30 0 42 15 42 32s-12 32-42 32-42-15-42-32 12-32 42-32z"/>
+      <path fill="#c987c4" d="M10 98V76c0-18 12-28 30-28h32c10 0 17 4 22 10 5-6 12-10 22-10h42c10 0 17 4 22 10 5-6 12-10 22-10h42c10 0 17 4 22 10 5-6 12-10 22-10h32c18 0 30 10 30 28v22z"/>
+      <path fill="none" d="M94 58v12M180 58v12M266 58v12"/>
+    </g>
+    <ellipse fill="#eff8d3" cx="128" cy="30" rx="13" ry="4"/>
+    <ellipse fill="none" stroke="#2f3f1e" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 7.1" cx="128" cy="30" rx="21" ry="7"/>
+    <path fill="none" stroke="#e58b84" stroke-width="4" stroke-linecap="round" d="M196 40c3-7 9-11 16-12"/>
+    <g fill="none" stroke="#f3c04f" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 7">
+      <path d="M44 76h8M48 72v8M146 78h8M150 74v8M306 74h8M310 70v8"/>
+    </g>
+  </svg>
+
+  <p id="spoken" class="unseen" aria-live="polite"></p>
+  <noscript><p class="tip">Turn on JavaScript for this page to see captions.</p></noscript>
+</body>
+</html>

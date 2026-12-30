@@ -43,7 +43,7 @@ ravif = { version = "=0.13.0", default-features = false, features = ["threading"
 rgb = { version = "=0.8.53", default-features = false }
 tempfile = "=3.27.0"
 getrandom = "=0.3.4"
-tokio = { version = "=1.54.1", features = ["net", "sync"] }
+tokio = { version = "=1.54.1", features = ["net", "sync", "io-util", "macros", "time"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rusty-leveldb = "3"
 tiny_http = "0.12"
@@ -61,7 +61,13 @@ tauri-plugin-updater = "~2.12"
 tauri-plugin-process = "~2.3"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging",
+    "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming",
+    "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
+# The read-only caption feed uses Tauri's Tokio runtime, with bounded, single-request HTTP/1.1 connections.
+httparse = "1"
+subtle = "2"
+socket2 = { version = "0.6", features = ["all"] }
 # The same versions wry uses (file_drop_windows.rs talks to its WebView2).
 webview2-com = "0.39"
 windows-core = "0.62"

@@ -73,7 +73,7 @@ test('Live opens history without starting capture, keeps it after Stop and close
   const changes: boolean[] = [];
   const props: React.ComponentProps<typeof LearnLiveCaptionControl> = {
     liveCaptions: {
-      supported: true, source: undefined, floating: undefined, state: 'stopped', running: false, starting: false, error: '', caption: '',
+      supported: true, source: undefined, sharing: undefined, floating: undefined, state: 'stopped', running: false, starting: false, error: '', caption: '',
       floatingFont: {value: DEFAULT_FLOATING_FONT, async choose() {}, async preset() {}, failed: false, error: ''},
       debugMessages: [], refreshIntervalMs: 250, setRefreshIntervalMs() {}, async toggle() {assert.fail('started on mount');},
       history: {

@@ -9,6 +9,7 @@ import {
   maxCaptionApps
 } from "../types/liveCaptions";
 import {CAPTIONS_PACK_ID, captionModel} from "../utils/languagePacks";
+import {useCaptionSharing} from "./useCaptionSharing";
 import {useFloatingCaptions} from "./useFloatingCaptions";
 import {useFloatingCaptionFont} from "./useFloatingCaptionFont";
 
@@ -127,6 +128,8 @@ const useLiveCaptions = (lang = "") => {
   const history = useCaptionHistory(liveCaptionsState, caption);
   const source = useCaptionSource(liveCaptionsState);
   const floatingFont = useFloatingCaptionFont(!!source);
+  const sharing = useCaptionSharing();
+  const isSharing = !!sharing?.status.active;
   const [error, setError] = useState("");
   const floating = useFloatingCaptions(
     !!floatingFont && liveCaptionsState.state === "running" && liveCaptionsState.running && !error,
@@ -254,6 +257,9 @@ const useLiveCaptions = (lang = "") => {
 
   const start = useCallback(async () => {
     if (source && !source.canStart) return;
+    // Sharing was agreed to before the microphone was. Ask again before a voice reaches other devices.
+    if (isSharing && source?.options.kind === "mic" && !window.confirm(
+      "Caption sharing is on. Paired viewers will see what your microphone picks up. Start mic captions?")) return;
     addDebugMessage("Start requested.");
     try {
       const state = await window.miteiru.liveCaptions.start(source?.options);
@@ -264,7 +270,7 @@ const useLiveCaptions = (lang = "") => {
       setError(message);
       addDebugMessage(`Start failed: ${message}`);
     }
-  }, [addDebugMessage, applyApiState, source]);
+  }, [addDebugMessage, applyApiState, source, isSharing]);
 
   const stop = useCallback(async () => {
     addDebugMessage("Stop requested.");
@@ -297,6 +303,7 @@ const useLiveCaptions = (lang = "") => {
     floatingFont,
     history,
     source,
+    sharing,
     error,
     debugMessages,
     refreshIntervalMs,
@@ -308,6 +315,7 @@ const useLiveCaptions = (lang = "") => {
     floatingFont,
     history,
     source,
+    sharing,
     debugMessages,
     error,
     liveCaptionsState.running,

@@ -102,7 +102,7 @@ const boot = async () => {
   // Loaded only now: some of these modules read process.platform or __dirname when they load.
   const [
     {registerCommonHandlers},
-    {notifyLiveCaptionsLanguageChange},
+    {notifyLiveCaptionsLanguageChange, installCaptionSink},
     {registerStartupHandlers},
     {default: Japanese},
     {default: Chinese},
@@ -164,8 +164,10 @@ const boot = async () => {
   const appDataDirectory = info.userData;
   const packageJson = {version: info.version};
   let tokenizerCommand = '';
+  let updateCaptionLanguage: (() => void) | undefined;
   const setTokenizer = (value: string) => {
     tokenizerCommand = value;
+    updateCaptionLanguage?.();
     // On a first visit or a switch to Japanese, overlap loading with navigation.
     if (value === 'kuromoji' && !Japanese.kuromojiTokenizerPromise) {
       void Japanese.loadKuromojiTokenizer().catch((error) => console.error('[backend] Japanese preload failed:', error));
@@ -220,6 +222,11 @@ const boot = async () => {
     await (await settings).flushForQuit();
     return true;
   });
+  if (info.platform === 'win32') {
+    const {registerCaptionSharing} = await import('../../../main/handler/common/captionSharing');
+    const sharing = registerCaptionSharing({installCaptionSink, language, source: () => toolDeps.loadedLanguage()?.code});
+    updateCaptionLanguage = sharing.languageChanged;
+  }
   const tools = createMiteiruTools({
     ...toolDeps,
     appControl: registerAppControls(),

@@ -7,6 +7,7 @@ import {LiveCaptionActivity} from "./LiveCaptionActivity";
 import {LiveCaptionSource} from "./LiveCaptionSource";
 import {CaptionClickThrough, FloatCaptionButton} from "./FloatCaptionButton";
 import {FloatingFontPicker} from "./FloatingFontPicker";
+import {ShareCaptionsButton} from "./CaptionSharing";
 import {liveCaptionRefreshIntervals, LiveCaptionsState} from "../../types/liveCaptions";
 import {captionModel} from "../../utils/languagePacks";
 
@@ -20,6 +21,7 @@ interface LiveCaptionControlProps {
   source?: ReturnType<typeof useLiveCaptions>["source"];
   floating?: ReturnType<typeof useLiveCaptions>["floating"];
   floatingFont?: ReturnType<typeof useLiveCaptions>["floatingFont"];
+  sharing?: ReturnType<typeof useLiveCaptions>["sharing"];
   settingsOpen: boolean;
   onSettingsOpenChange: (open: boolean) => void;
   debugMessages: string[];
@@ -35,7 +37,7 @@ const button = "inline-flex h-8 cursor-pointer items-center justify-center gap-1
 const popup = "absolute bottom-full right-0 mb-2 max-h-[calc(100dvh-9rem)] max-w-[calc(100vw-var(--subtitle-inset-right,0px)-2rem)] overflow-y-auto overscroll-contain rounded-xl shadow-2xl focus:outline-none";
 
 export const LiveCaptionControl = memo(({
-  supported, running, starting, state, error, debugMessages, history, source, floating, floatingFont, settingsOpen, onSettingsOpenChange,
+  supported, running, starting, state, error, debugMessages, history, source, floating, floatingFont, sharing, settingsOpen, onSettingsOpenChange,
   refreshIntervalMs, onRefreshIntervalChange, onToggle, className = ""
 }: LiveCaptionControlProps) => {
   const controls = useRef<HTMLDivElement>(null);
@@ -152,6 +154,11 @@ export const LiveCaptionControl = memo(({
             {active && floating && <div className="@min-[160px]:hidden"><FloatCaptionButton control={floating}/></div>}
             {active && floating && <CaptionClickThrough control={floating}/>}
             {floatingFont && <FloatingFontPicker font={floatingFont} dark/>}
+            {sharing && <ShareCaptionsButton dark sharing={{...sharing, setOpen: open => {
+              // This panel closes. Leave focus on a button that will still be there afterwards.
+              closePanel();
+              sharing.setOpen(open);
+            }}}/>}
             <LiveCaptionSource source={source} disabled={running || starting} dark/>
             <fieldset>
               <legend className="mb-1.5 font-bold">Caption refresh</legend>

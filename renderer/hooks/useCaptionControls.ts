@@ -16,6 +16,10 @@ export function useCaptionControls(captions: ReturnType<typeof useLiveCaptions>,
       capture: 'Choose the audio source and start captions in Miteiru.',
     },
     actions: {
+      share: settings && captions.sharing && !captions.sharing.open && {
+        label: 'Inspect phone and OBS sharing options. Opening settings leaves capture and sharing unchanged.',
+        run: () => captions.sharing.setOpen(true),
+      },
       font: settings && floatingFont && !floatingFont.failed && {
         label: 'Choose a built-in font for floating captions',
         args: {font: {type: 'string', enum: FLOATING_FONT_PRESETS.map(option => option.label)}},

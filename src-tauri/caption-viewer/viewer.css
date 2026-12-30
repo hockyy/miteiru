@@ -1,0 +1,432 @@
+/*
+ * Miteiru's caption viewer: the phone page (/viewer) and the OBS overlay (/obs).
+ *
+ * The pinks and plums are those of the floating captions on the PC (renderer/styles/floating-caption-text.css),
+ * so a caption looks the same wherever it is read. Fonts are the device's own, because the page may not load
+ * any. OBS can still run Chromium 103: newer CSS needs a fallback that works there.
+ */
+:root {
+  --ink: #ffe2f9;
+  --ink-past: #d6b2d0;
+  --ink-new: #ff9cec;
+  --translation: #fef08a;
+  --rim: #ad60a2;
+  --plum: #4d1f47;
+  --plum-dark: #32112e;
+  --night: #170a15;
+  --live: #6ee7b7;
+  --warn: #fcd34d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+/* ---------- Captions, on both pages ---------- */
+
+.lines {
+  --row: 1.5;
+  font-family: "Hiragino Sans", "Noto Sans JP", "BIZ UDPGothic", Meiryo, "Yu Gothic", sans-serif;
+  font-size: calc(clamp(1.6rem, 8.4vmin, 3.4rem) * var(--zoom, 1));
+  font-weight: 600;
+  line-height: var(--row);
+}
+.lines:lang(zh) { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+.lines:lang(yue), .lines:lang(zh-Hant), .lines:lang(zh-TW), .lines:lang(zh-HK) {
+  font-family: "PingFang HK", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+}
+.lines:lang(vi) { font-family: system-ui, "Segoe UI", sans-serif; }
+
+.lines[data-size="s"] { --zoom: .8; }
+.lines[data-size="l"] { --zoom: 1.28; }
+.lines[data-size="xl"] { --zoom: 1.64; }
+
+/* Readings always have their room, so a line doesn't grow when they arrive a moment after the words. */
+.lines.readings { --row: 2; }
+
+.line { margin: 0; color: var(--ink-past); transition: color .4s; }
+.line:last-child { color: var(--ink); }
+.line + .line { margin-top: .4em; }
+
+.words {
+  position: relative;
+  display: block;
+  /* viewer.js marks the places to wrap, between phrases, so that no word is split unless it is wider than the page. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  hanging-punctuation: allow-end;
+}
+.words > span { display: block; }
+
+rt {
+  font-size: .46em;
+  font-weight: 500;
+  line-height: 1.1;
+  /* Selecting a word to look it up shouldn't pick up its reading. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The phrase being said is brighter, and settles once the next one starts. */
+.new { animation: settle .9s ease-out; }
+@keyframes settle { from { color: var(--ink-new); } }
+
+.translation {
+  display: block;
+  color: var(--translation);
+  font-size: .6em;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The OBS overlay ---------- */
+
+.on-air { margin: 0; overflow: hidden; background: transparent; }
+
+/*
+ * The last line of the caption before, and up to two lines of the one being said. --fit is the largest text
+ * whose tallest case still fits the source, so a low, wide source works as well as a full canvas.
+ */
+.lines.overlay {
+  --row: 1.4;
+  --fit: 20vh;
+  /* Two rings of shadows and a soft one. With fewer steps the edge looks ragged. */
+  --outline:
+    .1em 0 #32112e, .0981em .0195em #32112e, .0924em .0383em #32112e, .0831em .0556em #32112e,
+    .0707em .0707em #32112e, .0556em .0831em #32112e, .0383em .0924em #32112e, .0195em .0981em #32112e,
+    0 .1em #32112e, -.0195em .0981em #32112e, -.0383em .0924em #32112e, -.0556em .0831em #32112e,
+    -.0707em .0707em #32112e, -.0831em .0556em #32112e, -.0924em .0383em #32112e, -.0981em .0195em #32112e,
+    -.1em 0 #32112e, -.0981em -.0195em #32112e, -.0924em -.0383em #32112e, -.0831em -.0556em #32112e,
+    -.0707em -.0707em #32112e, -.0556em -.0831em #32112e, -.0383em -.0924em #32112e, -.0195em -.0981em #32112e,
+    0 -.1em #32112e, .0195em -.0981em #32112e, .0383em -.0924em #32112e, .0556em -.0831em #32112e,
+    .0707em -.0707em #32112e, .0831em -.0556em #32112e, .0924em -.0383em #32112e, .0981em -.0195em #32112e,
+    .05em 0 #32112e, .0354em .0354em #32112e, 0 .05em #32112e, -.0354em .0354em #32112e,
+    -.05em 0 #32112e, -.0354em -.0354em #32112e, 0 -.05em #32112e, .0354em -.0354em #32112e,
+    0 .05em .2em rgb(20 5 18 / .9);
+  position: absolute;
+  right: 4vw;
+  bottom: 0;
+  left: 4vw;
+  padding-bottom: .35em;
+  font-size: min(calc(4.6vw * var(--zoom, 1)), var(--fit));
+  font-weight: 700;
+}
+.lines.overlay.readings { --row: 1.95; --fit: 15vh; }
+.lines.overlay.translating { --fit: 10vh; }
+.lines.overlay.readings.translating { --fit: 8.5vh; }
+@media (max-aspect-ratio: 1/1) {
+  .lines.overlay { font-size: min(calc(7vw * var(--zoom, 1)), var(--fit)); }
+}
+
+.overlay .line { --most: 1; display: none; color: #fff; }
+.overlay .line:nth-last-child(-n + 2) { display: block; }
+.overlay .line:last-child { --most: 2; }
+.overlay .line + .line { margin-top: .15em; }
+
+/* Older rows leave whole, at the top. The outline may reach past every other edge. */
+.overlay .words {
+  display: flex;
+  align-items: flex-end;
+  max-height: calc(var(--most) * var(--row) * 1em);
+  clip-path: inset(-.05em -1em -1em);
+}
+/*
+ * The outline is a copy of the words underneath them. A shadow on the words themselves would be painted over
+ * the character before it. A text stroke would leave spikes on kanji.
+ */
+.overlay .ink { position: relative; flex: 1; min-width: 0; }
+.overlay .edge { position: absolute; right: 0; bottom: 0; left: 0; color: #32112e; }
+.overlay .edge, .overlay .edge rt, .overlay .translation { text-shadow: var(--outline); }
+.overlay rt { font-weight: 700; }
+.overlay .edge .new { animation: none; }
+.overlay .translation {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 0 -.3em;
+  padding: 0 .3em;
+  overflow: hidden;
+  font-weight: 700;
+}
+
+/* ---------- The phone page ---------- */
+
+.viewer {
+  color-scheme: dark;
+  background: var(--night);
+  /* OBS shows this page shrunk to fit its Interact window, so it grows with the width. */
+  font-size: max(100%, 12px + .6vw);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.viewer body {
+  --side: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: relative;
+  display: grid;
+  grid-template: "bar" auto "stage" minmax(0, 1fr) "sofa" auto / minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(100% 50% at 50% 100%, #451a3e, transparent);
+  color: var(--ink);
+  font-family: ui-rounded, Nunito, "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+.viewer header {
+  grid-area: bar;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: max(.6rem, env(safe-area-inset-top)) var(--side) .4rem;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  margin: 0;
+  padding: .4em .95em .4em .75em;
+  border: 1px solid rgb(173 96 162 / .5);
+  border-radius: 99px;
+  background: rgb(50 17 46 / .8);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.pill::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: var(--rim); }
+[data-state="live"] .pill::before { background: var(--live); }
+[data-state="demo"] .pill::before { background: var(--translation); }
+[data-state="retrying"] .pill::before, [data-state="offline"] .pill::before { background: var(--warn); }
+[data-state="connecting"] .pill::before, [data-state="retrying"] .pill::before { animation: waiting 1.4s ease-in-out infinite; }
+@keyframes waiting { 50% { opacity: .3; } }
+
+button, select, summary, input { font: inherit; color: inherit; touch-action: manipulation; }
+button, select, summary, label { cursor: pointer; }
+button { border: 0; border-radius: 1rem; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid var(--translation); outline-offset: 2px; }
+
+.main {
+  min-height: 3rem;
+  padding: .6rem 1.6rem;
+  background: var(--ink);
+  box-shadow: 0 3px 0 0 var(--rim);
+  color: var(--plum);
+  font-weight: 800;
+}
+.main:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--rim); }
+.small {
+  min-height: 2.75rem;
+  padding: .4rem 1rem;
+  border: 1px solid rgb(173 96 162 / .6);
+  background: var(--plum);
+  font-size: .9375rem;
+  font-weight: 700;
+}
+.quiet { min-height: 2.75rem; padding: .4rem 1rem; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+.tip { margin: 0; color: var(--ink-past); font-size: .875rem; }
+.notice { margin: 0; color: var(--warn); font-size: .9375rem; font-weight: 600; }
+
+#options { margin-left: auto; }
+summary {
+  display: grid;
+  place-items: center;
+  min-width: 3.25rem;
+  min-height: 2.75rem;
+  border: 1px solid rgb(173 96 162 / .5);
+  border-radius: 99px;
+  background: rgb(50 17 46 / .8);
+  font-weight: 800;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+[open] > summary { background: var(--ink); color: var(--plum); }
+
+.panel {
+  position: absolute;
+  top: calc(max(.6rem, env(safe-area-inset-top)) + 3.4rem);
+  right: var(--side);
+  display: grid;
+  gap: 1.1rem;
+  width: min(22rem, 100% - 2 * var(--side));
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  padding: 1.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--rim);
+  border-radius: 1.25rem;
+  background: var(--plum-dark);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / .6);
+}
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0 0 .5rem; font-weight: 700; }
+.sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+.sizes label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 3.25rem;
+  border: 1px solid rgb(173 96 162 / .5);
+  border-radius: .9rem;
+  font-weight: 700;
+}
+.sizes input {
+  position: absolute;
+  inset: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: .85rem;
+  cursor: pointer;
+}
+.sizes input:checked { background: var(--ink); }
+.sizes span { position: relative; pointer-events: none; }
+.sizes input:checked + span { color: var(--plum); }
+.sizes label:nth-child(1) { font-size: .95rem; }
+.sizes label:nth-child(2) { font-size: 1.25rem; }
+.sizes label:nth-child(3) { font-size: 1.6rem; }
+.sizes label:nth-child(4) { font-size: 2.05rem; }
+
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; font-weight: 700; }
+.choice small { display: block; color: var(--ink-past); font-size: .8125rem; font-weight: 500; line-height: 1.35; }
+.choice select {
+  flex: none;
+  max-width: 9rem;
+  min-height: 2.75rem;
+  padding: 0 .6rem;
+  border: 1px solid var(--rim);
+  border-radius: .8rem;
+  background: var(--plum);
+  /* Safari zooms in on a focused control whose text is smaller than this. */
+  font-size: 1rem;
+}
+[role="switch"] {
+  flex: none;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 3.25rem;
+  height: 2rem;
+  margin: 0;
+  border: 1px solid var(--rim);
+  border-radius: 99px;
+  background: radial-gradient(circle at 1rem 50%, var(--ink-past) .65rem, transparent .7rem) var(--night);
+  cursor: pointer;
+}
+[role="switch"]:checked { background: radial-gradient(circle at calc(100% - 1rem) 50%, var(--plum) .65rem, transparent .7rem) var(--ink); }
+.demos { display: flex; flex-wrap: wrap; gap: .5rem; }
+.demos button { flex: 1 1 auto; }
+
+/* Captions sit at the bottom, where the newest words always are, and fade out at the top. */
+#stage {
+  grid-area: stage;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 var(--side) .75rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 2.5rem);
+  mask-image: linear-gradient(transparent, #000 2.5rem);
+}
+#stage .lines { flex: none; width: 100%; max-width: 24em; margin: 0 auto; }
+/* Room for a one-line translation, so that it doesn't push the captions up when it arrives. */
+#stage .translating:not(.overlay) .translation:empty::before { content: "\200b"; }
+
+#idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  padding: 1rem var(--side);
+  text-align: center;
+}
+[data-busy] #idle { display: none; }
+#idle p { max-width: 24rem; margin: 0; }
+#message { font-size: 1.15rem; font-weight: 600; }
+/* Most dropped connections are back before this shows. */
+[data-state="retrying"] #message { animation: appear .4s 2.5s backwards; }
+@keyframes appear { from { opacity: 0; } }
+
+#pair {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem var(--side);
+  overflow-y: auto;
+  text-align: center;
+}
+#pair::before, #pair::after { content: ""; flex: 1; }
+#pair p { max-width: 22rem; margin: 0; }
+h1 { margin: 0; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
+form { display: grid; gap: .75rem; width: min(100%, 19rem); }
+form label { font-weight: 700; }
+#code {
+  width: 100%;
+  min-width: 0;
+  padding: .55rem 0 .55rem .3em;
+  border: 2px solid var(--rim);
+  border-radius: 1.1rem;
+  background: var(--plum-dark);
+  color: #fff;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: .3em;
+  text-align: center;
+}
+#code::placeholder { color: var(--rim); opacity: 1; }
+#pair-error:empty { display: none; }
+
+#sofa {
+  grid-area: sofa;
+  justify-self: center;
+  width: min(100%, 30rem);
+  height: clamp(3.25rem, 11vh, 7rem);
+  opacity: .9;
+  transition: opacity .6s;
+}
+/* The captions are what matters once they are there. */
+[data-busy] #sofa { opacity: .4; }
+
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A made-up scene, bright at the top and busy below, to judge the overlay on. */
+.scene {
+  background:
+    radial-gradient(75% 60% at 20% 112%, #86cf7d 99%, transparent),
+    radial-gradient(80% 55% at 85% 112%, #b5e8a0 99%, transparent),
+    linear-gradient(#8fdcea, #f2fdff 70%);
+}
+#stage.scene { -webkit-mask-image: none; mask-image: none; }
+#stage.scene .lines { width: auto; max-width: none; margin: 0; }
+.scene ~ #sofa { display: none; }
+
+/* A phone on its side has no height to spare. Captions fade out before they reach the controls. */
+@media (max-height: 30rem) {
+  .viewer body { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); }
+  .viewer header { position: absolute; top: 0; right: 0; left: 0; }
+  #stage {
+    padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+    -webkit-mask-image: linear-gradient(transparent 2.5rem, #000 4.5rem);
+    mask-image: linear-gradient(transparent 2.5rem, #000 4.5rem);
+  }
+  #sofa { display: none; }
+  #pair { padding-top: 4rem; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --ink: #fff; --ink-past: #fff; --ink-new: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before { animation: none !important; transition: none !important; }
+}

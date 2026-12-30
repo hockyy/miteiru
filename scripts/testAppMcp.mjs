@@ -110,8 +110,43 @@ async function checkCaptionFont(expected, next) {
   await act('captions.font', {font: next});
   assert.equal(snapshot.state.captions.font, next);
   assert.equal(snapshot.state.captions.status, 'stopped');
+  if (expected === 'Fredoka') await checkCaptionShare();
   await act('study.view', {view: 'read'});
   assert.equal(snapshot.state.study.view, 'read');
+}
+
+async function checkCaptionShare() {
+  await waitFor(() => control('captions.share') && snapshot.state.captionShare.ready, 'caption sharing settings');
+  const privateState = () => {
+    const state = snapshot.state.captionShare;
+    assert.equal(state.active, false);
+    assert.equal(state.localUrl, null);
+    assert.equal(state.phoneUrl, null);
+    assert.equal(state.obsUrl, null);
+    assert.equal(state.subscribers.transcript, 0);
+    assert.equal(snapshot.state.captions.status, 'stopped');
+    for (const field of ['code', 'token', 'error', 'sessionId', 'text']) assert.ok(!(field in state));
+  };
+  privateState();
+  await act('captions.share');
+  assert.equal(snapshot.modal, 'captionShare');
+  await act('captionShare.refresh');
+  const {addresses} = snapshot.state.captionShare;
+  assert.deepEqual(control('captionShare.start').inputs.address.enum, ['loopback', ...addresses]);
+  for (const ip of addresses) assert.match(ip, /^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.\d+\.\d+$/);
+  assert.ok(control('captionShare.start').requiresDecision);
+  assert.ok(!control('captionShare.pair') && !control('app.quit'));
+  await assert.rejects(tool('app_action', {
+    instance: snapshot.instance, id: 'captionShare.start', inputs: {address: '0.0.0.0'},
+  }), /must be one of/);
+  await act('captionShare.test');
+  const {ok, reconnect, revoked, lines, p50Us, p95Us} = snapshot.state.captionShare.test;
+  assert.ok(ok && reconnect && revoked && lines === 100 && p50Us >= 0 && p95Us >= p50Us);
+  console.log('Synthetic caption loopback', {lines, p50Us, p95Us, tailscaleAddresses: addresses.length});
+  privateState();
+  await act('captionShare.close');
+  assert.equal(snapshot.modal, null);
+  privateState();
 }
 
 async function checkPractice() {
