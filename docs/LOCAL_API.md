@@ -249,6 +249,7 @@ There are no inputs or force flags. The window waits for Inbox writes, saves set
 7. `subtitling.watch` waits for any pending edit and plays the clip with the learner's subtitles. When all tracks have text, Japanese and the active translation appear first. Use `subtitling.subtitles` with `{"track":"id","on":true}` to show Indonesian. Replaying keeps the selected tracks. `subtitling.lines` returns to the line, and `subtitling.clips` saves and goes back to the list. `subtitling.save` offers tracks with text and asks the learner where to save one SRT file.
 8. `missed` counts lines the learner had to open. On request, `subtitling.redo` covers each one before displaying it. `subtitling.next` moves on, and `missedLeft` says how many remain in the drill.
 9. On the shelf, `next` and `track` identify the saved line and language. `remaining` counts unfinished lines, including active retries. Earlier completions stay in `done`. Outside a drill, `subtitling.next` skips finished lines, wraps once and resumes an unfinished translation in its own language.
+10. One translation per line completes a clip. After that, `state.subtitling.optional` can offer another language with its own `track`, `remaining` and `next` line number. Only start it when the learner chooses that language. Pass `next` as `number` and `track` to `subtitling.line`. On that track, use `subtitling.next` for subsequent gaps. The optional count stays separate from `clip.remaining`. If the current line is the only gap there is no `optional.next`.
 
 #### Reproduce the isolated desktop test
 

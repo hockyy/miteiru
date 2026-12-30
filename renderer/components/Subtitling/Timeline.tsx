@@ -28,8 +28,9 @@ function Playhead({clock, scale}: {clock: PlaybackClock; scale: number}) {
 }
 
 /** Three subtitle tracks on the clip's own time. Each block is the learner's writing, so the clip fills up as they work. */
-export function Timeline({lines, current, track, clock, disabled, blind, onGo}: {
+export function Timeline({lines, current, track, clock, disabled, blind, coverPending, onGo}: {
   blind?: boolean;
+  coverPending?: boolean;
   lines: LineSummary[]; current: string; track: Track; clock: PlaybackClock; disabled: boolean; onGo: (line: string, track: Track) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -83,7 +84,10 @@ export function Timeline({lines, current, track, clock, disabled, blind, onGo}: 
             const {text, subtitle, done} = line.drafts[key];
             const colors = trackColors[key];
             // Trying a finished line again: the earlier answer is right there in the learner's own words.
-            const otherTranslation = blind && line.id === current && key !== 'ja' && key !== track;
+            // The next line's earlier translation would give away its meaning, even in a hover title.
+            const target = line.drafts[track];
+            const hidden = (blind && line.id === current) || (coverPending && (!target.done || target.retry));
+            const otherTranslation = hidden && key !== 'ja' && key !== track;
             const own = otherTranslation ? '' : text.trim();
             const covered = !own && !!subtitle;
             const here = line.id === current && key === track;

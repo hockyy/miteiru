@@ -218,6 +218,34 @@ test('a translation stays the learner’s call: compare, decide, then ask', () =
   assert.match(show(view({}, {translations: {en: translation(), id: translation({covered: 2})}}), 'x'), /Your 2 reviews come back when the Japanese is finished again/);
 });
 
+test('finishing a translation offers playback and a separate, optional language', () => {
+  const line = view({open: false, ending: 'caught'}, {answer: {text: '猫', words: []},
+    translations: {en: translation({compared: true, text: 'Cat'}), id: translation()}});
+  const props = {...panel, line, text: 'Cat', lang: 'en' as const, onCompare: nothing, onAgain: nothing,
+    onAsk: nothing, onWithdraw: nothing, onJudge: nothing, onJapanese: nothing};
+  const finished = (options: Partial<React.ComponentProps<typeof TranslationPanel>>) =>
+    text(render(React.createElement(TranslationPanel, {...props, onNext: undefined, ...options})));
+  assert.match(finished({optional: {track: 'id', remaining: 2, next: 1}, onMore: nothing, onWatch: nothing}),
+    /English complete Try 2 lines in Indonesian Watch with my subtitles/);
+  assert.match(finished({optional: {track: 'en', remaining: 1, next: 2}, onNext: nothing}), /Next in English/);
+  assert.match(finished({onWatch: nothing}), /Both translations complete Watch with my subtitles/);
+  assert.doesNotMatch(finished({onNext: nothing}), /complete|Try 2 lines|Watch with my subtitles/);
+});
+
+test('an earlier translation stays out of pending lines and hover titles until the second attempt is finished', () => {
+  const clock = new PlaybackClock(() => 0);
+  const lines = [summary(1, {}, {en: draft('Already done', true), id: draft('Sudah', true)}),
+    summary(2, {}, {en: draft('Hidden next', true)}),
+    summary(3, {}, {en: draft('Hidden retry', true), id: {...draft('Coba', true), retry: true}})];
+  const timeline = (coverPending: boolean) => render(React.createElement(Timeline,
+    {lines, current: 'l1', track: 'id', clock, disabled: false, coverPending, onGo: nothing}));
+  const attempt = timeline(true);
+  assert.match(attempt, /Already done/);
+  assert.match(attempt, /Coba/);
+  assert.doesNotMatch(attempt, /Hidden next|Hidden retry/);
+  assert.match(timeline(false), /Hidden next.*Hidden retry/);
+});
+
 test('the timeline names every block and the shelf says where to go on', () => {
   const clock = new PlaybackClock(() => 0);
   const lines = [summary(1, {ending: 'caught'}, {ja: draft('ねこ', true)}), summary(2, {ending: 'shown'}, {ja: draft('', true)}), summary(3, {}, {en: draft('Cat')})];
@@ -274,6 +302,23 @@ test('an assistant sees scores and states, never the line, the learner’s words
   assert.equal(shelf.has('folder')!.requiresDecision, true);
   // No control on either screen takes a file or a folder.
   for (const {inputs, id} of [...snapshot.controls, ...shelf.snapshot.controls]) for (const key of Object.keys(inputs)) assert.doesNotMatch(key, /path|file|folder|url/i, id);
+});
+
+test('an optional second pass has a separate count and uses the same native Next control', async () => {
+  const {page: target} = page();
+  const both = {ja: draft('ねこ', true), en: draft('The cat jumped', true)};
+  target.desk.clip = {...target.desk.clip!, track: 'id', lines: [
+    summary(1, {}, {...both, id: draft('Kucing', true)}), summary(2, {}, both)]};
+  target.optional = {track: 'id', remaining: 1, next: 2};
+  let calls = 0;
+  target.nextLine = async () => ++calls;
+  const session = register(target);
+  assert.equal(session.state.clip.remaining, 0);
+  assert.deepEqual(session.state.optional, {track: 'id', remaining: 1, next: 2});
+  assert.match(session.has('next')!.label, /optional Indonesian/);
+  assert.doesNotMatch(JSON.stringify(session.snapshot), /The cat jumped|Kucing/);
+  await session.act('next');
+  assert.equal(calls, 1);
 });
 
 test('Watch and Save include a pending first subtitle and report a failed write', async () => {

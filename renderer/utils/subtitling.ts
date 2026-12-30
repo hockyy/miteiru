@@ -1,4 +1,5 @@
 import type {LineSummary, Note, NoteKind, Track, Translation} from '../../main/subtitling/types';
+import {lineDone, unfinishedTrack} from '../../main/subtitling/progress';
 import {toHiragana} from '../../main/language/wanakana';
 
 export const TRACKS: Track[] = ['ja', 'en', 'id'];
@@ -103,7 +104,7 @@ export function toSrt(lines: LineSummary[], track: Track): string {
     `${index + 1}\n${srtTime(line.startMs)} --> ${srtTime(line.endMs)}\n${line.text.replace(/\n{2,}/g, '\n')}\n`).join('\n');
 }
 
-export {lineDone, unfinishedTrack} from '../../main/subtitling/progress';
+export {lineDone, unfinishedTrack};
 /** Continue the learner's language on this line, then this clip, before using the general preference. */
 export function translationLanguage(lines: LineSummary[], current: LineSummary | undefined, preferred: Translation): Translation {
   const started = (line: LineSummary, lang: Translation) => line.drafts[lang].done || !!line.drafts[lang].text.trim();
@@ -122,6 +123,41 @@ export const isMissed = (line: LineSummary) => line.ending !== null && line.endi
 /** The next line that still wants work in this track, after `from` and then from the top. */
 export function nextOpenLine(lines: LineSummary[], from: number, wanted: (line: LineSummary) => boolean): LineSummary | undefined {
   return [...lines.slice(from + 1), ...lines.slice(0, from)].find(wanted);
+}
+
+export interface PracticeProgress {
+  remaining: number; following?: LineSummary; nextTrack?: Track; extra?: Translation;
+}
+
+/** One translation finishes a line. Once that pass is done, the active translation tab can fill its own gaps. */
+export function practiceProgress(lines: LineSummary[], index: number, track: Track, preferred: Translation): PracticeProgress {
+  const language = track === 'ja' ? translationLanguage(lines, lines[index], preferred) : track;
+  const unfinished = (line: LineSummary) => !!unfinishedTrack(line, language);
+  const pending = lines.filter(unfinished);
+  const following = nextOpenLine(lines, index, unfinished);
+  if (track !== 'ja') {
+    const other = track === 'en' ? 'id' : 'en';
+    // Autosaving an optional attempt makes it pending. Check the other language first
+    // so a retry on both tracks still gets the normal navigation.
+    const onlyHere = pending.every(line => lineDone(line) && unfinishedTrack(line, other) === track);
+    const wanted = (line: LineSummary) => !line.drafts[track].done || !!line.drafts[track].retry;
+    if (onlyHere && lines.some(line => line.drafts[other].done && wanted(line))) {
+      const next = following ?? nextOpenLine(lines, index, wanted);
+      return {remaining: lines.filter(wanted).length, extra: track, ...(next ? {following: next, nextTrack: track} : {})};
+    }
+  }
+  return following ? {remaining: pending.length, following, nextTrack: unfinishedTrack(following, language)} : {remaining: pending.length};
+}
+
+/** An offer to start the other language, or the next step in a pass the learner already chose. */
+export interface OptionalTranslation {track: Translation; remaining: number; next?: number}
+export function optionalTranslation(lines: LineSummary[], track: Track, progress: PracticeProgress): OptionalTranslation | undefined {
+  if (track === 'ja') return;
+  if (progress.extra) return {track, remaining: progress.remaining, next: progress.following?.number};
+  if (progress.remaining) return;
+  const other = track === 'en' ? 'id' : 'en';
+  const gaps = lines.filter(line => !line.drafts[other].done);
+  if (gaps.length) return {track: other, remaining: gaps.length, next: gaps[0].number};
 }
 
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing' | 'keyCode' | 'defaultPrevented'>;

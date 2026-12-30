@@ -2,7 +2,7 @@ import {useRef} from 'react';
 import type {Track, Translation} from '../../main/subtitling/types';
 import type {AppScope} from '../utils/appControls';
 import type {ClipRange} from '../utils/linePlayback';
-import {TRACKS, unfinishedTrack, writtenTracks} from '../utils/subtitling';
+import {type OptionalTranslation, TRACKS, trackNames, unfinishedTrack, writtenTracks} from '../utils/subtitling';
 import {waitForPlayer} from '../utils/videoAppControls';
 import {useAppControls} from './useAppControls';
 import type {ClipPlayer} from './useClipPlayer';
@@ -27,6 +27,7 @@ export interface SubtitlingPage {
   drilling: number | null;
   redo: () => Promise<unknown>;
   nextLine?: () => Promise<unknown>;
+  optional?: OptionalTranslation;
 }
 
 const did = async (work: Promise<unknown>) => {
@@ -38,7 +39,7 @@ const did = async (work: Promise<unknown>) => {
  * or its translation. No action takes a file path.
  */
 export function subtitlingScope(page: SubtitlingPage, written: {current: string}): AppScope {
-  const {desk, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save, missed, drilling, redo, nextLine} = page;
+  const {desk, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save, missed, drilling, redo, nextLine, optional} = page;
   const {shelf, clip, text, busy, error, saveState, act, edit} = desk;
   const idle = ready && !busy;
   if (!clip) return {
@@ -85,6 +86,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         done: Object.fromEntries(TRACKS.map(key => [key, lines.filter(item => item.drafts[key].done).length]))},
       line: {number: line.number, startSeconds: line.startMs / 1000, endSeconds: line.endMs / 1000, changed: line.changed},
       track, hasText: !!text.trim(), saved: saveState === 'saved', missed, missedLeft: drilling,
+      ...(optional ? {optional} : {}),
       japanese: {
         open: ja.open, ending: ja.ending, tries: ja.tries.length, checked: ja.checked !== undefined,
         ...(check ? {caught: check.caught, total: check.total, blanks, listenFor: misses.map(note => note.kind)} : {}),
@@ -104,7 +106,11 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         args: {number: {type: 'integer', minimum: 1, maximum: lines.length}, track: {type: 'string', enum: TRACKS, optional: true}},
         run: args => did(openLine(args.number - 1, args.track === track ? undefined : args.track as Track | undefined)),
       },
-      next: editing && !!nextLine && {label: drilling ? 'Go to the next missed line.' : 'Go to the next unfinished line, continuing a translation in its own language.', run: () => did(nextLine())},
+      next: editing && !!nextLine && {
+        label: drilling ? 'Go to the next missed line.' : optional?.track === track ? `Continue the optional ${trackNames[track]} translation.`
+          : 'Go to the next unfinished line, continuing a translation in its own language.',
+        run: () => did(nextLine()),
+      },
       redo: idle && missed > 0 && {label: 'Cover the lines the learner had to open and go through them again.', run: () => did(redo())},
       track: editing && {
         label: 'Switch between the Japanese (ja), English (en) and Indonesian (id) subtitles of this line.',

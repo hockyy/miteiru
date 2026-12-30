@@ -342,6 +342,14 @@ async function finishPairs(clips) {
     pair.key = clip(title);
     await go('open', {clip: pair.key});
     await waitFor(() => state().player?.ready, 'the practice video');
+    const [first, second] = index === 0 ? ['en', 'id'] : ['id', 'en'];
+    const translate = async (track, number) => {
+      assert.deepEqual([state().track, state().line.number], [track, number]);
+      assert.ok(state().translation.offered && !state().translation.compared && !state().hasText);
+      await go('write', {text: sample(index, number, track)});
+      await go('compare');
+      await go('judge', {verdict: 'works'});
+    };
     for (const [i, line] of sentences.entries()) {
       const number = i + 1;
       await go('line', {number, track: 'ja'});
@@ -358,16 +366,26 @@ async function finishPairs(clips) {
       await go('write', {text: answer});
       await go('check');
       assert.equal(state().japanese.ending, 'caught', `clip ${index + 1}, line ${number} in kana`);
-      for (const track of ['en', 'id']) {
-        await go('track', {track});
-        assert.ok(state().translation.offered && !state().translation.compared && !state().hasText);
-        await go('write', {text: sample(index, number, track)});
-        await go('compare');
-        await go('judge', {verdict: 'works'});
-      }
-      assert.deepEqual(state().clip.done, {ja: number, en: number, id: number});
+      await go('track', {track: first});
+      await translate(first, number);
+      assert.deepEqual(state().clip.done, {ja: number, [first]: number, [second]: 0});
     }
+    const count = sentences.length;
+    assert.equal(state().clip.remaining, 0, 'One language completes the clip');
+    assert.deepEqual(state().optional, {track: second, remaining: count, next: 1});
+    assert.ok(!control('subtitling.next'), 'The other translation is opt-in');
+    await go('line', {number: state().optional.next, track: state().optional.track});
+    for (let number = 1; number <= count; number++) {
+      await translate(second, number);
+      assert.deepEqual(state().clip.done, {ja: count, [first]: count, [second]: number});
+      if (number < count) {
+        assert.deepEqual(state().optional, {track: second, remaining: count - number, next: number + 1});
+        await go('next');
+      }
+    }
+    assert.ok(!state().optional && !control('subtitling.next'));
     await go('watch', {line: sentences.length});
+    assert.deepEqual(state().subtitles, ['ja', second]);
     for (const track of ['en', 'id']) await go('subtitles', {track, on: true});
     assert.deepEqual(state().subtitles, ['ja', 'en', 'id']);
     await go('lines');

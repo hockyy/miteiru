@@ -34,7 +34,14 @@ When you open the line, the readings above the words follow the clip where they 
 
 The clip list shows where you stopped, the language you were writing in and how many lines still need work. Open a clip to return to that exact line and language. **Next unfinished** skips lines you finished and wraps around to the start. It takes you straight to a translation you started once you have finished the Japanese.
 
-One translation per line is enough. If you start the other language or choose **Not quite**, the line stays on your list to finish. The progress bars keep credit for earlier work while you retry.
+One translation per line is enough. A draft or **Not quite** keeps that line on your list to finish.
+The progress bars keep credit for earlier work while you retry.
+
+When you finish a language, choose **Watch with my subtitles** or try the other language.
+The second option takes you to its first blank line. After each comparison, press **Enter**
+to continue in that language. **Alt + N** visits drafts and retries first, skips lines you
+already translated and wraps around once. The timeline covers your other translation on
+lines you still have to try. You can switch back to it whenever you want.
 
 You can keep English and Indonesian versions of the same line. When all three tracks have text,
 **Watch with my subtitles** starts with Japanese and the translation you were working on. Turn
@@ -153,6 +160,6 @@ node scripts/testSubtitlingMcp.mjs --installed <pack-directory> --pairs <first.h
 ```
 
 For two clips with kana readings and both translation references, replace `--pairs` with
-`--finish`. This checks an incorrect Japanese attempt, replays the missed part and completes
-every line with the supplied kana and separate test subtitles. It verifies all three tracks
-again after restarting the isolated app.
+`--finish`. This checks an incorrect Japanese attempt and replays the missed part. It finishes
+one translation, then follows the optional second language through the whole clip. The second
+clip uses the opposite language order. All three tracks are checked after a restart.

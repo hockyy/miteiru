@@ -24,7 +24,7 @@ import {languageCodes} from '../languages/manifest';
 import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
-import {deskKey, isMissed, nextOpenLine, toSrt, trackNames, TRACKS, translationLanguage, unfinishedTrack, watchTracks, writtenTracks} from '../utils/subtitling';
+import {deskKey, isMissed, optionalTranslation, practiceProgress, toSrt, trackNames, TRACKS, translationLanguage, watchTracks, writtenTracks} from '../utils/subtitling';
 import {withSubtitlingReadings} from '../utils/subtitlingReadings';
 import {getMiteiruAppName} from '../utils/utils';
 
@@ -96,9 +96,9 @@ function Subtitling() {
   const missed = useMemo(() => lines.filter(isMissed).map(item => item.id), [lines]);
   const left = useMemo(() => drill.filter(id => id !== line?.id), [drill, line?.id]);
   const language = track === 'ja' ? translationLanguage(lines, lines[index], preferred) : track;
-  const remaining = lines.filter(item => unfinishedTrack(item, language)).length;
-  const following = nextOpenLine(lines, index, item => !!unfinishedTrack(item, language));
-  const nextTrack = following && unfinishedTrack(following, language);
+  const progress = useMemo(() => practiceProgress(lines, index, track, preferred), [lines, index, track, preferred]);
+  const {remaining, following, nextTrack, extra} = progress;
+  const optional = !drill.length && !watching ? optionalTranslation(lines, track, progress) : undefined;
   const nextLine = useMemo(() => {
     if (left.length) return () => drillFrom(left);
     if (following && nextTrack) return () => {
@@ -140,7 +140,7 @@ function Subtitling() {
   const leaveClip = useCallback(async () => { stopWatching(); setDrill([]); setMeaning(''); return closeClip(); }, [closeClip, setMeaning, stopWatching]);
 
   useSubtitlingControls({desk: {...desk, closeClip: leaveClip}, player, ready, watching, shown, playLine, playPart, openLine, watch, stopWatching, setShown, save,
-    missed: missed.length, drilling: drill.length > 0 ? left.length : null, redo, nextLine: nextLine || undefined});
+    missed: missed.length, drilling: drill.length > 0 ? left.length : null, redo, nextLine: nextLine || undefined, optional});
 
   const firstMiss = phase === 'ready' && track === 'ja' && line?.ja.open && line.ja.checked?.trim()
     ? line.ja.check?.notes.find(note => !note.soft) : undefined;
@@ -235,11 +235,11 @@ function Subtitling() {
               <p className="text-sm font-extrabold text-blue-950">Line {line.number} <span className="font-semibold text-blue-800">of {lines.length}</span></p>
               {!drill.length && (nextLine && following && nextTrack
                 ? <button type="button" disabled={!!busy} onClick={() => void nextLine()} aria-keyshortcuts="Alt+N N"
-                    title={`Next unfinished · Line ${following.number} · ${trackNames[nextTrack]} (Alt + N)`}
+                    title={`${extra ? 'Extra practice' : 'Next unfinished'} · Line ${following.number} · ${trackNames[nextTrack]} (Alt + N)`}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs font-bold text-blue-800 hover:bg-yellow-100">
-                    {remaining} left · Next unfinished <kbd className="hidden min-[1040px]:inline">Alt + N</kbd>
+                    {remaining} left · {extra ? `Next in ${trackNames[extra]}` : 'Next unfinished'} <kbd className="hidden min-[1040px]:inline">Alt + N</kbd>
                   </button>
-                : <span className="text-xs font-bold text-blue-800">{remaining ? 'Last one left' : 'All lines done'}</span>)}
+                : <span className="text-xs font-bold text-blue-800">{extra ? `Last line in ${trackNames[extra]}` : remaining ? 'Last one left' : 'All lines done'}</span>)}
               {drill.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-yellow-200 py-1 pl-2.5 pr-1 text-xs font-bold text-blue-950">
                 Hearing missed lines again{left.length > 0 && ` · ${left.length} left`}
                 <button type="button" className="cursor-pointer rounded p-0.5 hover:bg-yellow-300" aria-label="Stop going through missed lines" onClick={() => setDrill([])}><X size={14}/></button>
@@ -262,7 +262,10 @@ function Subtitling() {
                 {line.changed && <p className="rounded-xl border border-yellow-200 bg-yellow-100 px-3 py-2 text-sm font-semibold text-blue-950">This line was corrected in the clip since you worked on it. Your subtitles are unchanged.</p>}
                 {track === 'ja' ? <JapanesePanel {...panel} drilling={drill.length > 0} preferred={language} onCheck={() => void act('check', text)} onHint={word => void act('hint', word)}
                   onReveal={() => void act('reveal')} onAgain={() => { void act('again', 'ja'); playLine(); }} onAccept={() => void act('accept')} onPlay={playPart} onTranslate={translate}/>
-                  : <TranslationPanel key={`${place} ${track}`} {...panel} lang={track} onCompare={() => void act('compare', track, text)} onAgain={async () => {
+                  : <TranslationPanel key={`${place} ${track}`} {...panel} lang={track} optional={optional}
+                    onWatch={!remaining && !drill.length && phase === 'ready' ? () => void watch() : undefined}
+                    onMore={optional?.next && optional.track !== track ? () => void openLine(optional.next! - 1, optional.track) : undefined}
+                    onCompare={() => void act('compare', track, text)} onAgain={async () => {
                     if (await act('again', track)) { input.current?.focus({preventScroll: true}); playLine(); }
                   }}
                     onJudge={verdict => void act('judge', track, verdict)} onAsk={() => void act('ask', track, text)} onWithdraw={() => void act('withdraw', track)}
@@ -273,7 +276,7 @@ function Subtitling() {
         </main>
       </div>
       <Timeline lines={lines} current={watching ? lines[at]?.id ?? '' : line.id} track={track} clock={clock} disabled={!!busy}
-        blind={!watching && (track === 'ja' ? line.ja.open : !translated)} onGo={(id, key) => {
+        blind={!watching && (track === 'ja' ? line.ja.open : !translated)} coverPending={!watching && track !== 'ja'} onGo={(id, key) => {
         // While watching, the gutter still belongs to the line that was open before.
         const target = id ? lines.findIndex(item => item.id === id) : index;
         if (watching) stopWatching();

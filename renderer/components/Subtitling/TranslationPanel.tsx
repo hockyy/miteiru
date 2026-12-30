@@ -1,7 +1,7 @@
 import React, {type ReactNode, type RefObject, useState} from 'react';
-import {ArrowRight, CheckCircle2, Clock, Gauge, Languages, Lightbulb, MessageCircleQuestion, PencilLine, Repeat2} from 'lucide-react';
+import {ArrowRight, CheckCircle2, Clapperboard, Clock, Gauge, Languages, Lightbulb, MessageCircleQuestion, PencilLine, Repeat2} from 'lucide-react';
 import type {LineView, SubtitleReview, Translation} from '../../../main/subtitling/types';
-import {readingSpeed, trackNames} from '../../utils/subtitling';
+import {type OptionalTranslation, readingSpeed, trackNames} from '../../utils/subtitling';
 import {MarkedLine} from '../Learn/PracticeReview';
 import {UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION} from '../UI';
 import {Button} from '../Utils/Button';
@@ -22,6 +22,9 @@ interface Props {
   onWithdraw: () => void;
   onJapanese: () => void;
   onNext?: () => void;
+  optional?: OptionalTranslation;
+  onWatch?: () => void;
+  onMore?: () => void;
   renderLine: (text: string) => ReactNode;
 }
 
@@ -65,7 +68,7 @@ function Review({review, number, lang}: {review: SubtitleReview; number: number;
   </article>;
 }
 
-export function TranslationPanel({line, lang, text, busy, input, onText, onCompare, onAgain, onJudge, onAsk, onWithdraw, onJapanese, onNext, renderLine}: Props) {
+export function TranslationPanel({line, lang, text, busy, input, onText, onCompare, onAgain, onJudge, onAsk, onWithdraw, onJapanese, onNext, optional, onWatch, onMore, renderLine}: Props) {
   const own = line.translations[lang];
   const name = trackNames[lang];
   const [earlier, setEarlier] = useState(false);
@@ -118,8 +121,19 @@ export function TranslationPanel({line, lang, text, busy, input, onText, onCompa
             className="aria-pressed:border-yellow-300 aria-pressed:bg-yellow-200">Not quite</Button>
         </>}
         {retry && <Button disabled={busy} onPress={onAgain}><Repeat2 size={15} aria-hidden="true"/> Try again</Button>}
-        {onNext && <Button className="ml-auto" type={retry ? 'secondary' : 'primary'} disabled={busy} onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button>}
+        {onNext && <Button className="ml-auto" type={retry ? 'secondary' : 'primary'} disabled={busy} onPress={onNext}>
+          {optional?.track === lang ? `Next in ${name}` : 'Next line'} <ArrowRight size={16} aria-hidden="true"/>
+        </Button>}
       </div>
+      {onWatch && !retry && <div className="flex flex-wrap items-center gap-2 bg-emerald-50 px-4 py-3">
+        <p role="status" className="mr-auto flex items-center gap-1.5 text-sm font-bold text-emerald-900"><CheckCircle2 size={16} aria-hidden="true"/>
+          {optional ? `${name} complete` : 'Both translations complete'}
+        </p>
+        {optional && onMore && <Button type="secondary" size="small" disabled={busy} onPress={onMore}>
+          {optional.remaining === 1 ? `Try 1 line in ${trackNames[optional.track]}` : `Try ${optional.remaining} lines in ${trackNames[optional.track]}`}
+        </Button>}
+        <Button size="small" disabled={busy} onPress={onWatch}><Clapperboard size={16} aria-hidden="true"/> Watch with my subtitles</Button>
+      </div>}
     </section>}
 
     {(written || own.waiting) && !reviewed && <section className={`${UI_SECTION} space-y-2 p-4`} aria-label="Review">
