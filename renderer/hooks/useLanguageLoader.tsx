@@ -69,7 +69,7 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
 
   const loadLanguage = useCallback(async (
     modeId: number,
-    destination: '/video' | '/video?continue=1' | '/learn' | '/learn?live=1' | '/flash' | null = '/video',
+    destination: '/video' | '/video?continue=1' | '/learn' | '/learn?live=1' | '/flash' | '/subtitle' | null = '/video',
   ) => {
     if (loadingRef.current) {
       console.log('[Language Load] Language loading already in progress, ignoring request');
@@ -129,6 +129,10 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
     await loadLanguage(tokenizerMode, '/flash');
   }, [loadLanguage, tokenizerMode]);
 
+  const handleOpenSubtitling = useCallback(async () => {
+    await loadLanguage(tokenizerMode, '/subtitle');
+  }, [loadLanguage, tokenizerMode]);
+
   // Until the remembered language is read, the selection still shows the first mode (Kuromoji).
   const ableToProceedToVideo = check.ok !== 2 && !isLoadingLanguage && languageLoaded;
   // What the user should read: a failed load or a notice, not the idle placeholder or "checking...".
@@ -153,6 +157,7 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
     handleContinueVideo,
     handleOpenLearn,
     handleOpenCaptions,
-    handleOpenFlash
+    handleOpenFlash,
+    handleOpenSubtitling
   };
 };

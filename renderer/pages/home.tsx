@@ -13,6 +13,7 @@ import { HOME_PAGE_BG } from "../components/Home/homeMenuTheme";
 import { getMiteiruAppName } from "../utils/utils";
 import {useAppControls} from '../hooks/useAppControls';
 import {isLanguageAvailable} from '../utils/languagePacks';
+import {languageCodes} from '../languages/manifest';
 
 // One honest question: nothing here touches the learner's own data.
 const confirmOldDictionaryClear = () => (
@@ -38,6 +39,7 @@ function Home() {
     handleOpenLearn,
     handleOpenCaptions,
     handleOpenFlash,
+    handleOpenSubtitling,
   } = useLanguageLoader(packs.packsEnabled ? packs.status : null);
   const { setPreferredLanguage } = packs;
   const selectedPluginId = languageModes.find((mode) => mode.id === tokenizerMode)?.pluginId ?? null;
@@ -97,6 +99,8 @@ function Home() {
   }));
   const selected = languages[languageModes.findIndex(mode => mode.id === tokenizerMode)];
   const ready = ableToProceedToVideo && selected?.available;
+  // Subtitling checks Japanese by ear. The other languages have no such check yet.
+  const canSubtitle = selected?.code === languageCodes.japanese;
   const open = (destination: Parameters<typeof loadLanguage>[1]) => async () => {
     if (!await loadLanguage(tokenizerMode, destination)) {
       throw new Error('Could not load the selection or navigate. Check state.home.notice with inspect_app.');
@@ -122,6 +126,7 @@ function Home() {
       watch: ready && {label: 'Watch a video', run: open('/video')},
       continue: ready && !!lastVideo && {label: 'Continue watching', resumesVideo: true, run: open('/video?continue=1')},
       flash: ready && {label: 'Flashcards', run: open('/flash')},
+      subtitle: ready && canSubtitle && {label: 'Subtitle a clip: write down Japanese by ear, then translate it', run: open('/subtitle')},
       live: ready && liveCaptionsSupported && {
         label: 'Open Live captions without starting capture', confirm: 'Show your caption history in Miteiru?', run: open('/learn?live=1')
       },
@@ -155,6 +160,7 @@ function Home() {
             onOpenLearn={handleOpenLearn}
             onOpenCaptions={liveCaptionsSupported ? handleOpenCaptions : undefined}
             onOpenFlash={handleOpenFlash}
+            onOpenSubtitling={canSubtitle ? handleOpenSubtitling : undefined}
             lastVideo={lastVideo}
             onContinue={handleContinueVideo}
             packs={packs}

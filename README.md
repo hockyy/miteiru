@@ -132,6 +132,10 @@ On Windows x64, install an [offline translator](docs/OFFLINE_TRANSLATION.md) for
 
 For corrections, select **Practice** at the top of Study, write a sentence or request one, then try translating it. Mixed-language attempts are welcome. Use the [assistant inbox](docs/TRANSLATION_PRACTICE.md) or OpenRouter to get feedback. Hover over a correction to see which phrases go together, or select it to see why the wording changed.
 
+### Subtitle a clip
+
+Choose Japanese and open **Subtitle a clip**. Write down what you hear in a short clip, in kana, kanji or romaji. Miteiru shows which words you caught and what to listen for in the rest, without giving the line away. Then put it in English or Indonesian, compare, and watch the clip with your own subtitles. [How it works, and how to add clips](docs/SUBTITLING_PRACTICE.md).
+
 ### Study a word offline
 
 The [spoken dictionary](docs/SPOKEN_DICTIONARY.md) adds everyday phrases, internet slang and gaming vocabulary to Japanese, Cantonese and Mandarin. These study features work without an API key.

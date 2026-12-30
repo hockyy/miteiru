@@ -1,0 +1,126 @@
+import type {PracticeFeedback} from "../../renderer/utils/translationPractice";
+import type {Check, Tile} from "./check";
+import type {Translation} from "./huf";
+
+export type {Check, Note, NoteKind, Tile} from "./check";
+export type {Translation} from "./huf";
+export type Track = "ja" | Translation;
+
+/**
+ * How the Japanese of a line ended. `helped` means at least one word was opened on the way, `shown` that the learner
+ * looked at the whole line.
+ */
+export type Ending = "caught" | "helped" | "shown";
+
+/** One clip on the shelf. */
+export interface ClipCard {
+  id: string;
+  title: string;
+  people: string[];
+  lines: number;
+  seconds: number;
+  /** Lines finished in each track. */
+  done: Record<Track, number>;
+  /** Lines finished in Japanese and in at least one translation. A line in both languages still counts once. */
+  complete: number;
+  /** Lines whose Japanese was opened or shown rather than caught. */
+  missed: number;
+  /** Where to carry on, counting from 1. */
+  next: number;
+  updatedAt: number | null;
+  /** Why the clip can't be opened. */
+  problem?: string;
+}
+
+export interface Shelf {
+  /** The folder's own name. The path stays in the backend. */
+  folder: string | null;
+  /** The folder the learner chose is gone, on an unplugged drive for example. */
+  missing: boolean;
+  /** Whether this is the standard Documents/Miteiru/Subtitling folder. */
+  standard: boolean;
+  clips: ClipCard[];
+  /** Videos without a .huf, and .huf files without a video. */
+  unpaired: string[];
+}
+
+export interface Draft {
+  text: string;
+  /** What to show in the learner's own subtitles: the last finished version while they try again. */
+  subtitle: string;
+  done: boolean;
+}
+
+/** A line as the timeline needs it. Only the learner's own words, never the clip's. */
+export interface LineSummary {
+  id: string;
+  number: number;
+  startMs: number;
+  endMs: number;
+  drafts: Record<Track, Draft>;
+  ending: Ending | null;
+}
+
+/** A word of the line. `sound` and `word` appear only after the learner asks for them. */
+export interface TileView extends Tile {
+  startMs: number;
+  endMs: number;
+  sound?: string;
+  word?: {text: string; reading: string};
+}
+
+export interface TryView {at: number; caught: number; total: number}
+
+export interface JapaneseView {
+  text: string;
+  open: boolean;
+  /** Best ending so far. It survives trying again. */
+  ending: Ending | null;
+  tries: TryView[];
+  /** The last check, for the answer in `checked`. */
+  checked?: string;
+  check?: Omit<Check, "tiles"> & {tiles: TileView[]};
+}
+
+export interface AnswerWord {text: string; reading: string; startMs: number; endMs: number; caught: boolean}
+/** The clip's own line. Sent to the window only when the learner has caught it or asked to see it. */
+export interface Answer {text: string; words: AnswerWord[]}
+
+export interface SubtitleReview {id: string; at: number; attempt: string; feedback: PracticeFeedback}
+export interface TranslationView {
+  text: string;
+  /** Whether the clip comes with a translation in this language. */
+  offered: boolean;
+  compared: boolean;
+  /** The clip's translation. Sent only after the learner has compared their own. */
+  reference?: string;
+  verdict: "works" | "again" | null;
+  waiting: {id: string; attempt: string} | null;
+  reviews: SubtitleReview[];
+}
+
+export interface LineView {
+  id: string;
+  number: number;
+  startMs: number;
+  endMs: number;
+  /** The clip's text changed after the learner worked on this line. Their drafts are kept. */
+  changed: boolean;
+  ja: JapaneseView;
+  answer?: Answer;
+  translations: Record<Translation, TranslationView>;
+}
+
+/** What every change to a line sends back: the line on the desk and its place in the timeline. */
+export interface LineUpdate {line: LineView; summary: LineSummary}
+
+export interface ClipView {
+  id: string;
+  title: string;
+  people: string[];
+  /** For the player only. */
+  video: string;
+  lines: LineSummary[];
+  line: LineView;
+  track: Track;
+}

@@ -141,6 +141,8 @@ export class NativePlayer {
     } else if (ev.type === "playback-restart") {
       // Two consecutive files with the same aspect need not trigger a property change.
       this.syncVideoAspect();
+      // Also while paused: from here on, every reported position is from after the seek.
+      this.emit("seeked");
       if (!this.paused()) this.emit("playing");
     } else if (ev.type === "end-file") {
       this.lastTimeAt = 0;

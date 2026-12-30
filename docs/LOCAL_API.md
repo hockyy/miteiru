@@ -234,6 +234,18 @@ On Windows, also check `state.app.practicePending` and `state.app.captionSession
 
 There are no inputs or force flags. The window waits for Inbox writes, saves settings, checks the idle state again and requests a normal Windows close. A `closeRequested: true` response acknowledges the request. Check that the same window actually disconnected before updating. A new edit or a save failure can keep it open. Never force it closed. The stdio client can remain connected while the window is closed. End any client-owned bridge sessions normally before replacing the executable. Once Miteiru reopens, inspect again for a fresh instance.
 
+#### Subtitling practice
+
+[Subtitling practice](SUBTITLING_PRACTICE.md) opens from Home in Japanese. Read `state.subtitling` after each step. It holds scores and states. The clip's lines, its translations and the learner's subtitles never appear in it, so don't guess at them. Only give a hint or show a line when the learner asks.
+
+1. Run `home.selectLanguage` with `{"language":"ja"}`, then `home.subtitle`. Wait for `state.subtitling.view` to be `clips` and `ready` to be true. `clips` lists what is in the learner's folder. Use `subtitling.refresh` after new files arrive. Only the learner can choose another folder.
+2. Run `subtitling.open` with `{"clip":"<id>"}` and wait for `state.subtitling.player.ready`. The clip opens where the learner left it, and the line plays.
+3. `subtitling.play`, `subtitling.pause`, `subtitling.speed` with `{"rate":0.75}`, `subtitling.loop` with `{"on":true}` and `subtitling.line` with `{"number":2}` control playback. Add `"track"` of `ja`, `en` or `id` to `subtitling.line`, or use `subtitling.track`.
+4. To take dictation, run `subtitling.write` with the learner's exact words, mistakes included, then `subtitling.check`. Read `japanese.caught`, `total`, `blanks` and `listenFor`. When everything is right, `open` becomes false and `ending` is `caught`. An empty check shows only the blanks. `subtitling.hint` with `{"word":2}` shows the first sound of a blank on screen, then the word. `subtitling.reveal` shows the line.
+5. On `en` or `id`, write the learner's translation and run `subtitling.compare`. `translation.offered` says whether the clip has its own version. `subtitling.judge` records the learner's verdict, `works` or `again`.
+6. `subtitling.ask` puts the subtitle in the practice inbox. Pass `translation.waiting` as `id` to `list_practice_requests`, then answer it. The learner approves sharing anything they typed themselves.
+7. `subtitling.watch` plays the clip with the learner's subtitles. `subtitling.lines` returns to the line, and `subtitling.clips` saves and goes back to the list.
+
 #### Reproduce the isolated desktop test
 
 On Windows, use a checkout with the Tauri build prerequisites, Bun, Node, Rust and FFmpeg on PATH. From the repository root, prepare dependencies and language assets if missing, then build the debug app with embedded assets.

@@ -1,0 +1,280 @@
+// Subtitling practice in the real app: a hidden window, real mpv and generated clips, driven only through its MCP controls.
+//   node scripts/testSubtitlingMcp.mjs                                 the checkout's debug build
+//   node scripts/testSubtitlingMcp.mjs --installed <pack directory>    the installed Windows build (docs/LOCAL_API.md)
+import assert from 'node:assert/strict';
+import {execFileSync, spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join, resolve} from 'node:path';
+import {createInterface} from 'node:readline';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const installed = process.argv[2] === '--installed';
+assert.ok(!process.argv[2] || (installed && process.platform === 'win32' && process.argv[3]),
+  'Usage: node scripts/testSubtitlingMcp.mjs [--installed <verified pack directory>]');
+const exe = installed ? join(process.env.LOCALAPPDATA, 'Miteiru', 'miteiru.exe')
+  : resolve('src-tauri/target/debug/miteiru' + (process.platform === 'win32' ? '.exe' : ''));
+const profile = mkdtempSync(join(tmpdir(), 'miteiru-mcp-test-'));
+const env = {...process.env, MITEIRU_USER_DATA_DIR: profile, MITEIRU_MCP_TEST: '1', MITEIRU_MUTED: '1'};
+delete env.MITEIRU_SMOKE_TEST;
+let app, bridge, replies, snapshot;
+let seq = 0;
+
+// ---- Clips -----------------------------------------------------------------------------------
+
+const folder = join(profile, 'Subtitling');
+const word = (content, hiragana = content, startAtMs) => ({content, rubyMap: {hiragana}, ...(startAtMs === undefined ? {} : {startAtMs})});
+const lines = [
+  {id: 'wait', startMs: 500, endMs: 1500, words: [word('ちょっと', undefined, 0), word('待って', 'まって', 500)], translations: {en: 'Hold on a moment.', id: 'Tunggu sebentar.'}},
+  {id: 'hat', startMs: 2000, endMs: 3000, words: [word('帽子', 'ぼうし'), word('が'), word('飛んだ', 'とんだ')], translations: {en: 'My hat took off.', id: 'Topiku terbang.'}},
+  // Shorter than any delay a player could hide behind.
+  {id: 'blink', startMs: 3500, endMs: 3560, words: [word('あ')]},
+  // Written a little past the last frame, as a cut file can be.
+  {id: 'last', startMs: 5200, endMs: 6400, words: [word('お', 'お'), word('わり', 'わり')], translations: {en: 'The end.'}},
+];
+/** What must never reach an assistant: the clip's lines, its translations and what the learner wrote. */
+const secrets = ['ちょっと', '待って', '帽子', 'ぼうし', '飛んだ', 'Hold on a moment', 'Tunggu', 'My hat', 'Topiku', 'The end', 'boushi', 'Wait a second', 'fixture.mp4', 'fixture.huf'];
+
+function writeClips() {
+  mkdirSync(folder);
+  const video = (name, seconds, size) => execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', `testsrc2=s=${size}:r=30:d=${seconds}`, '-f', 'lavfi', '-i', `sine=f=300:d=${seconds}`,
+    '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest', join(folder, name)], {windowsHide: true});
+  const huf = (name, sentences, extra = {}) => writeFileSync(join(folder, name), JSON.stringify({format: 'holokara-unified-format', version: '0.1.0', syncMs: 0, sentences, ...extra}));
+  video('fixture.mp4', 6, '180x320');
+  huf('fixture.huf', lines, {id: 'test:fixture', title: 'Hat trick', singer: 'Tester'});
+  video('plain.mp4', 3, '320x180');
+  huf('plain.huf', [{startMs: 200, endMs: 1200, words: [{content: 'お腹すいた'}]}]);
+  video('broken.mp4', 1, '64x64');
+  writeFileSync(join(folder, 'broken.huf'), '{');
+  huf('alone.huf', lines);
+}
+
+/** A build that installs language packs starts without any. Borrow the ones on this PC, by copy. */
+function copyPacks() {
+  if (!existsSync(join(dirname(exe), 'language-packs.json'))) return;
+  const root = join(process.env.LOCALAPPDATA ?? '', 'id.hocky.miteiru', 'language-packs');
+  for (const id of ['japanese-', 'hanzi-']) {
+    const name = existsSync(root) && readdirSync(root).filter(entry => entry.startsWith(id)).sort().at(-1);
+    assert.ok(name, 'This debug build expects language packs. Install Japanese in Miteiru once, or remove the stale language-packs.json beside the debug executable.');
+    cpSync(join(root, name), join(profile, 'language-packs', name), {recursive: true});
+  }
+}
+
+// ---- App and bridge --------------------------------------------------------------------------
+
+async function start() {
+  app = spawn(exe, [], {env, windowsHide: true, stdio: ['ignore', 'ignore', 'inherit']});
+  await once(app, 'spawn');
+  for (let i = 0; i < 300; i++) {
+    assert.equal(app.exitCode, null, 'The test window exited');
+    try { if (JSON.parse(readFileSync(join(profile, 'analyzer-server.json'), 'utf8')).pid === app.pid) return; } catch { /* not ready */ }
+    await delay(100);
+  }
+  throw new Error('The isolated app did not register.');
+}
+async function stop(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const closed = once(child, 'exit');
+  child.kill();
+  await closed;
+}
+async function rpc(method, params = {}) {
+  bridge.stdin.write(JSON.stringify({jsonrpc: '2.0', id: ++seq, method, params}) + '\n');
+  const line = await replies.next();
+  assert.ok(!line.done, 'Bridge disconnected during ' + method);
+  const reply = JSON.parse(line.value);
+  assert.ok(!reply.error, reply.error?.message);
+  return reply.result;
+}
+async function connect() {
+  bridge = spawn(exe, ['--mcp'], {env, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']});
+  await once(bridge, 'spawn');
+  replies = createInterface({input: bridge.stdout})[Symbol.asyncIterator]();
+  await rpc('initialize', {protocolVersion: '2025-06-18'});
+  bridge.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+}
+async function tool(name, args = {}) {
+  const result = await rpc('tools/call', {name, arguments: args});
+  if (result.isError) throw new Error(name + ': ' + result.content[0].text);
+  return result.structuredContent;
+}
+const state = () => snapshot.state.subtitling;
+const control = id => snapshot.controls.find(item => item.id === id);
+function redacted() {
+  const seen = JSON.stringify(snapshot);
+  for (const secret of [...secrets, folder, folder.replace(/\\/g, '\\\\')]) assert.ok(!seen.includes(secret), 'An assistant could read ' + secret);
+}
+async function waitFor(ready, what, tries = 150) {
+  for (let i = 0; i < tries; i++) {
+    snapshot = await tool('inspect_app');
+    if (ready()) return redacted();
+    await delay(60);
+  }
+  throw new Error('Timed out waiting for ' + what + ': ' + JSON.stringify(state() ?? snapshot.view));
+}
+async function act(id, inputs = {}) {
+  await waitFor(() => control(id), id);
+  assert.ok(!control(id).requiresDecision, 'The test must leave decisions to the learner: ' + id);
+  snapshot = await tool('app_action', {instance: snapshot.instance, id, inputs});
+  redacted();
+}
+const go = (name, inputs) => act('subtitling.' + name, inputs);
+const near = (actual, expected, room, what) => assert.ok(Math.abs(actual - expected) <= room, `${what}: ${actual} is not within ${room} of ${expected}`);
+async function stopsAt(seconds, what) {
+  await waitFor(() => !state().player.playing, what);
+  near(state().player.seconds, seconds, 0.12, what);
+}
+async function openShelf() {
+  await waitFor(() => snapshot.state.home, 'Home');
+  await act('home.selectLanguage', {language: 'ja'});
+  assert.ok(snapshot.state.home.selected.available, 'Japanese is not available to the isolated app');
+  await act('home.subtitle');
+  await waitFor(() => state()?.view === 'clips' && state().ready && state().clips.length === 3, 'the list of clips');
+}
+const clip = title => state().clips.find(item => item.title === title).id;
+
+// ---- The practice ----------------------------------------------------------------------------
+
+async function checkShelf() {
+  assert.deepEqual([state().folder, state().folderMissing, state().unpaired], ['Subtitling', false, 1]);
+  assert.deepEqual(state().clips.map(item => [item.title, item.lines, item.playable]), [['broken', 0, false], ['Hat trick', 4, true], ['plain', 1, true]]);
+  assert.ok(control('subtitling.folder').requiresDecision, 'Only the learner chooses a folder');
+  for (const {id, inputs} of snapshot.controls) assert.ok(!Object.keys(inputs).some(key => /path|file|folder/i.test(key)), id + ' takes a path');
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'subtitling.open', inputs: {clip: 'C:/Windows'}}), /must be one of/);
+}
+
+async function checkPlayback() {
+  await waitFor(() => state().player.seconds > 0.5, 'the first line playing by itself');
+  await stopsAt(1.5, 'line 1 stops at its end');
+  // Jump forward and back, so positions from the old place arrive during the new seek.
+  await go('line', {number: 2});
+  await go('line', {number: 1});
+  await waitFor(() => state().player.playing && state().player.seconds < 1.5, 'line 1 again');
+  await stopsAt(1.5, 'line 1 after jumping');
+  await go('line', {number: 3});
+  await delay(700);
+  snapshot = await tool('inspect_app');
+  assert.equal(state().player.playing, false, 'A 60 ms line must not run into the next one');
+  near(state().player.seconds, 3.56, 0.12, 'the shortest line');
+  await go('loop', {on: true});
+  await go('line', {number: 4});
+  await delay(2600);
+  snapshot = await tool('inspect_app');
+  assert.ok(state().player.playing && state().player.seconds >= 5.1, 'The last line repeats past the end of the file');
+  await go('loop', {on: false});
+  await stopsAt(6, 'the last line stops with the file');
+  await go('play');
+  await waitFor(() => state().player.playing && state().player.seconds < 5.9, 'the last line plays again from the end of the file');
+}
+
+async function checkJapanese() {
+  await go('line', {number: 1});
+  await go('write', {text: 'chotto mate'});
+  await go('check');
+  assert.deepEqual([state().japanese.open, state().japanese.caught, state().japanese.total, state().japanese.listenFor, state().japanese.blanks], [true, 1, 2, ['stop'], [2]]);
+  assert.ok(!control('subtitling.ask') && !control('subtitling.compare'));
+  await go('hint', {word: 2});
+  await go('write', {text: 'chotto matte janai'});
+  await go('check');
+  assert.deepEqual([state().japanese.open, state().japanese.listenFor], [true, ['extra']], 'An added “not” is never right');
+  await go('write', {text: 'ちょっと、まって！'});
+  await go('check');
+  assert.deepEqual([state().japanese.open, state().japanese.ending, state().japanese.tries], [false, 'caught', 3]);
+  await go('again');
+  assert.deepEqual([state().japanese.open, state().japanese.ending, state().hasText], [true, 'caught', false]);
+  await go('reveal');
+  await go('line', {number: 2});
+  await go('check');
+  assert.deepEqual([state().japanese.tries, state().japanese.blanks], [0, [1, 2, 3]]);
+  await go('reveal');
+  assert.equal(state().japanese.ending, 'shown');
+}
+
+async function checkTranslation() {
+  await go('line', {number: 1, track: 'en'});
+  await go('write', {text: 'Wait a second'});
+  assert.deepEqual(state().translation, {offered: true, compared: false, verdict: null, waiting: null, reviews: 0});
+  await go('compare');
+  await go('judge', {verdict: 'works'});
+  await go('ask');
+  const id = state().translation.waiting;
+  const {requests, total} = await tool('list_practice_requests', {id});
+  assert.equal(total, 1);
+  assert.deepEqual([requests[0].sentence, requests[0].attempt, requests[0].target, requests[0].clipTranslation], ['ちょっと待って', 'Wait a second', 'English', 'Hold on a moment.']);
+  await assert.rejects(tool('answer_practice_request', {id, response: '{}'}), /Return JSON/);
+  await tool('answer_practice_request', {id, response: JSON.stringify({correct: true, translation: '', explanation: 'Same meaning, same hurry.', changes: []})});
+  await waitFor(() => state().translation.reviews === 1 && !state().translation.waiting, 'the review on its line');
+  await assert.rejects(tool('answer_practice_request', {id, response: '{}'}), /no longer pending/);
+  await go('track', {track: 'id'});
+  await go('write', {text: 'Tunggu dong'});
+  await go('compare');
+  assert.deepEqual(state().clip.done, {ja: 2, en: 1, id: 1});
+}
+
+async function checkWatching() {
+  await go('watch', {line: 4});
+  await waitFor(() => state().view === 'watch' && state().player.seconds > 5.2, 'the clip with the learner’s subtitles');
+  assert.deepEqual(state().subtitles, ['ja', 'en']);
+  await go('subtitles', {track: 'ja', on: false});
+  assert.deepEqual(state().subtitles, ['en']);
+  await stopsAt(6, 'watching ends with the clip');
+  await go('lines');
+  assert.ok(control('subtitling.save').requiresDecision, 'Only the learner saves a file');
+}
+
+async function checkResume() {
+  // Leave on the last line, visit another clip, then close Miteiru.
+  await go('line', {number: 4, track: 'ja'});
+  await go('write', {text: 'owar'});
+  await go('clips');
+  await go('open', {clip: clip('plain')});
+  await waitFor(() => state().player?.ready, 'the second clip');
+  assert.equal(state().line.number, 1);
+  await go('write', {text: 'onaka suita'});
+  await go('check');
+  assert.equal(state().japanese.ending, 'caught', 'A plain file is read by Miteiru’s own analysis');
+  await go('clips');
+  const saved = readFileSync(join(profile, 'subtitling.json'), 'utf8');
+  await act('app.home');
+  if (process.platform === 'win32') {
+    await act('app.quit');
+    for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
+    assert.equal(app.exitCode, 0, 'Miteiru closes normally with subtitles saved');
+  } else await stop(app);
+  await start();
+  await openShelf();
+  const card = state().clips.find(item => item.title === 'Hat trick');
+  assert.deepEqual([card.done, card.complete, card.missed, card.next], [{ja: 2, en: 1, id: 1}, 1, 1, 4]);
+  await go('open', {clip: card.id});
+  await waitFor(() => state().player?.ready && state().player.playing, 'the clip where the learner left it');
+  assert.deepEqual([state().line.number, state().track, state().hasText], [4, 'ja', true]);
+  await go('line', {number: 1, track: 'en'});
+  assert.deepEqual([state().translation.reviews, state().translation.verdict], [1, 'works']);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8')).clips), Object.keys(JSON.parse(saved).clips));
+  for (const name of readdirSync(folder)) assert.ok(['fixture', 'plain', 'broken', 'alone'].includes(name.split('.')[0]), 'Miteiru wrote into the clips folder: ' + name);
+}
+
+try {
+  if (installed) {
+    const {prepareTestPacks} = await import('./testAppMcpPacks.mjs');
+    await prepareTestPacks(profile, exe, resolve(process.argv[3]));
+  } else copyPacks();
+  writeClips();
+  await start();
+  await connect();
+  await openShelf();
+  for (const [name, step] of Object.entries({checkShelf, open: async () => { await go('open', {clip: clip('Hat trick')}); await waitFor(() => state().player?.ready, 'the player'); },
+    checkPlayback, checkJapanese, checkTranslation, checkWatching, checkResume})) {
+    const from = Date.now();
+    await step();
+    console.log(`${name} ✓ ${((Date.now() - from) / 1000).toFixed(1)} s`);
+  }
+  console.log('Subtitling practice works in the ' + (installed ? 'installed' : 'debug') + ' app.');
+} finally {
+  await stop(bridge);
+  await stop(app);
+  for (let i = 0; i < 20; i++) {
+    try { rmSync(profile, {recursive: true, force: true}); break; } catch { await delay(250); }
+  }
+}

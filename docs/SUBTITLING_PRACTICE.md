@@ -1,0 +1,121 @@
+# Subtitling practice
+
+Write down the Japanese you hear in a short clip, translate it into English or Indonesian, then watch the clip with your own subtitles.
+
+Open it from **Home → Subtitle a clip** with Japanese selected.
+
+## Practice a line
+
+1. Each line plays when you open it. Press **Play line**, slow it down to 0.75× or 0.5×, or keep it repeating.
+2. Write what you hear in kana, kanji or romaji and press **Enter**. Your words appear on the clip as you type.
+3. Miteiru shows the words you caught. The rest stay blank, with a dot for every beat. The notes say what to listen for, such as a small っ, a held vowel or a different particle. **Hear it** plays just that part, slowly.
+4. Change your answer and check again. If you're stuck, press a blank for its first sound, and again for the word. **Show the line** opens all of it.
+5. Choose **Put it in English** or **Indonesian**. The clip's own translation stays covered until you've written yours. Then compare them and decide whether they mean the same.
+
+If you can't catch anything yet, **Show me the blanks** tells you how many words there are and how long each one is.
+
+| Key | While typing | Anywhere else |
+| --- | --- | --- |
+| Check or compare | Enter | |
+| Hear the line | Alt + R | R |
+| Play or pause | Alt + E | E |
+| Previous or next line | Alt + ↑ / ↓ | ↑ / ↓ |
+
+Enter also works with a Japanese input method: the first press chooses the kanji, the next one checks.
+
+**Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end you can go back to the lines you opened. Save any track as an `.srt` file from there.
+
+Miteiru remembers your place in every clip.
+
+### How the check decides
+
+It compares sounds, beat by beat, so 聞いた, きいた and *kiita* are the same answer. The particle は may be written わ or *wa*. If the sound is right but the spelling or kanji differs from the clip, you get a note and the line still counts.
+
+- Extra words hold a line back, because だいじょうぶじゃない is not だいじょうぶ. Fillers such as えっと and あの are fine.
+- Drawing out a sound for effect (やばーい) is optional. Real long vowels and stops are not: おばさん and おばあさん are different people.
+- Files can be wrong. After you've seen the line, **Mine was right** counts your answer.
+
+Translations are never graded. **Easy to read in time** only compares the length of your subtitle with its time on screen.
+
+## Your subtitles stay with you
+
+Drafts, tries and reviews are saved in `subtitling.json` in your Miteiru profile. Miteiru never changes the clips or writes into their folder.
+
+Nothing is sent anywhere until you press **Ask for a review**. That shares one subtitle and its Japanese line with the assistants connected to your [assistant inbox](TRANSLATION_PRACTICE.md), with up to two finished lines before it for context. The reply appears under the subtitle, also after a restart. **Take it back** removes a request that hasn't been answered.
+
+## Clips
+
+A clip is two files with the same name in one folder.
+
+```text
+Documents/Miteiru/Subtitling/
+  funny-clip.mp4
+  funny-clip.huf
+```
+
+Miteiru looks in `Documents/Miteiru/Subtitling` until you choose another folder. It reads that folder only, not the folders inside it. Videos can also be `.m4v`, `.mov`, `.mkv` or `.webm`. Use a video without burned-in subtitles, or the answers will be on screen.
+
+The `.huf` file is a `holokara-unified-format` 0.1.0 document. Lyrics files in this format work as they are.
+
+```json
+{
+  "format": "holokara-unified-format",
+  "version": "0.1.0",
+  "syncMs": 0,
+  "id": "my-show:episode-3:hat",
+  "title": "帽子が飛んだ",
+  "singer": "Mela",
+  "sentences": [
+    {
+      "id": "line-1",
+      "startMs": 1200,
+      "endMs": 2600,
+      "words": [
+        {"content": "帽子", "startAtMs": 0, "rubyMap": {"hiragana": "ぼうし", "romaji": "boushi"}},
+        {"content": "が", "startAtMs": 500, "rubyMap": {"hiragana": "が"}},
+        {"content": "飛んだ", "startAtMs": 640, "rubyMap": {"hiragana": "とんだ"}}
+      ],
+      "translations": {"en": "My hat took off.", "id": "Topiku terbang."}
+    }
+  ]
+}
+```
+
+| Field | Needed | Use |
+| --- | --- | --- |
+| `sentences[].id` | Recommended | Drafts belong to it. Keep it when you correct a file. |
+| `startMs`, `endMs`, `syncMs` | Yes (`syncMs` optional) | A line plays from start to end exactly, with no padding. |
+| `words[].content` | Yes | Joined, they make the line. A line without letters (♪) is skipped. |
+| `words[].rubyMap.hiragana`, or `readings` | Recommended | What is actually said. It wins over Miteiru's own reading. `readings` is one reading or a list, first one first. `rubyMap.romaji` is used when there is no kana. |
+| `words[].startAtMs` | Optional | Milliseconds from the start of the line, for **Hear it**. Words may share a time. Without it, Miteiru estimates from the beats. |
+| `words[].aliases` | Optional | Reviewed spellings of a name in Latin letters, such as `["Mizumiya Su"]` for 水宮枢. Only the exact name counts, in any letter case. |
+| `translations.en`, `translations.id` | Optional | Covered until the learner has written their own. `translation` works too. |
+| `id` | Optional | Keeps drafts when the files are renamed. Otherwise they follow the folder's name and the file's. |
+| `title`, `singer` | Optional | Shown on the clip's card. |
+
+If you correct a line later, the learner's drafts stay and the line says that it changed.
+
+## With a connected assistant
+
+The page has [app controls](LOCAL_API.md#subtitling-practice) for opening clips, moving between lines, playing, writing, checking and watching. An assistant sees scores and states only. The clip's lines, its translations and the learner's words stay in the window. No control accepts a file or folder path.
+
+Reviews use the same two tools as Translation practice. `list_practice_requests` includes subtitles the learner has sent, with `source` of `Japanese` and `target` of `English` or `Indonesian`. Follow the `instructions` of each request. A paraphrase that carries the meaning is correct.
+
+## For developers
+
+| Where | What |
+| --- | --- |
+| [`main/subtitling/huf.ts`](../main/subtitling/huf.ts) | Reads the file. |
+| [`main/subtitling/sounds.ts`](../main/subtitling/sounds.ts), [`reference.ts`](../main/subtitling/reference.ts), [`check.ts`](../main/subtitling/check.ts) | Turn writing into beats, the line into words, and compare the two. |
+| [`main/subtitling/service.ts`](../main/subtitling/service.ts) | Owns the drafts. `view()` is the one place that decides what the window may see. |
+| [`renderer/utils/linePlayback.ts`](../renderer/utils/linePlayback.ts) | Plays one line and stops at its end. |
+| [`renderer/pages/subtitle.tsx`](../renderer/pages/subtitle.tsx) | The page. |
+
+```bash
+bun test tests/subtitling*.test.ts tests/linePlayback.test.ts
+node scripts/testSubtitlingMcp.mjs
+```
+
+The second command opens a hidden Miteiru with a temporary profile and generated clips, and works through a clip with the real player. It never opens your own profile or clips. Build the debug app first, as in [the isolated desktop test](LOCAL_API.md#reproduce-the-isolated-desktop-test). To check an installed Windows build, add `--installed` and the folder with that release's language pack archives.
+
+A profile with its own `Subtitling` folder uses it instead of the one in Documents. That is how the tests keep to their own clips.

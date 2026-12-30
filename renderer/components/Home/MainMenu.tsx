@@ -43,6 +43,8 @@ interface MainMenuProps {
   onOpenLearn: () => void;
   onOpenCaptions?: () => void;
   onOpenFlash: () => void;
+  /** Absent for languages without a check by ear. */
+  onOpenSubtitling?: () => void;
   /** The video watched last, if it can still be opened, and the action that opens it. */
   lastVideo?: LastVideo | null;
   onContinue?: () => void;
@@ -120,6 +122,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenLearn,
   onOpenCaptions,
   onOpenFlash,
+  onOpenSubtitling,
   lastVideo = null,
   onContinue,
   packs,
@@ -317,7 +320,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </div>}
             </div>
 
-            <div className={`grid gap-2 ${onOpenCaptions ? 'grid-cols-1 min-[540px]:grid-cols-3' : 'grid-cols-2'}`}>
+            <div className={`grid gap-2 ${onOpenCaptions && onOpenSubtitling ? 'grid-cols-2 min-[760px]:grid-cols-4'
+              : onOpenCaptions || onOpenSubtitling ? 'grid-cols-1 min-[540px]:grid-cols-3' : 'grid-cols-2'}`}>
               <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
                       title={needsDownloadTitle} onPress={onOpenLearn}>
                 <span aria-hidden="true">📖</span> Study a text
@@ -332,6 +336,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       title={needsDownloadTitle} onPress={onOpenFlash}>
                 <span aria-hidden="true">🃏</span> Flashcards
               </Button>
+              {onOpenSubtitling && (
+                <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
+                        title={needsDownloadTitle ?? 'Write down what you hear in a short clip, then translate it'} onPress={onOpenSubtitling}>
+                  <span aria-hidden="true">🎬</span> Subtitle a clip
+                </Button>
+              )}
             </div>
 
             {packs?.error && (

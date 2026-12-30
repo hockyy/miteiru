@@ -193,6 +193,8 @@ const boot = async () => {
   const practice = registerAssistantHandlers();
   const {registerPracticeHistory} = await import('../../../main/practice/history');
   const privatePractice = registerPracticeHistory();
+  const {registerSubtitling, withSubtitles} = await import('../../../main/subtitling/handlers');
+  const subtitling = registerSubtitling();
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();
@@ -219,8 +221,8 @@ const boot = async () => {
   });
   const infographics = registerInfographicHandlers(language);
   ipcMain.handle('app:prepare-quit', async () => {
-    // Wait for submitted Practice and study sheet writes before draining settings.
-    await Promise.all([practice.list(), infographics.list(), privatePractice.drain()]);
+    // Wait for submitted Practice, study sheet and subtitle writes before draining settings.
+    await Promise.all([practice.list(), infographics.list(), privatePractice.drain(), subtitling.drain()]);
     await (await settings).flushForQuit();
     return true;
   });
@@ -232,7 +234,7 @@ const boot = async () => {
   const tools = createMiteiruTools({
     ...toolDeps,
     appControl: registerAppControls(),
-    practice,
+    practice: withSubtitles(practice, subtitling),
     infographics,
     language,
     toneType: getToneType,

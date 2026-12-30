@@ -1,0 +1,106 @@
+import type {LineSummary, Note, NoteKind, Track} from '../../main/subtitling/types';
+import {toHiragana} from '../../main/language/wanakana';
+
+export const TRACKS: Track[] = ['ja', 'en', 'id'];
+export const trackNames: Record<Track, string> = {ja: 'Japanese', en: 'English', id: 'Indonesian'};
+
+const voicePairs = ['かが', 'きぎ', 'くぐ', 'けげ', 'こご', 'さざ', 'しじ', 'すず', 'せぜ', 'そぞ', 'ただ', 'ちぢ', 'つづ', 'てで', 'とど',
+  'はばぱ', 'ひびぴ', 'ふぶぷ', 'へべぺ', 'ほぼぽ'];
+/** か or が, from the learner's own kana. */
+const voices = (kana: string) => voicePairs.find(pair => pair.includes(kana[0]))?.split('').map(first => first + kana.slice(1)).join(' or ');
+
+const count = (beats: number) => `${beats} ${beats === 1 ? 'beat' : 'beats'}`;
+
+/** What to listen for. Built only from the learner's own answer, so the advice can't give the line away. */
+export function noteAdvice(kind: NoteKind, heard: string, beats: number): [title: string, detail: string] {
+  const kana = toHiragana(heard, {convertLongVowelMark: false});
+  const own = `“${heard}”`;
+  switch (kind) {
+    case 'missing': return [`${count(beats)} missing`, 'There’s something here you haven’t written yet.'];
+    case 'particleMissing': return ['A small word is missing', `${count(beats)}, like は, が, を, に or って.`];
+    case 'different': return ['This part sounds different', `The clip has ${count(beats)} here.`];
+    case 'particle': return ['A different particle', `You wrote ${own}. Listen for what links the words here.`];
+    case 'extra': return ['Not in this line', `Nothing in the clip matches ${own}.`];
+    case 'hold': return ['Hold it longer', 'The vowel before this mark lasts two beats.'];
+    case 'noHold': return ['Shorter here', `${own} isn’t held.`];
+    case 'stop': return ['A tiny stop', 'Listen for a small っ here.'];
+    case 'noStop': return ['No stop here', 'Leave out the small っ.'];
+    case 'n': return ['Listen for ん', 'One nasal beat is missing here.'];
+    case 'noN': return ['No ん here', 'Leave it out.'];
+    case 'glide': return ['One quick beat', `${own} runs together, like きゃ and not きや.`];
+    case 'voicing': return ['Voiced or not?', voices(kana) ? `Is it ${voices(kana)}?` : `Listen to ${own} again.`];
+    case 'vowel': return ['Check the vowel', `${own} starts right. Listen to how it ends.`];
+    case 'consonant': return ['Check how it starts', `The vowel in ${own} is right.`];
+    case 'beat': return ['One sound is off', `Listen to ${own} again.`];
+    case 'beatMissing': return ['One beat is missing', 'It belongs to the word around this mark.'];
+    case 'wa': return ['Written は', 'As a particle it sounds like わ.'];
+    case 'o': return ['Written を', 'As a particle it sounds like お.'];
+    case 'e': return ['Written へ', 'As a particle it sounds like え.'];
+    case 'zu': return ['Same sound, other kana', 'ず and づ sound alike, and so do じ and ぢ.'];
+    case 'longSpelling': return ['Same sound, other spelling', `The long vowel in ${own} is written differently.`];
+    case 'kanji': return ['Same sound, other kanji', `The clip writes ${own} another way.`];
+    case 'filler': return ['A filler word is left out', 'That’s normal in subtitles.'];
+  }
+}
+
+/** The answer cut at every note, in order, so each piece knows which notes are about it. */
+export function markAnswer(text: string, notes: Note[]): {text: string; notes: number[]; gap?: boolean}[] {
+  const edges = new Set([0, text.length]);
+  notes.forEach(note => { edges.add(note.from); edges.add(note.to); });
+  const sorted = [...edges].filter(edge => edge >= 0 && edge <= text.length).sort((a, b) => a - b);
+  const pieces: {text: string; notes: number[]; gap?: boolean}[] = [];
+  sorted.forEach((edge, i) => {
+    const gaps = notes.flatMap((note, index) => note.from === note.to && note.from === edge ? [index] : []);
+    if (gaps.length) pieces.push({text: '', notes: gaps, gap: true});
+    const next = sorted[i + 1];
+    if (next !== undefined && next > edge) {
+      pieces.push({text: text.slice(edge, next), notes: notes.flatMap((note, index) => note.from < next && note.to > edge ? [index] : [])});
+    }
+  });
+  return pieces;
+}
+
+/** What romaji turns into, or '' when there is nothing to convert. */
+export function kanaPreview(text: string): string {
+  if (!/[a-zāīūēō]/i.test(text)) return '';
+  const plain = text.toLowerCase().replace(/[āīūēō]/g, vowel => ({ā: 'aa', ī: 'ii', ū: 'uu', ē: 'ee', ō: 'ou'})[vowel]!)
+    .replace(/tch/g, 'cch').replace(/m(?=[bp])/g, 'n').replace(/dj/g, 'j');
+  // Word by word: a space after "n" must not swallow the next vowel, and unknown letters stay visible.
+  return plain.split(/(\s+)/).map(word => /[a-z]/.test(word) ? toHiragana(word, {convertLongVowelMark: false}) : word).join('');
+}
+
+/**
+ * How comfortably a subtitle can be read in the time it's on screen. Subtitlers work to about 17 characters a second
+ * in Latin script and far fewer in Japanese. Only a craft hint, never a mark against the translation.
+ */
+export function readingSpeed(text: string, durationMs: number, track: Track): {perSecond: number; pace: 'easy' | 'quick' | 'rushed'} | null {
+  const length = Array.from(text.replace(/\s+/g, track === 'ja' ? '' : ' ').trim()).length;
+  if (!length || durationMs <= 0) return null;
+  const perSecond = length / Math.max(durationMs / 1000, .5);
+  const [comfortable, limit] = track === 'ja' ? [7, 11] : [17, 24];
+  return {perSecond: Math.round(perSecond), pace: perSecond <= comfortable ? 'easy' : perSecond <= limit ? 'quick' : 'rushed'};
+}
+
+const srtTime = (ms: number) => {
+  const [hours, minutes, seconds] = [ms / 3600000, ms / 60000 % 60, ms / 1000 % 60].map(part => String(Math.floor(part)).padStart(2, '0'));
+  return `${hours}:${minutes}:${seconds},${String(ms % 1000).padStart(3, '0')}`;
+};
+
+/** The learner's own subtitles as an .srt file. Unwritten lines are left out. */
+export function toSrt(lines: LineSummary[], track: Track): string {
+  return lines.map(line => ({...line, text: line.drafts[track].subtitle})).filter(line => line.text).map((line, index) =>
+    `${index + 1}\n${srtTime(line.startMs)} --> ${srtTime(line.endMs)}\n${line.text.replace(/\n{2,}/g, '\n')}\n`).join('\n');
+}
+
+export const lineDone = (line: LineSummary) => line.drafts.ja.done && (line.drafts.en.done || line.drafts.id.done);
+export const isMissed = (line: LineSummary) => line.ending !== null && line.ending !== 'caught';
+
+/** The next line that still wants work in this track, after `from` and then from the top. */
+export function nextOpenLine(lines: LineSummary[], from: number, wanted: (line: LineSummary) => boolean): LineSummary | undefined {
+  return [...lines.slice(from + 1), ...lines.slice(0, from)].find(wanted);
+}
+
+export const clockTime = (ms: number) => {
+  const seconds = Math.max(0, ms) / 1000;
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+};

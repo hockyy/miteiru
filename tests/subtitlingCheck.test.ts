@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {checkLine} from '../main/subtitling/check';
+import {parseHuf} from '../main/subtitling/huf';
+import {type Analyze, readLine} from '../main/subtitling/reference';
+import {beatsOf} from '../main/subtitling/sounds';
+
+type Word = string | [content: string, hiragana: string, extra?: object];
+/** Without an analysis, the file's own words and readings carry the check. */
+const offline: Analyze = async () => [];
+const lineOf = (words: Word[], times = {startMs: 1000, endMs: 3000}) => parseHuf(JSON.stringify({
+  format: 'holokara-unified-format', sentences: [{id: 'a', ...times, words: words.map(word => typeof word === 'string' ? {content: word}
+    : {content: word[0], rubyMap: {hiragana: word[1]}, ...word[2]})}],
+})).lines[0];
+async function check(words: Word[], attempt: string, analyze = offline) {
+  const read = await readLine(lineOf(words), analyze);
+  const result = await checkLine(attempt, read, analyze);
+  return {...result, kinds: result.notes.filter(note => !note.soft).map(note => note.kind), soft: result.notes.filter(note => note.soft).map(note => note.kind),
+    marked: result.notes.map(note => attempt.slice(note.from, note.to)), states: result.tiles.map(tile => tile.state)};
+}
+const sound = (text: string) => beatsOf(text).beats.map(beat => beat.sound).join('·');
+
+test('kana, katakana, half width and every common romanization read as the same beats', () => {
+  for (const [kana, ...spellings] of [
+    ['まっちゃ', 'matcha', 'maccha', 'マッチャ'], ['しんぶん', 'shinbun', 'shimbun', 'sinbun', 'ｼﾝﾌﾞﾝ'], ['こーひー', 'ko-hi-', 'kōhī', 'koohii', 'コーヒー'],
+    ['こんにちわ', "kon'nichiwa", 'konnichiwa', 'konnnichiwa'], ['ほん', 'hon', 'honn'], ['じゃ', 'ja', 'jya', 'zya', 'dja'], ['がっつ', 'gattsu', 'ｶﾞｯﾂ'],
+    ['やっち', 'yacchi', 'yatchi'], ['ふぁん', 'fan', 'ファン'], ['あちちめら', 'achichi mela', 'achichi mera'],
+  ]) for (const spelling of spellings) assert.equal(sound(spelling), sound(kana), `${spelling} for ${kana}`);
+  // Words keep apart: this お starts a word, it doesn't hold the one before.
+  assert.equal(sound('hon o oku'), 'ほ·ん·お·お·く');
+  assert.equal(sound('せんせえ'), sound('せんせい'));
+  // Laughing isn't speech.
+  assert.equal(sound('ｗｗｗ'), '');
+  const [first, second] = beatsOf('きゃ、ｶﾞ').beats;
+  assert.deepEqual([[first.from, first.to], [second.from, second.to]], [[0, 2], [3, 5]]);
+});
+
+test('a line can be written in kana, kanji or romaji', async () => {
+  const line: Word[] = [['今日', 'きょう'], 'は', ['朝', 'あさ'], 'から', ['元気', 'げんき'], 'です'];
+  for (const answer of ['今日は朝から元気です', 'きょうはあさからげんきです', 'キョウハ アサカラ ゲンキデス', 'kyou wa asa kara genki desu', 'kyō wa asa kara genki des', '今日 wa あさから genki です。']) {
+    const result = await check(line, answer);
+    assert.ok(result.done, `${answer}: ${JSON.stringify(result.notes)}`);
+    assert.equal(result.caught, 6);
+  }
+  assert.ok(!(await check(line, '')).done);
+  assert.deepEqual((await check(line, '')).states, Array(6).fill('missed'));
+  assert.ok(!(await check(line, '！？')).done);
+});
+
+test('each kind of mishearing says what to listen for, at the place it happened', async () => {
+  for (const [words, answer, kind, marked] of [
+    [[['学校', 'がっこう']], 'がっこ', 'hold', ''], [['おばさん'], 'おばあさん', 'noHold', 'あ'], [[['待って', 'まって']], 'mate', 'stop', ''], [['して'], 'しって', 'noStop', 'っ'],
+    [['みんな'], 'みな', 'n', ''], [['かに'], 'かんに', 'noN', 'ん'], [[['お客', 'おきゃく']], 'おきやく', 'glide', 'きや'], [[['大学', 'だいがく']], 'たいがく', 'voicing', 'た'],
+    [[['名前', 'なまえ']], 'なまい', 'vowel', 'い'], [[['魚', 'さかな']], 'さかま', 'consonant', 'ま'], [[['魚', 'さかな']], 'さな', 'beatMissing', ''],
+  ] as [Word[], string, string, string][]) {
+    const result = await check(words, answer);
+    assert.deepEqual(result.kinds, [kind], `${answer}: ${JSON.stringify(result.notes)}`);
+    assert.equal(result.marked[0], marked, answer);
+    assert.deepEqual(result.states, ['close']);
+    assert.ok(!result.done);
+  }
+});
+
+test('missed words stay one gap, and particles are named as particles', async () => {
+  const line: Word[] = [['猫', 'ねこ'], 'が', ['屋根', 'やね'], 'で', ['寝て', 'ねて'], 'いる'];
+  const gap = await check(line, 'ねこがいる');
+  assert.deepEqual([gap.kinds, gap.notes[0].beats, gap.notes[0].words], [['missing'], 5, [2, 3, 4]]);
+  assert.deepEqual((await check(line, 'ねこはやねでねている')).kinds, ['particle']);
+  assert.deepEqual((await check(line, 'ねこやねでねている')).kinds, ['particleMissing']);
+  // One 待って heard out of two is one word missed, not two words half heard.
+  const twice = await check([['待って', 'まって'], ['待って', 'まって']], 'まって');
+  assert.deepEqual([twice.kinds, twice.caught], [['missing'], 1]);
+});
+
+test('は and へ as particles may be written as they sound, with a word about the spelling', async () => {
+  const heard = await check(['これ', 'は', ['駅', 'えき'], 'へ', ['行く', 'いく'], ['本', 'ほん'], 'を', ['読む', 'よむ']], 'これわえきえいくほんおよむ');
+  assert.ok(heard.done);
+  assert.deepEqual(heard.soft, ['wa', 'e', 'o']);
+  assert.deepEqual((await check(['これ', 'は', ['本', 'ほん']], 'kore wa hon')).notes, []);
+  // Only as a particle. わな is not はな.
+  assert.ok(!(await check([['花', 'はな']], 'わな')).done);
+});
+
+test('meaning-changing additions are never accepted', async () => {
+  for (const [word, ...additions] of [
+    ['だいじょうぶ', 'だいじょうぶじゃない', 'だいじょうぶじゃありません', 'daijoubu ja nai', 'だいじょうぶ、じゃない', 'だいじょうぶだ', 'まだだいじょうぶ'],
+    ['いく', 'いくな', 'いくわけない', 'iku na', 'いくの', 'いくね', 'いくよ', 'iku ne', 'いく お', 'いくない'],
+    ['たべたい', 'たべたいわけじゃない', 'たべたいとおもわない', 'ううん、たべたい', 'いや、たべたい', 'たべたいたべたい'],
+  ]) for (const answer of additions) {
+    const result = await check([word], answer);
+    assert.ok(!result.done, answer);
+    assert.ok(result.kinds.length > 0, answer);
+  }
+  const extra = await check(['だいじょうぶ'], 'だいじょうぶじゃない');
+  assert.deepEqual([extra.kinds, extra.marked, extra.caught, extra.total], [['extra'], ['じゃない'], 1, 1]);
+  // A word without a reading can be spelled by ear, but it doesn't swallow what follows.
+  assert.ok((await check(['OK', 'です'], 'おーけーです')).done);
+  assert.ok((await check(['OK', 'です'], 'ok desu')).done);
+  for (const answer of ['おーけーじゃないです', 'okじゃないです', 'OKですか', 'おーけーなわけがないです']) assert.ok(!(await check(['OK', 'です'], answer)).done, answer);
+});
+
+test('fillers and exclamations around a line are welcome', async () => {
+  for (const answer of ['あの、だいじょうぶ', 'えっと だいじょうぶ', 'えーとだいじょうぶ', 'あ、だいじょうぶ', 'うわー！だいじょうぶ', 'etto, daijoubu', 'あのー、えっと、だいじょうぶ', 'なんか だいじょうぶ',
+    'だいじょうぶ、うん', 'ねえ、だいじょうぶ', 'まあ、だいじょうぶ', 'だいじょうぶー', 'だいじょうぶっ！', 'だいじょうぶｗｗｗ', 'うーん、だいじょうぶ']) {
+    const result = await check(['だいじょうぶ'], answer);
+    assert.ok(result.done, `${answer}: ${JSON.stringify(result.notes)}`);
+  }
+});
+
+test('drawn-out and clipped sounds are a matter of feeling, real stops and long vowels are not', async () => {
+  const sigh: Word[] = ['はあ', 'やっぱり', 'ー', 'って', ['言って', 'いって']];
+  for (const answer of ['haa yappari tte itte', 'はぁやっぱりーって言って', 'はやっぱりっていって']) assert.ok((await check(sigh, answer)).done, answer);
+  assert.deepEqual((await check(sigh, 'haa yapari tte itte')).kinds, ['stop']);
+  for (const answer of ['uwa sugoi', 'うわあああすごい', 'うわーすごーい']) assert.ok((await check(['うわー', 'すごい'], answer)).done, answer);
+  for (const answer of ['a yaba', 'あっやばっ']) assert.ok((await check(['あっ', '、', 'やばっ'], answer)).done, answer);
+  assert.ok((await check([['本当', 'ほんとう'], 'でしょう'], 'ほんとでしょ')).done);
+  // えーって言って: the っ of って is really there.
+  const quote: Word[] = ['えーっ', 'て', ['言って', 'いって']];
+  assert.ok((await check(quote, 'eette itte')).done);
+  assert.deepEqual((await check(quote, 'ee te itte')).kinds, ['stop']);
+  assert.ok((await check(['やっちまった'], 'yatchimatta')).done);
+});
+
+test('a reviewed stage name counts exactly as its owner writes it, and nothing close to it does', async () => {
+  const su: Word[] = [['水宮枢', 'みずみやすう', {aliases: ['Mizumiya Su']}], 'です'];
+  for (const answer of ['Mizumiya Su desu', 'MIZUMIYA SU です', 'mizumiya suu desu', '水宮枢です', 'みずみやすうです']) assert.ok((await check(su, answer)).done, answer);
+  for (const answer of ['Mizumiya Sun desu', 'mizumiyasu desu', 'Mizumiya Su da', 'Mizumiya desu', 'Mizumiya Su wa desu', 'Mizumiya Su Mizumiya Su desu']) assert.ok(!(await check(su, answer)).done, answer);
+  const mela: Word[] = [['熱千めら', 'あちちめら', {aliases: ['Achichi Mela']}], 'が', ['来た', 'きた']];
+  assert.ok((await check(mela, 'Achichi Mela ga kita')).done);
+  assert.deepEqual((await check(mela, 'Achichi Mela wa kita')).kinds, ['particle']);
+  assert.ok(!(await check(mela, 'Achichi Melo ga kita')).done);
+  // Without the reviewed spelling, the usual rules apply.
+  assert.deepEqual((await check([['水宮枢', 'みずみやすう']], 'Mizumiya Su')).kinds, ['hold']);
+});
+
+test('the same kanji is read as in the clip, and another one with the same sound only gets a note', async () => {
+  const line: Word[] = [['私', 'あたし'], 'が', ['聞いた', 'きいた']];
+  assert.ok((await check(line, '私が聞いた')).done);
+  // A stand-in for the analysis: it reads kanji the clip doesn't have.
+  const analyze: Analyze = async text => text === '聴いた' ? [{origin: '聴いた', hiragana: 'きいた', pos: '動詞-自立'}] : [];
+  const other = await checkLine('私が聴いた', await readLine(lineOf(line), offline), analyze);
+  assert.ok(other.done);
+  assert.deepEqual(other.notes.map(note => [note.kind, note.soft]), [['kanji', true]]);
+});
+
+test('one spelling with two readings in a line is read either way, whichever fits', async () => {
+  const crowd: Word[] = [['人気', 'にんき'], '、', ['人気', 'ひとけ']];
+  for (const answer of ['人気、人気', '人気、ひとけ', 'にんき、人気', 'にんき、ひとけ', 'ninki, hitoke', '人気人気']) {
+    const result = await check(crowd, answer);
+    assert.ok(result.done, `${answer}: ${JSON.stringify(result.notes)}`);
+    assert.deepEqual([result.caught, result.total], [2, 2]);
+  }
+  for (const answer of ['人気', '人気、人', '人気、人気、人気', 'ひとけ、にんき', '元気、人気']) assert.ok(!(await check(crowd, answer)).done, answer);
+  const both: Word[] = [['私', 'わたし'], 'が', ['私', 'あたし'], 'に', ['言った', 'いった']];
+  for (const answer of ['私が私に言った', 'わたしが私に言った', '私があたしに言った']) assert.ok((await check(both, answer)).done, answer);
+  assert.deepEqual((await check(both, '私は私に言った')).kinds, ['particle']);
+  // Many repeats stay quick.
+  const many: Word[] = Array.from({length: 24}, (_, i): Word => ['私', i % 2 ? 'わたし' : 'あたし']);
+  const from = performance.now();
+  assert.ok((await check(many, '私'.repeat(24))).done);
+  assert.ok(performance.now() - from < 2000);
+});
+
+test('corrections point at their moment in the clip, by the file’s word times when it has them', async () => {
+  const at = (word: Word, startAtMs: number): Word => [word[0], word[1], {startAtMs}];
+  const timed = [at(['猫', 'ねこ'], 0), at(['が', 'が'], 900), at(['鳴く', 'なく'], 900)];
+  const words = await readLine(lineOf(timed), offline);
+  assert.deepEqual(words.map(word => [word.startMs, word.endMs]), [[1000, 1900], [1900, 2267], [2267, 3000]]);
+  const [note] = (await checkLine('ねこがなか', words, offline)).notes;
+  assert.deepEqual([note.kind, note.startMs, note.endMs], ['vowel', 2267, 3000]);
+  // Miteiru's own exports repeat one time on every word. Beats are the better guess then.
+  const flat = await readLine(lineOf([at(['猫', 'ねこ'], 0), at(['が', 'が'], 0), at(['鳴く', 'なく'], 0)]), offline);
+  assert.deepEqual(flat.map(word => word.startMs), [1000, 1800, 2200]);
+});
+
+test('a check never carries the line, its readings or a name’s spelling', async () => {
+  const words: Word[] = [['秘密', 'ひみつ', {aliases: ['Secret Name']}], 'の', ['計画', 'けいかく']];
+  for (const answer of ['', 'ひみず', 'けいかく', 'himitsu wa keikaku']) {
+    const {notes, tiles, caught, total, done} = await check(words, answer);
+    const text = JSON.stringify({notes, tiles, caught, total, done});
+    for (const secret of ['秘密', '計画', 'Secret']) assert.ok(!text.includes(secret), `${answer} → ${text}`);
+    if (!answer.includes('ひみつ') && !answer.includes('himitsu')) assert.ok(!text.includes('ひみつ'), text);
+  }
+});

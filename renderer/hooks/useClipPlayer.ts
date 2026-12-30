@@ -1,0 +1,84 @@
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {type ClipRange, LinePlayback} from '../utils/linePlayback';
+import {NativePlayer} from '../utils/nativePlayer';
+import {usePlaybackClockInstance} from '../utils/playbackClock';
+
+type Phase = 'opening' | 'ready' | 'failed';
+
+/**
+ * One clip in the native player, played a line at a time on the file's own times. mpv draws behind the page, inside
+ * the element given to `setStage`.
+ */
+export function useClipPlayer(video: string | null) {
+  const clock = usePlaybackClockInstance();
+  const [stage, setStage] = useState<HTMLElement | null>(null);
+  const [phase, setPhase] = useState<Phase>('opening');
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [loop, setLoop] = useState(false);
+  const player = useRef<NativePlayer | null>(null);
+  const lines = useRef<LinePlayback | null>(null);
+  const latest = useRef({speed, loop, ended: undefined as (() => void) | undefined});
+  Object.assign(latest.current, {speed, loop});
+  if (lines.current) lines.current.loop = loop;
+
+  const playRange = useCallback((range: ClipRange, options: {rate?: number; once?: boolean} = {}) =>
+    lines.current?.playRange(range, {...options, rate: options.rate ?? latest.current.speed}), []);
+  const playFrom = useCallback((ms: number, rate = latest.current.speed) => lines.current?.playFrom(ms, rate), []);
+  const pause = useCallback(() => lines.current?.pause(), []);
+  const resume = useCallback(() => lines.current?.resume(), []);
+  const changeSpeed = useCallback((rate: number) => {
+    setSpeed(rate);
+    player.current?.playbackRate(rate);
+  }, []);
+
+  useEffect(() => {
+    if (!stage || !video) return;
+    const native = new NativePlayer(stage, clock);
+    const playback = new LinePlayback(native, clock);
+    let gone = false;
+    player.current = native;
+    lines.current = playback;
+    playback.loop = latest.current.loop;
+    playback.onEnded = () => latest.current.ended?.();
+    setPhase('opening');
+    document.documentElement.classList.add('miteiru-native-video');
+    native.on('loadedmetadata', () => setPhase('ready'));
+    native.on('error', () => setPhase('failed'));
+    native.on('play', () => setPlaying(true));
+    native.on('pause', () => setPlaying(false));
+    native.open().then(() => {
+      if (gone) return;
+      // The clip waits for the learner. Nothing sounds before they open a line.
+      native.pause();
+      native.src({src: video, path: video});
+      native.updateRect();
+    }, error => {
+      console.error('[subtitling] the player could not start', error);
+      if (!gone) setPhase('failed');
+    });
+    const fit = () => native.updateRect();
+    const resize = new ResizeObserver(fit);
+    resize.observe(stage);
+    // The picture can move without changing size, when the window grows beside it.
+    window.addEventListener('resize', fit);
+    return () => {
+      gone = true;
+      resize.disconnect();
+      window.removeEventListener('resize', fit);
+      playback.dispose();
+      lines.current = null;
+      player.current = null;
+      document.documentElement.classList.remove('miteiru-native-video');
+      native.dispose();
+      setPlaying(false);
+    };
+  }, [stage, video, clock]);
+
+  const onEnded = useCallback((ended?: () => void) => { latest.current.ended = ended; }, []);
+  /** Where mpv says it is, for the assistant's snapshot. */
+  const observed = useCallback(() => player.current?.observedTime() ?? null, []);
+  const isPaused = useCallback(() => player.current?.paused() ?? true, []);
+  return {clock, setStage, phase, playing, speed, loop, setLoop, changeSpeed, playRange, playFrom, pause, resume, onEnded, observed, isPaused};
+}
+export type ClipPlayer = ReturnType<typeof useClipPlayer>;
