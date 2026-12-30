@@ -43,7 +43,7 @@ export function noteAdvice(kind: NoteKind, heard: string, beats: number): [title
     case 'vowel': return ['Check the vowel', `${own} starts right. Listen to how it ends.`];
     case 'consonant': return ['Check how it starts', `The vowel in ${own} is right.`];
     case 'beat': return ['One sound is off', `Listen to ${own} again.`];
-    case 'beatMissing': return ['One beat is missing', 'It belongs to the word around this mark.'];
+    case 'beatMissing': return [`${count(beats)} missing`, 'Count the beats in this word as you listen again.'];
     case 'wa': return ['Written は', 'As a particle it sounds like わ.'];
     case 'o': return ['Written を', 'As a particle it sounds like お.'];
     case 'e': return ['Written へ', 'As a particle it sounds like え.'];

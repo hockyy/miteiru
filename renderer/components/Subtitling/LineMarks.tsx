@@ -64,10 +64,15 @@ export function MarkedAnswer({text, notes, active, onHover}: {text: string; note
       const soft = piece.notes.every(index => notes[index].soft);
       const hover = {onMouseEnter: () => onHover(piece.notes), onMouseLeave: () => onHover([])};
       const ring = on ? 'ring-2 ring-blue-500' : '';
-      if (piece.gap) return <span key={i} {...hover} role="img" aria-label="Something is missing here"
-        className={`mx-1 inline-flex h-6 items-center rounded-md border border-dashed px-1.5 align-middle ${soft ? 'border-blue-300 bg-blue-50' : 'border-rose-400 bg-rose-50'} ${ring}`}>
-        <Beats count={Math.max(1, ...piece.notes.map(index => notes[index].beats))} className={soft ? 'bg-blue-300' : 'bg-rose-400'}/>
-      </span>;
+      if (piece.gap) {
+        // A missing mora and a missing っ or ん can occupy the same gap but have separate advice.
+        const beats = piece.notes.reduce((sum, index) => sum + notes[index].beats, 0);
+        const label = beats ? `Listen for ${beats} ${beats === 1 ? 'beat' : 'beats'} here` : 'Something is missing here';
+        return <span key={i} {...hover} role="img" lang="en" aria-label={label}
+          className={`mx-1 inline-flex h-6 items-center rounded-md border border-dashed px-1.5 align-middle ${soft ? 'border-blue-300 bg-blue-50' : 'border-rose-400 bg-rose-50'} ${ring}`}>
+          <Beats count={Math.max(1, beats)} className={soft ? 'bg-blue-300' : 'bg-rose-400'}/>
+        </span>;
+      }
       return <mark key={i} {...hover} className={`rounded-sm box-decoration-clone px-0.5 underline underline-offset-[6px] ${ring} ${soft
         ? 'bg-yellow-100 text-blue-950 decoration-yellow-500 decoration-2' : 'bg-rose-100 text-rose-950 decoration-rose-500 decoration-wavy'}`}>{piece.text}</mark>;
     })}

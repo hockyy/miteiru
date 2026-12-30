@@ -5,6 +5,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import type {LineSummary, LineView, Note, NoteKind} from '../main/subtitling/types';
 import {ClipShelf} from '../renderer/components/Subtitling/ClipShelf';
 import {JapanesePanel, onEnter} from '../renderer/components/Subtitling/JapanesePanel';
+import {MarkedAnswer} from '../renderer/components/Subtitling/LineMarks';
 import {Timeline} from '../renderer/components/Subtitling/Timeline';
 import {TranslationPanel} from '../renderer/components/Subtitling/TranslationPanel';
 import {WatchPanel} from '../renderer/components/Subtitling/WatchPanel';
@@ -48,6 +49,16 @@ test('an answer is cut at its notes, with gaps where something is missing', () =
   assert.deepEqual(pieces, [{text: 'ね', notes: []}, {text: '', notes: [2], gap: true}, {text: 'こ', notes: []}, {text: 'わ', notes: [0]}, {text: '', notes: [1], gap: true}]);
   assert.deepEqual(markAnswer('', [note('missing', 0, 0)]), [{text: '', notes: [0], gap: true}]);
   assert.equal(markAnswer('abc', [note('beat', 0, 2), note('vowel', 1, 3)]).map(piece => piece.text).join('|'), 'a|b|c');
+});
+
+test('one gap shows every missing beat without giving away the word', () => {
+  for (const notes of [[note('beatMissing', 2, 2, {beats: 2})], [note('beatMissing', 2, 2), note('n', 2, 2)]]) {
+    const html = render(React.createElement(MarkedAnswer, {text: 'こわい', notes, active: [], onHover: nothing}));
+    assert.equal((html.match(/aria-label="Listen for 2 beats here"/g) ?? []).length, 1);
+    assert.equal((html.match(/size-1\.5 rounded-full/g) ?? []).length, 2);
+    assert.ok(!html.includes('くな'));
+  }
+  assert.equal(noteAdvice('beatMissing', '', 2)[0], '2 beats missing');
 });
 
 test('romaji previews as kana word by word, and other writing is left alone', () => {

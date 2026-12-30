@@ -61,6 +61,21 @@ test('each kind of mishearing says what to listen for, at the place it happened'
   }
 });
 
+test('missing beats share one note only at the same gap in the same word', async () => {
+  const su = await check(['え', ['全然', 'ぜんぜん'], ['怖くない', 'こわくない'], 'わ'], 'えぜんぜんこわいわ');
+  assert.deepEqual(su.notes.map(n => [n.kind, n.from, n.to, n.words, n.beats]), [['beatMissing', 7, 7, [2], 2]]);
+  assert.deepEqual([su.done, su.caught, su.total, su.states[2]], [false, 3, 4, 'close']);
+
+  const apart = await check(['こわくない'], 'こくい');
+  assert.deepEqual(apart.notes.map(n => [n.from, n.beats]), [[1, 1], [2, 1]]);
+  const across = await check(['きょうも', 'こわい'], 'きょうわい');
+  assert.deepEqual(across.notes.map(n => [n.from, n.words, n.beats]), [[3, [0], 1], [3, [1], 1]]);
+  for (const [word, answer, kind] of [['だいじょうぶ', 'だいぶ', 'hold'], ['てつだって', 'てつて', 'stop'], ['にほんご', 'にご', 'n']]) {
+    const {notes} = await check([word], answer);
+    assert.deepEqual(notes.map(n => [n.kind, n.beats]), [['beatMissing', 1], [kind, 1]]);
+  }
+});
+
 test('missed words stay one gap, and particles are named as particles', async () => {
   const line: Word[] = [['猫', 'ねこ'], 'が', ['屋根', 'やね'], 'で', ['寝て', 'ねて'], 'いる'];
   const gap = await check(line, 'ねこがいる');
@@ -97,6 +112,23 @@ test('meaning-changing additions are never accepted', async () => {
   assert.ok((await check(['OK', 'です'], 'おーけーです')).done);
   assert.ok((await check(['OK', 'です'], 'ok desu')).done);
   for (const answer of ['おーけーじゃないです', 'okじゃないです', 'OKですか', 'おーけーなわけがないです']) assert.ok(!(await check(['OK', 'です'], answer)).done, answer);
+});
+
+test('an extra word replays its neighbours without marking them wrong', async () => {
+  const text = ['きょう', 'も', 'だいじょうぶ', 'と', 'おもう'];
+  const starts = [0, 450, 660, 1800, 2480];
+  const timed = text.map((word, i): Word => [word, word, {startAtMs: starts[i]}]);
+  const words = await readLine(lineOf(timed, {startMs: 36400, endMs: 40000}), offline);
+  for (const [at, startMs, endMs] of [[3, 37060, 38880], [0, 36400, 36850], [5, 38880, 40000]]) {
+    const attempt = text.toSpliced(at, 0, 'じゃない').join('');
+    const {notes, tiles, caught, total, done} = await checkLine(attempt, words, offline);
+    assert.deepEqual([caught, total, done], [5, 5, false]);
+    assert.ok(tiles.every(tile => tile.state === 'caught'));
+    assert.equal(notes.length, 1);
+    const [note] = notes;
+    assert.deepEqual([note.kind, attempt.slice(note.from, note.to), note.words, note.beats, note.soft], ['extra', 'じゃない', [], 0, false]);
+    assert.deepEqual([note.startMs, note.endMs], [startMs, endMs]);
+  }
 });
 
 test('fillers and exclamations around a line are welcome', async () => {

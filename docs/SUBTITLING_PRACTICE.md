@@ -26,6 +26,8 @@ If you can't catch anything yet, **Show me the blanks** tells you how many words
 With a Japanese input method, the first Enter chooses the kanji and the next one checks. Empty Enter leaves the hints covered. Once the Japanese is finished, Enter opens the translation you started on this line or the language you have been using in this clip.
 After a check, **Alt + H** plays the missed part once at 0.75× or your slower speed. Your cursor stays
 in the answer box and the answer stays covered. Use **Hear it** on another note to replay that part.
+If you added a word, the replay plays the words around that spot so you can hear how they join.
+In your marked answer, two dots in one gap mean two missing beats at that spot.
 When you open the line, the readings above the words follow the clip where they can be matched to the dictionary words.
 
 **Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end, **Practice the ones you opened** covers those lines again and takes you through them. Save any track as an `.srt` file from there.

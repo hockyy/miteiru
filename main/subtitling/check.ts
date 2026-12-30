@@ -235,9 +235,9 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
     for (let i = op - 1; i >= 0; i--) if (ops[i].mine >= 0) return mine[ops[i].mine].to;
     return 0;
   };
-  const note = (kind: NoteKind, from: number, to: number, beats: number, indexes: number[], soft = false) => notes.push({
+  const note = (kind: NoteKind, from: number, to: number, beats: number, indexes: number[], soft = false, replay = indexes) => notes.push({
     kind, from, to, beats, words: indexes, soft,
-    startMs: words[indexes[0]]?.startMs ?? words[0]?.startMs ?? 0, endMs: words[indexes.at(-1)!]?.endMs ?? words.at(-1)?.endMs ?? 0,
+    startMs: words[replay[0]]?.startMs ?? words[0]?.startMs ?? 0, endMs: words[replay.at(-1)!]?.endMs ?? words.at(-1)?.endMs ?? 0,
   });
 
   // Each op belongs to a word of the clip, or to the gap after one.
@@ -318,11 +318,15 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
     while (end < loose.length && loose[end].op === loose[end - 1].op + 1) end++;
     const run = loose.slice(i, end).map(({op}) => mine[ops[op].mine]);
     // A word nobody can sound out (OK) may be spelled by ear, within reason. It can't swallow a sentence.
-    const name = [words[loose[i].after + 1], words[loose[i].after]].find(word => word && unread.includes(word));
+    const after = loose[i].after;
+    const name = [words[after + 1], words[after]].find(word => word && unread.includes(word));
     const spelled = name && run.length <= name.text.length * 2.5 + 1 && !NEGATED.test(run.map(beat => beat.kana).join(""));
     const start = ops[loose[i].op].mine;
     if (spelled) guessed.add(name);
-    else if (run.some(beat => !beat.loose) && !isNoise(mine, start, start + run.length, {first: loose[i].after < 0, short})) note("extra", run[0].from, run.at(-1)!.to, 0, []);
+    else if (run.some(beat => !beat.loose) && !isNoise(mine, start, start + run.length, {first: after < 0, short})) {
+      // The extra has no word in the clip. Replay the words either side of the gap without marking them.
+      note("extra", run[0].from, run.at(-1)!.to, 0, [], false, [after, after + 1]);
+    }
     i = end;
   }
   // Nobody can say how a name without a reading sounds, but writing nothing for it is not hearing it.
@@ -365,8 +369,11 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
       } else if (a >= 0) {
         note(SPECIAL[mine[a].sound]?.[1] ?? "extra", mine[a].from, mine[a].to, 0, [index]);
       } else {
-        const said = theirs[b].beat;
-        note(SPECIAL[said.sound]?.[0] ?? "beatMissing", place(at), place(at), 1, [index]);
+        const kind = SPECIAL[theirs[b].beat.sound]?.[0] ?? "beatMissing";
+        const gap = place(at);
+        const previous = notes.at(-1);
+        if (kind === "beatMissing" && previous?.kind === kind && previous.from === gap && previous.words[0] === index) previous.beats++;
+        else note(kind, gap, gap, 1, [index]);
       }
     }
   }
