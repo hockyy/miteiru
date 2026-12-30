@@ -6,6 +6,8 @@ import {
 import {
   CLEAN, clusters, compose, furigana, linkMeanings, placeEdits, placeWords, sentenceCuts, type PlacedWord, type Ruby,
 } from './paintInfographicText';
+import {breakdown, characterTreeBlock} from './paintInfographicTree';
+import {loadRadicals} from './radicals/data';
 
 const WIDTH = 1080;
 const MARGIN = 60;
@@ -31,6 +33,7 @@ interface Sheet {
   words: PlacedWord[];
   rubies: Ruby[];
   showReadings: boolean;
+  trees: Map<InfographicCharacter, ReturnType<typeof breakdown>>;
   /** The full reading, when furigana cannot carry all of it. */
   reading?: string;
 }
@@ -271,14 +274,20 @@ function contextReading({pen, theme, content, rubies, showReadings}: Sheet, {tex
 }
 
 type Fact = [title: string, values: string[]];
-/** Parts no font can draw are left out together, because half a kanji is worse than none. */
-function dictionaryFacts(row: InfographicCharacter): Record<'japanese' | 'other', Fact[]> {
-  const drawable = !undrawable([...row.components ?? [], row.radical ?? ''].join('')).length;
+function dictionaryFacts({pen, trees}: Sheet, row: InfographicCharacter, width: number) {
+  const info = trees.get(row);
+  const tree = info?.glyphs.length && !undrawable(info.glyphs.join('') + (info.radical ?? '')).length
+    ? characterTreeBlock(pen, info, width) : undefined;
+  // Keep unverified author text separate from the drawing. Never draw a partial set.
+  const parts = !tree && row.components?.length && !undrawable(row.components.join('')).length ? row.components : undefined;
+  const radical = row.radical && !undrawable(row.radical).length && !(tree && info.radical) ? [row.radical] : undefined;
+  const notes = [...(parts ?? []), ...(radical && !info?.radical ? radical : [])];
   const given = (facts: [string, string[] | undefined][]) => facts.filter((fact): fact is Fact => fact[1]?.length > 0);
   return {
+    tree,
     japanese: given([
       ['Kun', row.kun?.map(reading => reading.replace('.', '·'))], ['On', row.on],
-      ...drawable ? [['Parts', row.components], ['Radical', row.radical ? [row.radical] : []]] as Fact[] : [],
+      ['Notes', notes], ['Radical', info?.radical && radical],
     ]),
     other: given([['Mandarin', row.mandarin], ['Cantonese', row.jyutping]]),
   };
@@ -311,17 +320,19 @@ function characterCard(sheet: Sheet, row: InfographicCharacter, width: number, w
   const inner = width - left - 2 * pad;
   const glyph = pen.glyph(row.text, wide ? 220 : 176, theme.text);
   const context = contextReading(sheet, row, zone - 2 * pad - (wide ? 0 : glyph.width + 28));
-  const {japanese, other} = dictionaryFacts(row);
-  const facts = stack(10, pen.text(row.meaning, type(52, 800, 66), INK, inner), ...japanese.map(fact => factRow(pen, fact, inner)),
-    row.memory && pen.text(row.memory, type(42, 600, 56), MUTED, inner));
+  const {japanese, other, tree} = dictionaryFacts(sheet, row, inner);
+  const facts = stack(10, pen.text(row.meaning, type(52, 800, 66), INK, inner), ...japanese.map(fact => factRow(pen, fact, inner)));
+  const below = stack(10, tree, row.memory && pen.text(row.memory, type(42, 600, 56), MUTED, inner));
+  const total = facts.height + (below.height ? below.height + 10 : 0);
   const languages = stack(0, ...other.map(fact => factRow(pen, fact, inner)));
   const strip = other.length ? languages.height + 40 : 0;
   const reading = stack(24, glyph, context);
   return {
     top: wide ? 0 : Math.max(180, context?.height ?? 0) + 2 * pad,
-    body: Math.max(facts.height + strip, wide ? reading.height : 0) + 2 * pad,
+    body: Math.max(total + strip, wide ? reading.height : 0) + 2 * pad,
+    treeStart: tree ? facts.height + 10 : 0,
     /** Cards in a row share both heights, so their edges line up. */
-    draw(x: number, y: number, top: number, tall: number) {
+    draw(x: number, y: number, top: number, tall: number, treeStart: number) {
       pen.box(x, y, width, tall, PAPER, radius);
       pen.box(x, y, zone, wide ? tall : top, theme.hero, wide ? [radius, 0, 0, radius] : [radius, radius, 0, 0]);
       if (wide) reading.draw(x + pad, y + (tall - reading.height) / 2);
@@ -330,6 +341,10 @@ function characterCard(sheet: Sheet, row: InfographicCharacter, width: number, w
         context?.draw(x + pad + glyph.width + 28, y + (top - context.height) / 2);
       }
       facts.draw(x + left + pad, y + top + pad);
+      // Align neighboring roots using only spare space in the shorter card.
+      const spare = tall - top - 2 * pad - strip - total;
+      const offset = tree ? Math.min(spare, treeStart - facts.height - 10) : 0;
+      below.draw(x + left + pad, y + top + pad + facts.height + 10 + offset);
       if (!strip) return;
       pen.box(x + left + pad, y + tall - strip - 4, inner, 4, HAIR);
       languages.draw(x + left + pad, y + tall - strip + 14);
@@ -346,18 +361,23 @@ function characterCards(sheet: Sheet, rows: InfographicCharacter[]): Block {
     const cards = pair.map(row => characterCard(sheet, row, alone ? INNER : half, alone));
     const top = Math.max(...cards.map(card => card.top));
     const height = top + Math.max(...cards.map(card => card.body));
-    return {width: INNER, height, draw: (x, y) => cards.forEach((card, i) => card.draw(x + i * (half + gap), y, top, height))};
+    const treeStart = Math.max(...cards.map(card => card.treeStart));
+    return {width: INNER, height, draw: (x, y) => cards.forEach((card, i) => card.draw(x + i * (half + gap), y, top, height, treeStart))};
   }));
 }
 
 /** The hero already shows this kanji and its meaning, so its facts get room in two columns. */
-function kanjiFacts({pen, content}: Sheet, row: InfographicCharacter): Block {
-  const {japanese, other} = dictionaryFacts(row);
+function kanjiFacts(sheet: Sheet, row: InfographicCharacter): Block {
+  const {pen, content} = sheet;
+  const {japanese, other, tree} = dictionaryFacts(sheet, row, INNER);
   const half = (INNER - 40) / 2;
-  const cells = [...japanese, ...other].map(([title, values]) => stack(0, pen.text(title, label, MUTED, half),
-    flow(half, 30, values.map(text => pen.text(text, kana(62, 700, 82), INK, half)))));
+  const rows = (facts: Fact[]) => {
+    const cells = facts.map(([title, values]) => stack(0, pen.text(title, label, MUTED, half),
+      flow(half, 30, values.map(text => pen.text(text, kana(62, 700, 82), INK, half)))));
+    return cells.flatMap((_, i) => i % 2 ? [] : [sideBySide(40, half, cells.slice(i, i + 2))]);
+  };
   return stack(34, row.meaning !== content.meaning && pen.text(row.meaning, type(58, 800, 74), INK, INNER),
-    ...cells.flatMap((_, i) => i % 2 ? [] : [sideBySide(40, half, cells.slice(i, i + 2))]),
+    ...(tree ? [...rows(japanese), tree, ...rows(other)] : rows([...japanese, ...other])),
     row.memory && pen.text(row.memory, body, MUTED, INNER));
 }
 
@@ -404,9 +424,12 @@ function undrawable(text: string): string[] {
   return letters.filter(part => !support.get(part));
 }
 
-async function loadFonts(content: InfographicContent, credits: string[]) {
-  const parts = (content.characters ?? []).flatMap(row => [row.radical ?? '', ...row.components ?? []]).join('');
-  const text = JSON.stringify([content, credits]);
+async function loadFonts(content: InfographicContent, credits: string[], trees: Sheet['trees']) {
+  const parts = (content.characters ?? []).flatMap(row => {
+    const info = trees.get(row);
+    return [row.radical ?? info?.radical ?? '', ...(row.components ?? info?.glyphs ?? [])];
+  }).join('');
+  const text = JSON.stringify([content, credits]) + parts;
   const faces: [string, string][] = [['Nunito Variable', text], ['Noto Sans JP Variable', text]];
   if (parts) faces.push(['Noto Sans SC Variable', parts]);
   // A face that fails to load leaves the system font, which is then measured the same way.
@@ -415,9 +438,13 @@ async function loadFonts(content: InfographicContent, credits: string[]) {
 
 export async function paintInfographic(
   original: InfographicContent, {image, credits}: {image?: CanvasImageSource; credits: string[]},
+  loadData = loadRadicals,
 ): Promise<HTMLCanvasElement> {
   const content: InfographicContent = JSON.parse(compose(JSON.stringify(original)));
-  await loadFonts(content, credits);
+  const rows = content.characters ?? [];
+  const data = rows.some(row => row.radical || row.components?.length) ? await loadData().catch(() => undefined) : undefined;
+  const trees = new Map(rows.map(row => [row, breakdown(row, data)]));
+  await loadFonts(content, credits, trees);
   const unknown = undrawable(JSON.stringify([{...content, characters: content.characters?.map(row =>
     ({...row, radical: undefined, components: undefined}))}, credits]));
   if (unknown.length) throw new Error(`No font on this computer can draw ${unknown.join(' ')}. Replace it, then preview again.`);
@@ -437,7 +464,7 @@ export async function paintInfographic(
   const found = showReadings ? furigana(content, words) : {rubies: [], complete: true};
   const rubies = found.rubies.filter(placeable);
   const covered = found.complete && rubies.length === found.rubies.length;
-  const sheet: Sheet = {pen, content, theme, words, rubies, showReadings, ...(!covered && {reading: content.reading})};
+  const sheet: Sheet = {pen, content, theme, words, rubies, showReadings, trees, ...(!covered && {reading: content.reading})};
   const own = kind === 'kanji' && content.characters?.find(row => row.text === content.source);
   const characters = (content.characters ?? []).filter(row => row !== own);
   const titled = (title: string, block: Block) => stack(44, pen.text(title, heading, INK, INNER), block);

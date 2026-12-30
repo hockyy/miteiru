@@ -68,8 +68,8 @@ export const infographicSchema = {
       on: readings("An on reading in katakana", /^-?[\p{Script=Katakana}ー\u3099\u309a]+-?$/u),
       mandarin: readings("A pinyin syllable with a tone mark or number (1–5)", pinyin),
       jyutping: readings("A Jyutping syllable with a tone number (1–6)", /^[a-zA-Z]+[1-6]$/u),
-      radical: text(20),
-      components: list(8, text(16)),
+      radical: text(20, "Canonical dictionary radical, e.g. 邑 for 部. A verified Japanese layout can supply the tree when parts are omitted."),
+      components: list(8, text(16, "One visible Japanese component in IDS order, including repeats. Only verified sets form a tree.")),
       memory: text(96)
     }, "text", "meaning")),
     layout: fields({

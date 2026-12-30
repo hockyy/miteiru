@@ -4,6 +4,14 @@ Open Japanese **Study** on Windows. In **Read**, select a sentence or start a bl
 
 Miteiru fills in available dictionary facts locally. Enter the natural English meaning, edit sections and choose **Save edits**. A sheet can be saved while incomplete. Follow the issue links to fix one field at a time. Check the preview and select **Save AVIF**. The image is 1080 pixels wide with room for the populated sections. If the result would exceed the encoder limit, shorten it or split the lesson. Text is never silently cut to fit a paper size.
 
+## Read a kanji tree
+
+The preview and AVIF use the same drawing. Start at the whole kanji and follow the branches to its visible parts. The blue part marked **Radical** is the dictionary radical. For example, the right-hand 阝 in 部 is the form of 邑 used there. The left-hand 阝 in 降 stands for 阜. If more than one part matches, as in 林, the label sits under the entire tree. A fork can group smaller shapes, as on the left of 散. Longer trees run from left to right.
+
+For an assistant, `infographic_schema` describes `characters[].radical` and `characters[].components`. Keep the full dictionary form in **Radical** and list the visible **Parts** in Japanese layout order, including repeats. For 部, use `"radical":"邑","components":["咅","阝"]`. An omitted parts list lets a verified radical use the bundled Japanese layout. A matching list alone can use the local radical index. Leave both fields out to omit the diagram. Run `infographic.preview` after saving changes, then `infographic.export` for a new file.
+
+The renderer checks the same [local character data](../renderer/public/study-data/miteiru-radicals/NOTICE.txt) as the character explorer, including BabelStone IDS layouts and the Unihan radical index. A missing layout or unreadable part leaves the tree out. Unverified supplied text stays in the draft and appears as plain notes where drawable. Reopening an older sheet can show a new tree without rewriting its fields or changing previous exports.
+
 ## Reopen a saved sheet from Read
 
 Choose **Open** beside a numbered sheet. **Show all** reveals older sheets. Opening a sheet keeps it in place. Creating or saving a sheet moves it to the top.

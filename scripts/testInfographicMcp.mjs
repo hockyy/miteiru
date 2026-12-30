@@ -381,6 +381,9 @@ export async function checkInfographics(api) {
   const ui = studio(api);
   const output = outputDirectory();
   const {schema, repair} = await api.tool('infographic_schema');
+  const character = schema.properties.characters.items.properties;
+  assert.match(character.radical.description, /dictionary radical/);
+  assert.match(character.components.items.description, /IDS order/);
   assert.deepEqual(repair.operations, ['add', 'replace', 'remove']);
   assert.deepEqual(schema.required, ['kind', 'source', 'meaning']);
   assert.equal(Array.from(long.source).length, schema.properties.source.maxLength);

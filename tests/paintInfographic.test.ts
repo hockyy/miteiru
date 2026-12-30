@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
 import {afterEach, beforeEach, test} from "node:test";
 import {validateInfographic, type InfographicContent} from "../main/infographic/model";
 import {paintInfographic} from "../renderer/utils/paintInfographic";
+import {breakdown} from "../renderer/utils/paintInfographicTree";
+import {createRadicalLoader} from "../renderer/utils/radicals/data";
 import {
   alignReading, breakLines, compose, furigana, lineCuts, linkMeanings, placeEdits, placeWords, sentenceCuts,
 } from "../renderer/utils/paintInfographicText";
@@ -86,9 +90,12 @@ afterEach(() => {
 });
 
 const credits = ["JMdict & KANJIDIC2 © EDRDG · adapted · CC BY-SA 4.0"];
+const localData = createRadicalLoader(async path => ({
+  ok: true, json: async () => JSON.parse(readFileSync(resolve(__dirname, "../renderer/public" + path), "utf8")),
+}));
 async function paint(content: InfographicContent, options: {image?: object; credits?: string[]} = {}) {
   assert.deepEqual(validateInfographic(content), []);
-  return await paintInfographic(content, {credits, ...options} as {credits: string[]}) as unknown as FakeCanvas;
+  return await paintInfographic(content, {credits, ...options} as {credits: string[]}, localData) as unknown as FakeCanvas;
 }
 /** Everything written on the sheet except the link numbers. */
 const drawn = (canvas: FakeCanvas) => canvas.inks.map(ink => ink.text).filter(text => !/^\d+$/.test(text)).join("");
@@ -211,6 +218,78 @@ test("a shared reading is set above its whole word, apart from the dictionary re
   // Once in the word list. Everywhere else the kana sit above 部屋, letter by letter.
   assert.equal(inks.filter(ink => ink.text === "へや").length, 1);
   assert.equal(inks.filter(ink => ink.text === "へ").length, 3);
+});
+
+test("the Japanese tree checks position, alternate forms, repeated parts and the complete authored list", async () => {
+  const data = await localData();
+  const tree = (text: string, radical?: string, components?: string[]) => {
+    const info = breakdown({text, radical, components, meaning: "test"}, data);
+    if (!info?.glyphs.length) return;
+    return {glyphs: info.glyphs, marked: info.marked, radical: info.radical, groups: info.tree.children.map(child => child.children.length)};
+  };
+  assert.deepEqual(tree("部", "邑", ["咅", "阝"]), {glyphs: ["咅", "阝"], marked: 1, radical: "邑", groups: [0, 0]});
+  assert.equal(tree("降", "阜").marked, 0);
+  assert.equal(tree("屋", undefined, ["尸", "至"]).marked, 0);
+  assert.equal(tree("部", "阜", ["咅", "阝"]).marked, -1);
+  assert.deepEqual(tree("散", "攴"), {glyphs: ["龷", "⺝", "攵"], marked: 2, radical: "攴", groups: [2, 0]});
+  assert.deepEqual(tree("林", "木", ["木", "木"]), {glyphs: ["木", "木"], marked: -1, radical: "木", groups: [0, 0]});
+  assert.equal(tree("部", "邑", ["阝", "咅"]), undefined);
+  assert.equal(tree("屋", "尸", ["尸"]), undefined);
+  assert.equal(tree("雨", "雨"), undefined);
+  assert.equal(breakdown(room.characters[0], undefined), undefined);
+});
+
+test("unverified parts and conflicting radical text stay editable without a false branch or label", async () => {
+  const content: InfographicContent = {kind: "kanji", source: "部", meaning: "section",
+    characters: [{...room.characters[0], radical: "阜", components: ["口", "月"]}]};
+  const canvas = await paint(content);
+  assert.ok(drawn(canvas).includes("Notes口月阜"));
+  assert.doesNotMatch(drawn(canvas), /Radical|阝|邑/);
+  assert.equal(canvas.inks.filter(ink => ink.font.includes("86px")).length, 0);
+  const offline = await paintInfographic(room, {credits}, async () => { throw new Error("No asset"); }) as unknown as FakeCanvas;
+  assert.ok(drawn(offline).includes("Notes咅阝邑"));
+  assert.doesNotMatch(drawn(offline), /Radical/);
+});
+
+test("the same saved room lesson gains three trees without changing its text or attachment", async () => {
+  const lesson = {...room, characters: [
+    room.characters[0], {...room.characters[1], radical: "尸", components: ["尸", "至"]}, {...room.characters[2], radical: "攴"},
+  ]};
+  const saved = structuredClone(lesson);
+  const image = {width: 1200, height: 900};
+  const {inks, pictures} = await paint(lesson, {image});
+  assert.deepEqual(lesson, saved);
+  assert.deepEqual(pictures, (await paint({...lesson, characters: []}, {image})).pictures);
+  assert.equal(inks.find(ink => ink.text === "部" && ink.font.includes("86px")).y0,
+    inks.find(ink => ink.text === "屋" && ink.font.includes("86px")).y0);
+  for (const [root, first, second, marked] of [["部", "咅", "阝", "阝"], ["屋", "尸", "至", "尸"], ["散", "龷", "攵", "攵"]]) {
+    const head = inks.find(ink => ink.text === root && ink.font.includes("86px"));
+    const [left, right] = [first, second].map(text => inks.find(ink => ink.text === text && ink.font.includes("68px")));
+    assert.ok(head.y1 < left.y0 && left.y0 === right.y0 && left.x1 < right.x0);
+    const highlight = first === marked ? left : right;
+    assert.equal(highlight.color, "#ffffff");
+    assert.ok(inks.some(ink => ink.text === "Radical" && ink.y0 > highlight.y1 && ink.y0 < highlight.y1 + 60 &&
+      ink.x0 < highlight.x1 && ink.x1 > highlight.x0));
+  }
+  assert.equal(inks.filter(ink => ink.text === "Radical").length, 3);
+  assert.ok(inks.some(ink => ink.text === "邑") && inks.some(ink => ink.text === "攴"));
+  assert.ok(!inks.some(ink => ink.text === "Parts"));
+});
+
+test("compact, repeated and crowded trees stay legible inside their cards", async () => {
+  const single = {text: "屋", meaning: "house", radical: "尸"};
+  const compact = await paint({kind: "kanji", source: "屋", meaning: "house", characters: [single]});
+  assert.ok(drawn(compact).includes("屋尸至Radical"));
+  const many = await paint({kind: "word", source: "林熏", meaning: "sample", characters: [
+    {text: "林", meaning: "grove", radical: "木"}, {text: "熏", meaning: "smoke", radical: "火"},
+  ]});
+  const leaves = many.inks.filter(ink => ink.font.includes("68px"));
+  assert.equal(leaves.length, 10);
+  assert.ok(leaves.slice(0, 2).every(ink => ink.text === "木" && ink.color !== "#ffffff" && ink.x1 <= 494));
+  for (const [i, ink] of leaves.slice(2).entries()) {
+    assert.ok(ink.x0 >= 586 && ink.x1 <= 988 && ink.y1 < many.height);
+    if (i) assert.ok(ink.y0 > leaves[i + 1].y1);
+  }
 });
 
 test("a marked letter is composed and drawn on its own, so its macron stays above it", async () => {
