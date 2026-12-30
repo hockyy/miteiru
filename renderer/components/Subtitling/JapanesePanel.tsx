@@ -9,10 +9,10 @@ import {MarkedAnswer, Notes, NOTES_SHOWN, Tiles} from './LineMarks';
 export const field = 'block w-full resize-none rounded-lg border border-blue-300 bg-white px-3 py-2 text-xl font-semibold leading-relaxed text-blue-950 [field-sizing:content] min-h-[3.4rem] max-h-40 placeholder:text-base placeholder:font-medium placeholder:text-blue-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-yellow-200';
 
 /** Enter finishes a subtitle, as in a chat. While an input method is choosing kanji, Enter belongs to it. */
-export const onEnter = (run: () => void) => (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+export const onEnter = (run: () => void, disabled = false) => (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
   if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
   event.preventDefault();
-  if (!event.repeat) run();
+  if (!disabled && !event.repeat) run();
 };
 
 interface Props {
@@ -46,6 +46,7 @@ function summaryOf(caught: number, total: number, tries: number, gaps: number) {
 
 function Listening({line, text, busy, input, onText, onCheck, onHint, onReveal, onPlay}: Props) {
   const {check, checked = '', tries} = line.ja;
+  const checkDisabled = busy || !text.trim();
   const [active, setActive] = useState<number[]>([]);
   const kana = kanaPreview(text);
   const notes = check?.notes ?? [];
@@ -61,13 +62,13 @@ function Listening({line, text, busy, input, onText, onCheck, onHint, onReveal, 
       </div>
       <div className="space-y-2 p-4">
         <textarea id="subtitling-ja" ref={input} lang="ja" rows={1} spellCheck={false} autoComplete="off" autoCapitalize="off" className={field}
-          value={text} maxLength={1000} onChange={event => onText(event.target.value)} onKeyDown={onEnter(onCheck)}
+          value={text} maxLength={1000} onChange={event => onText(event.target.value)} onKeyDown={onEnter(onCheck, checkDisabled)}
           placeholder="きょうは…  or  kyou wa…"/>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p lang="ja" aria-live="off" className="min-w-0 flex-1 basis-40 text-base font-semibold text-blue-800 [overflow-wrap:anywhere]">{kana}</p>
           {kana && <button type="button" className={UI_ACTION_BTN} onClick={() => { onText(kana); input.current?.focus(); }}>Write it in kana</button>}
           {!check && !text.trim() && <Button type="secondary" disabled={busy} onPress={onCheck}>Show me the blanks</Button>}
-          <Button disabled={busy || !text.trim()} onPress={onCheck}>Check <ArrowRight size={16} aria-hidden="true"/></Button>
+          <Button disabled={checkDisabled} onPress={onCheck}>Check <ArrowRight size={16} aria-hidden="true"/></Button>
         </div>
       </div>
     </section>
@@ -138,13 +139,13 @@ function Finished({line, text, busy, input, onText, onAgain, onAccept, onTransla
         {text.trim() !== answer.trim() && <button type="button" className={UI_ACTION_BTN} onClick={() => onText(answer)}>Use the clip’s line</button>}
       </div>
       <textarea id="subtitling-ja" ref={input} lang="ja" rows={1} spellCheck={false} maxLength={1000} className={field} value={text}
-        onChange={event => onText(event.target.value)} onKeyDown={onEnter(() => drilling && onNext ? onNext() : onTranslate(preferred))}/>
+        onChange={event => onText(event.target.value)} onKeyDown={onEnter(() => drilling && onNext ? onNext() : onTranslate(preferred), busy)}/>
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t border-blue-200 bg-blue-50 px-4 py-3">
-      {drilling && onNext ? <Button className="ml-auto" onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button> : <>
-        <Button onPress={() => onTranslate(preferred)}>Put it in {trackNames[preferred]} <ArrowRight size={16} aria-hidden="true"/></Button>
-        <Button type="secondary" onPress={() => onTranslate(other)}>{trackNames[other]}</Button>
-        {onNext && <Button type="secondary" className="ml-auto" onPress={onNext}>Next line</Button>}
+      {drilling && onNext ? <Button className="ml-auto" disabled={busy} onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button> : <>
+        <Button disabled={busy} onPress={() => onTranslate(preferred)}>Put it in {trackNames[preferred]} <ArrowRight size={16} aria-hidden="true"/></Button>
+        <Button type="secondary" disabled={busy} onPress={() => onTranslate(other)}>{trackNames[other]}</Button>
+        {onNext && <Button type="secondary" className="ml-auto" disabled={busy} onPress={onNext}>Next line</Button>}
       </>}
     </div>
   </section>;

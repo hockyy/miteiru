@@ -20,12 +20,13 @@ const PROFILE = '/profile', DOCS = '/docs', CLIPS = '/docs/Miteiru/Subtitling';
 function desk(files: Record<string, string> = {[`${CLIPS}/cat.mp4`]: 'video', [`${CLIPS}/cat.huf`]: huf()}, saved = memoryDisk(files)) {
   const settings: Record<string, unknown> = {};
   const arrived: string[] = [];
+  const notices: [string, boolean][] = [];
   const service = createSubtitling({
     userData: PROFILE, documents: DOCS, analyze: async () => [], disk: saved.disk,
     settings: async () => ({get: (key, fallback) => settings[key] ?? fallback, set: (key, value) => { settings[key] = value; }}),
-    notify: (clip, line) => arrived.push(`${clip} ${line}`),
+    notify: (clip, line, lang, covered) => { arrived.push(`${clip} ${line}`); notices.push([lang, covered]); },
   });
-  return {service, settings, arrived, ...saved, saved};
+  return {service, settings, arrived, notices, ...saved, saved};
 }
 const private_ = (value: unknown, allowed: string[] = []) => {
   const text = JSON.stringify(value);
@@ -165,6 +166,38 @@ test('work survives a restart, down to the line, the track and the marks on scre
   assert.ok(![...app.contents.keys()].some(name => name.endsWith('.tmp')));
 });
 
+test('a missed-line drill covers the target in the move itself, including after a restart', async () => {
+  const {id, line, service, saved} = await opened();
+  await service.write(id, line, 'ja', 'an earlier guess');
+  await service.reveal(id, line);
+  await service.compare(id, line, 'id', 'Kucingnya loncat!');
+  await service.reveal(id, 'l2');
+  await service.compare(id, 'l2', 'en', 'On the roof');
+  await service.go(id, 'l2', 'en');
+  const [finished] = (await service.shelf()).clips;
+  assert.deepEqual([finished.complete, finished.remaining], [2, 0]);
+  await assert.rejects(service.go(id, line, 'id', true), /Choose Japanese/);
+  const retry = await service.go(id, line, 'ja', true);
+  assert.deepEqual([retry.line.answer, retry.line.ja.text, retry.line.ja.open], [undefined, '', true]);
+  assert.deepEqual(retry.summary.drafts.ja, {text: '', subtitle: 'an earlier guess', done: true, retry: true});
+  const reopened = desk({}, saved).service;
+  const [active] = (await reopened.shelf()).clips;
+  assert.deepEqual([active.next, active.track, active.complete, active.remaining], [1, 'ja', 2, 1]);
+  assert.equal((await reopened.open(id)).line.answer, undefined);
+  await reopened.write(id, line, 'ja', 'neko ga');
+  assert.equal((await reopened.go(id, line, 'ja', true)).line.ja.text, 'neko ga', 'a second redo preserves unfinished typing');
+  await reopened.check(id, line, 'neko ga tonda');
+  assert.equal((await reopened.shelf()).clips[0].remaining, 0);
+  await reopened.go(id, line, 'id');
+  await reopened.judge(id, line, 'id', 'again');
+  assert.equal((await reopened.shelf()).clips[0].remaining, 1);
+  await reopened.again(id, line, 'id');
+  const [translation] = (await reopened.shelf()).clips;
+  assert.deepEqual([translation.next, translation.track, translation.remaining], [1, 'id', 1]);
+  await reopened.compare(id, line, 'id', 'Si kucing lompat!');
+  assert.equal((await reopened.shelf()).clips[0].remaining, 0);
+});
+
 test('drafts follow a clip’s own id through renames, and a corrected line keeps the learner’s words', async () => {
   const app = await opened(desk({[`${CLIPS}/cat.mp4`]: 'v', [`${CLIPS}/cat.huf`]: huf(lines, {id: 'kairos:cat'})}));
   await app.service.check(app.id, app.line, 'neko ga');
@@ -237,7 +270,7 @@ test('a review goes out only when asked, quotes no covered line, and comes back 
 });
 
 test('a fresh translation hides its own old reviews, even when one arrives late or the clip reopens', async () => {
-  const {service, saved, id, line} = await opened();
+  const {service, saved, id, line, notices} = await opened();
   const answer = (explanation: string) => JSON.stringify({correct: true, explanation, changes: []});
   await service.reveal(id, line);
   for (const lang of ['en', 'id'] as const) {
@@ -254,6 +287,7 @@ test('a fresh translation hides its own old reviews, even when one arrives late 
   await service.write(id, line, 'id', 'Eh, kucingnya lompat!');
   await service.go(id, line, 'en');
   await service.answer(pending, answer('Late explanation'));
+  assert.deepEqual(notices, [['en', false], ['id', false], ['id', true]]);
   const app = desk({}, saved).service;
   const back = (await app.go(id, line, 'id')).line.translations.id;
   assert.deepEqual([back.covered, back.waiting, back.reviews, back.reference], [2, null, [], undefined]);
@@ -283,6 +317,10 @@ test('an inconsistent review stays pending and a verdict belongs only to the wor
   await service.judge(id, line, 'en', 'again');
   assert.equal((await service.write(id, line, 'en', attempt + ' ')).line.translations.en.verdict, 'again');
   assert.equal((await service.write(id, line, 'en', 'The cat took off!')).line.translations.en.verdict, null);
+  await service.judge(id, line, 'en', 'again');
+  assert.equal((await service.compare(id, line, 'en', 'The cat flew!')).line.translations.en.verdict, null);
+  await service.judge(id, line, 'en', 'works');
+  assert.equal((await service.ask(id, line, 'en', 'A flying cat!')).line.translations.en.verdict, null);
 });
 
 test('steps that make no sense are refused before anything is saved', async () => {

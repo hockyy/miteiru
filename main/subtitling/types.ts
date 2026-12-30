@@ -27,6 +27,9 @@ export interface ClipCard {
   missed: number;
   /** Where to carry on, counting from 1. */
   next: number;
+  track: Track;
+  /** Lines still being worked on, including a fresh pass on a previously completed line. */
+  remaining: number;
   updatedAt: number | null;
   /** Why the clip can't be opened. */
   problem?: string;
@@ -49,6 +52,7 @@ export interface Draft {
   /** What to show in the learner's own subtitles: the last finished version while they try again. */
   subtitle: string;
   done: boolean;
+  retry?: boolean;
 }
 
 /** A line as the timeline needs it. Only the learner's own words, never the clip's. */

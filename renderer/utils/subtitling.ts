@@ -1,4 +1,4 @@
-import type {LineSummary, Note, NoteKind, Track} from '../../main/subtitling/types';
+import type {LineSummary, Note, NoteKind, Track, Translation} from '../../main/subtitling/types';
 import {toHiragana} from '../../main/language/wanakana';
 
 export const TRACKS: Track[] = ['ja', 'en', 'id'];
@@ -92,7 +92,20 @@ export function toSrt(lines: LineSummary[], track: Track): string {
     `${index + 1}\n${srtTime(line.startMs)} --> ${srtTime(line.endMs)}\n${line.text.replace(/\n{2,}/g, '\n')}\n`).join('\n');
 }
 
-export const lineDone = (line: LineSummary) => line.drafts.ja.done && (line.drafts.en.done || line.drafts.id.done);
+export {lineDone, unfinishedTrack} from '../../main/subtitling/progress';
+/** Continue the learner's language on this line, then this clip, before using the general preference. */
+export function translationLanguage(lines: LineSummary[], current: LineSummary | undefined, preferred: Translation): Translation {
+  const started = (line: LineSummary, lang: Translation) => line.drafts[lang].done || !!line.drafts[lang].text.trim();
+  if (current) {
+    const {en, id} = current.drafts;
+    const pending = (draft: typeof en) => !!draft.retry || (!draft.done && !!draft.text.trim());
+    if (pending(en) !== pending(id)) return pending(id) ? 'id' : 'en';
+    if (started(current, 'en') !== started(current, 'id')) return started(current, 'id') ? 'id' : 'en';
+  }
+  const en = lines.some(line => started(line, 'en'));
+  const id = lines.some(line => started(line, 'id'));
+  return en === id ? preferred : id ? 'id' : 'en';
+}
 export const isMissed = (line: LineSummary) => line.ending !== null && line.ending !== 'caught';
 
 /** The next line that still wants work in this track, after `from` and then from the top. */
@@ -101,7 +114,7 @@ export function nextOpenLine(lines: LineSummary[], from: number, wanted: (line: 
 }
 
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing' | 'keyCode' | 'defaultPrevented'>;
-export type DeskKey = 'closeWord' | 'hear' | 'hearMiss' | 'toggle' | 'previous' | 'next' | 'stopWatching';
+export type DeskKey = 'closeWord' | 'hear' | 'hearMiss' | 'toggle' | 'previous' | 'next' | 'unfinished' | 'stopWatching';
 
 /**
  * What a key does on the whole page. R, E and the arrows are the video page's keys. While typing they need Alt.
@@ -118,6 +131,7 @@ export function deskKey(event: KeyPress, {typing, word, watching}: {typing: bool
   if (event.code === 'KeyE') return 'toggle';
   if (watching) return null;
   if (event.code === 'KeyH') return 'hearMiss';
+  if (event.code === 'KeyN') return 'unfinished';
   return event.code === 'ArrowUp' ? 'previous' : event.code === 'ArrowDown' ? 'next' : null;
 }
 

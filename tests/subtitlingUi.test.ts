@@ -11,7 +11,7 @@ import {WatchPanel} from '../renderer/components/Subtitling/WatchPanel';
 import {subtitlingScope, type SubtitlingPage} from '../renderer/hooks/useSubtitlingControls';
 import {AppControls, type AppControl} from '../renderer/utils/appControls';
 import {PlaybackClock} from '../renderer/utils/playbackClock';
-import {deskKey, kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt} from '../renderer/utils/subtitling';
+import {deskKey, kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt, translationLanguage, unfinishedTrack} from '../renderer/utils/subtitling';
 
 const nothing = () => {};
 const note = (kind: NoteKind, from: number, to: number, extra: Partial<Note> = {}): Note => ({kind, from, to, beats: 1, words: [0], startMs: 0, endMs: 500, soft: false, ...extra});
@@ -79,6 +79,30 @@ test('the next line is the next unfinished one, from the end back to the start',
   assert.equal(nextOpenLine(lines.map(line => ({...line, drafts: {...line.drafts, ...done}})), 1, line => !lineDone(line)), undefined);
 });
 
+test('next unfinished resumes drafts and retries without requiring a second translation', () => {
+  const ja = draft('きた', true);
+  const en = draft('Here!', true);
+  const id = draft('Tuh');
+  assert.equal(unfinishedTrack(summary(1, {}, {id}), 'en'), 'ja');
+  assert.equal(unfinishedTrack(summary(1, {}, {ja}), 'id'), 'id');
+  assert.equal(unfinishedTrack(summary(1, {}, {ja, id}), 'en'), 'id');
+  assert.equal(unfinishedTrack(summary(1, {}, {ja, en}), 'id'), undefined);
+  assert.equal(unfinishedTrack(summary(1, {}, {ja, en, id}), 'en'), 'id');
+  assert.equal(unfinishedTrack(summary(1, {}, {ja, en: {...en, retry: true}}), 'id'), 'en');
+  assert.equal(unfinishedTrack(summary(1, {}, {ja: {...ja, retry: true}, en}), 'id'), 'ja');
+});
+
+test('Enter after Japanese continues the translation on this line or in this clip', () => {
+  const first = summary(1, {}, {id: draft('Tunggu', true)});
+  const second = summary(2, {}, {en: draft('Wait', true)});
+  const both = summary(3, {}, {en: draft('Hey', true), id: draft('Hei')});
+  assert.equal(translationLanguage([first], first, 'en'), 'id');
+  assert.equal(translationLanguage([first], summary(4), 'en'), 'id');
+  assert.equal(translationLanguage([first, second], first, 'en'), 'id');
+  assert.equal(translationLanguage([first, second], summary(4), 'en'), 'en');
+  assert.equal(translationLanguage([first, second, both], both, 'en'), 'id');
+});
+
 test('Enter checks an answer, but never while an input method is choosing kanji', () => {
   let ran = 0, prevented = 0;
   const press = (extra: object, native: object = {}) => onEnter(() => { ran++; })({key: 'Enter', nativeEvent: {isComposing: false, keyCode: 13, ...native}, preventDefault: () => { prevented++; }, ...extra} as never);
@@ -96,7 +120,7 @@ test('page shortcuts wait for the input method, and typing keeps its letters', (
   const typing = {typing: true};
   // Choosing kanji uses the arrows, Escape and Enter. None of them may move the page or close the dictionary.
   for (const composing of [{isComposing: true}, {keyCode: 229}]) {
-    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'r', 'e', 'h']) {
+    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'r', 'e', 'h', 'n']) {
       for (const at of [{}, typing, {word: true}, {word: true, ...typing}, {watching: true}]) assert.equal(press(key, {...composing, altKey: true}, at), null, `${key} ${JSON.stringify(at)}`);
       assert.equal(press(key, composing, {word: true}), null);
     }
@@ -105,6 +129,8 @@ test('page shortcuts wait for the input method, and typing keeps its letters', (
   assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown', 'Escape'].map(key => press(key, {}, typing)), [null, null, null, null, null]);
   assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown'].map(key => press(key, {altKey: true}, typing)), ['hear', 'toggle', 'previous', 'next']);
   assert.equal(press('r', {altKey: true}), null);
+  assert.deepEqual([press('n'), press('n', {}, typing), press('n', {altKey: true}, typing), press('n', {}, {watching: true})],
+    ['unfinished', null, 'unfinished', null]);
   assert.deepEqual([press('h'), press('h', {}, typing), press('h', {altKey: true}, typing), press('h', {}, {watching: true})],
     ['hearMiss', null, 'hearMiss', null]);
   // Reloading, copying and other browser shortcuts stay what they are.
@@ -181,11 +207,11 @@ test('the timeline names every block and the shelf says where to go on', () => {
   const blind = render(React.createElement(Timeline, {lines: [summary(1, {}, {en: draft('Secret wording', true), id: draft('Kucing')})],
     current: 'l1', track: 'id', clock, disabled: false, blind: true, onGo: nothing}));
   assert.ok(blind.includes('Kucing') && !blind.includes('Secret wording'));
-  const card = {id: 'a', title: 'Clip', people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, missed: 1, next: 2, updatedAt: 1};
-  const shelf = {folder: 'Subtitling', missing: false, standard: true, unpaired: ['x.huf'], clips: [card, {...card, id: 'b', complete: 2}, {...card, id: 'c', updatedAt: null}, {...card, id: 'd', problem: 'Broken.'}]};
+  const card = {id: 'a', title: 'Clip', people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, remaining: 1, missed: 1, next: 2, track: 'id' as const, updatedAt: 1};
+  const shelf = {folder: 'Subtitling', missing: false, standard: true, unpaired: ['x.huf'], clips: [card, {...card, id: 'b', complete: 2, remaining: 0}, {...card, id: 'c', updatedAt: null}, {...card, id: 'd', problem: 'Broken.'}]};
   const page = text(render(React.createElement(ClipShelf, {shelf, busy: '', error: '', onHome: nothing, onOpen: nothing, onChoose: nothing, onStandard: nothing, onRefresh: nothing})));
   // One line in both languages is one line. The other still has no translation.
-  assert.match(page, /Mela · 2 lines · 1:05.*Continue at line 2.*Finished\. 1 line to hear again.*Not started Start.*Broken\./);
+  assert.match(page, /Mela · 2 lines · 1:05.*Continue at line 2 · Indonesian · 1 left.*Finished\. 1 line to hear again.*Not started Start.*Broken\./);
   assert.match(page, /1 file is missing a partner/);
   const watch = text(render(React.createElement(WatchPanel, {title: 'Clip', lines, clock, shown: ['ja'], ended: true, onShown: nothing, onPlay: nothing, onEdit: nothing, onSave: nothing, onRedo: nothing, onClose: nothing})));
   assert.match(watch, /1 of 3 lines caught by ear, 1 opened with help.*Practice the one you opened/);

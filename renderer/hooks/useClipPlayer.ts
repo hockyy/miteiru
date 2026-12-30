@@ -3,7 +3,7 @@ import {type ClipRange, LinePlayback} from '../utils/linePlayback';
 import {NativePlayer} from '../utils/nativePlayer';
 import {usePlaybackClockInstance} from '../utils/playbackClock';
 
-type Phase = 'opening' | 'ready' | 'failed';
+type PlayerStatus = {video: string; stage: HTMLElement; phase: 'ready' | 'failed'};
 
 /**
  * One clip in the native player, played a line at a time on the file's own times. mpv draws behind the page, inside
@@ -12,7 +12,10 @@ type Phase = 'opening' | 'ready' | 'failed';
 export function useClipPlayer(video: string | null) {
   const clock = usePlaybackClockInstance();
   const [stage, setStage] = useState<HTMLElement | null>(null);
-  const [phase, setPhase] = useState<Phase>('opening');
+  // The page plays the first line as soon as it sees 'ready'. Even the render before the
+  // new player mounts must never report the previous clip's status.
+  const [status, setStatus] = useState<PlayerStatus | null>(null);
+  const phase = status && status.video === video && status.stage === stage ? status.phase : 'opening' as const;
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
@@ -43,10 +46,9 @@ export function useClipPlayer(video: string | null) {
     lines.current = playback;
     playback.loop = latest.current.loop;
     playback.onEnded = () => latest.current.ended?.();
-    setPhase('opening');
     document.documentElement.classList.add('miteiru-native-video');
-    native.on('loadedmetadata', () => setPhase('ready'));
-    native.on('error', () => setPhase('failed'));
+    native.on('loadedmetadata', () => setStatus({video, stage, phase: 'ready'}));
+    native.on('error', () => setStatus({video, stage, phase: 'failed'}));
     native.on('play', () => { starts.current++; setPlaying(true); });
     native.on('pause', () => setPlaying(false));
     native.open().then(() => {
@@ -57,7 +59,7 @@ export function useClipPlayer(video: string | null) {
       native.updateRect();
     }, error => {
       console.error('[subtitling] the player could not start', error);
-      if (!gone) setPhase('failed');
+      if (!gone) setStatus({video, stage, phase: 'failed'});
     });
     const fit = () => native.updateRect();
     const resize = new ResizeObserver(fit);
@@ -73,6 +75,7 @@ export function useClipPlayer(video: string | null) {
       player.current = null;
       document.documentElement.classList.remove('miteiru-native-video');
       native.dispose();
+      setStatus(null);
       setPlaying(false);
     };
   }, [stage, video, clock]);

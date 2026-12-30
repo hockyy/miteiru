@@ -1,9 +1,17 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {ClipView, LineUpdate, Shelf, Track} from '../../main/subtitling/types';
+import type {ClipView, LineUpdate, Shelf, Track, Translation} from '../../main/subtitling/types';
 
 const SAVE_AFTER_MS = 500;
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 type Action = 'write' | 'check' | 'hint' | 'reveal' | 'accept' | 'again' | 'compare' | 'judge' | 'ask' | 'withdraw';
+interface ReviewNotice {clip: string; line: string; lang: Translation; covered: boolean}
+interface EditorDraft {
+  text: string;
+  saved: string;
+  timer?: ReturnType<typeof setTimeout>;
+  writing?: Promise<boolean>;
+  lastWrite?: LineUpdate;
+}
 
 /** The shelf, the open clip and the text in the editor. The backend owns the drafts and decides what may be shown. */
 export function useSubtitling() {
@@ -19,12 +27,13 @@ export function useSubtitling() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
-  const draft = useRef({text: '', saved: '', timer: undefined as ReturnType<typeof setTimeout> | undefined});
+  const draft = useRef<EditorDraft>({text: '', saved: ''});
+  const moving = useRef(false);
 
   const textOf = (view: ClipView) => view.track === 'ja' ? view.line.ja.text : view.line.translations[view.track].text;
   const showText = useCallback((value: string) => {
     clearTimeout(draft.current.timer);
-    draft.current = {text: value, saved: value, timer: undefined};
+    draft.current = {text: value, saved: value};
     setText(value);
     setSaveState('saved');
   }, []);
@@ -67,29 +76,42 @@ export function useSubtitling() {
     show(move || view.line.id === line.id ? {...view, lines, line, track: move ?? view.track} : {...view, lines});
   }, [show]);
 
-  /** Save what's in the editor now. Resolves to false when it could not be written, so nothing moves on without it. */
-  const flush = useCallback(async () => {
+  /** Autosave and navigation share one writer per editor. Include keys (even an undo) typed during a write. */
+  const flush = useCallback((): Promise<boolean> => {
     const view = open.current;
-    const {text: value, saved, timer} = draft.current;
-    clearTimeout(timer);
-    if (!view || value === saved) return true;
+    const current = draft.current;
+    clearTimeout(current.timer);
+    if (current.writing) return current.writing;
+    if (!view || current.text === current.saved) return Promise.resolve(true);
     setSaveState('saving');
-    try {
-      const update: LineUpdate = await window.backend.invoke('subtitling:write', view.id, view.line.id, view.track, value);
-      if (draft.current.text === value) { draft.current.saved = value; setSaveState('saved'); }
-      apply(view.id, update);
-      return true;
-    } catch (cause) {
-      setSaveState('failed');
-      setError(message(cause));
-      return false;
-    }
+    const save = async () => {
+      try {
+        while (current.text !== current.saved) {
+          const value = current.text;
+          const update: LineUpdate = await window.backend.invoke('subtitling:write', view.id, view.line.id, view.track, value);
+          current.saved = value;
+          current.lastWrite = update;
+          apply(view.id, update);
+        }
+        if (draft.current === current) setSaveState('saved');
+        return true;
+      } catch (cause) {
+        if (draft.current === current) {
+          setSaveState('failed');
+          setError(message(cause));
+        }
+        return false;
+      }
+    };
+    current.writing = save().finally(() => { current.writing = undefined; });
+    return current.writing;
   }, [apply]);
 
   const edit = useCallback((value: string) => {
     setText(value);
     clearTimeout(draft.current.timer);
     draft.current.text = value;
+    if (draft.current.writing) return;
     if (value === draft.current.saved) return setSaveState('saved');
     setSaveState('saving');
     draft.current.timer = setTimeout(() => { void flush(); }, SAVE_AFTER_MS);
@@ -103,32 +125,43 @@ export function useSubtitling() {
   }), [guard, show, showText]);
 
   const closeClip = useCallback(async () => {
-    if (!await flush()) return false;
-    show(null);
-    showText('');
-    await refresh();
-    return true;
+    if (moving.current) return false;
+    moving.current = true;
+    try {
+      if (!await flush()) return false;
+      show(null);
+      showText('');
+      await refresh();
+      return true;
+    } finally { moving.current = false; }
   }, [flush, refresh, show, showText]);
 
-  const go = useCallback(async (line: string, track: Track) => {
+  const go = useCallback(async (line: string, track: Track, retryJapanese?: boolean) => {
     const view = open.current;
-    if (!view || !await flush()) return null;
+    if (!view || moving.current) return null;
+    moving.current = true;
     return guard('go', async () => {
-      const update: LineUpdate = await window.backend.invoke('subtitling:go', view.id, line, track);
+      if (!await flush()) return null;
+      const previous = draft.current.lastWrite;
+      const target: LineUpdate = await window.backend.invoke('subtitling:go', view.id, line, track, ...(retryJapanese === undefined ? [] : [retryJapanese]));
+      // The old text box is still live while the next line loads. Save its last keys before replacing it.
+      if (!await flush()) return null;
+      const latest = draft.current.lastWrite;
+      const update = latest && latest !== previous && line === view.line.id ? latest : target;
       apply(view.id, update, track);
       showText(track === 'ja' ? update.line.ja.text : update.line.translations[track].text);
       return update;
-    });
+    }).finally(() => { moving.current = false; });
   }, [apply, flush, guard, showText]);
 
   /** Run one step on the line in the editor, then show the text the backend kept. */
   const act = useCallback(async (action: Action, ...args: unknown[]) => {
     const view = open.current;
-    if (!view) return null;
+    if (!view || moving.current) return null;
+    const typed = draft.current.text;
     // These carry the editor's text themselves, so a pending save would only write the same words twice.
     clearTimeout(draft.current.timer);
-    if (!['check', 'compare', 'ask'].includes(action) && !await flush()) return null;
-    const typed = draft.current.text;
+    if ((draft.current.writing || !['check', 'compare', 'ask'].includes(action)) && !await flush()) return null;
     return guard(action, async () => {
       const update: LineUpdate = await window.backend.invoke(`subtitling:${action}`, view.id, view.line.id, ...args);
       apply(view.id, update);
@@ -144,16 +177,22 @@ export function useSubtitling() {
   }, [apply, flush, guard, showText]);
 
   // A review can arrive for any line, also while the learner types. Their text stays.
-  const [arrived, setArrived] = useState<{clip: string; line: string} | null>(null);
-  useEffect(() => window.backend.on('subtitling:changed', async (change: {clip: string; line: string}) => {
+  const [arrived, setArrived] = useState<ReviewNotice | null>(null);
+  useEffect(() => window.backend.on('subtitling:changed', async (change: ReviewNotice) => {
     const view = open.current;
     if (view?.id === change.clip && view.line.id === change.line) {
-      const update: LineUpdate | null = await window.backend.invoke('subtitling:go', view.id, view.line.id, view.track).catch(() => null);
-      if (update) apply(view.id, update);
-      return;
+      // A review may land during navigation. Reading it must never write the old line back as the resume point.
+      const latest: ClipView | null = await window.backend.invoke('subtitling:open', view.id).catch(() => null);
+      if (open.current === view && latest?.line.id === change.line) {
+        show({...view, line: latest.line});
+      }
     }
-    setArrived(change);
-  }), [apply]);
+    const here = open.current;
+    if (!change.covered && (here?.id !== change.clip || here.line.id !== change.line || here.track !== change.lang)) setArrived(change);
+  }), [show]);
+  useEffect(() => {
+    if (arrived && clip?.id === arrived.clip && clip.line.id === arrived.line && clip.track === arrived.lang) setArrived(null);
+  }, [arrived, clip]);
   useEffect(() => () => { void flush(); }, [flush]);
 
   return {

@@ -22,7 +22,7 @@ function Progress({card}: {card: ClipCard}) {
 
 function Card({card, busy, onOpen}: {card: ClipCard; busy: boolean; onOpen: () => void}) {
   const started = card.updatedAt !== null;
-  const finished = card.lines > 0 && card.complete === card.lines;
+  const finished = card.lines > 0 && !card.remaining;
   if (card.problem) return <li className={`${UI_SECTION} space-y-2 p-4`}>
     <h2 className="font-extrabold text-blue-950 [overflow-wrap:anywhere]">{card.title}</h2>
     <p className="flex items-start gap-2 text-sm text-blue-900"><TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true"/> {card.problem}</p>
@@ -41,7 +41,8 @@ function Card({card, busy, onOpen}: {card: ClipCard; busy: boolean; onOpen: () =
       </span>
       {started ? <Progress card={card}/> : <span className={UI_HINT_TEXT}>Not started</span>}
       <span className="mt-auto text-sm font-extrabold text-blue-700">
-        {finished ? card.missed ? `Finished. ${card.missed} ${card.missed === 1 ? 'line' : 'lines'} to hear again` : 'Finished, all by ear' : started ? `Continue at line ${card.next}` : 'Start'}
+        {finished ? card.missed ? `Finished. ${card.missed} ${card.missed === 1 ? 'line' : 'lines'} to hear again` : 'Finished, all by ear'
+          : started ? `Continue at line ${card.next} · ${trackNames[card.track]} · ${card.remaining} left` : 'Start'}
       </span>
     </button>
   </li>;

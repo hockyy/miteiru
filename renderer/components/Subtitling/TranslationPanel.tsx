@@ -77,7 +77,7 @@ export function TranslationPanel({line, lang, text, busy, input, onText, onCompa
   const submit = () => {
     if (!written || busy) return;
     if (retry) onAgain();
-    else if (finished && onNext) onNext();
+    else if (finished) onNext?.();
     else onCompare();
   };
   // A fresh review speaks for itself. Offer another one only for a version it hasn't seen.
@@ -118,7 +118,7 @@ export function TranslationPanel({line, lang, text, busy, input, onText, onCompa
             className="aria-pressed:border-yellow-300 aria-pressed:bg-yellow-200">Not quite</Button>
         </>}
         {retry && <Button disabled={busy} onPress={onAgain}><Repeat2 size={15} aria-hidden="true"/> Try again</Button>}
-        {onNext && <Button className="ml-auto" type={retry ? 'secondary' : 'primary'} onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button>}
+        {onNext && <Button className="ml-auto" type={retry ? 'secondary' : 'primary'} disabled={busy} onPress={onNext}>Next line <ArrowRight size={16} aria-hidden="true"/></Button>}
       </div>
     </section>}
 
