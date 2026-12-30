@@ -15,7 +15,7 @@ import {headlessSpokenPack} from "./spokenPack";
 import {createMiteiruToolDeps} from "../mcp/deps";
 import {createLanguageDeps, languageStates} from "../mcp/languageDeps";
 import {errorMessage, ToolError, type ToolCall} from "../mcp/protocol";
-import {createMiteiruTools, type MiteiruToolDeps} from "../mcp/tools";
+import {createMiteiruTools, type MiteiruToolDeps, type MiteiruTools} from "../mcp/tools";
 import {createAppProxy} from "./appProxy";
 import {KvStore} from "./kvStore";
 import {defaultAddonPath, loadAddon} from "./nativeAddon";
@@ -48,7 +48,7 @@ export interface HeadlessOptions {
   checkoutData?: string;
   /** Languages to load at start, before any call asks: "learner" (the default), "all" or "none". */
   preload?: "learner" | "all" | "none";
-  /** Hand open_video, inbox requests and set_word_levels to a running Miteiru (default true). */
+  /** Hand window controls, inbox requests, infographic drafts and word changes to a running Miteiru (default true). */
   proxy?: boolean;
   input?: NodeJS.ReadableStream;
   write?: (line: string) => void;
@@ -78,6 +78,48 @@ const readVersion = (repoRoot: string) => {
   }
 };
 
+/** Keep the window's data in the running app even when the language addon is unavailable. */
+export function createHeadlessToolCall(tools: MiteiruTools, proxy: ReturnType<typeof createAppProxy> | null, setupError: string | null): ToolCall {
+  return async (name, args) => {
+    if (name === "infographic_schema") return tools[name](args);
+    const practice = name === "list_practice_requests" || name === "answer_practice_request";
+    const infographic = name === "list_infographics" || name === "get_infographic"
+      || name === "list_infographic_requests" || name === "answer_infographic_request";
+    const windowTool = name === "inspect_app" || name === "app_action";
+    const appOnly = practice || infographic || windowTool;
+    if (setupError && !appOnly) throw new ToolError(setupError, 503);
+    if (name === "open_video" || appOnly) {
+      if (windowTool && !proxy) throw new ToolError("App controls require a running Miteiru and proxying enabled.", 409);
+      if (practice && !proxy) throw new ToolError("The practice inbox needs the running app. Start the server without --no-proxy.", 409);
+      if (infographic && !proxy) throw new ToolError("Study Infographics needs the running app. Start the server without --no-proxy.", 409);
+      const outcome = proxy ? await proxy.call(name, args) : {answered: false as const, reason: "not-open" as const};
+      log(`${name}: ${"reason" in outcome ? `no running Miteiru took it (${outcome.reason})` : "handed to the running Miteiru"}`);
+      if (practice && "reason" in outcome && outcome.reason === "unknown-tool") {
+        throw new ToolError("The running Miteiru needs an update to support the practice inbox.", 409);
+      }
+      if (infographic && "reason" in outcome && outcome.reason === "unknown-tool") {
+        throw new ToolError("The running Miteiru needs an update to support Study Infographics.", 409);
+      }
+      if (windowTool && "reason" in outcome && outcome.reason === "unknown-tool") {
+        throw new ToolError("This running Miteiru version does not support app controls.", 409);
+      }
+      if (!outcome.answered) return tools[name](args);
+      if (outcome.error) throw new ToolError(outcome.error, 409);
+      return outcome.result as object;
+    }
+    if (name === "set_word_levels" && proxy) {
+      // In the app the change reaches its window at once; an app from before this tool, or none, gets it written here.
+      const outcome = await proxy.call(name, args);
+      log(`set_word_levels: ${"reason" in outcome ? `written here (${outcome.reason === "not-open" ? "Miteiru isn't open" : "the running Miteiru doesn't have the tool"})` : "handed to the running Miteiru"}`);
+      if (outcome.answered) {
+        if (outcome.error) throw new ToolError(outcome.error, 409);
+        return outcome.result as object;
+      }
+    }
+    return tools[name](args);
+  };
+}
+
 export const startHeadless = async (options: HeadlessOptions): Promise<void> => {
   routeConsoleToStderr();
   const started = performance.now();
@@ -86,7 +128,7 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
   const version = readVersion(repoRoot);
   log(`profile ${profile.userData}, language packs ${profile.languagePacks}`);
 
-  // The addon and SQLite: a failure here still allows the handshake and the app's practice inbox.
+  // A missing addon still allows discovery, the infographic schema and tools run by the app.
   let setupError: string | null = null;
   // Loaded only now, after the warning filter above, so its "experimental" warning never prints.
   const kv = new KvStore((file) => {
@@ -178,38 +220,7 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
     },
     server: "headless"
   };
-  const tools = createMiteiruTools(deps);
-
-  const callTool: ToolCall = async (name, args) => {
-    const practice = name === "list_practice_requests" || name === "answer_practice_request";
-    const windowTool = name === "inspect_app" || name === "app_action";
-    if (setupError && !practice && !windowTool) throw new ToolError(setupError, 503);
-    if (name === "open_video" || practice || windowTool) {
-      if (windowTool && !proxy) throw new ToolError("App controls require a running Miteiru and proxying enabled.", 409);
-      if (practice && !proxy) throw new ToolError("The practice inbox needs the running app. Start the server without --no-proxy.", 409);
-      const outcome = proxy ? await proxy.call(name, args) : {answered: false as const, reason: "not-open" as const};
-      log(`${name}: ${"reason" in outcome ? `no running Miteiru took it (${outcome.reason})` : "handed to the running Miteiru"}`);
-      if (practice && "reason" in outcome && outcome.reason === "unknown-tool") {
-        throw new ToolError("The running Miteiru needs an update to support the practice inbox.", 409);
-      }
-      if (windowTool && "reason" in outcome && outcome.reason === "unknown-tool") {
-        throw new ToolError("This running Miteiru version does not support app controls.", 409);
-      }
-      if (!outcome.answered) return tools[name](args);
-      if (outcome.error) throw new ToolError(outcome.error, 409);
-      return outcome.result as object;
-    }
-    if (name === "set_word_levels" && proxy) {
-      // In the app the change reaches its window at once; an app from before this tool, or none, gets it written here.
-      const outcome = await proxy.call(name, args);
-      log(`set_word_levels: ${"reason" in outcome ? `written here (${outcome.reason === "not-open" ? "Miteiru isn't open" : "the running Miteiru doesn't have the tool"})` : "handed to the running Miteiru"}`);
-      if (outcome.answered) {
-        if (outcome.error) throw new ToolError(outcome.error, 409);
-        return outcome.result as object;
-      }
-    }
-    return tools[name](args);
-  };
+  const callTool = createHeadlessToolCall(createMiteiruTools(deps), proxy, setupError);
 
   const preload = options.preload ?? "learner";
   if (!setupError && preload !== "none") {

@@ -19,13 +19,14 @@ interface Props {
   openRouterModel: string;
   onMoveToAnalyzer: (text: string) => void;
   onAppendToAnalyzer: (text: string) => void;
+  onStudySheet?: (sentence: string) => void;
   tokenizeMiteiru: (text: string) => Promise<unknown>;
   setMeaning: (term: string) => void;
   onClose: () => void;
 }
 
 export function GrammarStudyPanel({
-  request, visible = true, openRouterApiKey, openRouterModel, onMoveToAnalyzer, onAppendToAnalyzer,
+  request, visible = true, openRouterApiKey, openRouterModel, onMoveToAnalyzer, onAppendToAnalyzer, onStudySheet,
   tokenizeMiteiru, setMeaning, onClose,
 }: Props) {
   const study = useGrammarStudy(request);
@@ -137,6 +138,7 @@ export function GrammarStudyPanel({
             onPrevious={() => select(previous)}
             onNext={() => select(next)}
             onMoveToAnalyzer={onMoveToAnalyzer}
+            onStudySheet={onStudySheet}
             onCopyExamplesToAnalyzer={copyExamples}
             onClose={() => select(null)}
           /> : <GrammarStudyResults study={study} />}

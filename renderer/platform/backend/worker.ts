@@ -112,6 +112,7 @@ const boot = async () => {
     {getStore, setStoreFactory},
     {setLanguageAssetRoots, japaneseDictionaryFolder},
     {registerAssistantHandlers, registerAppControls},
+    {registerInfographicHandlers},
     {createMiteiruTools},
     {createMiteiruToolDeps},
     {createLanguageDeps, languageStates},
@@ -129,6 +130,7 @@ const boot = async () => {
     import('../../../main/handler/common/storeHandlers'),
     import('../../../main/handler/languages/registry'),
     import('../../../main/mcp/handlers'),
+    import('../../../main/infographic/handlers'),
     import('../../../main/mcp/tools'),
     import('../../../main/mcp/deps'),
     import('../../../main/mcp/languageDeps'),
@@ -187,12 +189,6 @@ const boot = async () => {
   registerStartupHandlers(setTokenizer, appDataDirectory);
   registerAnalyzerHandlers({getTokenizer, getToneType});
   const practice = registerAssistantHandlers();
-  ipcMain.handle('app:prepare-quit', async () => {
-    // practice.list waits for the ordered inbox writer. Then drain any remaining settings.
-    await practice.list();
-    await (await settings).flushForQuit();
-    return true;
-  });
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();
@@ -211,16 +207,25 @@ const boot = async () => {
     if (!getTokenizer()) await Japanese.preloadKuromoji(folder);
   }).catch((error) => console.error('[backend] Japanese preload failed:', error));
   const learnerLanguage = async () => (toolDeps.loadedLanguage() ?? await toolDeps.rememberedLanguage())?.code ?? null;
+  const language = createLanguageDeps({
+    appDataDirectory,
+    learnerLanguage,
+    // An assistant changed saved words: the window colours its subtitles and My words from them again.
+    onSavedWordsChanged: (code) => BrowserWindow.getAllWindows().forEach((window) => window.webContents.send(SAVED_WORDS_CHANGED_EVENT, code))
+  });
+  const infographics = registerInfographicHandlers(language);
+  ipcMain.handle('app:prepare-quit', async () => {
+    // Wait for both ordered writers before draining any remaining settings.
+    await Promise.all([practice.list(), infographics.list()]);
+    await (await settings).flushForQuit();
+    return true;
+  });
   const tools = createMiteiruTools({
     ...toolDeps,
     appControl: registerAppControls(),
     practice,
-    language: createLanguageDeps({
-      appDataDirectory,
-      learnerLanguage,
-      // An assistant changed saved words: the window colours its subtitles and My words from them again.
-      onSavedWordsChanged: (code) => BrowserWindow.getAllWindows().forEach((window) => window.webContents.send(SAVED_WORDS_CHANGED_EVENT, code))
-    }),
+    infographics,
+    language,
     toneType: getToneType,
     languages: languageStates,
     server: 'app'

@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import type { useGrammarNotes } from '../../hooks/useGrammarNotes';
 import { useAppControls } from '../../hooks/useAppControls';
 import type { GrammarLine, JpGrammarEntry } from '../../types/jpGrammar';
+import { practiceLessons } from '../../utils/jpGrammarPractice';
 import { UI_ACTION_BTN, UI_ACTION_BTN_PRIMARY, UI_FIELD_INPUT, UI_SECTION } from '../UI';
 import { GrammarLevel, HighlightedLine } from './GrammarInLine';
+import { fitsSheet } from './InfographicSheets';
 
 type Notes = ReturnType<typeof useGrammarNotes>;
 type Mode = 'edit' | 'remove';
 type Editor = {active: boolean; visible: boolean};
+const bundledSentences = new Set(Object.values(practiceLessons).map(lesson => lesson.sentence.trim()));
+const personal = (line: GrammarLine) => fitsSheet(line.sentence) && !bundledSentences.has(line.sentence.trim());
 
 function LineForm({entry, notes, line, onDone, active, visible}: Editor & {
   entry: JpGrammarEntry;
@@ -112,17 +116,20 @@ function LineForm({entry, notes, line, onDone, active, visible}: Editor & {
   );
 }
 
-function SavedLine({entry, notes, line, onAnalyze, mode, setMode, active, visible}: Editor & {
+function SavedLine({entry, notes, line, onAnalyze, onStudySheet, mode, setMode, active, visible}: Editor & {
   entry: JpGrammarEntry;
   notes: Notes;
   line: GrammarLine;
   onAnalyze: (text: string) => void;
+  onStudySheet?: (sentence: string) => void;
   mode?: Mode;
   setMode: (mode?: Mode) => void;
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const reset = () => { setMode(); setError(''); };
+  // Only the learner's own sentence may leave the catalog, never a bundled lesson example they saved.
+  const canMakeSheet = !!onStudySheet && personal(line);
 
   async function remove() {
     setBusy(true);
@@ -158,6 +165,7 @@ function SavedLine({entry, notes, line, onAnalyze, mode, setMode, active, visibl
             <button className={UI_ACTION_BTN} type="button" disabled={busy} onClick={reset}>Cancel</button>
           </> : <>
             <button className={UI_ACTION_BTN} type="button" onClick={() => onAnalyze(line.sentence)}>Analyze</button>
+            {canMakeSheet && <button className={UI_ACTION_BTN} type="button" onClick={() => onStudySheet(line.sentence)}>Study sheet</button>}
             <button className={UI_ACTION_BTN} type="button" onClick={() => setMode('edit')}>
               {line.meaning ? 'Edit translation' : 'Add translation'}
             </button>
@@ -171,10 +179,11 @@ function SavedLine({entry, notes, line, onAnalyze, mode, setMode, active, visibl
 
 const lineKey = (line: GrammarLine) => JSON.stringify([line.sentence, line.start, line.end]);
 
-export function GrammarLines({entry, notes, onAnalyze, visible = true}: {
+export function GrammarLines({entry, notes, onAnalyze, onStudySheet, visible = true}: {
   entry: JpGrammarEntry;
   notes: Notes;
   onAnalyze: (text: string) => void;
+  onStudySheet?: (sentence: string) => void;
   visible?: boolean;
 }) {
   const lines = notes.getGrammarNote(entry.id)?.lines ?? [];
@@ -193,11 +202,19 @@ export function GrammarLines({entry, notes, onAnalyze, visible = true}: {
   const add = () => setMode('', 'edit');
   const ready = !notes.readFailed && !notes.isLoading;
   const args = {index: {type: 'integer' as const, minimum: 0, maximum: lines.length - 1}};
+  const sheetIndexes = ready && onStudySheet ? lines.flatMap((line, index) => personal(line) ? [index] : []) : [];
   useAppControls(!visible ? null : {
     scope: 'grammarLines',
-    state: {count: lines.length, adding, selectedIndex: active ? keys.indexOf(active) : null},
+    state: {count: lines.length, adding, selectedIndex: active ? keys.indexOf(active) : null, sheetIndexes},
     actions: {
       add: ready && !adding && {label: 'Add a personal grammar line.', run: add},
+      infographic: !!sheetIndexes.length && {
+        label: 'Make a private study sheet from a personal example. Choose a zero-based index in sheetIndexes.', args,
+        run: async ({index}) => {
+          if (!sheetIndexes.includes(index)) throw new Error('Choose an available personal line.');
+          await onStudySheet(lines[index].sentence);
+        },
+      },
       edit: ready && lines.length > 0 && {
         label: 'Edit a saved translation by zero-based line index.', args, run: ({index}) => setMode(keys[index], 'edit'),
       },
@@ -222,7 +239,7 @@ export function GrammarLines({entry, notes, onAnalyze, visible = true}: {
       {adding && <LineForm visible={visible} active={active === ''} entry={entry} notes={notes} onDone={() => setMode('')} />}
       {lines.map((line, index) => <SavedLine key={keys[index]} visible={visible} active={active === keys[index]}
         mode={editors.get(keys[index])} setMode={mode => setMode(keys[index], mode)}
-        entry={entry} notes={notes} line={line} onAnalyze={onAnalyze} />)}
+        entry={entry} notes={notes} line={line} onAnalyze={onAnalyze} onStudySheet={onStudySheet} />)}
     </section>
   );
 }

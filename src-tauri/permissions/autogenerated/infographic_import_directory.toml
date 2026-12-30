@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-infographic-import-directory"
+description = "Enables the infographic_import_directory command without any pre-configured scope."
+commands.allow = ["infographic_import_directory"]
+
+[[permission]]
+identifier = "deny-infographic-import-directory"
+description = "Denies the infographic_import_directory command without any pre-configured scope."
+commands.deny = ["infographic_import_directory"]

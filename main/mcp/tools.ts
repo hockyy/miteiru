@@ -9,8 +9,12 @@ import {parseYoutubeSearch, type SearchDuration, youtubeSearchUrl} from "./youtu
 import {createLanguageTools, type LanguageToolDeps} from "./languageTools";
 import {isToolLanguage, toolLanguageInfo, type ToolLanguage} from "../language/languages";
 import {languageModes} from "../../renderer/languages/manifest";
+import {infographicSchema} from "../infographic/model";
+import type {createInfographicStore, Draft} from "../infographic/store";
 import type {PracticeTools} from "./practiceInbox";
 import type {AppAction} from "./appRequests";
+
+type InfographicTools = Pick<ReturnType<typeof createInfographicStore>, "list" | "get" | "pending" | "answer">;
 
 export interface LearningLanguage {
   code: string;
@@ -34,6 +38,8 @@ export interface MiteiruToolDeps {
   appControl?(action?: AppAction, unsaveCount?: number): Promise<object>;
   /** The open app owns the practice inbox. Headless calls are forwarded to that app. */
   practice?: PracticeTools;
+  /** Only the app can read drafts or commit an answer against a pending revision. */
+  infographics?: InfographicTools;
   /** The language loaded in Miteiru now. */
   loadedLanguage(): LearningLanguage | null;
   /** The language the learner last chose (store `app.lastLanguageMode`). */
@@ -166,6 +172,22 @@ const hasLetterOrDigit = (text: unknown) => typeof text === "string" && /[\p{L}\
 
 const trimmed = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
+const infographicMetadata = ({id, revision, source, kind, requestId, issues}: Draft) => ({
+  id, revision, source, kind, pending: !!requestId, issueCount: issues.length
+});
+
+// Keep the repair view independent of local storage fields, previous versions and image handles.
+const sharedInfographic = (draft: Draft) => {
+  if (draft?.shared !== true) throw new ToolError("Infographic draft not found.", 404);
+  const {candidate, raw, issues, requestId, image} = draft;
+  return {
+    ...infographicMetadata(draft), candidate, issues,
+    ...(raw !== undefined ? {raw} : {}),
+    ...(requestId ? {requestId} : {}),
+    ...(image ? {image: {width: image.width, height: image.height}} : {})
+  };
+};
+
 export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
   const now = deps.now ?? Date.now;
   const languageTools = deps.language ? createLanguageTools(deps.language) : null;
@@ -176,6 +198,16 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
   const requirePractice = () => {
     if (!deps.practice) throw new ToolError("Open Miteiru to use the practice inbox.", 409);
     return deps.practice;
+  };
+  const withInfographics = async (use: (store: InfographicTools) => Promise<object>) => {
+    if (!deps.infographics || deps.server === "headless") throw new ToolError("Open Miteiru to use Study Infographics.", 409);
+    try {
+      return await use(deps.infographics);
+    } catch (error) {
+      if (error instanceof ToolError) throw error;
+      // Filesystem errors can include the learner's local profile path.
+      throw new ToolError("Could not access Study Infographics. Check the drafts in Miteiru before retrying.", 503);
+    }
   };
   const appControl = async (action?: AppAction) => {
     if (!deps.appControl) throw new ToolError("Open Miteiru to inspect or use its controls.", 409);
@@ -552,6 +584,26 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
     app_action: args => appControl({instance: args.instance as string, id: args.id as string, inputs: args.inputs as AppAction["inputs"]}),
     list_practice_requests: async args => requirePractice().pending(args.limit as number, args.id as string | undefined),
     answer_practice_request: async args => requirePractice().answer(args.id as string, args.response as string),
+    infographic_schema: async () => ({
+      schema: infographicSchema,
+      repair: {
+        operations: ["add", "replace", "remove"],
+        path: "Use the issue's JSON Pointer path. An empty path targets the whole candidate. Escape ~ as ~0 and / as ~1. Array indices start at 0. Use /- to append.",
+        example: [{op: "replace", path: "/meaning", value: "cat"}],
+        instructions: "Read get_infographic and inspect_app. Use app_action with infographic.patch at the current revision. Supply value for add and replace. Omit it for remove. If raw is present, correct that text with infographic.candidate. Check issues again after saving."
+      }
+    }),
+    list_infographics: () => withInfographics(async store => ({
+      drafts: (await store.list()).filter(draft => draft.shared === true).map(infographicMetadata)
+    })),
+    get_infographic: args => withInfographics(async store => sharedInfographic(await store.get(args.id as string))),
+    list_infographic_requests: args => withInfographics(store => store.pending(args.limit as number, args.id as string | undefined)),
+    answer_infographic_request: args => withInfographics(async store => {
+      const id = args.id as string;
+      const draft = await store.answer(id, args.response as string);
+      const {revision, issues} = draft;
+      return {id, answered: true, draftId: draft.id, revision, issueCount: issues.length, issues: issues.slice(0, 5)};
+    }),
     lookup_word: languageTool("lookup_word"),
     lookup_character: languageTool("lookup_character"),
     readings: languageTool("readings"),

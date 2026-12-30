@@ -1,0 +1,136 @@
+import {useEffect, useState} from 'react';
+import {applyPatches, MAX_CANDIDATE_LENGTH, validateInfographic, type InfographicContent} from '../../main/infographic/model';
+import {getInfographicImportDirectory} from '../platform/infographicMedia';
+import type {InfographicStudio} from '../types/infographic';
+import type {AppControl, AppScope} from '../utils/appControls';
+import {useAppControls} from './useAppControls';
+
+const instruction = {type: 'string', optional: true, maxLength: 2000} as const;
+const json = {type: 'string', minLength: 1, maxLength: MAX_CANDIDATE_LENGTH} as const;
+const done = async (operation: Promise<boolean>) => {
+  if (!await operation) throw new Error('The infographic action was cancelled or could not finish. Check the editor and inspect again.');
+};
+
+export function infographicScope(studio: InfographicStudio, selectedLine: string, importDirectory: string,
+  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>): AppScope {
+  const {draft, drafts, open, dirty, busy, canvas, file} = studio;
+  const shared = drafts.filter(item => item.shared).map(item => item.id);
+  const editable = !busy && !dirty && !studio.loading;
+  const current = open && draft && drafts.some(item => item.id === draft.id && item.revision === draft.revision);
+  const ready = current && editable;
+  const modify = ready && draft.shared;
+  const guard: AppControl['args'] = draft ? {
+    id: {type: 'string', enum: [draft.id]},
+    revision: {type: 'integer', minimum: draft.revision, maximum: draft.revision},
+  } : {};
+  const replacement = draft?.requestId ? 'always' as const : undefined;
+  const valid = current && draft.raw === undefined && !draft.issues.length;
+  // The visible record is identified without publishing its fields. A private export is
+  // saved locally and never advertises its file location to clients.
+  return {
+    scope: 'infographic', modal: open,
+    dirty: dirty ? 'unsaved infographic edits' : busy ? 'an infographic operation in progress' : undefined,
+    state: {
+      open, busy, loading: studio.loading, dirty, failed: !!studio.error,
+      ...(open && draft && {
+        id: draft.id, revision: draft.revision, shared: draft.shared, valid: !!valid,
+        issues: draft.issues.length, hasImage: !!draft.image, rendering: studio.rendering,
+        requestId: draft.requestId ?? null, previewFailed: !!studio.previewError,
+        preview: canvas && {width: canvas.width, height: canvas.height},
+        file: !file ? null : draft.shared ? file : {width: file.width, height: file.height, bytes: file.bytes},
+        ...(draft.shared && importDirectory && {importDirectory}),
+      }),
+    },
+    actions: {
+      create: editable && {
+        label: 'Create a new shared study infographic from supplied Japanese text. No network request.',
+        args: {source: {type: 'string', minLength: 1, maxLength: 80},
+          kind: {type: 'string', optional: true, enum: ['kanji', 'word', 'sentence']}},
+        run: ({source, kind}) => done(createShared(source, kind)),
+      },
+      fromRead: editable && !open && !!selectedLine.trim() && {
+        label: 'Make a private local infographic from the selected line in Read.',
+        run: () => done(studio.begin(selectedLine)),
+      },
+      open: editable && shared.length > 0 && {
+        label: 'Reopen a shared infographic by its stable draft id.',
+        args: {id: {type: 'string', enum: shared}},
+        run: ({id}) => done(studio.select(id)),
+      },
+      candidate: modify && {
+        label: 'Save a complete JSON candidate, retaining invalid fields or syntax for repair. Prefer patch for small changes.',
+        args: {...guard, raw: json}, nativeDecision: replacement,
+        run: ({raw}) => done(studio.commit({op: 'candidate', raw})),
+      },
+      patch: modify && {
+        label: 'Apply a JSON string containing an array of add, replace or remove operations at JSON Pointer paths.',
+        args: {...guard, patches: json}, nativeDecision: replacement,
+        run: ({patches: raw}) => {
+          let patches;
+          try { patches = JSON.parse(raw); } catch { throw new Error('Provide patches as a valid JSON array.'); }
+          if (!Array.isArray(patches) || !patches.length) throw new Error('Provide at least one patch.');
+          const next = applyPatches(draft.candidate, patches);
+          if (next.value === draft.candidate && next.issues.length) {
+            const issue = next.issues[0];
+            throw new Error(`${issue.path || 'Document'}: ${issue.message} Expected ${issue.expected}.`);
+          }
+          return done(studio.commit({op: 'patch', patches}));
+        },
+      },
+      restore: modify && (!!draft.good || draft.raw !== undefined) && {
+        label: 'Ask the learner to restore the previous valid content.', nativeDecision: 'always',
+        args: guard, run: () => done(studio.commit({op: 'restore'})),
+      },
+      request: ready && {
+        label: 'Request generation or editing in the assistant Inbox. Sharing a private draft requires approval.',
+        args: {...guard, instruction}, nativeDecision: draft.shared ? replacement : 'always',
+        run: args => done(studio.request(args.instruction)),
+      },
+      generate: ready && studio.canGenerate && {
+        label: 'Ask the learner to approve paid OpenRouter generation or editing.', nativeDecision: 'always',
+        args: {...guard, instruction}, run: args => { void studio.generate(args.instruction); },
+      },
+      cancel: open && busy === 'generate' && {
+        label: 'Cancel an OpenRouter request.', confirm: 'Cancel infographic generation? Charges may already apply.',
+        run: studio.cancel,
+      },
+      attach: modify && {
+        label: 'Attach an authorized local PNG, JPEG or WebP path or direct public HTTPS image. Outside the import folder, ask the learner.',
+        nativeDecision: draft.image || draft.requestId ? 'always' : 'conditional',
+        args: {...guard, source: {type: 'string', minLength: 1, maxLength: 4096}},
+        run: ({source}) => done(studio.attach(source)),
+      },
+      detach: modify && !!draft.image && {
+        label: 'Ask to remove the current picture.', nativeDecision: 'always', args: guard, run: () => done(studio.detach()),
+      },
+      validate: ready && {
+        label: 'Recheck the current candidate. Inspect issues with get_infographic on shared drafts.',
+        args: guard,
+        run: () => {
+          if (draft.raw === undefined && validateInfographic(draft.candidate).length !== draft.issues.length) {
+            throw new Error('The validation result changed. Reopen the draft.');
+          }
+        },
+      },
+      preview: ready && valid && {
+        label: 'Render the saved revision for preview. Verify pixel width and height.', args: guard,
+        run: () => done(studio.preview()),
+      },
+      export: ready && valid && !!canvas && {
+        label: 'Write a unique local AVIF in the app profile. Only shared drafts return a file path. No external delivery.',
+        args: guard, run: () => done(studio.exportAvif()),
+      },
+      close: open && !busy && !dirty && {label: 'Close the saved infographic editor.', run: studio.close},
+    },
+  };
+}
+
+export function useInfographicControls(studio: InfographicStudio, enabled: boolean, selectedLine: string,
+  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>) {
+  const [folder, setFolder] = useState('');
+  const needFolder = enabled && studio.open && studio.draft?.shared && !folder;
+  useEffect(() => {
+    if (needFolder) void getInfographicImportDirectory().then(setFolder, () => undefined);
+  }, [needFolder]);
+  useAppControls(enabled ? infographicScope(studio, selectedLine, folder, createShared) : null);
+}

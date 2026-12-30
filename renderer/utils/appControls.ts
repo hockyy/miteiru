@@ -13,6 +13,8 @@ export interface AppControl {
   run: (inputs: Record<string, any>) => unknown;
   /** A native decision. No MCP input can supply the answer. */
   confirm?: string | ((inputs: Record<string, any>) => string | undefined);
+  /** The native handler owns this prompt (for example a file chooser or network permission). */
+  nativeDecision?: 'always' | 'conditional';
   leavesPage?: boolean;
   resumesVideo?: boolean;
   /** Only a page that explicitly reports idle can offer clean shutdown. */
@@ -72,8 +74,8 @@ export class AppControls {
       view: (state.app as {view: string}).view, modal, unsaved, running: this.running, state,
       controls: [...actions].map(([id, action]) => ({
         id, label: action.label, inputs: action.args ?? {},
-        ...(typeof action.confirm === 'function' ? {mayRequireDecision: true} : {}),
-        ...(typeof action.confirm === 'string' || (action.leavesPage && unsaved.length) ||
+        ...(typeof action.confirm === 'function' || action.nativeDecision === 'conditional' ? {mayRequireDecision: true} : {}),
+        ...(typeof action.confirm === 'string' || action.nativeDecision === 'always' || (action.leavesPage && unsaved.length) ||
           (action.resumesVideo && playbackWarning) ? {requiresDecision: true} : {})
       }))
     };

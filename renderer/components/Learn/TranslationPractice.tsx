@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, ArrowRightLeft, BookOpen, BookOpenText, EyeOff, LoaderCircle, PencilLine, Plus, Repeat2, Sparkles, WholeWord,
+  ArrowRight, ArrowRightLeft, BookOpen, BookOpenText, EyeOff, ImagePlus, LoaderCircle, PencilLine, Plus, Repeat2, Sparkles, WholeWord,
 } from 'lucide-react';
 import { useTranslationPractice } from '../../hooks/useTranslationPractice';
 import { useAppControls } from '../../hooks/useAppControls';
 import { languageCodes } from '../../languages/manifest';
 import { formatKeys, hasCtrlModifier } from '../../utils/platform';
-import type { PracticeLevel } from '../../utils/translationPractice';
+import type { PracticeFeedback, PracticeLevel } from '../../utils/translationPractice';
 import { MEANING_KBD, UI_ACTION_BTN, UI_COLUMN_BG, UI_FIELD_INPUT, UI_HINT_TEXT, UI_SECTION, UI_SELECT } from '../UI';
 import { Button } from '../Utils/Button';
 import { PracticeDictionary } from './PracticeDictionary';
 import { EnglishDictionary } from './EnglishDictionary';
+import { fitsSheet, MAX_SHEET_SOURCE } from './InfographicSheets';
 import { PracticeInbox, type InboxState } from './PracticeInbox';
 import { PracticeReview } from './PracticeReview';
 import { CoveredTry, ReplacedAnswers, TryPicker, WaitingTry } from './PracticeTryCard';
@@ -30,6 +31,10 @@ interface Props {
   selectedLine: string;
   onOpenSettings: () => void;
   onMoveToAnalyzer: (text: string) => void;
+  /** Study sheets shared with assistants, listed below the exercises in Inbox. */
+  sheets?: React.ReactNode;
+  /** Open a private study sheet made from one review. Absent where sheets aren't available. */
+  onInfographic?: (feedback: PracticeFeedback) => Promise<boolean>;
 }
 
 // One Inbox row keeps at most this many reviewed tries, and as many answers replaced before a review.
@@ -109,6 +114,11 @@ export function TranslationPractice(props: Props) {
     setPendingLine('');
     return practice.sendTry(attempt, false);
   };
+  // A sheet uses exactly the review on screen: a checked Japanese answer, never a word map or a review behind a new try.
+  const sheetReview = props.onInfographic && phase === 'review' && targetLang === languageCodes.japanese && shownReview?.attempt
+    ? shownReview : null;
+  const sheetFits = !!sheetReview && fitsSheet(sheetReview.translation);
+  const makeSheet = () => props.onInfographic(sheetReview);
   const swap = () => { setPendingLine(''); practice.swapDirection(); };
   const reset = () => { setPendingLine(''); practice.reset(); };
   const sayAgain = () => { setPendingLine(''); practice.again(); };
@@ -154,9 +164,9 @@ export function TranslationPractice(props: Props) {
       dictionary: editing && showDictionary, inboxId: practice.inboxId || null,
       phase, card, requestId: practice.requestId || null, spoken: practice.spoken, peeking,
       tries: tries.length + (phase === 'waiting' ? 1 : 0), shownTry: review && tries.length ? shownTry + 1 : null,
-      feedback: feedback && {
-        correct: feedback.correct, changes: feedback.changes.length, words: feedback.words.length,
-        hasExplanation: !!feedback.explanation,
+      feedback: shownReview && {
+        correct: shownReview.correct, changes: shownReview.changes.length, words: shownReview.words.length,
+        hasExplanation: !!shownReview.explanation,
       },
     } : { visible },
     actions: {
@@ -215,6 +225,15 @@ export function TranslationPractice(props: Props) {
         args: { number: { type: 'integer', minimum: 1, maximum: tries.length } },
         run: ({number}) => setPicked({ card, index: number - 1 }),
       },
+      infographic: editable && sheetFits && {
+        label: 'Make a private study sheet from the review on screen and open its editor. Nothing is shared.',
+        args: {
+          card: { type: 'string', enum: [card] },
+          // A result outside Inbox has no numbered tries. It counts as try 1.
+          number: { type: 'integer', minimum: Math.max(shownTry, 0) + 1, maximum: Math.max(shownTry, 0) + 1 },
+        },
+        run: async () => { if (!await makeSheet()) throw new Error('The study sheet was not created. Check Miteiru.'); },
+      },
       swap: editable && { label: 'Switch translation direction, keeping both drafts.', run: swap },
       provider: editable && {
         label: 'Select a review provider.', args: { provider: { type: 'string', enum: ['assistant', 'openrouter'] } },
@@ -269,12 +288,12 @@ export function TranslationPractice(props: Props) {
             {busy && <Button type="secondary" size="small" onPress={practice.cancel}>Cancel</Button>}
           </div>
         )}
-        {inInbox ? <PracticeInbox visible={props.visible} hasDraft={unsaved ? hasDraft : undefined} inbox={inbox} busy={!!busy} onOpenSettings={onOpenSettings} onOpen={item => {
+        {inInbox ? <><PracticeInbox visible={props.visible} hasDraft={unsaved ? hasDraft : undefined} inbox={inbox} busy={!!busy} onOpenSettings={onOpenSettings} onOpen={item => {
           setPendingLine('');
           practice.openItem(item);
           setProvider('assistant');
           onView('practice');
-        }} /> : <>
+        }} />{props.sheets}</> : <>
           {languages && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button type="button" onClick={swap} disabled={locked}
@@ -342,6 +361,9 @@ export function TranslationPractice(props: Props) {
                 {feedback && !full && shownTry === tries.length - 1 && <Button type="secondary" size="small" disabled={locked} onPress={practice.revise}>
                   <PencilLine size={15} aria-hidden="true" /> {feedback.attempt ? 'Edit & retry' : 'Try translating'}
                 </Button>}
+                {sheetReview && (sheetFits ? <Button type="secondary" size="small" disabled={locked} onPress={() => void makeSheet()}>
+                  <ImagePlus size={15} aria-hidden="true" /> Make a study sheet
+                </Button> : <span className={UI_HINT_TEXT}>Study sheets fit up to {MAX_SHEET_SOURCE} characters.</span>)}
                 <Button type="secondary" size="small" disabled={locked} onPress={reset}>
                   <Plus size={15} aria-hidden="true" /> My own sentence
                 </Button>

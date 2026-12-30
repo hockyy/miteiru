@@ -6,6 +6,7 @@ mod macos_drop;
 #[cfg(windows)]
 mod webview2;
 mod frontend_server;
+mod infographic;
 pub mod mcp_bridge;
 mod player;
 mod sys;
@@ -107,6 +108,10 @@ pub fn run() {
       sys::japanese::japanese_tokenize,
       sys::japanese::japanese_tokenize_batch,
       http::http_request,
+      infographic::infographic_import_directory,
+      infographic::infographic_import_image,
+      infographic::infographic_read_image,
+      infographic::infographic_export,
       shell::shell_open_external,
       shell::shell_open_path,
       shell::shell_show_item,

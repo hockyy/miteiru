@@ -1,7 +1,8 @@
 import React from 'react';
-import { BookOpen, Captions, Layers, Languages, Sparkles } from 'lucide-react';
+import { BookOpen, Captions, ImagePlus, Layers, Languages, Sparkles } from 'lucide-react';
 import { MiteiruSubtitleSlot, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL, UI_TEXTAREA } from '../UI';
 import { Button } from '../Utils/Button';
+import { fitsSheet, MAX_SHEET_SOURCE } from './InfographicSheets';
 
 interface StudyReaderProps {
   languageName: string;
@@ -22,6 +23,10 @@ interface StudyReaderProps {
   onAnalyze: () => void;
   onBuildAnkiCard: () => void;
   onOpenSettings: () => void;
+  /** Make or reopen a study sheet for the selected line. Absent where sheets aren't available. */
+  onStudySheet?: () => void;
+  hasStudySheet?: boolean;
+  studySheets?: React.ReactNode;
 }
 
 const action = 'py-1.5';
@@ -30,6 +35,7 @@ export function StudyReader({
   languageName, sentenceInput, directInput, onInput, subtitle, grammar,
   onLiveCaptions, translation, onTranslate, autoTranslate, onToggleAutoTranslate,
   hasApiKey, analysis, isAnalyzing, isBuildingAnkiCard, onAnalyze, onBuildAnkiCard, onOpenSettings,
+  onStudySheet, hasStudySheet, studySheets,
 }: StudyReaderProps) {
   const hasText = !!directInput.trim();
 
@@ -73,6 +79,11 @@ export function StudyReader({
                 className={autoTranslate ? 'border-blue-300 bg-blue-100 py-1.5 text-blue-900' : action}>
                 {autoTranslate ? 'Stop auto-translate' : 'Auto-translate'}
               </Button>
+              {onStudySheet && fitsSheet(directInput) && (
+                <Button type="primary" size="small" className={action} onPress={onStudySheet}>
+                  <ImagePlus size={15} aria-hidden="true" /> {hasStudySheet ? 'Open study sheet' : 'Make a study sheet'}
+                </Button>
+              )}
               {hasApiKey ? (
                 <>
                   <Button type="secondary" size="small" className={analysis ? 'border-blue-300 bg-blue-100 py-1.5 text-blue-900' : action}
@@ -90,6 +101,9 @@ export function StudyReader({
                   Set up AI tools
                 </Button>
               )}
+              {onStudySheet && !fitsSheet(directInput) && (
+                <span className={UI_HINT_TEXT}>Study sheets fit up to {MAX_SHEET_SOURCE} characters.</span>
+              )}
             </div>
             {analysis}
             {translation && (
@@ -102,6 +116,7 @@ export function StudyReader({
         )}
       </section>
       {hasText && grammar}
+      {studySheets}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -180,9 +180,9 @@ async function checkSpokenPractice() {
   }
   assert.equal(otherIds.size, 5);
   await act('study.view', {view: 'practice'});
-  const sentence = 'I bought two books.';
-  const attempts = ['本を買った。', '本を二冊買う。', '本を二冊買いました。'];
-  const reasons = ['Include the number of books.', 'Use the past tense.', 'The number and tense both work.'];
+  const sentence = 'I used to exercise every day.';
+  const attempts = ['以前は毎日運動しています。', '以前は毎日運動しました。', '以前は毎日運動していました。'];
+  const reasons = ['“Used to” places the habit in the past.', 'Use the past habitual form.', 'The frequency and tense both work.'];
   const redacted = () => {
     for (const text of [sentence, ...attempts, ...reasons]) assert.ok(!JSON.stringify(snapshot).includes(text));
   };
@@ -243,8 +243,9 @@ async function checkSpokenPractice() {
     const correct = index === attempts.length - 1;
     const response = JSON.stringify({
       correct, translation: attempts.at(-1), explanation: reasons[index],
-      changes: correct ? [] : [{original: attempt, replacement: attempts.at(-1), explanation: reasons[index]}],
-      words: [{source: 'two', replacement: '二冊', gloss: 'two books', reading: 'にさつ'}],
+      changes: correct ? [] : [{source: 'used to', original: index ? 'しました' : 'しています', replacement: 'していました',
+        explanation: index ? 'Show a repeated past habit.' : '以前は sets a past time frame. End the verb with ていました.'}],
+      words: [{source: 'exercise', replacement: '運動', gloss: 'exercise', reading: 'うんどう'}],
     });
     assert.ok((await tool('answer_practice_request', {id, response})).answered);
     await waitFor(s => s.state.practice?.phase === 'review' && s.state.practice.tries === index + 1,
@@ -270,11 +271,53 @@ async function checkSpokenPractice() {
     assert.equal(item.feedback.sentence, sentence);
     assert.equal(item.feedback.attempt, attempts[index]);
     assert.equal(item.feedback.translation, attempts.at(-1));
-    assert.equal(item.feedback.words[0].reading, 'にさつ');
+    assert.equal(item.feedback.words[0].reading, 'うんどう');
     assert.equal(item.feedback.changes.length, index < 2 ? 1 : 0);
   }
   redacted();
   return row.id;
+}
+
+async function checkReviewSheet(rowId) {
+  const initial = savedInbox();
+  const first = initial.find(row => row.id === rowId).earlier[0];
+  const {card, shownTry} = snapshot.state.practice;
+  assert.equal(shownTry, 1);
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'practice.infographic',
+    inputs: {card, number: 2}}));
+  await act('practice.infographic', {card, number: 1});
+  assert.equal(snapshot.modal, 'infographic');
+  const {id, revision, shared} = snapshot.state.infographic;
+  assert.equal(shared, false);
+  assert.ok(!control('infographic.patch') && !control('app.quit'));
+  assert.ok(control('infographic.request').requiresDecision);
+  await assert.rejects(tool('get_infographic', {id}));
+  assert.ok(!(await tool('list_infographics')).drafts.some(row => row.id === id));
+  const {candidate} = JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).infographic.drafts.find(row => row.id === id);
+  assert.equal(candidate.source, first.feedback.translation);
+  assert.equal(candidate.meaning, first.feedback.sentence);
+  assert.equal(candidate.review.attempt, first.attempt);
+  assert.equal(candidate.review.summary, first.feedback.explanation);
+  assert.deepEqual(candidate.review.edits, [{
+    before: 'しています', after: 'していました', explanation: first.feedback.changes[0].explanation,
+  }]);
+  await waitFor(() => control('infographic.export'), 'private study sheet preview');
+  await act('infographic.export', {id, revision});
+  const file = snapshot.state.infographic.file;
+  assert.ok(file.bytes > 1000 && !file.path);
+  const privateExport = readdirSync(join(profile, 'Exports')).find(name => name.includes(id) && name.endsWith('.avif'));
+  assert.ok(privateExport);
+  const avif = join(profile, 'Exports', privateExport);
+  assert.equal(readFileSync(avif).length, file.bytes);
+  execFileSync('ffmpeg', ['-v', 'error', '-i', avif, '-frames:v', '1', '-f', 'null', '-'], {windowsHide: true});
+  const {retainReviewExample} = await import('./testInfographicMcp.mjs');
+  retainReviewExample(profile, avif);
+  for (const text of [candidate.source, candidate.meaning, first.attempt, first.feedback.explanation]) {
+    assert.ok(!JSON.stringify(snapshot).includes(text));
+  }
+  await act('infographic.close');
+  assert.equal(snapshot.state.practice.shownTry, 1);
+  assert.deepEqual(savedInbox(), initial);
 }
 
 async function checkLearning() {
@@ -429,6 +472,9 @@ try {
   await checkLearning();
   await checkVideo();
   const spokenRow = await checkSpokenPractice();
+  const sheets = process.platform === 'win32' && await import('./testInfographicMcp.mjs');
+  const helpers = {act, tool, waitFor, control, profile, getSnapshot: () => snapshot};
+  const examples = sheets && await sheets.checkInfographics(helpers);
 
   // A long-lived bridge must rediscover a new port/token. Never restart anything outside this test.
   const oldInstance = snapshot.instance;
@@ -455,12 +501,16 @@ try {
   await act('study.view', {view: 'inbox'});
   assert.deepEqual(savedInbox(), allReviews);
   assert.ok(snapshot.state.inbox.items.some(row => row.id === spokenRow && row.tries === 3 && row.ready));
+  if (sheets) await sheets.checkReopenedInfographics(helpers, examples);
   await act('inbox.open', {id: spokenRow});
   assert.equal(snapshot.state.practice.tries, 3);
   assert.equal(snapshot.state.practice.feedback.correct, true);
   for (const number of [1, 2, 3]) {
     await act('practice.showTry', {number});
     assert.equal(snapshot.state.practice.shownTry, number);
+    assert.equal(snapshot.state.practice.feedback.correct, number === 3);
+    assert.equal(snapshot.state.practice.feedback.changes, number === 3 ? 0 : 1);
+    if (sheets && number === 1) await checkReviewSheet(spokenRow);
   }
   await act('practice.again');
   const reopen = control('practice.try');
@@ -471,6 +521,16 @@ try {
   await act('study.panel', {panel: 'sentences', open: true});
   await act('study.line', {index: 1});
   assert.equal(snapshot.state.study.selectedIndex, 1);
+  if (sheets) {
+    await waitFor(() => control('infographic.fromRead'), 'selected line available for a private sheet');
+    await act('infographic.fromRead');
+    const {id, shared} = snapshot.state.infographic;
+    assert.equal(shared, false);
+    const saved = JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).infographic.drafts;
+    assert.equal(saved.find(item => item.id === id).source, '本を買いました。');
+    await act('infographic.close');
+    assert.equal(snapshot.state.study.selectedIndex, 1);
+  }
   assert.ok(control('app.home').requiresDecision && control('study.read').requiresDecision);
   assert.ok(!control('app.quit'));
   console.log('Passed native MCP app workflow and both reconnections.');

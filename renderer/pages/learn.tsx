@@ -35,10 +35,13 @@ import type {GrammarRequest} from "../hooks/useGrammarStudy";
 import type {JpGrammarEntry} from "../types/jpGrammar";
 import {AIAnalysisPanel} from "../components/Learn/AIAnalysisPanel";
 import {AnkiCardBuilderPanel} from "../components/Learn/AnkiCardBuilderPanel";
+import {InfographicPanel} from "../components/Learn/InfographicPanel";
+import {SharedSheets, StudySheets} from "../components/Learn/InfographicSheets";
 // Translation lives in Tools. Analysis stays beside the selected line in Read.
 // OpenRouter key/model: LearningSidebar.tsx | OCR (unused here): components/Utils/ImageOCR.tsx
 import {useSentenceAnalysis} from "../hooks/useSentenceAnalysis";
 import {useSentenceAnki} from "../hooks/useSentenceAnki";
+import {useStudyInfographics} from "../hooks/useStudyInfographics";
 import {splitIntoLines} from "../utils/textUtils";
 import {getLanguageDisplayName, languageCodes} from "../languages/manifest";
 import useLiveCaptions from "../hooks/useLiveCaptions";
@@ -122,6 +125,14 @@ function Learn() {
   const isJapanese = tokenizerModeLoaded && lang === languageCodes.japanese;
   const openSettings = useCallback(() => setShowSidebar(true), []);
   const languageName = getLanguageDisplayName(lang);
+  // Study sheets need the Japanese dictionary and the picture encoder in the Windows app.
+  const canMakeSheets = isJapanese && window.miteiru?.platform === 'win32';
+  const studio = useStudyInfographics({lang, selectedLine: directInput, openRouterApiKey, openRouterModel});
+  const sheetFor = (text: string) => studio.drafts.find(draft => draft.source === text.trim());
+  const openStudySheet = (text: string) => {
+    const saved = sheetFor(text);
+    void (saved ? studio.select(saved.id) : studio.begin(text.trim()));
+  };
 
   const {
     showVocabSidebar,
@@ -390,7 +401,7 @@ function Learn() {
         <Head>
           <title>{getMiteiruAppName()}</title>
         </Head>
-        <div
+        <div inert={studio.open}
             className={"flex flex-col justify-center items-center bg-white min-h-screen w-[100vw]"}>
           <MeaningBox 
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
@@ -414,7 +425,8 @@ function Learn() {
             panels={panels} language={languageName} view={view} onView={showView}
             liveStatus={liveCaptions.error && liveCaptions.supported ? 'error' : liveCaptions.state}
             micActive={liveCaptions.running && liveCaptions.source?.options.kind === 'mic'}
-            saving={inbox.saving} inboxCount={inbox.items.length} lineCount={sentences.length}
+            saving={inbox.saving} lineCount={sentences.length}
+            inboxCount={inbox.items.length + (canMakeSheets ? studio.drafts.filter(draft => draft.shared).length : 0)}
             onHome={() => router.push('/home')} onVideo={() => router.push('/video?continue=1')}
             onSettings={openSettings} tool={activeTool} onTool={chooseTool} canExplore={canExplore} japanese={isJapanese}
             reference={<>
@@ -431,6 +443,7 @@ function Learn() {
               {grammar && isJapanese && <div className="h-full" hidden={activeTool !== 'grammar'}>
                 <GrammarStudyPanel request={grammar} visible={panels.tools && activeTool === 'grammar'} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
                   onMoveToAnalyzer={readText} onAppendToAnalyzer={text => { handleAppendToAnalyzer(text); showView('closed'); }}
+                  onStudySheet={canMakeSheets ? text => studio.begin(text.trim()) : undefined}
                   tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
                   onClose={() => { setGrammar(null); chooseTool('translate'); }}/>
               </div>}
@@ -471,12 +484,15 @@ function Learn() {
                   autoTranslate={isAutoTranslating} onToggleAutoTranslate={toggleAutoTranslate}
                   hasApiKey={hasApiKey} isAnalyzing={isAnalyzing} isBuildingAnkiCard={isBuildingAnkiCard}
                   onAnalyze={handleAnalyzeSentence} onBuildAnkiCard={handleBuildAnkiCard} onOpenSettings={openSettings}
+                  onStudySheet={canMakeSheets ? () => openStudySheet(directInput) : undefined} hasStudySheet={!!sheetFor(directInput)}
+                  studySheets={canMakeSheets && <StudySheets studio={studio}/>}
                 />}
               </div>
             </div>
             <TranslationPractice key={lang} visible={panels.document} open={practiceOpen} view={practiceView} onView={showView}
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
               inbox={inbox} selectedLine={directInput} onLookup={setMeaning}
+              sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromReview : undefined}
               onOpenSettings={openSettings} onMoveToAnalyzer={readText}/>
           </StudyWorkspace>
           <VocabSidebar
@@ -497,6 +513,7 @@ function Learn() {
               tokenizeMiteiru={tokenizeMiteiru}
           />
         </div>
+        <InfographicPanel studio={studio}/>
       </React.Fragment>
   )
 }

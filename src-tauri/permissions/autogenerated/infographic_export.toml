@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-infographic-export"
+description = "Enables the infographic_export command without any pre-configured scope."
+commands.allow = ["infographic_export"]
+
+[[permission]]
+identifier = "deny-infographic-export"
+description = "Denies the infographic_export command without any pre-configured scope."
+commands.deny = ["infographic_export"]

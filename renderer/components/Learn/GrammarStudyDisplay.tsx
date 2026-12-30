@@ -29,6 +29,7 @@ interface GrammarStudyDisplayProps {
   onPrevious: () => void;
   onNext: () => void;
   onMoveToAnalyzer: (text: string) => void;
+  onStudySheet?: (sentence: string) => void;
   onCopyExamplesToAnalyzer: (mode: 'replace' | 'append') => void;
   onClose: () => void;
 }
@@ -45,6 +46,7 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
   onPrevious,
   onNext,
   onMoveToAnalyzer,
+  onStudySheet,
   onCopyExamplesToAnalyzer,
   onClose,
 }) => {
@@ -152,7 +154,7 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
                 onClick={saveExample}>{saving ? 'Saving…' : 'Save example'}</button>}
           {failed && !saved && <span role="alert" className="text-xs text-red-800">Could not save. Try again.</span>}
         </GrammarLessonCard>
-        <GrammarLines visible={visible} entry={entry} notes={notes} onAnalyze={onMoveToAnalyzer} />
+        <GrammarLines visible={visible} entry={entry} notes={notes} onAnalyze={onMoveToAnalyzer} onStudySheet={onStudySheet} />
         {hasSavedNotes && (
           <div className="space-y-3 border-t border-indigo-200 pt-3">
             {entry.userData?.usageNote && (
