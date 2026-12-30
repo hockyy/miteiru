@@ -94,7 +94,8 @@ export function Notes({notes, attempt, active, onHover, onPlay}: {
         </span>
         {!note.soft && <button type="button" onClick={() => onPlay(note)} onFocus={() => onHover([index])} onBlur={() => onHover([])}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-bold text-blue-900 hover:bg-yellow-100"
-          title="Hear just this part, slowly" aria-label={`Hear this part slowly: ${title}`}>
+          title={index === 0 ? 'Hear this part slowly (Alt + H while typing)' : 'Hear just this part, slowly'}
+          aria-keyshortcuts={index === 0 ? 'Alt+H H' : undefined} aria-label={`Hear this part slowly: ${title}`}>
           <Volume1 size={15} aria-hidden="true"/> Hear it
         </button>}
       </li>;

@@ -96,7 +96,7 @@ test('page shortcuts wait for the input method, and typing keeps its letters', (
   const typing = {typing: true};
   // Choosing kanji uses the arrows, Escape and Enter. None of them may move the page or close the dictionary.
   for (const composing of [{isComposing: true}, {keyCode: 229}]) {
-    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'r', 'e']) {
+    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'r', 'e', 'h']) {
       for (const at of [{}, typing, {word: true}, {word: true, ...typing}, {watching: true}]) assert.equal(press(key, {...composing, altKey: true}, at), null, `${key} ${JSON.stringify(at)}`);
       assert.equal(press(key, composing, {word: true}), null);
     }
@@ -105,6 +105,8 @@ test('page shortcuts wait for the input method, and typing keeps its letters', (
   assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown', 'Escape'].map(key => press(key, {}, typing)), [null, null, null, null, null]);
   assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown'].map(key => press(key, {altKey: true}, typing)), ['hear', 'toggle', 'previous', 'next']);
   assert.equal(press('r', {altKey: true}), null);
+  assert.deepEqual([press('h'), press('h', {}, typing), press('h', {altKey: true}, typing), press('h', {}, {watching: true})],
+    ['hearMiss', null, 'hearMiss', null]);
   // Reloading, copying and other browser shortcuts stay what they are.
   assert.equal(press('r', {ctrlKey: true}), null);
   assert.equal(press('r', {metaKey: true}), null);
@@ -123,6 +125,8 @@ test('an open line shows blanks, marks and advice without a covered word in the 
   const words = text(html);
   assert.match(words, /1 of 4 words caught 1 more than last time/);
   assert.match(words, /5 beats missing/);
+  assert.match(words, /Alt \+ H/);
+  assert.equal(html.match(/aria-keyshortcuts="Alt\+H H"/g)?.length, 1);
   assert.match(html, /aria-label="Word 2, still open, 2 beats\. Show the first sound"/);
   assert.match(html, /aria-label="Word 3, almost, 2 beats, starts with や\. Open the word"/);
   assert.match(words, /とんだ 飛んだ/);
@@ -244,6 +248,21 @@ test('an assistant can work the line, but replacing or sharing what the learner 
   assert.ok(!dictated.has('ask')!.requiresDecision && !dictated.has('write')!.requiresDecision);
   await dictated.act('ask');
   assert.equal(dictated.calls.length, 1);
+});
+
+test('slow replay addresses a missed sound without revealing an answer or spending a hint', async () => {
+  const {page: target, calls} = page();
+  target.player.isPaused = () => false;
+  target.playPart = range => { calls.push(['part', range.startMs, range.endMs]); };
+  const {act, state} = register(target);
+  assert.deepEqual(state.japanese.listenFor, ['different']);
+  await act('hear');
+  await act('hear', {issue: 1});
+  await assert.rejects(act('hear', {issue: 2}), /from 1 to 1/);
+  assert.deepEqual(calls, [['part', 0, 500], ['part', 0, 500]]);
+  assert.ok(!register({...target, watching: true}).has('hear'));
+  assert.ok(!register({...target, desk: {...target.desk, clip: {...target.desk.clip!, track: 'id'}}}).has('hear'));
+  assert.ok(!register(page({}, view()).page).has('hear'));
 });
 
 test('a subtitle still being saved is unsaved work, and a busy desk offers nothing to change', () => {

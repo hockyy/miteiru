@@ -25,6 +25,7 @@ import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
 import {deskKey, isMissed, lineDone, nextOpenLine, toSrt, trackNames, TRACKS} from '../utils/subtitling';
+import {withSubtitlingReadings} from '../utils/subtitlingReadings';
 import {getMiteiruAppName} from '../utils/utils';
 
 /** A part of a line is hard to place without a little of what's around it. */
@@ -112,30 +113,37 @@ function Subtitling() {
   }, [clip, flush]);
   const leaveClip = useCallback(async () => { stopWatching(); setDrill([]); setMeaning(''); return closeClip(); }, [closeClip, setMeaning, stopWatching]);
 
-  useSubtitlingControls({desk: {...desk, closeClip: leaveClip}, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save,
+  useSubtitlingControls({desk: {...desk, closeClip: leaveClip}, player, ready, watching, shown, playLine, playPart, openLine, watch, stopWatching, setShown, save,
     missed: missed.length, drilling: drill.length > 0 ? left.length : null, redo, nextLine: nextLine || undefined});
 
+  const firstMiss = phase === 'ready' && track === 'ja' && line?.ja.open && line.ja.checked?.trim()
+    ? line.ja.check?.notes.find(note => !note.soft) : undefined;
   useEffect(() => {
     if (!place && !meaning) return;
     const hear = () => watching ? resume() : playLine();
     const run = {
       closeWord: () => setMeaning(''), hear, toggle: () => playing ? pause() : hear(), stopWatching,
+      hearMiss: firstMiss && (() => playPart(firstMiss)),
       previous: () => { void openLine(index - 1); }, next: () => { void openLine(index + 1); },
     };
     const onKey = (event: KeyboardEvent) => {
       const key = deskKey(event, {typing: isTextEntryTarget(event.target), word: !!meaning, watching});
-      if (!key) return;
+      const action = key && run[key];
+      if (!action) return;
       event.preventDefault();
-      run[key]();
+      if (!event.repeat || key !== 'hearMiss') action();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [place, meaning, watching, index, openLine, playLine, pause, playing, resume, stopWatching, setMeaning]);
+  }, [place, meaning, watching, index, openLine, playLine, playPart, firstMiss, pause, playing, resume, stopWatching, setMeaning]);
 
   const at = useLineAt(clock, lines);
   const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''})) : [{lang: track, text}];
   const translated = !!line && (line.translations.en.compared || line.translations.id.compared);
-  const renderLine = (value: string) => <MiteiruSubtitleSlot className="overflow-x-auto px-2 py-3"><LiveCaptionOverlay caption={value} lang={languageCodes.japanese} tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
+  // A speaker can use a different reading from the dictionary. Only the revealed line gets the clip's readings.
+  const tokenizeAnswer = useCallback(async (value: string) =>
+    withSubtitlingReadings(await tokenizeMiteiru(value), line?.answer), [tokenizeMiteiru, line?.answer]);
+  const renderLine = (value: string) => <MiteiruSubtitleSlot className="overflow-x-auto px-2 py-3"><LiveCaptionOverlay caption={value} lang={languageCodes.japanese} tokenizeMiteiru={tokenizeAnswer} setMeaning={setMeaning}
     // Meanings under the words would do the translating, so they wait until the learner has written one.
     subtitleStyling={{...styling, showMeaning: styling.showMeaning && translated, text: {...styling.text, fontSize: `${Math.min(34, parseFloat(styling.text.fontSize) || 34)}px`}}}
     getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState} setRubyCopyContent={setRuby}/></MiteiruSubtitleSlot>;

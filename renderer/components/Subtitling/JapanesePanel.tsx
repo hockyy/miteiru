@@ -89,7 +89,9 @@ function Listening({line, text, busy, input, onText, onCheck, onHint, onReveal, 
         <Notes notes={notes} attempt={checked} active={active} onHover={setActive} onPlay={(note: Note) => onPlay(note)}/>
       </div>}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-50 px-4 py-3">
-        <p className={UI_HINT_TEXT}>Listen, change your answer, then check again.</p>
+        <p className={UI_HINT_TEXT}>{checked.trim() && notes.some(note => !note.soft)
+          ? <>Press <kbd className="font-bold">Alt + H</kbd> while typing to hear the first correction slowly.</>
+          : 'Listen, change your answer, then check again.'}</p>
         <Button type="secondary" size="small" disabled={busy} onPress={onReveal}><Eye size={15} aria-hidden="true"/> Show the line</Button>
       </div>
     </section>}

@@ -101,7 +101,7 @@ export function nextOpenLine(lines: LineSummary[], from: number, wanted: (line: 
 }
 
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing' | 'keyCode' | 'defaultPrevented'>;
-export type DeskKey = 'closeWord' | 'hear' | 'toggle' | 'previous' | 'next' | 'stopWatching';
+export type DeskKey = 'closeWord' | 'hear' | 'hearMiss' | 'toggle' | 'previous' | 'next' | 'stopWatching';
 
 /**
  * What a key does on the whole page. R, E and the arrows are the video page's keys. While typing they need Alt.
@@ -117,6 +117,7 @@ export function deskKey(event: KeyPress, {typing, word, watching}: {typing: bool
   if (event.code === 'KeyR') return 'hear';
   if (event.code === 'KeyE') return 'toggle';
   if (watching) return null;
+  if (event.code === 'KeyH') return 'hearMiss';
   return event.code === 'ArrowUp' ? 'previous' : event.code === 'ArrowDown' ? 'next' : null;
 }
 

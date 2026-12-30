@@ -1,6 +1,7 @@
 import {useRef} from 'react';
 import type {Track, Translation} from '../../main/subtitling/types';
 import type {AppScope} from '../utils/appControls';
+import type {ClipRange} from '../utils/linePlayback';
 import {TRACKS} from '../utils/subtitling';
 import {waitForPlayer} from '../utils/videoAppControls';
 import {useAppControls} from './useAppControls';
@@ -14,6 +15,7 @@ export interface SubtitlingPage {
   watching: boolean;
   shown: Track[];
   playLine: () => void;
+  playPart: (range: ClipRange) => void;
   openLine: (index: number, track?: Track) => Promise<unknown>;
   watch: (fromMs?: number) => void;
   stopWatching: () => void;
@@ -61,6 +63,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
   const own = track === 'ja' ? null : line.translations[track];
   const {ja} = line;
   const check = ja.check;
+  const misses = check?.notes.filter(note => !note.soft) ?? [];
   const editing = idle && !watching;
   const playable = ready && player.phase === 'ready';
   const blanks = check?.tiles.flatMap((tile, i) => tile.state === 'missed' || tile.state === 'close' ? [i + 1] : []) ?? [];
@@ -76,7 +79,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       track, hasText: !!text.trim(), saved: saveState === 'saved', missed, missedLeft: drilling,
       japanese: {
         open: ja.open, ending: ja.ending, tries: ja.tries.length, checked: ja.checked !== undefined,
-        ...(check ? {caught: check.caught, total: check.total, blanks, listenFor: check.notes.filter(note => !note.soft).map(note => note.kind)} : {}),
+        ...(check ? {caught: check.caught, total: check.total, blanks, listenFor: misses.map(note => note.kind)} : {}),
       },
       ...(own ? {translation: {offered: own.offered, compared: own.compared, verdict: own.verdict, waiting: own.waiting?.id ?? null, reviews: own.reviews.length}} : {}),
       player: {
@@ -103,6 +106,14 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         run: () => { if (watching) player.resume(); else playLine(); return waitForPlayer(() => !player.isPaused()); },
       },
       pause: playable && {label: 'Pause.', run: () => { player.pause(); return waitForPlayer(player.isPaused); }},
+      hear: playable && editing && track === 'ja' && ja.open && !!ja.checked?.trim() && misses.length > 0 && {
+        label: 'Play one missed part slowly, once. Count from 1 in japanese.listenFor. The answer stays hidden.',
+        args: {issue: {type: 'integer', minimum: 1, maximum: misses.length, optional: true}},
+        run: args => {
+          page.playPart(misses[(args.issue ?? 1) - 1]);
+          return waitForPlayer(() => !player.isPaused());
+        },
+      },
       speed: playable && {
         label: 'Set the playback speed.', args: {rate: {type: 'number', minimum: 0.5, maximum: 1}}, run: args => player.changeSpeed(args.rate),
       },

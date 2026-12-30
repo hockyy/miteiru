@@ -1,5 +1,6 @@
 // Subtitling practice in the real app: a hidden window, real mpv and generated clips, driven only through its MCP controls.
 //   node scripts/testSubtitlingMcp.mjs                                 the checkout's debug build
+//   node scripts/testSubtitlingMcp.mjs --release <pack directory>      the checkout's release build
 //   node scripts/testSubtitlingMcp.mjs --installed <pack directory>    the installed Windows build (docs/LOCAL_API.md)
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
@@ -11,10 +12,11 @@ import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const installed = process.argv[2] === '--installed';
-assert.ok(!process.argv[2] || (installed && process.platform === 'win32' && process.argv[3]),
-  'Usage: node scripts/testSubtitlingMcp.mjs [--installed <verified pack directory>]');
+const release = process.argv[2] === '--release';
+assert.ok(!process.argv[2] || ((installed || release) && process.platform === 'win32' && process.argv[3]),
+  'Usage: node scripts/testSubtitlingMcp.mjs [--installed|--release <verified pack directory>]');
 const exe = installed ? join(process.env.LOCALAPPDATA, 'Miteiru', 'miteiru.exe')
-  : resolve('src-tauri/target/debug/miteiru' + (process.platform === 'win32' ? '.exe' : ''));
+  : resolve('src-tauri/target', release ? 'release' : 'debug', 'miteiru' + (process.platform === 'win32' ? '.exe' : ''));
 const profile = mkdtempSync(join(tmpdir(), 'miteiru-mcp-test-'));
 const env = {...process.env, MITEIRU_USER_DATA_DIR: profile, MITEIRU_MCP_TEST: '1', MITEIRU_MUTED: '1'};
 delete env.MITEIRU_SMOKE_TEST;
@@ -170,6 +172,17 @@ async function checkPlayback() {
 
 async function checkJapanese() {
   await go('line', {number: 1});
+  assert.ok(!control('subtitling.hear'));
+  await go('write', {text: 'choto matte'});
+  await go('check');
+  assert.deepEqual(state().japanese.listenFor, ['stop']);
+  await go('loop', {on: true});
+  await go('hear', {issue: 1});
+  await stopsAt(1.12, 'a slow correction ends just after the missed word');
+  await delay(320);
+  snapshot = await tool('inspect_app');
+  assert.deepEqual([state().player.playing, state().player.loop, state().japanese.open, state().japanese.tries], [false, true, true, 1]);
+  await go('loop', {on: false});
   await go('write', {text: 'chotto mate'});
   await go('check');
   assert.deepEqual([state().japanese.open, state().japanese.caught, state().japanese.total, state().japanese.listenFor, state().japanese.blanks], [true, 1, 2, ['stop'], [2]]);
@@ -180,7 +193,8 @@ async function checkJapanese() {
   assert.deepEqual([state().japanese.open, state().japanese.listenFor], [true, ['extra']], 'An added “not” is never right');
   await go('write', {text: 'ちょっと、まって！'});
   await go('check');
-  assert.deepEqual([state().japanese.open, state().japanese.ending, state().japanese.tries], [false, 'caught', 3]);
+  assert.deepEqual([state().japanese.open, state().japanese.ending, state().japanese.tries], [false, 'caught', 4]);
+  assert.ok(!control('subtitling.hear'));
   await go('again');
   assert.deepEqual([state().japanese.open, state().japanese.ending, state().hasText], [true, 'caught', false]);
   await go('reveal');
@@ -267,7 +281,7 @@ async function checkResume() {
 }
 
 try {
-  if (installed) {
+  if (installed || release) {
     const {prepareTestPacks} = await import('./testAppMcpPacks.mjs');
     await prepareTestPacks(profile, exe, resolve(process.argv[3]));
   } else copyPacks();
@@ -281,7 +295,7 @@ try {
     await step();
     console.log(`${name} ✓ ${((Date.now() - from) / 1000).toFixed(1)} s`);
   }
-  console.log('Subtitling practice works in the ' + (installed ? 'installed' : 'debug') + ' app.');
+  console.log('Subtitling practice works in the ' + (installed ? 'installed' : release ? 'release' : 'debug') + ' app.');
 } finally {
   await stop(bridge);
   await stop(app);

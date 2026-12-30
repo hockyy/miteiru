@@ -18,10 +18,14 @@ If you can't catch anything yet, **Show me the blanks** tells you how many words
 | --- | --- | --- |
 | Check or compare | Enter | |
 | Hear the line | Alt + R | R |
+| Hear the first missed part slowly | Alt + H | H |
 | Play or pause | Alt + E | E |
 | Previous or next line | Alt + ↑ / ↓ | ↑ / ↓ |
 
-Enter also works with a Japanese input method: the first press chooses the kanji, the next one checks.
+With a Japanese input method, the first Enter chooses the kanji and the next one checks.
+After a check, **Alt + H** plays the missed part once at 0.75× or your slower speed. Your cursor stays
+in the answer box and the answer stays covered. Use **Hear it** on another note to replay that part.
+When you open the line, the readings above the words follow the clip where they can be matched to the dictionary words.
 
 **Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end, **Practice the ones you opened** covers those lines again and takes you through them. Save any track as an `.srt` file from there.
 
@@ -119,4 +123,5 @@ node scripts/testSubtitlingMcp.mjs
 
 The second command opens a hidden Miteiru with a temporary profile and generated clips, and works through a clip with the real player. It never opens your own profile or clips. Build the debug app first, as in [the isolated desktop test](LOCAL_API.md#reproduce-the-isolated-desktop-test). To check an installed Windows build, add `--installed` and the folder with that release's language pack archives.
 
+Use `--release` with the same pack folder to check a Windows release build before installing it.
 A profile with its own `Subtitling` folder uses it instead of the one in Documents. That is how the tests keep to their own clips.
