@@ -24,11 +24,12 @@ pub struct RangeOpts {
   pub values: Option<bool>,
 }
 
-/// One write in a batch.
+/// One operation in a batch. A check compares the stored UTF-8 value exactly.
 #[derive(Debug, PartialEq)]
 pub enum Op<'a> {
   Put(&'a str, &'a str),
   Del(&'a str),
+  Check(&'a str, &'a str),
 }
 
 pub type Row = (Option<String>, Option<String>);
@@ -169,6 +170,11 @@ fn apply(conn: &Connection, ops: &[Op]) -> Result<(), String> {
     match op {
       Op::Put(key, value) => put.execute([key, value]).map(|_| ()).map_err(db_err)?,
       Op::Del(key) => del.execute([key]).map(|_| ()).map_err(db_err)?,
+      Op::Check(key, expected) => {
+        if get(conn, key)?.as_deref() != Some(*expected) {
+          return Err("KV_CONFLICT".into());
+        }
+      }
     }
   }
   Ok(())
@@ -178,14 +184,25 @@ fn apply(conn: &Connection, ops: &[Op]) -> Result<(), String> {
 /// the load's transaction is already open, so the batch joins it, and a failed batch rolls back
 /// the whole load: an import that fails is redone from scratch anyway.
 pub fn batch(conn: &mut Connection, ops: &[Op]) -> Result<(), String> {
+  let conditional = ops.iter().any(|op| matches!(op, Op::Check(..)));
   if !conn.is_autocommit() {
+    if conditional {
+      // A grade must not join or abort a bulk dictionary import.
+      return Err("EINVAL: conditional kv batch during bulk load".into());
+    }
     let applied = apply(conn, ops);
     if applied.is_err() {
       let _ = conn.execute_batch("ROLLBACK");
     }
     return applied;
   }
-  let tx = conn.transaction().map_err(db_err)?;
+  // Acquire the write lock before checking. A deferred transaction could
+  // otherwise read an older snapshot and then fail to upgrade its lock.
+  let tx = if conditional {
+    conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+  } else {
+    conn.transaction()
+  }.map_err(db_err)?;
   apply(&tx, ops)?;
   tx.commit().map_err(db_err)
 }
@@ -203,8 +220,8 @@ fn read_str<'a>(body: &'a [u8], at: &mut usize) -> Option<&'a str> {
   std::str::from_utf8(bytes).ok()
 }
 
-/// A kv_batch body, as renderer/platform/backend/shims/level.ts encodes it: the number of writes
-/// (u32), then for each a kind byte (0 put, 1 del), the key, and for a put the value. Keys and
+/// A kv_batch body, as renderer/platform/backend/shims/level.ts encodes it: the operation count
+/// (u32), then a kind (0 put, 1 del, 2 check), the key, and for put or check the value. Keys and
 /// values are UTF-8 after their byte length (u32); every u32 is little-endian.
 pub fn decode_batch(body: &[u8]) -> Result<Vec<Op<'_>>, String> {
   let malformed = || "EINVAL: invalid argument, malformed kv batch".to_string();
@@ -218,6 +235,7 @@ pub fn decode_batch(body: &[u8]) -> Result<Vec<Op<'_>>, String> {
     ops.push(match kind {
       0 => Op::Put(key, read_str(body, &mut at).ok_or_else(malformed)?),
       1 => Op::Del(key),
+      2 => Op::Check(key, read_str(body, &mut at).ok_or_else(malformed)?),
       _ => return Err(malformed()),
     });
   }
@@ -600,8 +618,8 @@ mod tests {
     let mut out = (ops.len() as u32).to_le_bytes().to_vec();
     for op in ops {
       match op {
-        Op::Put(k, v) => {
-          out.push(0);
+        Op::Put(k, v) | Op::Check(k, v) => {
+          out.push(if matches!(op, Op::Check(..)) { 2 } else { 0 });
           text(&mut out, k);
           text(&mut out, v);
         }
@@ -616,7 +634,7 @@ mod tests {
 
   #[test]
   fn decodes_batches_and_rejects_malformed_ones() {
-    let ops = [Op::Put("raw/words/1", "{\"id\":\"1\"}"), Op::Del("ひらがな-1"), Op::Put("", "")];
+    let ops = [Op::Put("raw/words/1", "{\"id\":\"1\"}"), Op::Check("猫", "2"), Op::Del("ひらがな-1"), Op::Put("", "")];
     let body = encode(&ops);
     assert_eq!(decode_batch(&body).unwrap(), ops);
     assert_eq!(decode_batch(&encode(&[])).unwrap(), vec![]);
@@ -683,6 +701,38 @@ mod tests {
     drop(conn);
     let conn = open_db(&loc).unwrap();
     assert!(get(&conn, "raw/words/1004999").unwrap().is_some());
+  }
+
+  #[test]
+  fn checked_batch_preserves_an_intervening_edit_from_another_connection() {
+    let dir = tmp("kv-grade-race");
+    let loc = dir.join("db").to_string_lossy().to_string();
+    let mut app = open_db(&loc).unwrap();
+    let other = open_db(&loc).unwrap();
+    put(&app, "ja/猫", "1").unwrap();
+    batch(&mut app, &[Op::Check("ja/猫", "1"), Op::Put("ja/猫", "scheduled"), Op::Put("undo", "1")]).unwrap();
+    let graded = get(&app, "ja/猫").unwrap().unwrap();
+    assert_eq!(graded, "scheduled");
+    put(&other, "ja/猫", "2").unwrap();
+    for guard in [Op::Check("ja/猫", &graded), Op::Check("absent", "")] {
+      // Even writes ahead of the conflict roll back.
+      let err = batch(&mut app, &[Op::Del("undo"), guard, Op::Put("ja/猫", "1")]).unwrap_err();
+      assert_eq!(err, "KV_CONFLICT");
+      assert_eq!(get(&other, "ja/猫").unwrap().as_deref(), Some("2"));
+      assert_eq!(get(&other, "undo").unwrap().as_deref(), Some("1"));
+    }
+  }
+
+  #[test]
+  fn checked_batch_never_joins_or_aborts_a_bulk_import() {
+    let dir = tmp("kv-bulk-check");
+    let mut conn = open_db(&dir.join("db").to_string_lossy()).unwrap();
+    set_bulk(&conn, true).unwrap();
+    batch(&mut conn, &[Op::Put("word", "entry")]).unwrap();
+    assert!(batch(&mut conn, &[Op::Check("word", "entry"), Op::Del("word")]).is_err());
+    assert!(!conn.is_autocommit());
+    set_bulk(&conn, false).unwrap();
+    assert_eq!(get(&conn, "word").unwrap().as_deref(), Some("entry"));
   }
 
   #[test]

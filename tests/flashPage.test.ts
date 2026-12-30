@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {after, before, beforeEach, test} from 'node:test';
-import {Level} from 'level';
+import {learningStore} from './helpers/learningStore';
 import React from 'react';
 import {HookHost, loadHooks} from './helpers/reactHookHost';
 import Learning from '../main/handler/learning';
@@ -15,6 +15,7 @@ const globals = globalThis as Record<string, any>;
 const names = ['window', 'document', 'ResizeObserver', 'HTMLElement', 'HTMLInputElement'];
 const original = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
 let directory: string;
+let fixture: ReturnType<typeof learningStore>;
 
 class Field { tagName = 'TEXTAREA'; isContentEditable = false; }
 
@@ -31,15 +32,16 @@ before(async () => {
   // Bundle first. On Windows the bundler's process would inherit the open store and keep its files locked.
   loadPage(new HookHost(), []);
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'miteiru-flash-test-'));
-  Learning.db = new Level(directory);
+  fixture = learningStore(directory);
+  Learning.db = fixture.db;
   Learning.registerHandler();
 });
 beforeEach(() => Learning.db.clear());
 after(async () => {
   // Every read and write goes through one queue, so this waits for anything a closed page still asked for.
   await Learning.loadState('ja');
-  await Learning.db.close();
-  await fs.rm(directory, {recursive: true, force: true});
+  await fixture.close();
+  await fs.rm(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 50});
   names.forEach((name, i) => original[i] ? Object.defineProperty(globalThis, name, original[i]) : delete globals[name]);
 });
 

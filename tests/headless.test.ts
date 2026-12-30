@@ -6,12 +6,15 @@ import {PassThrough} from "node:stream";
 import {after, test} from "node:test";
 import {createAppProxy} from "../main/headless/appProxy";
 import {decodeBatch, KvStore} from "../main/headless/kvStore";
+import {createNodeSys} from "../main/headless/nodeSys";
 import {checkoutDataRoots, installedPackRoots, registrationDirs, resolveProfile, runningApps, type RunningApp} from "../main/headless/profile";
 import {SettingsStore} from "../main/headless/settingsStore";
 import {serveStdio} from "../main/headless/stdioServer";
 import {languageDataRoot, setLanguageAssetRoots} from "../main/handler/languages/registry";
 import {createLanguageDeps} from "../main/mcp/languageDeps";
 import {ToolError, type ToolCall} from "../main/mcp/protocol";
+import {SYS_KV_BATCH} from "../renderer/platform/backend/protocol";
+import {encodeBatch} from "../renderer/platform/backend/shims/level";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "miteiru-headless-test-"));
 after(() => fs.rmSync(scratch, {recursive: true, force: true}));
@@ -203,6 +206,63 @@ test("KvStore shares the app's SQLite layout: get, put, ranges in key order and 
   other.closeAll();
 });
 
+test("KvStore checks exact existing values and rolls back every write on conflict", t => {
+  const store = new KvStore(sqlite());
+  t.after(() => store.closeAll());
+  const handle = store.open(path.join(scratch, "conditional"));
+  store.put(handle, "ja/猫", "2");
+  store.put(handle, "ja/犬", "");
+  store.batch(handle, [
+    {check: true, key: "ja/猫", value: "2"},
+    {check: true, key: "ja/犬", value: ""},
+    {put: true, key: "ja/猫", value: " 2"},
+    {put: true, key: "journal", value: "保存"},
+    {put: false, key: "ja/犬"},
+  ]);
+  const keys = ["ja/猫", "journal", "ja/犬"];
+  const expected = [" 2", "保存", null];
+  assert.deepEqual(store.getMany(handle, keys), expected);
+  for (const [key, value] of [["ja/猫", "2"], ["ja/犬", ""]]) {
+    assert.throws(() => store.batch(handle, [
+      {put: false, key: "journal"},
+      {put: true, key: "new", value: "1"},
+      {check: true, key, value},
+      {put: true, key: "ja/猫", value: "1"},
+    ]), {message: "KV_CONFLICT"});
+    assert.deepEqual(store.getMany(handle, keys), expected);
+    assert.equal(store.get(handle, "new"), null);
+  }
+  store.batch(handle, [{check: true, key: "ja/猫", value: " 2"}, {put: false, key: "journal"}]);
+  assert.equal(store.get(handle, "journal"), null, "the next transaction still succeeds");
+});
+
+test("a second SQLite connection can invalidate a read and the JS bridge returns only KV_CONFLICT", async t => {
+  const first = new KvStore(sqlite());
+  const second = new KvStore(sqlite());
+  t.after(() => {
+    first.closeAll();
+    second.closeAll();
+  });
+  const location = path.join(scratch, "concurrent");
+  const handle = first.open(location);
+  const other = second.open(location);
+  const sys = createNodeSys({} as never, first);
+  const key = "ja/猫";
+  first.put(handle, key, "1");
+  const read = first.get(handle, key);
+  second.put(other, key, "2");
+  const save = (value: string) => sys(SYS_KV_BATCH, {handle, data: encodeBatch([
+    {type: "check", key, value},
+    {type: "put", key, value: "graded"},
+    {type: "put", key: "journal", value},
+  ])});
+  await assert.rejects(save(read), (error: unknown) => error === "KV_CONFLICT");
+  await assert.rejects(save("\uFEFF2"), (error: unknown) => error === "KV_CONFLICT");
+  assert.deepEqual(second.getMany(other, [key, "journal"]), ["2", null]);
+  await save(first.get(handle, key));
+  assert.deepEqual(second.getMany(other, [key, "journal"]), ["graded", "2"]);
+});
+
 test("KvStore leaves a 7.x LevelDB folder to the app, and decodeBatch reads kv.rs's format", () => {
   const legacy = path.join(scratch, "legacyDB");
   fs.mkdirSync(legacy, {recursive: true});
@@ -221,12 +281,17 @@ test("KvStore leaves a 7.x LevelDB folder to the app, and decodeBatch reads kv.r
     for (const [kind, key, value] of ops) {
       parts.push(kind);
       text(key);
-      if (kind === 0) text(value ?? "");
+      if (kind === 0 || kind === 2) text(value ?? "");
     }
     return Uint8Array.from(parts);
   };
   assert.deepEqual(decodeBatch(encode([[0, "ja/猫", "2"], [1, "ja/犬"]])), [{put: true, key: "ja/猫", value: "2"}, {put: false, key: "ja/犬"}]);
-  assert.throws(() => decodeBatch(encode([[2, "x"]])), /malformed/);
+  const check = encode([[2, "ja/猫", "確認𠮷"]]);
+  assert.deepEqual(new Uint8Array(encodeBatch([{type: "check", key: "ja/猫", value: "確認𠮷"}])), check);
+  assert.deepEqual(decodeBatch(check), [{check: true, key: "ja/猫", value: "確認𠮷"}]);
+  assert.throws(() => encodeBatch([{type: "check", key: "x"}]), /EINVAL/);
+  assert.throws(() => decodeBatch(encode([[3, "x"]])), /malformed/);
+  assert.throws(() => decodeBatch(check.slice(0, -1)), /malformed/);
   assert.throws(() => decodeBatch(encode([[0, "x", "y"]]).slice(0, -1)), /malformed/);
 });
 

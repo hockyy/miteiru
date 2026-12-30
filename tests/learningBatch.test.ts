@@ -3,19 +3,21 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {after, before, test} from "node:test";
-import {Level} from "level";
+import {learningStore} from "./helpers/learningStore";
 import Learning from "../main/handler/learning";
 
 let directory: string;
+let fixture: ReturnType<typeof learningStore>;
 
 before(async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), "miteiru-learning-test-"));
-  Learning.db = new Level(directory);
+  fixture = learningStore(directory);
+  Learning.db = fixture.db;
 });
 
 after(async () => {
-  await Learning.db.close();
-  await fs.rm(directory, {recursive: true, force: true});
+  await fixture.close();
+  await fs.rm(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 50});
 });
 
 const read = async (key: string) => {

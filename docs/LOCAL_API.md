@@ -601,7 +601,7 @@ The remembered deck starts on **All**. With Flashcards open, call `flash.deck` w
 2. Use `flash.reveal`, then `flash.grade` with `{"difficulty":"good"}` to schedule the next review in three days. Hard schedules one day and Easy seven. `flash.banish` schedules a year and requires the learner's decision. Verify `known_words` for that language. A graded word's `updated_ms` is its due date. Inspect again after an interrupted request so you don't grade the next word by mistake.
 3. Check `state.flash.lastGrade` for the word, difficulty and due time. Use `flash.undo` to restore the last grade in that language within 24 hours, including after reopening the app. Verify the returned card and its earlier `updated_ms`. Legacy entries can have no timestamp at all. A later grade replaces the undo. A word changed elsewhere keeps its new state. In the app, use **Undo** or **Ctrl+Z** outside the note editor.
 
-Prefer one writer for a profile. The desktop app serializes its own updates. A separate headless process writing directly to the same profile can change a word between the app's final check and its database write.
+Grades and Undo check the stored value inside the write transaction. If another client changes the level during a grade, Miteiru retries against the new level. Undo checks the word and the last grade together so it cannot replace a later edit. If the database stays busy, check the current state before trying again.
 
 ### `conjugate`
 

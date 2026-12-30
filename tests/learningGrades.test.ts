@@ -2,42 +2,35 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {after, afterEach, before, beforeEach, test} from "node:test";
+import {DatabaseSync} from "node:sqlite";
+import {afterEach, beforeEach, test} from "node:test";
 import Learning from "../main/handler/learning";
 import {KvStore} from "../main/headless/kvStore";
 import {createHeadlessToolCall} from "../main/headless/main";
-import {createNodeSys} from "../main/headless/nodeSys";
 import {createMiteiruToolDeps} from "../main/mcp/deps";
 import {createLanguageDeps} from "../main/mcp/languageDeps";
 import {validateToolArguments, type ToolCall} from "../main/mcp/protocol";
 import {createMiteiruTools} from "../main/mcp/tools";
-import {Level} from "../renderer/platform/backend/shims/level";
+import {SYS_KV_BATCH} from "../renderer/platform/backend/protocol";
 import {setSys} from "../renderer/platform/backend/sys";
 import {DIFFICULTY_INTERVAL_MS, type Difficulty, type LastGrade} from "../renderer/utils/flashcards";
+import {learningStore} from "./helpers/learningStore";
 
-// Both builds alias level to this shim. Use the headless SQLite bridge against a fresh profile,
-// including the actual worker's batch encoder, without loading any dictionary or native addon.
-const {DatabaseSync} = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
-const store = new KvStore(file => new DatabaseSync(file));
 let profile: string;
 let location: string;
-let db: Level;
-before(() => {
-  setSys(createNodeSys({} as never, store));
-});
+let fixture: ReturnType<typeof learningStore>;
+let db: typeof Learning.db;
+
 beforeEach(async () => {
   profile = await fs.mkdtemp(path.join(os.tmpdir(), "miteiru-grade-test-"));
   location = path.join(profile, "learningStateDB");
-  db = new Level(location);
-  Learning.db = db as unknown as typeof Learning.db;
+  fixture = learningStore(location);
+  db = fixture.db;
+  Learning.db = db;
 });
 afterEach(async () => {
-  await db.close();
+  await fixture.close();
   await fs.rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 50});
-});
-after(() => {
-  store.closeAll();
-  setSys(async () => { throw new Error("No system bridge"); });
 });
 
 const load = () => Learning.loadState("ja");
@@ -296,3 +289,91 @@ test("SQLite rolls back both writes on a journal failure, and the queue and undo
     sql.close();
   }
 });
+
+// Pause at the real bridge after the read and before SQLite takes the write lock. Another
+// connection to the same file commits first, just as a --no-proxy process can.
+async function withOtherWriter<T>(run: () => Promise<T>, write: (put: (key: string, value: string) => void, attempt: number) => void) {
+  const {bridge} = fixture;
+  const other = new KvStore(file => new DatabaseSync(file));
+  const handle = other.open(location);
+  let attempt = 0;
+  setSys(async (cmd, args) => {
+    if (cmd === SYS_KV_BATCH || cmd === "kv_del") write((key, value) => other.put(handle, key, value), ++attempt);
+    return bridge(cmd, args);
+  });
+  try {
+    return await run();
+  } finally {
+    setSys(bridge);
+    other.closeAll();
+  }
+}
+
+test("a grade keeps an overlapping level edit and undo restores that exact edit", async () => {
+  await db.put("ja/猫", "1");
+  const edit = '{ "level": 2, "updTime": 123 }';
+  const {last, card} = await withOtherWriter(() => grade("猫", "good"), (put, attempt) => {
+    if (attempt === 1) put("ja/猫", edit);
+  });
+  assert.equal(card.level, 2);
+  assert.deepEqual(await load(), {猫: card});
+  assert.deepEqual(await undo(last), {status: "undone", card: {level: 2, updTime: 123}});
+  assert.equal(await db.get("ja/猫"), edit);
+});
+
+test("a grade cannot turn an overlapping reset to New back into a card", async () => {
+  await db.put("ja/猫", "1");
+  const result = await withOtherWriter(() => Learning.gradeCard("猫", "ja", "hard"), put => put("ja/猫", "0"));
+  assert.deepEqual(result, {status: "changed"});
+  assert.equal(await db.get("ja/猫"), "0");
+  assert.equal(await readLast(), null);
+});
+
+test("a grade stops after three conflicts without overwriting another writer or blocking later grades", async () => {
+  await db.put("ja/猫", "1");
+  let attempts = 0;
+  await assert.rejects(withOtherWriter(() => grade("猫", "good"), (put, attempt) => {
+    attempts = attempt;
+    put("ja/猫", JSON.stringify({level: 2, updTime: attempt}));
+  }), error => error === "KV_CONFLICT");
+  assert.equal(attempts, 3);
+  assert.deepEqual(await load(), {猫: {level: 2, updTime: 3}});
+  assert.equal(await readLast(), null);
+  assert.equal((await grade("猫", "hard")).card.level, 2);
+});
+
+test("undo refuses an edit committed after its read and leaves the edited word intact", async () => {
+  await db.put("ja/猫", "1");
+  const {last} = await grade("猫", "good");
+  const result = await withOtherWriter(() => undo(last), (put, attempt) => {
+    if (attempt === 1) put("ja/猫", "2");
+  });
+  assert.deepEqual(result, {status: "changed"});
+  assert.equal(await db.get("ja/猫"), "2");
+  assert.equal(await db.get("lastGrade:ja"), undefined);
+});
+
+for (const state of ["valid", "changed", "expired"]) {
+  test(`undo never removes a replacement journal, even when the original grade is ${state}`, async () => {
+    await db.put("ja/猫", "1");
+    await db.put("ja/犬", "2");
+    const replacement = await grade("犬", "easy");
+    const journal = await db.get("lastGrade:ja");
+    const now = Date.now;
+    let original: LastGrade;
+    try {
+      if (state === "expired") Date.now = () => now() - 25 * 60 * 60 * 1000;
+      original = (await grade("猫", "hard")).last;
+    } finally {
+      Date.now = now;
+    }
+    if (state === "changed") await db.put("ja/猫", "0");
+    const current = await db.get("ja/猫");
+    const result = await withOtherWriter(() => undo(original), (put, attempt) => {
+      if (attempt === 1) put("lastGrade:ja", journal);
+    });
+    assert.deepEqual(result, {status: "expired"});
+    assert.equal(await db.get("ja/猫"), current);
+    assert.deepEqual(await readLast(), replacement.last);
+  });
+}

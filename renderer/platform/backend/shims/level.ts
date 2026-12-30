@@ -12,26 +12,26 @@ const PAGE_SIZE = 5000;
 const utf8 = new TextEncoder();
 
 /**
- * kv_batch's body (src-tauri/src/sys/kv.rs decode_batch): the number of writes (u32), then for each
- * a kind byte (0 put, 1 del), the key, and for a put the value, each as its UTF-8 byte length
+ * kv_batch's body (src-tauri/src/sys/kv.rs decode_batch): the operation count (u32), then for each
+ * a kind byte (0 put, 1 del, 2 check), the key and, except for del, a value as its UTF-8 byte length
  * (u32) and bytes. Little-endian. Raw bytes travel to Rust about twice as fast as the same batch
  * as JSON, and a dictionary import sends a few hundred megabytes.
  */
-export const encodeBatch = (operations: { type: 'put' | 'del'; key: unknown; value?: unknown }[]): ArrayBuffer => {
+export const encodeBatch = (operations: { type: 'put' | 'del' | 'check'; key: unknown; value?: unknown }[]): ArrayBuffer => {
   const texts: string[] = [];
   // UTF-8 takes at most 3 bytes per UTF-16 unit, so the strings always fit in this many bytes.
   let room = 4;
   for (const op of operations) {
-    if (op.type !== 'put' && op.type !== 'del') {
+    if (op.type !== 'put' && op.type !== 'del' && op.type !== 'check') {
       throw nodeError(`EINVAL: invalid argument, kv batch op '${String(op.type)}'`);
     }
-    if (op.type === 'put' && op.value === undefined) {
-      throw nodeError(`EINVAL: invalid argument, kv batch put without value for '${String(op.key)}'`);
+    if (op.type !== 'del' && op.value === undefined) {
+      throw nodeError(`EINVAL: invalid argument, kv batch ${op.type} without value for '${String(op.key)}'`);
     }
     const key = String(op.key);
     texts.push(key);
     room += 5 + 3 * key.length;
-    if (op.type === 'put') {
+    if (op.type !== 'del') {
       const value = String(op.value);
       texts.push(value);
       room += 4 + 3 * value.length;
@@ -49,9 +49,9 @@ export const encodeBatch = (operations: { type: 'put' | 'del'; key: unknown; val
     at += 4 + written;
   };
   for (const op of operations) {
-    bytes[at++] = op.type === 'put' ? 0 : 1;
+    bytes[at++] = op.type === 'put' ? 0 : op.type === 'del' ? 1 : 2;
     text();
-    if (op.type === 'put') text();
+    if (op.type !== 'del') text();
   }
   return bytes.buffer.slice(0, at);
 };
@@ -68,9 +68,10 @@ export interface RangeOptions {
   values?: boolean;
 }
 
-export type BatchOperation =
-  | { type: 'put'; key: string; value: string }
-  | { type: 'del'; key: string };
+export type BatchOperation<K = string, V = string> =
+  | { type: 'put'; key: K; value: V }
+  | { type: 'del'; key: K }
+  | { type: 'check'; key: K; value: V };
 
 type Entry = [string | null, string | null];
 type Status = 'opening' | 'open' | 'closing' | 'closed';
@@ -243,7 +244,8 @@ export class Level<K = string, V = string> {
     await sys('kv_del', {handle: await this.handle(), key});
   }
 
-  async batch(operations: { type: 'put' | 'del'; key: K; value?: V }[]): Promise<void> {
+  /** A check requires an existing, equal value. A mismatch rejects the batch with `KV_CONFLICT`. */
+  async batch(operations: BatchOperation<K, V>[]): Promise<void> {
     if (operations.length === 0) return;
     const data = encodeBatch(operations);
     await sys(SYS_KV_BATCH, {handle: await this.handle(), data});

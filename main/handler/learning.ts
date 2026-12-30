@@ -1,5 +1,5 @@
 import {app, ipcMain} from "../../renderer/platform/backend/shims/desktop";
-import {Level} from 'level';
+import {Level} from "../../renderer/platform/backend/shims/level";
 import path from 'path';
 import * as fsPromises from 'node:fs/promises';
 import {createHash, randomUUID} from 'node:crypto';
@@ -49,13 +49,27 @@ class Learning {
     this.db = new Level(this.dbPath);
   }
 
-  // kv_batch commits all writes together but cannot condition them on a read. Serialize each
-  // read/modify/write and load here. A separate --no-proxy process has its own queue.
+  // Keep every saved-word operation, including loads, in request order inside this worker.
   private static pending = Promise.resolve();
   private static enqueue<T>(work: () => Promise<T>): Promise<T> {
     const result = this.pending.then(work);
     this.pending = result.then(() => undefined, () => undefined);
     return result;
+  }
+
+  // A separate --no-proxy process has its own queue. When its edit wins the SQLite write
+  // lock, reread the word and journal before deciding whether the review is still valid.
+  private static review<T>(work: () => Promise<T>): Promise<T> {
+    return this.enqueue(async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await work();
+        } catch (error) {
+          const message = error instanceof Error ? error.message : error;
+          if (message !== 'KV_CONFLICT' || attempt >= 3) throw error;
+        }
+      }
+    });
   }
 
   /** Popup and right-click edits always replace the saved entry. */
@@ -105,7 +119,7 @@ class Learning {
   }
 
   static gradeCard(word: string, lang: string, difficulty: Difficulty): Promise<GradeResult> {
-    return this.enqueue<GradeResult>(async () => {
+    return this.review<GradeResult>(async () => {
       if (!lang || !word || !validDifficulty(difficulty)) throw new Error('Invalid flashcard grade');
       const key = `${lang}/${word}`;
       const before = await this.db.get(key);
@@ -117,6 +131,7 @@ class Learning {
       const card = {level, updTime: due};
       const after = JSON.stringify(card);
       await this.db.batch([
+        {type: 'check', key, value: before},
         {type: 'put', key, value: after},
         {type: 'put', key: journalKey(lang), value: JSON.stringify({last, before, after})},
       ]);
@@ -134,21 +149,25 @@ class Learning {
   }
 
   static undoGrade(last: LastGrade, lang: string): Promise<UndoResult> {
-    return this.enqueue<UndoResult>(async () => {
+    return this.review<UndoResult>(async () => {
       const key = `${lang}/${last.word}`;
       const journal = journalKey(lang);
       const [raw, current] = await this.db.getMany([journal, key]);
       const saved = parseJournal(raw);
       // A stale button must never undo or discard a later grade.
       if (!saved || !sameGrade(saved.last, last)) return {status: 'expired'};
+      const checkJournal = {type: 'check' as const, key: journal, value: raw};
+      const removeJournal = {type: 'del' as const, key: journal};
       const tooOld = expired(saved.last);
       if (tooOld || current !== saved.after) {
-        await this.db.del(journal);
+        await this.db.batch([checkJournal, removeJournal]);
         return {status: tooOld ? 'expired' : 'changed'};
       }
       await this.db.batch([
+        checkJournal,
+        {type: 'check', key, value: saved.after},
         {type: 'put', key, value: saved.before},
-        {type: 'del', key: journal},
+        removeJournal,
       ]);
       return {status: 'undone', card: this.parseEntry(saved.before)};
     });
