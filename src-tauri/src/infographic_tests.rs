@@ -177,7 +177,7 @@ fn export_validation_and_no_overwrite() {
   for (format, w, h) in
     [(ImageFormat::Png, 1441, 6), (ImageFormat::Png, 6, 16001), (ImageFormat::Jpeg, 10, 20)]
   {
-    assert!(export(root.path(), "test", 1, &sample(format, w, h)).is_err());
+    assert!(export(root.path(), &sample(format, w, h)).is_err());
   }
   assert!(!root.path().join(files::EXPORTS).exists());
   let path = root.path().join(files::EXPORTS).join("same.avif");
@@ -190,6 +190,9 @@ fn assert_avif(root: &Path, result: &Export, w: u32, h: u32) {
   let path = Path::new(&result.path);
   assert_eq!(path.parent().unwrap(), root.join(files::EXPORTS));
   assert_eq!(path.extension().unwrap(), "avif");
+  let token = path.file_stem().unwrap().to_str().unwrap().strip_prefix("Infographic-").unwrap();
+  assert_eq!(token.len(), 32);
+  assert!(token.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
   assert_eq!((result.width, result.height), (w, h));
   let file = fs::read(path).unwrap();
   assert_eq!(file.len(), result.bytes);
@@ -207,8 +210,8 @@ fn assert_avif(root: &Path, result: &Export, w: u32, h: u32) {
 fn repeated_exports_are_distinct_av1_stills() {
   let root = scratch();
   let png = sample(ImageFormat::Png, 137, 211);
-  let a = export(root.path(), "study", 1, &png).unwrap();
-  let b = export(root.path(), "study", 1, &png).unwrap();
+  let a = export(root.path(), &png).unwrap();
+  let b = export(root.path(), &png).unwrap();
   assert_ne!(a.path, b.path);
   assert_avif(root.path(), &a, 137, 211);
   assert_avif(root.path(), &b, 137, 211);
@@ -219,7 +222,7 @@ fn rgba_canvas_keeps_alpha() {
   let root = scratch();
   let mut png = Vec::new();
   PngEncoder::new(&mut png).write_image(&[22, 60, 134, 127], 1, 1, image::ExtendedColorType::Rgba8).unwrap();
-  let result = export(root.path(), "rgba", 3, &png).unwrap();
+  let result = export(root.path(), &png).unwrap();
   assert_avif(root.path(), &result, 1, 1);
   let file = fs::read(result.path).unwrap();
   let avif = avif_parse::read_avif(&mut file.as_slice()).unwrap();
@@ -232,7 +235,7 @@ fn maximum_size_export() {
   let root = scratch();
   let png = sample(ImageFormat::Png, 1440, 16000);
   let start = std::time::Instant::now();
-  let result = export(root.path(), "tall", 1, &png).unwrap();
+  let result = export(root.path(), &png).unwrap();
   eprintln!("Maximum size AVIF took {:?}, {} bytes", start.elapsed(), result.bytes);
   assert_avif(root.path(), &result, 1440, 16000);
 }

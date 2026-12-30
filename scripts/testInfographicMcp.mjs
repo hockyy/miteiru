@@ -104,7 +104,16 @@ const dense = {
 
 const checkout = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 const loop = join(checkout, 'dist', 'feature-loop');
-const fixtures = {room, compact, long, dense};
+// Exercise the review layout with an independent public fixture. Private sheets stay private.
+const review = {
+  kind: 'sentence', source: '子どもの頃は毎朝運動していました。', meaning: 'As a child I used to exercise every morning.',
+  review: {
+    attempt: '子どもの頃は毎朝運動しています。',
+    summary: 'The sentence describes a habit in the past.',
+    edits: [{before: 'しています', after: 'していました', explanation: '子どもの頃 sets the habit in childhood. Use the past form していました.'}],
+  },
+};
+const fixtures = {room, compact, long, dense, review};
 const samePath = (expected, actual) => assert.equal(relative(expected, actual), '', 'Unexpected fixture path: ' + actual);
 
 function outputDirectory(names = Object.keys(fixtures)) {
@@ -121,15 +130,6 @@ function outputDirectory(names = Object.keys(fixtures)) {
   }
   for (const name of names) assert.ok(!existsSync(join(dest, name + '.avif')), 'Choose an unused output directory');
   return dest;
-}
-
-// The review fixture is synthetic. Keep the image for a visual check only on explicit test runs.
-export function retainReviewExample(profile, avif) {
-  assert.match(basename(realpathSync(profile)), /^miteiru-mcp-test-[a-zA-Z0-9]{6}$/);
-  samePath(realpathSync(tmpdir()), dirname(realpathSync(profile)));
-  samePath(join(realpathSync(profile), 'Exports', basename(avif)), realpathSync(avif));
-  const output = outputDirectory(['review']);
-  if (output) copyFileSync(avif, join(output, 'review.avif'), constants.COPYFILE_EXCL);
 }
 
 function ffmpeg(args) {
@@ -164,12 +164,12 @@ function stageArt(profile, folder) {
   return {source, invalid, image: {width: png.readUInt32BE(16), height: png.readUInt32BE(20)}};
 }
 
-function checkAvif(profile, {id, revision, preview, file}) {
+function checkAvif(profile, {preview, file}) {
   assert.ok(file && isAbsolute(file.path));
   const {path, width, height, bytes} = file;
   samePath(join(profile, 'Exports'), dirname(path));
   samePath(join(realpathSync(profile), 'Exports', basename(path)), realpathSync(path));
-  assert.ok(basename(path).startsWith(`Infographic-${id}-r${revision}-`) && path.endsWith('.avif'));
+  assert.match(basename(path), /^Infographic-[0-9a-f]{32}\.avif$/);
   const info = lstatSync(path);
   assert.ok(info.isFile() && info.nlink === 1 && info.size === bytes && bytes > 0);
   assert.deepEqual({width, height}, preview);
@@ -390,7 +390,7 @@ export async function checkInfographics(api) {
   const broken = await assistantRoundTrip(api, ui, attached);
   const repaired = await repairRoom(api, ui, broken);
   const records = {room: await ui.verifyExport('room', repaired)};
-  for (const [name, content] of Object.entries({compact, long, dense})) {
+  for (const [name, content] of Object.entries({compact, long, dense, review})) {
     const initial = await ui.create(content);
     const draft = await ui.edit('candidate', initial, {raw: JSON.stringify(content)});
     records[name] = await ui.verifyExport(name, draft);

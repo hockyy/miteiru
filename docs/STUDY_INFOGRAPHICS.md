@@ -4,6 +4,18 @@ Open Japanese **Study** on Windows. In **Read**, select a sentence or start a bl
 
 Miteiru fills in available dictionary facts locally. Enter the natural English meaning, edit sections and choose **Save edits**. A sheet can be saved while incomplete. Follow the issue links to fix one field at a time. Check the preview and select **Save AVIF**. The image is 1080 pixels wide with room for the populated sections. If the result would exceed the encoder limit, shorten it or split the lesson. Text is never silently cut to fit a paper size.
 
+## Reopen a saved sheet from Read
+
+Choose **Open** beside a numbered sheet. **Show all** reveals older sheets. Opening a sheet keeps it in place. Creating or saving a sheet moves it to the top.
+
+For voice control, ask which visible number the learner wants. Inspect `state.sheets` while the list is visible in Read. Its `first` and `last` are the inclusive range, or both null for an empty list. It gives no lesson text or draft IDs. If `more` is true, `sheets.expand` reveals the rest. Use `sheets.collapse` when `expanded` is true. Both take no inputs.
+
+```json
+{"instance":"<window>","id":"sheets.open","inputs":{"token":"<current list token>","number":2}}
+```
+
+Inspect again after any list change. If the token is stale, check the number again with the learner before opening. A private sheet stays private. Only shared drafts can also be opened by ID with `infographic.open`. `infographic.fromRead` and `practice.infographic` always create a new draft.
+
 ## Make a copy of a Practice review
 
 Open a checked Japanese answer in **Practice** or reopen its saved check from **Inbox**. Select the try and choose **Make a study sheet**. The English prompt, learner wording, reviewed Japanese, changed phrases and explanations become a private, independently editable copy. For a past habit, for example, a review might pair しています with していました and explain how “when I was a child” sets the time in the past. The check, retry history and feedback remain intact.
@@ -44,6 +56,7 @@ The action requires a completed translation into Japanese with a reviewed senten
 ## Pictures, AI and privacy
 
 - `infographic.attach` takes a `source` containing one authorized absolute local path or direct public HTTPS image URL. Use a static PNG, JPEG or WebP up to 12 MiB, 16 million pixels and 8192 pixels on either side. The learner can stage a picture in the shared editor's `importDirectory`. Other locations, remote requests, replacement and `infographic.detach` need a learner decision. The app decodes and normalizes the image. It rejects redirects, private network destinations, scripts and invalid image data. No arbitrary destination path is accepted.
+- A private `infographic.export` asks the learner before writing a file. Declining leaves the export folder unchanged. On approval, window inspection reports only the width and height. The learner can still select **Save AVIF** directly. Shared exports return their file details. All new filenames use `Infographic-` followed by 32 random hexadecimal characters and `.avif`.
 - Local drafts persist per profile. Sharing allows connected assistants to see the candidate, including malformed text retained for repair. Choose **Make private** to revoke it and withdraw pending requests. Deleting a sheet requires confirmation. Previously exported pictures are separate files.
 - **Generate with OpenRouter** or `infographic.generate` uses the configured key and model after confirmation. That sends study fields and the editing instruction to the provider. No attachment is sent. `infographic.cancel` stops waiting, but already dispatched requests may incur charges. The Assistant inbox path needs no OpenRouter key.
 - Export never sends a message. For a requested Discord handoff, verify the specific AVIF, then give its file path and a short source label to the existing `discord-send` skill. Send once to the requested destination, check its returned jump link and keep credentials outside Miteiru. Never automatically forward a learner's reviews or other sheets.

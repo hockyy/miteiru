@@ -452,22 +452,61 @@ async function checkReviewSheet(rowId) {
     before: 'しています', after: 'していました', explanation: first.feedback.changes[0].explanation,
   }]);
   await waitFor(() => control('infographic.export'), 'private study sheet preview');
-  await act('infographic.export', {id, revision});
-  const file = snapshot.state.infographic.file;
-  assert.ok(file.bytes > 1000 && !file.path);
-  const privateExport = readdirSync(join(profile, 'Exports')).find(name => name.includes(id) && name.endsWith('.avif'));
-  assert.ok(privateExport);
-  const avif = join(profile, 'Exports', privateExport);
-  assert.equal(readFileSync(avif).length, file.bytes);
-  execFileSync('ffmpeg', ['-v', 'error', '-i', avif, '-frames:v', '1', '-f', 'null', '-'], {windowsHide: true});
-  const {retainReviewExample} = await import('./testInfographicMcp.mjs');
-  retainReviewExample(profile, avif);
+  assert.ok(control('infographic.export').requiresDecision);
+  const exports = () => readdirSync(join(profile, 'Exports')).sort();
+  const before = exports();
+  const request = inputs => tool('app_action', {instance: snapshot.instance, id: 'infographic.export', inputs});
+  await assert.rejects(request({id, revision, confirmed: true}), /Unknown argument/);
+  // This hidden test profile declines prompts. Never approve a private export on the learner's behalf.
+  await assert.rejects(request({id, revision}), /did not approve/);
+  snapshot = await tool('inspect_app');
+  assert.equal(snapshot.state.infographic.file, null);
+  assert.deepEqual(exports(), before);
   for (const text of [candidate.source, candidate.meaning, first.attempt, first.feedback.explanation]) {
     assert.ok(!JSON.stringify(snapshot).includes(text));
   }
   await act('infographic.close');
   assert.equal(snapshot.state.practice.shownTry, 1);
   assert.deepEqual(savedInbox(), initial);
+  return id;
+}
+
+async function checkSheetNumbers(reviewId) {
+  const drafts = () => JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).infographic.drafts;
+  const before = drafts();
+  assert.ok(before.length > 4 && before[1].id === reviewId);
+  const range = async expanded => {
+    await waitFor(s => s.state.sheets?.expanded === expanded && control('sheets.open'), 'visible numbered sheets');
+    const {token, ...rest} = snapshot.state.sheets;
+    assert.ok(typeof token === 'string' && token.length > 0);
+    assert.deepEqual(rest, {first: 1, last: expanded ? before.length : 4, more: !expanded, expanded});
+    assert.ok(control(expanded ? 'sheets.collapse' : 'sheets.expand'));
+    assert.ok(!control(expanded ? 'sheets.expand' : 'sheets.collapse'));
+    return token;
+  };
+  const open = (token, number) => tool('app_action', {instance: snapshot.instance, id: 'sheets.open', inputs: {token, number}});
+  const first = await range(false);
+  await assert.rejects(open(first, 5));
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'infographic.open', inputs: {id: reviewId}}));
+  await act('sheets.expand');
+  const expanded = await range(true);
+  assert.notEqual(expanded, first);
+  await assert.rejects(open(first, 2), /must be one of/);
+  await act('sheets.collapse');
+  const token = await range(false);
+  assert.notEqual(token, first);
+  await assert.rejects(open(expanded, 2), /must be one of/);
+  await act('sheets.open', {token, number: 2});
+  assert.equal(snapshot.state.infographic.id, reviewId);
+  assert.equal(snapshot.state.infographic.shared, false);
+  assert.ok(!snapshot.state.sheets && !control('sheets.open'));
+  await act('infographic.close');
+  const again = await range(false);
+  assert.notEqual(again, token);
+  await act('sheets.open', {token: again, number: 1});
+  assert.equal(snapshot.state.infographic.id, before[0].id, 'opening a sheet kept its position');
+  await act('infographic.close');
+  assert.deepEqual(drafts(), before);
 }
 
 const readJapaneseCard = async word => {
@@ -710,12 +749,13 @@ try {
   await act('inbox.open', {id: spokenRow});
   assert.equal(snapshot.state.practice.tries, 3);
   assert.equal(snapshot.state.practice.feedback.correct, true);
+  let reviewId;
   for (const number of [1, 2, 3]) {
     await act('practice.showTry', {number});
     assert.equal(snapshot.state.practice.shownTry, number);
     assert.equal(snapshot.state.practice.feedback.correct, number === 3);
     assert.equal(snapshot.state.practice.feedback.changes, number === 3 ? 0 : 1);
-    if (sheets && number === 1) await checkReviewSheet(spokenRow);
+    if (sheets && number === 1) reviewId = await checkReviewSheet(spokenRow);
   }
   await act('practice.again');
   const reopen = control('practice.try');
@@ -734,6 +774,7 @@ try {
     const saved = JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).infographic.drafts;
     assert.equal(saved.find(item => item.id === id).source, '本を買いました。');
     await act('infographic.close');
+    await checkSheetNumbers(reviewId);
     assert.equal(snapshot.state.study.selectedIndex, 1);
   }
   assert.ok(control('app.home').requiresDecision && control('study.read').requiresDecision);

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, ImagePlus, Lock, Users, Wrench } from 'lucide-react';
 import type { Draft } from '../../../main/infographic/store';
+import { useAppControls } from '../../hooks/useAppControls';
 import type { InfographicStudio } from '../../types/infographic';
 import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL } from '../UI';
 import { Button } from '../Utils/Button';
@@ -28,11 +29,14 @@ export function SheetPrivacy({ shared }: { shared: boolean }) {
     : <span className={`${chip} text-blue-800`}><Lock size={13} aria-hidden="true" /> Private</span>;
 }
 
-export function SheetList({ drafts, disabled, onOpen }: { drafts: Draft[]; disabled: boolean; onOpen: (id: string) => void }) {
+export function SheetList({ drafts, numbered, disabled, onOpen }: {
+  drafts: Draft[]; numbered?: boolean; disabled: boolean; onOpen: (id: string) => void;
+}) {
   return (
     <ul className="divide-y divide-blue-200">
-      {drafts.map(draft => (
+      {drafts.map((draft, index) => (
         <li key={draft.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+          {numbered && <span className="min-w-8 self-start rounded-md bg-yellow-100 px-1.5 py-0.5 text-center text-sm font-extrabold tabular-nums text-blue-900">{index + 1}</span>}
           <div className="min-w-0 flex-1 basis-56 space-y-1">
             <p lang="ja" className="line-clamp-2 font-semibold text-blue-950 [overflow-wrap:anywhere]">{draft.source}</p>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -41,7 +45,8 @@ export function SheetList({ drafts, disabled, onOpen }: { drafts: Draft[]; disab
               <span className={UI_HINT_TEXT}>{kinds[draft.kind]} · <time dateTime={new Date(draft.updatedAt).toISOString()}>{new Date(draft.updatedAt).toLocaleString()}</time></span>
             </div>
           </div>
-          <Button type="secondary" size="small" className="py-1.5" disabled={disabled} aria-label={`Open the study sheet for ${draft.source}`}
+          <Button type="secondary" size="small" className="py-1.5" disabled={disabled}
+            aria-label={numbered ? `Open sheet number ${index + 1}, ${draft.source}` : `Open the study sheet for ${draft.source}`}
             onPress={() => onOpen(draft.id)}>Open</Button>
         </li>
       ))}
@@ -51,10 +56,35 @@ export function SheetList({ drafts, disabled, onOpen }: { drafts: Draft[]; disab
 
 const SHORT_LIST = 4;
 
-/** Saved sheets stay reachable from Read, with or without a selected line. */
-export function StudySheets({ studio }: { studio: InfographicStudio }) {
+/**
+ * Saved sheets stay reachable from Read, with or without a selected line. The numbers let a learner ask an
+ * assistant for a private sheet without the assistant seeing its text or its id.
+ */
+export function StudySheets({ studio, visible = true }: { studio: InfographicStudio; visible?: boolean }) {
   const { drafts, loading, busy } = studio;
   const [all, setAll] = useState(false);
+  const rows = all ? drafts : drafts.slice(0, SHORT_LIST);
+  const foldable = drafts.length > SHORT_LIST;
+  const shown = visible && !studio.open;
+  const ids = rows.map(({ id }) => id).join(' ');
+  // A number means one sheet only while exactly these rows are on screen.
+  const { token } = useMemo(() => ({ ids, shown, token: crypto.randomUUID() }), [ids, shown]);
+  useAppControls(!shown ? null : {
+    scope: 'sheets',
+    state: { token, first: rows.length ? 1 : null, last: rows.length || null, more: drafts.length > rows.length, expanded: all && foldable },
+    actions: {
+      open: !busy && rows.length > 0 && {
+        label: 'Open one saved study sheet by the number the learner sees beside it. A private sheet keeps its text in the window. '
+          + 'If token is rejected, the list has changed: inspect and check the number with the learner again.',
+        args: { token: { type: 'string', enum: [token] }, number: { type: 'integer', minimum: 1, maximum: rows.length } },
+        run: async ({ number }) => {
+          if (!await studio.select(rows[number - 1].id)) throw new Error('That study sheet did not open. Check Miteiru.');
+        },
+      },
+      expand: foldable && !all && { label: 'Show every saved study sheet in this list.', run: () => setAll(true) },
+      collapse: foldable && all && { label: 'Show only the first study sheets in this list.', run: () => setAll(false) },
+    },
+  });
   return (
     <section aria-labelledby="study-sheets" className={UI_SECTION}>
       <div className={`${UI_SECTION_LABEL} flex flex-wrap items-center justify-between gap-2`}>
@@ -65,11 +95,11 @@ export function StudySheets({ studio }: { studio: InfographicStudio }) {
         <Button type="secondary" size="small" className="py-1.5" disabled={!!busy} onPress={() => void studio.begin()}>New sheet</Button>
       </div>
       {drafts.length > 0
-        ? <SheetList drafts={all ? drafts : drafts.slice(0, SHORT_LIST)} disabled={!!busy} onOpen={id => void studio.select(id)} />
+        ? <SheetList drafts={rows} numbered disabled={!!busy} onOpen={id => void studio.select(id)} />
         : <p className="p-3 text-sm leading-relaxed text-blue-900">
           {loading ? 'Loading your sheets…' : 'Turn a sentence, word or kanji into a picture you can keep on your phone. Sheets are saved on this computer.'}
         </p>}
-      {drafts.length > SHORT_LIST && <div className="border-t border-blue-200 p-2 text-center">
+      {foldable && <div className="border-t border-blue-200 p-2 text-center">
         <button type="button" className={UI_ACTION_BTN} aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `Show all ${drafts.length}`}
         </button>
