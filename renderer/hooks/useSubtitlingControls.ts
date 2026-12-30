@@ -2,7 +2,7 @@ import {useRef} from 'react';
 import type {Track, Translation} from '../../main/subtitling/types';
 import type {AppScope} from '../utils/appControls';
 import type {ClipRange} from '../utils/linePlayback';
-import {TRACKS} from '../utils/subtitling';
+import {TRACKS, unfinishedTrack} from '../utils/subtitling';
 import {waitForPlayer} from '../utils/videoAppControls';
 import {useAppControls} from './useAppControls';
 import type {ClipPlayer} from './useClipPlayer';
@@ -45,7 +45,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
     scope: 'subtitling',
     state: {
       view: 'clips', ready, busy: !!busy, failed: !!error, folder: shelf?.folder ?? null, folderMissing: !!shelf?.missing, unpaired: shelf?.unpaired.length ?? 0,
-      clips: (shelf?.clips ?? []).map(({id, title, lines, seconds, done, complete, missed, next, problem}) => ({id, title, lines, seconds, done, complete, missed, next, playable: !problem})),
+      clips: (shelf?.clips ?? []).map(({id, title, lines, seconds, done, complete, remaining, missed, next, track, problem}) => ({id, title, lines, seconds, done, complete, remaining, missed, next, track, playable: !problem})),
     },
     actions: {
       refresh: idle && {label: 'Look for new clips in the folder.', run: () => did(desk.refresh())},
@@ -80,7 +80,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
     dirty: saveState === 'saved' ? undefined : 'a subtitle that is still being saved',
     state: {
       view: watching ? 'watch' : 'line', ready, busy: !!busy, failed: !!error || saveState === 'failed',
-      clip: {id: clip.id, title: clip.title, lines: lines.length, done: Object.fromEntries(TRACKS.map(key => [key, lines.filter(item => item.drafts[key].done).length]))},
+      clip: {id: clip.id, title: clip.title, lines: lines.length, remaining: lines.filter(item => unfinishedTrack(item, 'en')).length,
+        done: Object.fromEntries(TRACKS.map(key => [key, lines.filter(item => item.drafts[key].done).length]))},
       line: {number: line.number, startSeconds: line.startMs / 1000, endSeconds: line.endMs / 1000, changed: line.changed},
       track, hasText: !!text.trim(), saved: saveState === 'saved', missed, missedLeft: drilling,
       japanese: {
@@ -100,9 +101,9 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       line: editing && {
         label: 'Go to a line, counting from 1, and play it.',
         args: {number: {type: 'integer', minimum: 1, maximum: lines.length}, track: {type: 'string', enum: TRACKS, optional: true}},
-        run: args => did(openLine(args.number - 1, args.track as Track | undefined)),
+        run: args => did(openLine(args.number - 1, args.track === track ? undefined : args.track as Track | undefined)),
       },
-      next: editing && !!nextLine && {label: drilling ? 'Go to the next missed line.' : 'Go to the next unfinished line.', run: () => did(nextLine())},
+      next: editing && !!nextLine && {label: drilling ? 'Go to the next missed line.' : 'Go to the next unfinished line, continuing a translation in its own language.', run: () => did(nextLine())},
       redo: idle && missed > 0 && {label: 'Cover the lines the learner had to open and go through them again.', run: () => did(redo())},
       track: editing && {
         label: 'Switch between the Japanese (ja), English (en) and Indonesian (id) subtitles of this line.',

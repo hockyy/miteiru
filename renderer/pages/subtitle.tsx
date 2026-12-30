@@ -24,7 +24,7 @@ import {languageCodes} from '../languages/manifest';
 import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
-import {deskKey, isMissed, lineDone, nextOpenLine, toSrt, trackNames, TRACKS} from '../utils/subtitling';
+import {deskKey, isMissed, nextOpenLine, toSrt, trackNames, TRACKS, translationLanguage, unfinishedTrack} from '../utils/subtitling';
 import {withSubtitlingReadings} from '../utils/subtitlingReadings';
 import {getMiteiruAppName} from '../utils/utils';
 
@@ -74,28 +74,38 @@ function Subtitling() {
   useEffect(() => { if (place && !watching && !meaning) input.current?.focus({preventScroll: true}); }, [place, track, covered, watching, meaning]);
   useEffect(() => { onEnded(() => setEnded(true)); }, [onEnded]);
 
-  const openLine = useCallback(async (at: number, next?: Track) => {
+  const openLine = useCallback(async (at: number, next?: Track, retry?: boolean) => {
     const target = lines[at];
     if (!target) return null;
     setMeaning('');
-    const update = await go(target.id, next ?? track);
+    const update = await go(target.id, next ?? track, retry);
     // Pressing the line that's already open is asking to hear it.
-    if (update && target.id === line?.id && next === undefined) playLine();
+    if (update && target.id === line?.id && !watching && (next === undefined || retry)) playLine();
     return update;
-  }, [lines, go, track, line?.id, playLine, setMeaning]);
+  }, [lines, go, track, line?.id, playLine, setMeaning, watching]);
   const translate = useCallback((next: Translation) => { void setPreferred(next); void openLine(index, next); }, [openLine, index, setPreferred]);
 
   // Missed lines, covered again and heard one after another. Ids, because the list on screen changes as they are caught.
   const [drill, setDrill] = useState<string[]>([]);
   const drillFrom = useCallback(async (ids: string[]) => {
-    setDrill(ids);
     const at = lines.findIndex(item => item.id === ids[0]);
-    return at >= 0 && await openLine(at, 'ja') ? act('again', 'ja') : null;
-  }, [lines, openLine, act]);
+    const update = at >= 0 ? await openLine(at, 'ja', true) : null;
+    if (update) setDrill(ids);
+    return update;
+  }, [lines, openLine]);
   const missed = useMemo(() => lines.filter(isMissed).map(item => item.id), [lines]);
-  const left = drill.filter(id => id !== line?.id);
-  const following = nextOpenLine(lines, index, item => !lineDone(item));
-  const nextLine = left.length ? () => drillFrom(left) : following && (() => { setDrill([]); return openLine(lines.indexOf(following), 'ja'); });
+  const left = useMemo(() => drill.filter(id => id !== line?.id), [drill, line?.id]);
+  const language = track === 'ja' ? translationLanguage(lines, lines[index], preferred) : track;
+  const remaining = lines.filter(item => unfinishedTrack(item, language)).length;
+  const following = nextOpenLine(lines, index, item => !!unfinishedTrack(item, language));
+  const nextTrack = following && unfinishedTrack(following, language);
+  const nextLine = useMemo(() => {
+    if (left.length) return () => drillFrom(left);
+    if (following && nextTrack) return () => {
+      setDrill([]);
+      return openLine(lines.indexOf(following), nextTrack);
+    };
+  }, [left, drillFrom, following, lines, nextTrack, openLine]);
 
   const watch = useCallback((from = 0) => {
     setMeaning('');
@@ -106,7 +116,14 @@ function Subtitling() {
     playFrom(from, 1);
   }, [flush, lines, playFrom, setMeaning, watching]);
   const stopWatching = useCallback(() => { pause(); setWatching(false); setEnded(false); }, [pause]);
-  const redo = useCallback(() => { stopWatching(); return drillFrom(missed); }, [drillFrom, missed, stopWatching]);
+  const redo = useCallback(async () => {
+    const update = await drillFrom(missed);
+    if (update && watching) {
+      heard.current = '';
+      stopWatching();
+    }
+    return update;
+  }, [drillFrom, missed, stopWatching, watching]);
   const save = useCallback(async (which: Track) => {
     if (!clip || !await flush()) return false;
     return window.backend.invoke('saveFile', ['srt'], toSrt(clip.lines, which), `${clip.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles'}.${which}.srt`);
@@ -125,17 +142,18 @@ function Subtitling() {
       closeWord: () => setMeaning(''), hear, toggle: () => playing ? pause() : hear(), stopWatching,
       hearMiss: firstMiss && (() => playPart(firstMiss)),
       previous: () => { void openLine(index - 1); }, next: () => { void openLine(index + 1); },
+      unfinished: !busy && nextLine ? () => { void nextLine(); } : undefined,
     };
     const onKey = (event: KeyboardEvent) => {
       const key = deskKey(event, {typing: isTextEntryTarget(event.target), word: !!meaning, watching});
       const action = key && run[key];
       if (!action) return;
       event.preventDefault();
-      if (!event.repeat || key !== 'hearMiss') action();
+      if (!event.repeat || (key !== 'hearMiss' && key !== 'unfinished')) action();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [place, meaning, watching, index, openLine, playLine, playPart, firstMiss, pause, playing, resume, stopWatching, setMeaning]);
+  }, [place, meaning, watching, index, openLine, playLine, playPart, firstMiss, pause, playing, resume, stopWatching, setMeaning, busy, nextLine]);
 
   const at = useLineAt(clock, lines);
   const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''})) : [{lang: track, text}];
@@ -149,7 +167,8 @@ function Subtitling() {
     getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState} setRubyCopyContent={setRuby}/></MiteiruSubtitleSlot>;
 
   const blocked = tokenizerModeLoaded && !ready ? 'Subtitling clips needs Japanese. Go to Home, choose Japanese and come back.' : undefined;
-  const review = desk.arrived && desk.arrived.clip === clip?.id && desk.arrived.line !== line?.id ? lines.findIndex(item => item.id === desk.arrived.line) : -1;
+  const notice = desk.arrived;
+  const review = notice && notice.clip === clip?.id && (notice.line !== line?.id || notice.lang !== track) ? lines.findIndex(item => item.id === notice.line) : -1;
   const popup = <MeaningBox lang={lang} meaning={meaning} setMeaning={setMeaning} tokenizeMiteiru={tokenizeMiteiru} setLearningLevel={setLearningLevel}
     getLearningState={getLearningState} onBack={undo} showCloseButton/>;
   const head = <Head><title>{`${clip ? `${clip.title} · ` : ''}${getMiteiruAppName()}`}</title></Head>;
@@ -174,7 +193,7 @@ function Subtitling() {
         <span role="status" className={`hidden text-xs font-semibold min-[720px]:inline ${desk.saveState === 'failed' ? 'text-red-800' : 'text-blue-800'}`}>
           {{saved: 'Saved', saving: 'Saving…', failed: 'Not saved'}[desk.saveState]}
         </span>
-        <button type="button" disabled={phase !== 'ready' || !lines.some(item => TRACKS.some(key => item.drafts[key].subtitle))}
+        <button type="button" aria-label={watching ? 'Back to the lines' : 'Watch with my subtitles'} disabled={phase !== 'ready' || !lines.some(item => TRACKS.some(key => item.drafts[key].subtitle))}
           onClick={() => watching ? stopWatching() : watch()} aria-pressed={watching}
           className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-blue-700 px-3 text-sm font-extrabold text-white shadow-[0_2px_0_0_#1e3a8a] hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:cursor-default disabled:opacity-45">
           <Clapperboard size={17} aria-hidden="true"/> <span className="hidden min-[620px]:inline">{watching ? 'Back to the lines' : 'Watch with my subtitles'}</span>
@@ -183,11 +202,12 @@ function Subtitling() {
       {error && <div role="alert" className="z-[2] flex items-center gap-3 border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-900">
         <p className="flex-1">{error}</p><button type="button" className="cursor-pointer rounded p-1 hover:bg-red-100" aria-label="Dismiss" onClick={desk.dismissError}><X size={16}/></button>
       </div>}
-      {review >= 0 && <div role="status" className="z-[2] flex items-center gap-3 border-b border-yellow-200 bg-yellow-100 px-4 py-2 text-sm font-bold text-blue-950">
-        <p className="flex-1">Your review for line {review + 1} is here.</p>
+      {notice && review >= 0 && <div role="status" className="z-[2] flex items-center gap-3 border-b border-yellow-200 bg-yellow-100 px-4 py-2 text-sm font-bold text-blue-950">
+        <p className="flex-1">Your {trackNames[notice.lang]} review for line {review + 1} is here.</p>
         <button type="button" className="cursor-pointer rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs hover:bg-yellow-50" onClick={() => {
           desk.dismissArrived();
-          void openLine(review, lines[review].drafts.id.text && !lines[review].drafts.en.text ? 'id' : preferred);
+          if (watching) stopWatching();
+          void openLine(review, notice.lang);
         }}>Read it</button>
         <button type="button" className="cursor-pointer rounded p-1 hover:bg-yellow-200" aria-label="Later" onClick={desk.dismissArrived}><X size={16}/></button>
       </div>}
@@ -204,6 +224,13 @@ function Subtitling() {
           </div> : <>
             <nav aria-label="Subtitle tracks" className="shrink-0 px-3 pt-3 sm:px-5"><div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
               <p className="text-sm font-extrabold text-blue-950">Line {line.number} <span className="font-semibold text-blue-800">of {lines.length}</span></p>
+              {!drill.length && (nextLine && following && nextTrack
+                ? <button type="button" disabled={!!busy} onClick={() => void nextLine()} aria-keyshortcuts="Alt+N N"
+                    title={`Next unfinished · Line ${following.number} · ${trackNames[nextTrack]} (Alt + N)`}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs font-bold text-blue-800 hover:bg-yellow-100">
+                    {remaining} left · Next unfinished <kbd className="hidden min-[1040px]:inline">Alt + N</kbd>
+                  </button>
+                : <span className="text-xs font-bold text-blue-800">{remaining ? 'Last one left' : 'All lines done'}</span>)}
               {drill.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg bg-yellow-200 py-1 pl-2.5 pr-1 text-xs font-bold text-blue-950">
                 Hearing missed lines again{left.length > 0 && ` · ${left.length} left`}
                 <button type="button" className="cursor-pointer rounded p-0.5 hover:bg-yellow-300" aria-label="Stop going through missed lines" onClick={() => setDrill([])}><X size={14}/></button>
@@ -211,7 +238,8 @@ function Subtitling() {
               <span className="mr-auto"/>
               <div className="flex gap-1 rounded-xl border border-blue-200 bg-white p-1 shadow-[0_2px_0_0_#bfdbfe]">
                 {TRACKS.map(key => {
-                  const done = lines[index]?.drafts[key].done;
+                  const draft = lines[index]?.drafts[key];
+                  const done = draft?.done && !draft.retry;
                   return <button key={key} type="button" aria-pressed={track === key} disabled={!!busy} onClick={() => key === 'ja' ? void openLine(index, 'ja') : translate(key)}
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-extrabold text-blue-900 hover:bg-yellow-100 aria-pressed:bg-blue-700 aria-pressed:text-white">
                     {done ? <Check size={14} strokeWidth={3.5} aria-label="done"/> : <span aria-hidden="true" className={`size-2 rounded-full ring-1 ring-white ${trackColors[key].dot}`}/>}
@@ -223,7 +251,7 @@ function Subtitling() {
             <div key={`${line.id} ${track}`} className="@container min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5">
               <div className="mx-auto max-w-3xl space-y-3 pb-4">
                 {line.changed && <p className="rounded-xl border border-yellow-200 bg-yellow-100 px-3 py-2 text-sm font-semibold text-blue-950">This line was corrected in the clip since you worked on it. Your subtitles are unchanged.</p>}
-                {track === 'ja' ? <JapanesePanel {...panel} drilling={drill.length > 0} preferred={preferred} onCheck={() => void act('check', text)} onHint={word => void act('hint', word)}
+                {track === 'ja' ? <JapanesePanel {...panel} drilling={drill.length > 0} preferred={language} onCheck={() => void act('check', text)} onHint={word => void act('hint', word)}
                   onReveal={() => void act('reveal')} onAgain={() => { void act('again', 'ja'); playLine(); }} onAccept={() => void act('accept')} onPlay={playPart} onTranslate={translate}/>
                   : <TranslationPanel key={`${place} ${track}`} {...panel} lang={track} onCompare={() => void act('compare', track, text)} onAgain={async () => {
                     if (await act('again', track)) { input.current?.focus({preventScroll: true}); playLine(); }

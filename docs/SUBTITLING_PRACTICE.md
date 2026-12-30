@@ -21,15 +21,18 @@ If you can't catch anything yet, **Show me the blanks** tells you how many words
 | Hear the first missed part slowly | Alt + H | H |
 | Play or pause | Alt + E | E |
 | Previous or next line | Alt + ↑ / ↓ | ↑ / ↓ |
+| Next unfinished line | Alt + N | N |
 
-With a Japanese input method, the first Enter chooses the kanji and the next one checks.
+With a Japanese input method, the first Enter chooses the kanji and the next one checks. Empty Enter leaves the hints covered. Once the Japanese is finished, Enter opens the translation you started on this line or the language you have been using in this clip.
 After a check, **Alt + H** plays the missed part once at 0.75× or your slower speed. Your cursor stays
 in the answer box and the answer stays covered. Use **Hear it** on another note to replay that part.
 When you open the line, the readings above the words follow the clip where they can be matched to the dictionary words.
 
 **Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end, **Practice the ones you opened** covers those lines again and takes you through them. Save any track as an `.srt` file from there.
 
-Miteiru remembers your place in every clip.
+The clip list shows where you stopped, the language you were writing in and how many lines still need work. Open a clip to return to that exact line and language. **Next unfinished** skips lines you finished and wraps around to the start. It takes you straight to a translation you started once you have finished the Japanese.
+
+One translation per line is enough. If you start the other language or choose **Not quite**, the line stays on your list to finish. The progress bars keep credit for earlier work while you retry.
 
 ### How the check decides
 
@@ -49,6 +52,8 @@ Choose **Not quite** and **Try again** to hear the line and write a fresh versio
 Drafts, tries and reviews are saved in `subtitling.json` in your Miteiru profile. Miteiru never changes the clips or writes into their folder.
 
 Nothing is sent anywhere until you press **Ask for a review**. That shares one subtitle and its Japanese line with the assistants connected to your [assistant inbox](TRANSLATION_PRACTICE.md), with up to two finished lines before it for context. The reply appears under the subtitle, also after a restart. **Take it back** removes a request that hasn't been answered.
+
+If you move on while waiting, **Read it** takes you back to the reviewed line and language. Your draft stays where you left it.
 
 ## Clips
 

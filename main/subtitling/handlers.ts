@@ -12,7 +12,7 @@ export function registerSubtitling() {
     // Clips are Japanese whatever language the learner loaded last.
     analyze: text => analyzeText(text, {tokenizerMode: "kuromoji"}),
     settings: getStore,
-    notify: (clip, line) => BrowserWindow.getAllWindows().forEach(window => window.webContents.send("subtitling:changed", {clip, line})),
+    notify: (clip, line, lang, covered) => BrowserWindow.getAllWindows().forEach(window => window.webContents.send("subtitling:changed", {clip, line, lang, covered})),
   });
   const {shelf, useFolder, open, go, write, check, hint, reveal, accept, again, compare, judge, ask, withdraw} = subtitling;
   ipcMain.handle("subtitling:shelf", () => shelf());
@@ -23,7 +23,7 @@ export function registerSubtitling() {
   });
   ipcMain.handle("subtitling:standard-folder", () => useFolder(null));
   ipcMain.handle("subtitling:open", (_event, clip) => open(clip));
-  ipcMain.handle("subtitling:go", (_event, clip, line, track) => go(clip, line, track));
+  ipcMain.handle("subtitling:go", (_event, clip, line, track, retry) => go(clip, line, track, retry === true));
   ipcMain.handle("subtitling:write", (_event, clip, line, track, text) => write(clip, line, track, text));
   ipcMain.handle("subtitling:check", (_event, clip, line, text) => check(clip, line, text));
   ipcMain.handle("subtitling:hint", (_event, clip, line, word) => hint(clip, line, word));

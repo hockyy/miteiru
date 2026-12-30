@@ -269,6 +269,18 @@ async function checkMissedLines() {
   assert.deepEqual([state().japanese.ending, state().missed], ['caught', 0]);
   await go('next');
   assert.deepEqual([state().line.number, state().missedLeft], [3, null]);
+  // A Japanese line that's already caught only needs its translation. Resume the language in progress.
+  await go('line', {number: 2, track: 'id'});
+  await go('write', {text: 'Topi'});
+  await go('clips');
+  const card = state().clips.find(item => item.title === 'Hat trick');
+  assert.deepEqual([card.next, card.track, card.remaining], [2, 'id', 3]);
+  await go('open', {clip: card.id});
+  await waitFor(() => state().player?.ready, 'the unfinished translation');
+  assert.deepEqual([state().line.number, state().track, state().hasText], [2, 'id', true]);
+  await go('line', {number: 4, track: 'ja'});
+  await go('next');
+  assert.deepEqual([state().line.number, state().track, state().hasText], [2, 'id', true]);
 }
 
 async function checkResume() {
@@ -279,6 +291,10 @@ async function checkResume() {
   await go('open', {clip: clip('plain')});
   await waitFor(() => state().player?.ready, 'the second clip');
   assert.equal(state().line.number, 1);
+  await waitFor(() => state().player.seconds > 0.2, 'automatic playback after switching clips');
+  await stopsAt(1.2, 'the second clip stops at its first line');
+  await go('line', {number: 1, track: 'ja'});
+  await waitFor(() => state().player.playing && state().player.seconds < 1.2, 'replay with an explicit matching track');
   await go('write', {text: 'onaka suita'});
   await go('check');
   assert.equal(state().japanese.ending, 'caught', 'A plain file is read by Miteiru’s own analysis');
