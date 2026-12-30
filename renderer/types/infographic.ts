@@ -28,7 +28,8 @@ export interface InfographicStudio {
   /** Open a blank editor, or create a private local draft from a selected line. */
   begin(source?: string): Promise<boolean>;
   create(source: string, kind?: InfographicContent['kind']): Promise<boolean>;
-  fromReview(feedback: PracticeFeedback): Promise<boolean>;
+  /** Create a new private sheet from the word map or checked translation on screen. */
+  fromPractice(feedback: PracticeFeedback, toEnglish: boolean): Promise<boolean>;
   select(id: string): Promise<boolean>;
   /** Save a candidate, patches, restore or change sharing. The UI never supplies image IDs. */
   commit(change: DraftChange): Promise<boolean>;

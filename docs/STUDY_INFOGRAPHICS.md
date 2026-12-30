@@ -26,7 +26,15 @@ With [local MCP](LOCAL_API.md#operating-the-open-app), inspect the current contr
 {"instance":"<window>","id":"practice.infographic","inputs":{"card":"<current card>","number":1}}
 ```
 
-The action requires a completed translation into Japanese with a reviewed sentence of up to 80 characters. It won't switch tries, submit an answer, replace unsaved work or send a review to an assistant. The private editor exposes progress and dimensions through window inspection. It withholds the lesson, image and export path from clients. A learner must separately approve sharing before an assistant can read or edit a private draft.
+The Japanese side must fit the sheet's 80-character limit. It won't switch tries, submit an answer, replace unsaved work or send a review to an assistant. The private editor exposes progress and dimensions through window inspection. It withholds the lesson, image and export path from clients. A learner must separately approve sharing before an assistant can read or edit a private draft.
+
+### Copy a word map or a Japanese-to-English review
+
+In **Practice → History**, open a review or a saved word map. Select the result and choose **Make a study sheet**. The Japanese sentence appears first with its English meaning. For a Japanese-to-English review the meaning is the suggested translation. The learner's English answer never appears as a Japanese correction. An answer in progress under a word map stays in Practice.
+
+For MCP, use `practice.openMap` when offered, then `practice.showMap` with a visible map number if needed. Inspect again. Use `practice.infographic` with the current `card` and `number` from `shownMap`, otherwise `shownTry`, or 1 if both are null. Stale cards and other numbers are rejected. Creating a copy costs nothing and never requests another map.
+
+Each sheet can show up to 12 word links. The selected result supplies contextual meanings where a link matches one unambiguous Japanese span in sequence. Local dictionary entries fill gaps and resolve conflicting glosses. Unusable links are skipped.
 
 ## Assistant workflow without a paid API call
 

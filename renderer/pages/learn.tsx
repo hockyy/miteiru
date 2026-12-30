@@ -500,7 +500,7 @@ function Learn() {
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
               inbox={inbox} selectedLine={directInput} onLookup={openPrivateMeaning}
               getLearningState={getLearningState} onSaveWord={saveWordIfNew}
-              sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromReview : undefined}
+              sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromPractice : undefined}
               onOpenSettings={openSettings} onMoveToAnalyzer={readText}/>
           </StudyWorkspace>
           <VocabSidebar

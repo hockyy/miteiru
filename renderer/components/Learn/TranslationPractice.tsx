@@ -9,6 +9,7 @@ import { useTranslationPractice } from '../../hooks/useTranslationPractice';
 import { useAppControls } from '../../hooks/useAppControls';
 import { languageCodes } from '../../languages/manifest';
 import { formatKeys, hasCtrlModifier } from '../../utils/platform';
+import { practiceSheetText } from '../../utils/infographicReview';
 import { practiceWorkPending } from '../../utils/privatePractice';
 import type { PracticeFeedback, PracticeLevel } from '../../utils/translationPractice';
 import { MEANING_KBD, UI_ACTION_BTN, UI_COLUMN_BG, UI_FIELD_INPUT, UI_HINT_TEXT, UI_SECTION, UI_SELECT } from '../UI';
@@ -39,8 +40,8 @@ interface Props {
   onMoveToAnalyzer: (text: string) => void;
   /** Study sheets shared with assistants, listed below the exercises in Inbox. */
   sheets?: React.ReactNode;
-  /** Open a private study sheet made from one review. Absent where sheets aren't available. */
-  onInfographic?: (feedback: PracticeFeedback) => Promise<boolean>;
+  /** Open a private study sheet made from the review or word map on screen. Absent where sheets aren't available. */
+  onInfographic?: (feedback: PracticeFeedback, toEnglish: boolean) => Promise<boolean>;
   /** A word popup or another window lies over Practice. */
   covered?: boolean;
   /** Live captions are listening, or about to. */
@@ -145,11 +146,13 @@ export function TranslationPractice(props: Props) {
     setPendingLine('');
     return practice.sendTry(attempt, false);
   };
-  // A sheet uses exactly the review on screen: a checked Japanese answer, never a word map or a review behind a new try.
-  const sheetReview = props.onInfographic && (phase === 'review' || phase === 'waiting') && targetLang === languageCodes.japanese && shownReview?.attempt
-    ? shownReview : null;
-  const sheetFits = !!sheetReview && fitsSheet(sheetReview.translation);
-  const makeSheet = () => props.onInfographic(sheetReview);
+  // A sheet uses exactly the review or word map on screen, never a review looked at behind a new try. What the learner
+  // is typing, and which store the card belongs to, stay as they are.
+  const sheetResult = props.onInfographic && (shownMap > 0 || phase === 'review' || phase === 'waiting') ? shownReview : null;
+  const sheetText = sheetResult ? practiceSheetText(sheetResult, toEnglish) : '';
+  const makeSheet = () => props.onInfographic(sheetResult, toEnglish);
+  // The number on the picker. A result with nothing to pick from counts as 1.
+  const sheetNumber = shownMap || Math.max(shownTry, 0) + 1;
   const swap = () => { setPendingLine(''); practice.swapDirection(); };
   const reset = () => { setPendingLine(''); practice.reset(); };
   const sayAgain = () => { setPendingLine(''); practice.again(); };
@@ -336,13 +339,10 @@ export function TranslationPractice(props: Props) {
         label: 'Try again to save a finished OpenRouter result on this PC. Free, and nothing is sent.',
         run: async () => { if (!await practice.saveAgain()) throw new Error('The result is still not saved. Miteiru keeps it while it stays open.'); },
       },
-      infographic: editable && sheetFits && {
-        label: 'Make a private study sheet from the review on screen and open its editor. Nothing is shared.',
-        args: {
-          card: { type: 'string', enum: [card] },
-          // A result outside Inbox has no numbered tries. It counts as try 1.
-          number: { type: 'integer', minimum: Math.max(shownTry, 0) + 1, maximum: Math.max(shownTry, 0) + 1 },
-        },
+      infographic: editable && !props.covered && fitsSheet(sheetText) && {
+        label: 'Make a new private study sheet from the review or word map on screen and open its editor. Nothing is shared or requested, '
+          + 'and an English answer stays out of it. Give number as shownTry, as shownMap for a word map, or as 1 when both are null.',
+        args: { card: { type: 'string', enum: [card] }, number: { type: 'integer', minimum: sheetNumber, maximum: sheetNumber } },
         run: async () => { if (!await makeSheet()) throw new Error('The study sheet was not created. Check Miteiru.'); },
       },
       swap: editable && { label: 'Switch translation direction, keeping both drafts.', run: swap },
@@ -518,7 +518,8 @@ export function TranslationPractice(props: Props) {
                   title="Ask OpenRouter for another word map. The saved ones stay.">
                   <WholeWord size={15} aria-hidden="true" /> New word map · paid
                 </Button>}
-                {sheetReview && (sheetFits ? <Button type="secondary" size="small" disabled={locked} onPress={() => void makeSheet()}>
+                {sheetText && (fitsSheet(sheetText) ? <Button type="secondary" size="small" disabled={locked} onPress={() => void makeSheet()}
+                  title={toEnglish && sheetResult.attempt ? 'Uses the Japanese sentence and the suggested English, not your answer.' : undefined}>
                   <ImagePlus size={15} aria-hidden="true" /> Make a study sheet
                 </Button> : <span className={UI_HINT_TEXT}>Study sheets fit up to {MAX_SHEET_SOURCE} characters.</span>)}
                 {!editingWaiting && !answerBehind && <Button type="secondary" size="small" disabled={locked} onPress={reset}>
