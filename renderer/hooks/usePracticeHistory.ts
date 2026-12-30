@@ -4,10 +4,15 @@ import type { PrivatePracticeRecord } from '../../main/practice/history';
 
 const unreadable = (error: string) => error.includes('Cannot read private practice history.');
 
+export const MAX_TRIES = 10;
+export type HistoryFilter = 'practiced' | 'retry' | 'assistant' | 'private' | 'unanswered';
+
 /** One Inbox row or one private record, never both. The stores stay separate, even for the same sentence. */
 export interface HistoryEntry {
   id: string;
   at: number;
+  /** Time of the last reviewed answer, independent of later maps and pending answers. */
+  triedAt: number;
   toEnglish: boolean;
   sentence: string;
   /** The newest answer, and whether its review accepted it. */
@@ -27,18 +32,19 @@ export interface HistoryEntry {
 const sentenceKey = (toEnglish: boolean, sentence: string) => `${toEnglish} ${sentence.trim()}`;
 
 export function practiceHistory(items: PracticeItem[], records: PrivatePracticeRecord[]): HistoryEntry[] {
-  // An answer in either store counts, whoever wrote the sentence.
-  const answered = new Set([
-    ...items.filter(item => item.type === 'check'), ...records.filter(record => record.tries.length > 0),
-  ].map(({ toEnglish, sentence }) => sentenceKey(toEnglish, sentence)));
+  const answeredInInbox = new Set(items.filter(item => item.type === 'check')
+    .map(item => sentenceKey(item.toEnglish, item.sentence)));
+  const answeredInPrivate = new Set(records.filter(record => record.tries.length > 0)
+    .map(record => sentenceKey(record.toEnglish, record.sentence)));
   const entries = items.map((item): HistoryEntry => {
     const { id, createdAt, toEnglish, type, attempt, spoken, generated, feedback, earlier = [], superseded = [] } = item;
     const checked = type === 'check' && !!feedback;
     return {
       id, item, at: createdAt, toEnglish, sentence: generated || item.sentence, answer: attempt, spoken: !!spoken,
+      triedAt: checked ? createdAt : earlier.at(-1)?.createdAt ?? 0,
       works: checked && feedback.correct, reviews: earlier.length + (checked ? 1 : 0), replaced: superseded.length,
       maps: type === 'map' && feedback ? 1 : 0, waiting: type === 'check' && !feedback,
-      unanswered: !!generated && !answered.has(sentenceKey(toEnglish, generated)),
+      unanswered: !!generated && !answeredInInbox.has(sentenceKey(toEnglish, generated)),
     };
     // A request still waiting for its first reply belongs to Inbox alone.
   }).filter(({ item, reviews, maps }) => reviews > 0 || maps > 0 || !!item.generated);
@@ -47,11 +53,25 @@ export function practiceHistory(items: PracticeItem[], records: PrivatePracticeR
     const last = tries.at(-1);
     entries.push({
       id, record, at: updatedAt, toEnglish, sentence, answer: last?.attempt ?? '', spoken: !!last?.spoken,
+      triedAt: last?.createdAt ?? 0,
       works: !!last?.feedback.correct, reviews: tries.length, replaced: 0, maps: map ? earlierMaps.length + 1 : 0, waiting: false,
-      unanswered: !tries.length && !map && !answered.has(sentenceKey(toEnglish, sentence)),
+      unanswered: !tries.length && !map && !answeredInPrivate.has(sentenceKey(toEnglish, sentence)),
     });
   }
   return entries.sort((a, b) => b.at - a.at);
+}
+
+/** Only To retry changes the newest-first order from practiceHistory. */
+export function historyRows(entries: HistoryEntry[], filter: HistoryFilter): HistoryEntry[] {
+  switch (filter) {
+    case 'practiced': return entries.filter(entry => entry.reviews > 0 || entry.maps > 0);
+    case 'retry': return entries
+      .filter(entry => entry.reviews > 0 && !entry.works && !entry.waiting && entry.reviews < MAX_TRIES)
+      .sort((a, b) => a.triedAt - b.triedAt || a.id.localeCompare(b.id));
+    case 'assistant': return entries.filter(entry => !!entry.item);
+    case 'private': return entries.filter(entry => !!entry.record);
+    case 'unanswered': return entries.filter(entry => entry.unanswered);
+  }
 }
 
 const message = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { PracticeAttempt, PracticeItem, PracticeTry } from '../../main/mcp/practiceInbox';
 import type { PrivatePracticeRecord } from '../../main/practice/history';
 import { matchesFeedback } from '../../main/practice/historyValidation';
+import { MAX_TRIES } from './usePracticeHistory';
 import type { usePracticeInbox } from './usePracticeInbox';
 import { openRouterMessages, streamOpenRouterCompletion } from '../utils/openRouterClient';
 import {
@@ -252,14 +253,18 @@ export function useTranslationPractice(
     return true;
   }
 
-  function replaceDraft(next: typeof draft, direction: boolean) {
+  function replaceDraft(next: typeof draft, direction: boolean, covered = false) {
     newCard();
     if (direction !== toEnglish) setOtherDirection(leaveCard(draft));
     setToEnglish(direction);
-    setDraft(next);
+    // Never render the saved suggestion, even briefly, on the way to a covered retry.
+    setDraft(covered && next.phase === 'review' && next.tries.length > 0 && next.tries.length < MAX_TRIES ? {
+      ...next, phase: 'again', attempt: '', feedback: null, spoken: false,
+      peeking: false, sentenceCleared: false, typedAnswer: false,
+    } : next);
   }
 
-  function openItem(item: PracticeItem) {
+  function openItem(item: PracticeItem, covered = false) {
     if (item.lang !== lang || !canOpenPracticeItem(item)) return;
     const local = item.toEnglish === toEnglish ? draft : otherDirection;
     setLevel(item.level);
@@ -269,16 +274,16 @@ export function useTranslationPractice(
     replaceDraft(item.type === 'check' ? checkDraft(item, false) : {
       ...emptyDraft, inboxId: item.id, sentence: item.generated || item.sentence, attempt, typedAnswer: !!attempt,
       sentenceCleared: !!item.generated, feedback: item.feedback ?? null, phase: item.feedback ? 'review' : 'edit',
-    }, item.toEnglish);
+    }, item.toEnglish, covered);
   }
 
-  function openPrivate(record: PrivatePracticeRecord, mapOnly = false) {
+  function openPrivate(record: PrivatePracticeRecord, mapOnly = false, covered = false) {
     if (record.lang !== lang || (mapOnly && !record.map)) return;
     const local = record.toEnglish === toEnglish ? draft : otherDirection;
     const keepAttempt = record.map && (mapOnly || !record.tries.length) && (local.typedAnswer || local.assistantDraft)
       && !local.inboxId && local.sentence.trim() === record.sentence;
     setLevel(record.level);
-    replaceDraft(privateDraft(record, mapOnly, keepAttempt ? local.attempt : ''), record.toEnglish);
+    replaceDraft(privateDraft(record, mapOnly, keepAttempt ? local.attempt : ''), record.toEnglish, covered);
   }
 
   function switchProvider() {

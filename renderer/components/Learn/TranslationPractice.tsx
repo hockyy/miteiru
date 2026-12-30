@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { PracticeItem } from '../../../main/mcp/practiceInbox';
 import type { PrivatePracticeRecord } from '../../../main/practice/history';
+import { MAX_TRIES } from '../../hooks/usePracticeHistory';
 import { useTranslationPractice } from '../../hooks/useTranslationPractice';
 import { useAppControls } from '../../hooks/useAppControls';
 import { languageCodes } from '../../languages/manifest';
@@ -15,7 +16,7 @@ import { Button } from '../Utils/Button';
 import { PracticeDictionary } from './PracticeDictionary';
 import { EnglishDictionary } from './EnglishDictionary';
 import { fitsSheet, MAX_SHEET_SOURCE } from './InfographicSheets';
-import { PracticeHistory } from './PracticeHistory';
+import { placeHistory, PracticeHistory } from './PracticeHistory';
 import { PracticeInbox, type InboxState } from './PracticeInbox';
 import { PracticeNotices } from './PracticeNotices';
 import { PracticeReview } from './PracticeReview';
@@ -49,8 +50,6 @@ interface Props {
   onSaveWord?: (word: string) => Promise<'saved' | 'unchanged'>;
 }
 
-// One saved sentence keeps at most this many reviewed tries, and an Inbox row as many answers replaced before a review.
-const MAX_TRIES = 10;
 const field = `${UI_FIELD_INPUT} block resize-y text-base leading-relaxed placeholder:text-sm @min-[540px]:text-lg`;
 
 export function TranslationPractice(props: Props) {
@@ -59,6 +58,7 @@ export function TranslationPractice(props: Props) {
   const [pendingLine, setPendingLine] = useState('');
   const [provider, setProvider] = useState<'assistant' | 'openrouter' | null>(null);
   const [historyFrom, setHistoryFrom] = useState<PracticeView>('practice');
+  const [retryOf, setRetryOf] = useState<{ sentence: string; toEnglish: boolean } | null>(null);
   const [dictionaryFor, setDictionaryFor] = useState('');
   const inInbox = view === 'inbox';
   const inHistory = view === 'history';
@@ -72,6 +72,8 @@ export function TranslationPractice(props: Props) {
   // A saved card stays with its own store. Only an unsaved one follows the learner's choice of provider.
   const savedId = historyId || row?.id;
   const viaInbox = savedId ? !historyId : provider ? provider === 'assistant' : !props.openRouterApiKey.trim();
+  // A sentence opened from To retry leads back to that list, whichever provider reviews it next.
+  const fromRetry = !!retryOf && retryOf.toEnglish === toEnglish && retryOf.sentence.trim() === sentence.trim();
   // Peek and the picker bring back a whole review. The answer in progress stays in the hook meanwhile.
   const editing = phase === 'edit' && !shownReview;
   const covered = phase === 'again' && !shownReview;
@@ -114,6 +116,7 @@ export function TranslationPractice(props: Props) {
 
   const locked = !!busy || inbox.saving;
   const ready = !!languages && !locked && (viaInbox || !setupMessage);
+  // A sentence keeps at most this many reviewed tries, and an Inbox row as many answers replaced before a review.
   const full = tries.length >= MAX_TRIES;
   const canReplace = !waiting || practice.superseded.length < MAX_TRIES;
   // The next answer belongs to this record: a retry, or a new version of the one still waiting.
@@ -152,7 +155,9 @@ export function TranslationPractice(props: Props) {
   const sayAgain = () => { setPendingLine(''); practice.again(); };
   // Going back to the sent answer, or to its review if that arrived meanwhile, drops only the unsent edit.
   const cancelEdit = () => { if (row) practice.openItem(row); };
-  const editSentence = () => { editSource.current = true; practice.setSentence(sentence); };
+  // An edited sentence leaves its record. It stays with the reviewer on screen, so a private one never moves to Inbox unasked.
+  const keepReviewer = () => setProvider(viaInbox ? 'assistant' : 'openrouter');
+  const editSentence = () => { editSource.current = true; keepReviewer(); practice.setSentence(sentence); };
   const count = tries.length + (waiting ? 1 : 0);
   const canPick = !covered && !shownMap && (count > 1 || reviewReady);
   const canPickMap = shownMap > 0 && maps.length > 1;
@@ -182,25 +187,29 @@ export function TranslationPractice(props: Props) {
   const hasDraft = (direction: boolean) => practice.hasUnsavedDraft(inbox.items, direction);
   const unsaved = hasDraft(false) || hasDraft(true);
   /** Open a card from Inbox or History. An assistant's request has already asked about an unsaved draft. The learner's own
-   * click keeps the answer they are writing if this is its card, and asks before any other card replaces it. */
-  function openSaved({item, record}: { item?: PracticeItem; record?: PrivatePracticeRecord }, mapOnly = false, approved = false) {
+   * click keeps the answer they are writing if this is its card, and asks before any other card replaces it. A retry keeps
+   * that answer whoever opens it, and never shows the suggestion. */
+  function openSaved({item, record}: { item?: PracticeItem; record?: PrivatePracticeRecord }, mapOnly = false, approved = false, retry = false) {
     const direction = (item ?? record).toEnglish;
-    const draft = !approved && hasDraft(direction);
     const same = direction === toEnglish && sentence.trim() === (item ? item.generated || item.sentence : record.sentence);
     const here = item ? item.id === inboxId || (same && !savedId && !!item.generated) : record.id === historyId;
+    const draft = (!approved || (retry && here)) && hasDraft(direction);
     // The word map of the sentence being written always opens, with the unsent answer kept behind it.
     const keeps = same && (item ? item.type === 'map' : !inboxId && !!record.map && (mapOnly || !record.tries.length));
     if (draft && !here && !keeps && !window.confirm('Open this card? It replaces the unsaved draft in Practice.')) return;
     setPendingLine('');
     if (!draft || keeps || !here) {
-      if (item) practice.openItem(item);
-      else practice.openPrivate(record, mapOnly);
-    }
-    setProvider(item ? 'assistant' : 'openrouter');
+      if (item) practice.openItem(item, retry);
+      else practice.openPrivate(record, mapOnly, retry);
+    } else if (retry && (peeking || answerBehind)) practice.peek();
+    setRetryOf(retry ? { sentence: (item ?? record).sentence, toEnglish: direction } : null);
+    // To retry mixes both stores, so its cards leave alone the provider chosen for new sentences.
+    if (!retry) setProvider(item ? 'assistant' : 'openrouter');
     onView('practice');
   }
   /** What the learner removes leaves its card too. An answer they haven't sent stays. Ids are unique across both stores. */
   function forget(id: string, record?: PrivatePracticeRecord) {
+    if (id === savedId && practice.typedAnswer) keepReviewer();
     practice.detachInbox(id);
     practice.detachPrivate(id, record);
   }
@@ -209,6 +218,8 @@ export function TranslationPractice(props: Props) {
     practice.dismissNotice();
     onView('history');
   }
+  const openNewest = () => { placeHistory(lang, 'practiced'); openHistory(); };
+  const backToRetry = () => { placeHistory(lang, 'retry'); openHistory(); };
   const editable = visible && !locked && !!languages && !confirmReplace;
   const requestTypes = ['generate'];
   if ((editing || covered || shownMap > 0) && sentence.trim()) requestTypes.push('map');
@@ -342,7 +353,8 @@ export function TranslationPractice(props: Props) {
         run: args => changeProvider(args.provider),
       },
       history: visible && !!languages && !inbox.saving && {
-        label: 'Show practice history: every saved sentence and review, by number. Their text stays in the window.', run: openHistory,
+        label: 'Show practice history: every saved sentence and review, by number. It reopens on the list it was left on, such as To retry. '
+          + 'Their text stays in the window.', run: openHistory,
       },
       level: editable && newExercise && {
         label: 'Select the generated sentence level.',
@@ -370,11 +382,13 @@ export function TranslationPractice(props: Props) {
     },
   });
   if (!open) return null;
+  // On a card from To retry, going back is free and leads. A new sentence can cost money.
+  const newLeads = nextFirst && !fromRetry;
   const generate = (
-    <Button type={nextFirst ? 'primary' : 'secondary'} size={nextFirst ? 'medium' : 'small'}
+    <Button type={newLeads ? 'primary' : 'secondary'} size={newLeads ? 'medium' : 'small'}
       disabled={!ready} onPress={() => void submit('generate')}>
       <Sparkles size={15} aria-hidden="true" />
-      {viaInbox ? 'Request a sentence' : shownReview ? 'Next sentence' : 'Give me a sentence'}
+      {viaInbox ? 'Request a sentence' : !shownReview ? 'Give me a sentence' : fromRetry ? 'New sentence · paid' : 'Next sentence'}
     </Button>
   );
   const picker = canPick ? <TryPicker tries={tries} waiting={waiting} ready={reviewReady} onShow={practice.showTry}
@@ -389,7 +403,7 @@ export function TranslationPractice(props: Props) {
         {/* The hook renders this again whenever a paid request starts, ends or fails to save. */}
         <PracticeNotices running={practiceWorkPending() && !busy && !practice.saveFailed} saveFailed={practice.saveFailed}
           notice={practice.historyNotice} noticeFailed={practice.noticeFailed} onSave={practice.saveAgain}
-          onHistory={inHistory ? undefined : openHistory} onDismiss={practice.dismissNotice} />
+          onHistory={inHistory ? undefined : openNewest} onDismiss={practice.dismissNotice} />
         {(inInbox || (onCardView && viaInbox)) && inbox.error &&
           <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{inbox.error}</p>}
         {(busy || (inbox.saving && !inHistory && !practice.requestId)) && (
@@ -510,7 +524,13 @@ export function TranslationPractice(props: Props) {
                 {!editingWaiting && !answerBehind && <Button type="secondary" size="small" disabled={locked} onPress={reset}>
                   <Plus size={15} aria-hidden="true" /> My own sentence
                 </Button>}
-                {!waiting && !editingWaiting && !answerBehind && <div className="@min-[530px]:ml-auto">{generate}</div>}
+                {!waiting && !editingWaiting && !answerBehind && <div className="flex flex-wrap items-center gap-2 @min-[530px]:ml-auto">
+                  {generate}
+                  {fromRetry && <Button type={nextFirst ? 'primary' : 'secondary'} size={nextFirst ? 'medium' : 'small'}
+                    disabled={inbox.saving} onPress={backToRetry}>
+                    <ArrowLeft size={16} aria-hidden="true" /> Back to retry list
+                  </Button>}
+                </div>}
               </div>
               {(picker || practice.saved === 'private') && <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                 {picker}
