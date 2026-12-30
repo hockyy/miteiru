@@ -6,6 +6,9 @@ import {createPracticeInbox, type PracticeItem, type PracticeSubmission} from ".
 import {handleMcpBody, ToolError, validateToolArguments} from "../main/mcp/protocol";
 import {createMiteiruTools, type MiteiruToolDeps} from "../main/mcp/tools";
 import {dispatchInvoke, ipcMain, setEventSink} from "../renderer/platform/backend/shims/desktop";
+import {Store} from "../renderer/platform/backend/shims/store";
+import {createFakeFs} from "./helpers/fakeSys";
+import {parsePracticeFeedback} from "../renderer/utils/translationPractice";
 
 const submission: PracticeSubmission = {
   type: "check", lang: "ja", toEnglish: false, level: "Beginner",
@@ -42,7 +45,7 @@ test("practice crosses the real IPC and MCP routes, survives reopening and only 
   const practice = registerAssistantHandlers();
   t.after(() => {
     setEventSink(() => undefined);
-    for (const channel of ["practice:list", "practice:enqueue", "practice:remove", "assistant:connect-info",
+    for (const channel of ["practice:list", "practice:enqueue", "practice:try", "practice:remove", "assistant:connect-info",
       "assistant:pending-video", "assistant:take-open-request", "assistant:decline-open-request"]) ipcMain.removeHandler(channel);
   });
   const tools = createMiteiruTools({...deps, practice});
@@ -68,6 +71,7 @@ test("practice crosses the real IPC and MCP routes, survives reopening and only 
   assert.equal(requests[1].level, "Beginner");
   assert.doesNotMatch(JSON.stringify(requests[1]), /penguins/i);
   assert.equal((await call("list_practice_requests", {limit: 1})).structuredContent.requests.length, 1);
+  assert.deepEqual((await call("list_practice_requests", {id: another.id})).structuredContent, {total: 1, requests: [requests[1]]});
 
   const answer = (id: string, response: string) => call("answer_practice_request", {id, response});
   assert.ok((await answer(item.id, "{}")).isError);
@@ -85,9 +89,182 @@ test("practice crosses the real IPC and MCP routes, survives reopening and only 
   assert.equal(items[1].feedback.words[0].reading, "およぐ");
   const reopened = createPracticeInbox(() => undefined, async () => store);
   assert.deepEqual(await reopened.list(), items);
+  const retry = await dispatchInvoke("practice:try", [item.id, item.id, {attempt: "泳ぎます", spoken: true}]) as PracticeItem;
+  assert.equal(retry.id, item.id);
+  assert.ok(retry.requestId && retry.requestId !== item.id);
+  assert.deepEqual((await call("list_practice_requests", {id: item.id})).structuredContent, {total: 0, requests: []});
+  const single = (await call("list_practice_requests", {id: retry.requestId})).structuredContent;
+  assert.equal(single.total, 1);
+  assert.equal(single.requests[0].spoken, true);
+  assert.equal(single.requests[0].attempt, "泳ぎます");
+  assert.equal("feedback" in single.requests[0], false);
+  assert.doesNotMatch(JSON.stringify(single), /penguinsは|The verb fits|earlier|katakana/);
+  assert.ok((await answer(item.id, reply)).isError);
+  assert.ok((await answer(retry.requestId, reply)).structuredContent.answered);
   await dispatchInvoke("practice:remove", [item.id]);
   assert.deepEqual(await reopened.list(), [items[0]]);
-  assert.deepEqual(events, Array(5).fill("practice:changed"));
+  assert.deepEqual(events, Array(7).fill("practice:changed"));
+});
+
+test("legacy review and two retries share a row, preserve all feedback and move to the front", async () => {
+  const store = memoryStore();
+  const inbox = createPracticeInbox(() => undefined, async () => store);
+  const first = await inbox.enqueue(submission);
+  assert.equal(first.requestId, undefined);
+  assert.equal(first.earlier, undefined);
+  await inbox.answer(first.id, reply);
+  const [legacy] = await inbox.list();
+  const another = await inbox.enqueue({...submission, type: "generate"});
+  await assert.rejects(inbox.retry(another.id, another.id, submission), /changed/);
+  const second = await inbox.retry(first.id, first.id, {attempt: " 泳げる ", spoken: true});
+  assert.equal(second.attempt, "泳げる");
+  assert.equal(second.feedback, undefined);
+  assert.deepEqual((await inbox.pending(5)).requests.map(task => task.id), [another.id, second.requestId]);
+  const secondReply = JSON.stringify({correct: true, explanation: "A private second note."});
+  await inbox.answer(second.requestId, secondReply);
+  const [review] = await inbox.list();
+  const third = await inbox.retry(first.id, second.requestId, {attempt: "泳ぎます", spoken: false});
+  assert.equal(new Set([first.id, second.requestId, third.requestId]).size, 3);
+  assert.deepEqual(third.earlier, [
+    {id: first.id, createdAt: first.createdAt, attempt: first.attempt, feedback: legacy.feedback},
+    {id: second.requestId, createdAt: second.createdAt, attempt: second.attempt, spoken: true, feedback: review.feedback}
+  ]);
+  const page = await inbox.pending(1, third.requestId);
+  assert.equal(page.requests[0].id, third.requestId);
+  assert.doesNotMatch(JSON.stringify(page), /泳げる|private second note|katakana|earlier|mishearing|pronunciation/);
+  await inbox.answer(third.requestId, reply);
+  const reopened = createPracticeInbox(() => undefined, async () => store);
+  const rows = await reopened.list();
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].id, first.id);
+  assert.deepEqual(rows[0].earlier, third.earlier);
+  assert.equal(rows[0].feedback.attempt, third.attempt);
+  assert.deepEqual(rows[1], another);
+});
+
+test("racing retries, replacements and replies cannot overwrite a newer request or lose a review", async () => {
+  const store = memoryStore();
+  const inbox = createPracticeInbox(() => undefined, async () => store);
+  const {id} = await inbox.enqueue(submission);
+  const [replacement] = await Promise.all([
+    inbox.retry(id, id, {attempt: "replacement"}),
+    assert.rejects(inbox.retry(id, id, {attempt: "overlap"}), /changed/),
+    assert.rejects(inbox.answer(id, reply), /no longer pending/)
+  ]);
+  assert.deepEqual(replacement.earlier, []);
+  assert.deepEqual(await inbox.pending(5, id), {total: 0, requests: []});
+  const [, next] = await Promise.all([
+    inbox.answer(replacement.requestId, reply),
+    inbox.retry(id, replacement.requestId, {attempt: "third"})
+  ]);
+  assert.equal(next.earlier.length, 1);
+  assert.equal(next.earlier[0].feedback.attempt, "replacement");
+  await assert.rejects(inbox.retry(id, replacement.requestId, submission), /changed/);
+  await assert.rejects(inbox.retry(id, next.requestId, {attempt: "  "}), /translation/);
+  await assert.rejects(inbox.retry(id, next.requestId, {attempt: "𠮷".repeat(5001)}), /5,000/);
+  await assert.rejects(inbox.retry(id, next.requestId, {attempt: "test", spoken: "yes" as any}), /spoken/);
+  assert.deepEqual(await inbox.list(), [next]);
+  await inbox.remove(id);
+  await assert.rejects(inbox.answer(next.requestId, reply), /no longer pending/);
+  await assert.rejects(inbox.retry(id, next.requestId, submission), /removed/);
+});
+
+test("a failed retry flush and the ten-review cap both preserve every saved field", async () => {
+  const store = memoryStore();
+  let fail = false;
+  let changes = 0;
+  const inbox = createPracticeInbox(() => changes++, async () => ({
+    ...store, setAndFlush: async (key, value) => {
+      if (fail) throw new Error("Disk full");
+      await store.setAndFlush(key, value);
+    }
+  }));
+  const {id} = await inbox.enqueue(submission);
+  await inbox.answer(id, reply);
+  const initial = structuredClone(await inbox.list());
+  fail = true;
+  await assert.rejects(inbox.retry(id, id, {attempt: "two"}), /Disk full/);
+  assert.deepEqual(await inbox.list(), initial);
+  assert.equal(changes, 2);
+  fail = false;
+  let current = id;
+  for (let i = 2; i <= 10; i++) {
+    current = (await inbox.retry(id, current, {attempt: String(i)})).requestId;
+    await inbox.answer(current, reply);
+  }
+  const full = structuredClone(await inbox.list());
+  assert.equal(full[0].earlier.length, 9);
+  assert.equal(full[0].earlier[0].attempt, submission.attempt);
+  assert.equal(full[0].feedback.attempt, "10");
+  await assert.rejects(inbox.retry(id, current, {attempt: "eleven"}), /10 reviews/);
+  assert.deepEqual(await inbox.list(), full);
+  assert.equal(changes, 20);
+});
+
+test("reopening a profile preserves legacy metadata, linked reviews and retired attempts until explicit removal", async () => {
+  const disk = createFakeFs();
+  const file = "isolated/config.json";
+  const legacy = {
+    ...submission, id: "original", createdAt: 42,
+    feedback: parsePracticeFeedback(reply, submission.sentence, submission.attempt)
+  };
+  const unrelated = {...submission, id: "keep", createdAt: 22, attempt: "other request"};
+  const initial = JSON.stringify({practice: {inbox: [legacy, unrelated]}, theme: "test"});
+  disk.files.set(file, initial);
+  const open = async () => {
+    const store = await Store.open(file);
+    return createPracticeInbox(() => undefined, async () => store);
+  };
+  const first = await open();
+  assert.deepEqual(await first.list(), [legacy, unrelated]);
+  assert.equal(disk.files.get(file), initial);
+  const second = await first.retry(legacy.id, legacy.id, {attempt: "private transcript", spoken: true});
+  const next = await open();
+  assert.deepEqual(await next.list(), [second, unrelated]);
+  const third = await next.retry(legacy.id, second.requestId, {attempt: "replacement"});
+  assert.equal(third.spoken, undefined);
+  assert.deepEqual(third.superseded, [{id: second.requestId, createdAt: second.createdAt, attempt: second.attempt, spoken: true}]);
+  const remaining = await open();
+  assert.deepEqual(await remaining.pending(5, second.requestId), {total: 0, requests: []});
+  assert.doesNotMatch(JSON.stringify(await remaining.pending(5)), /private transcript|katakana|superseded|earlier/);
+  await assert.rejects(remaining.answer(second.requestId, reply), /no longer pending/);
+  await remaining.answer(third.requestId, reply);
+  const fourth = await remaining.retry(legacy.id, third.requestId, {attempt: "one more"});
+  await remaining.answer(fourth.requestId, reply);
+  const reopened = await open();
+  const [row, other] = await reopened.list();
+  assert.deepEqual(other, unrelated);
+  assert.equal(row.sentence, legacy.sentence);
+  assert.deepEqual(row.earlier[0], {
+    id: legacy.id, createdAt: legacy.createdAt, attempt: legacy.attempt, feedback: legacy.feedback
+  });
+  assert.deepEqual(row.earlier[1].feedback, parsePracticeFeedback(reply, legacy.sentence, third.attempt));
+  assert.deepEqual(row.feedback, parsePracticeFeedback(reply, legacy.sentence, fourth.attempt));
+  assert.deepEqual(row.superseded, third.superseded);
+  assert.equal(disk.files.has(file + ".tmp"), false);
+  await reopened.remove(legacy.id);
+  assert.deepEqual(await (await open()).list(), [unrelated]);
+  assert.deepEqual(JSON.parse(disk.files.get(file)), {practice: {inbox: [unrelated]}, theme: "test"});
+});
+
+test("replaced pending answers have an independent cap, with no eviction or charge against reviewed tries", async () => {
+  const store = memoryStore();
+  const inbox = createPracticeInbox(() => undefined, async () => store);
+  const {id} = await inbox.enqueue(submission);
+  let current = id;
+  for (let index = 1; index <= 10; index++) {
+    current = (await inbox.retry(id, current, {attempt: String(index), spoken: true})).requestId;
+  }
+  const before = structuredClone(await inbox.list());
+  assert.equal(before[0].superseded.length, 10);
+  assert.equal(before[0].superseded[0].attempt, submission.attempt);
+  assert.equal(before[0].earlier.length, 0);
+  await assert.rejects(inbox.retry(id, current, submission), /10 replaced answers/);
+  assert.deepEqual(await inbox.list(), before);
+  await inbox.answer(current, reply);
+  const another = await inbox.retry(id, current, {attempt: "after a review"});
+  assert.deepEqual(another.superseded, before[0].superseded);
+  assert.equal(another.earlier.length, 1);
 });
 
 test("a word map shares only the sentence in either direction and saves the word links without a grade", async () => {
@@ -150,6 +327,8 @@ test("the practice inbox validates inputs, bounds saves, and refuses headless ac
     await assert.rejects(inbox.enqueue({...submission, ...invalid} as PracticeSubmission));
   }
   assert.throws(() => validateToolArguments("list_practice_requests", {limit: 51}), ToolError);
+  assert.throws(() => validateToolArguments("list_practice_requests", {id: ""}), ToolError);
+  assert.throws(() => validateToolArguments("list_practice_requests", {id: "x".repeat(65)}), ToolError);
   assert.throws(() => validateToolArguments("answer_practice_request", {id: "id"}), ToolError);
   assert.throws(() => validateToolArguments("answer_practice_request", {id: "id", response: "x".repeat(32001)}), ToolError);
   const headless = createMiteiruTools({...deps, server: "headless"});

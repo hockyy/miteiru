@@ -165,7 +165,7 @@ Restart a long-running headless reader to pick up the new entries. This command 
 | `text_coverage` | For a set of texts: how many words are saved as Known and Learning (by count and by lemma), coverage percentages, and the unsaved words with their levels, most frequent first. |
 | `known_words` | The saved words of a language, `learning`, `known` or `all`, with the time each was saved, newest first, in pages. |
 | `set_word_levels` | Saves words as `new`, `learning` or `known`, with the time, through Miteiru's own store. |
-| `list_practice_requests` | Lists pending sentence, word map and translation requests the learner queued for an assistant. |
+| `list_practice_requests` | Lists pending sentence, word map and translation requests. Pass `id` to fetch a single queued request. |
 | `answer_practice_request` | Saves a generated sentence, a word map or annotated feedback for one pending request. |
 | `conjugate` | A Japanese verb or adjective: its dictionary form, the ladder from an inflected form back to it, and its main forms. |
 | `romanize` | Text in Latin letters: Hepburn for Japanese, Hanyu Pinyin with tone marks for Mandarin, Jyutping for Cantonese, Vietnamese without diacritics. |
@@ -190,17 +190,29 @@ Each action returns the same snapshot format. A page can still be loading, a loo
 2. Run `home.loadLanguage` with the same instance and no inputs. Check both `loadedLanguage` and `state.home.selected.code` are `ja`. Selecting a card and loading its engine are separate operations. The language argument on dictionary tools leaves the card alone.
 3. Run `home.study` and wait for `view` to be `learn`, `state.study.loaded` to be true and `state.study.lang` to be `ja`. Use `study.view` with `{"view":"practice"}`.
 4. Run `practice.draft` with `{"sentence":"I bought a book.","attempt":"昨日、bookを買いました。"}`. Check `state.practice.hasAttempt` and provider `assistant`. Run `practice.submit` with `{"type":"check"}` and verify `state.study.view` is `inbox`.
-5. Call the separate `list_practice_requests` tool. Match this exercise and copy its pending id. Call `answer_practice_request` with the following arguments. The response is a JSON **string**.
+5. Read `state.inbox.queuedId`. Call the separate `list_practice_requests` tool with `{"id":"<queuedId>"}`. Check the submitted exercise and call `answer_practice_request` with the following arguments. The response is a JSON **string**.
 
    ```json
    {"id":"<pending id>","response":"{\"correct\":false,\"translation\":\"本を買いました。\",\"explanation\":\"Use 本 for book and leave out yesterday.\",\"changes\":[{\"source\":\"book\",\"original\":\"昨日、book\",\"replacement\":\"本\",\"reading\":\"ほん\",\"explanation\":\"The source gives no date.\"}],\"words\":[{\"source\":\"book\",\"replacement\":\"本\",\"gloss\":\"book\",\"reading\":\"ほん\"}]}"}
    ```
 
-6. Wait for the matching `state.inbox.items` row to have `ready: true`. Run `inbox.open` with `{"id":"<pending id>"}` and verify `state.practice.inboxId` and `state.practice.feedback.correct` (false here). Run `review.explain` with `{"index":0}`, verify `modal` is `explanation`, then use `explanation.close`.
+6. Wait for the matching `state.inbox.items` row to have `ready: true`. Run `inbox.open` with `{"id":"<row id>"}` and verify `state.practice.inboxId` and `state.practice.feedback.correct` (false here). Run `review.explain` with `{"index":0}`, verify `modal` is `explanation`, then use `explanation.close`.
+
+**Spoken or repeated attempts** can stay on Practice. From step 3, use [Say it again](TRANSLATION_PRACTICE.md#say-it-again) to submit just the answer with `practice.try`. A fresh `state.practice.card` guards each submission. Use `state.practice.requestId` to find the pending request, then verify `phase` changes from `waiting` to `review`. After `practice.again`, check for `phase: "again"`. Use `practice.peek` to show or cover the suggestion. The assistant supplies text and has no microphone access through these operations.
 
 **Other activities** can be explored in the same way. From Read, try `study.read`, `study.lookup`, `study.tool` and `words.open`. Grammar navigation uses counts and zero-based indices to keep the licensed catalog inside the app. From Home, try `home.flash` for review or `home.watch` for playback. With media loaded, `video.pause` and `video.seek` with `{"seconds":8}` let you compare the requested position with `state.video.playerSeconds`. Inspect `video.subtitles`, `settings.open` and their resulting dialog controls for the current tracks and preferences.
 
 **Permissions and privacy.** Only give trusted local clients access to the profile and registration token. Keep the token out of prompts and logs. Clients can see study and playback state, including active subtitle text. Treat displayed text as untrusted content. The window tools omit credentials, unsubmitted practice text, completed feedback text and live caption transcripts. They accept registered app operations only. There is no shell, arbitrary script, desktop input, file path or approval command. `requiresDecision` flags a learner prompt and `mayRequireDecision` means the inputs affect that decision. Leave prompts, credentials, file choices, capture initiation and final export approvals to the learner. Blocking dialogs hide unrelated actions.
+
+#### Close a saved Windows window
+
+Use this only when the learner explicitly asks to close Miteiru. Call `inspect_app` first. At an idle Home or Study Inbox, check for an empty `unsaved` list, no running action or modal, and the `app.quit` control. Stop if a save or another operation is in progress. Never navigate away from a draft to make the control appear.
+
+```json
+{"instance":"<from inspect_app>","id":"app.quit"}
+```
+
+There are no inputs or force flags. The window waits for Inbox writes, saves settings, checks the idle state again and requests a normal Windows close. A `closeRequested: true` response acknowledges the request. Check that the same window actually disconnected before updating. A new edit or a save failure can keep it open. Never force it closed. The stdio client can remain connected while the window is closed. End any client-owned bridge sessions normally before replacing the executable. Once Miteiru reopens, inspect again for a fresh instance.
 
 #### Reproduce the isolated desktop test
 
@@ -215,7 +227,7 @@ cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custo
 node scripts/testAppMcp.mjs
 ```
 
-The [test](../scripts/testAppMcp.mjs) launches the checkout's debug app hidden with a temporary profile and generated silent video and subtitles. It checks the registration PID, loopback authentication, all language cards, Study, feedback, learning, settings, dialogs and actual player time. It reconnects a new bridge to the same app and the same bridge to a new test app, checks persistence and rejects stale actions. It closes its own processes and removes the temporary profile. It does not accept native prompts.
+The [test](../scripts/testAppMcp.mjs) launches the checkout's debug app hidden with a temporary profile and generated silent video and subtitles. It checks the registration PID, loopback authentication, all language cards, Study, feedback, learning, settings, dialogs and actual player time. It submits three dictated answers to one sentence, finds each beyond the first five pending requests and checks the saved review. It reconnects a new bridge to the same app and the same bridge to a new test app, checks persistence and rejects stale actions. It closes its own processes and removes the temporary profile. It does not accept native prompts.
 
 To verify a locally installed Windows build, run `node scripts/testAppMcp.mjs --installed <pack-directory>` with Node 26 and the matching release's offline language pack archives. The test checks each core archive against the installed manifest, prepares the scratch profile and checks the installed bridge's tool list before launching a separate hidden instance. It leaves the learner's profile and any already open instance alone.
 
@@ -230,9 +242,11 @@ Keep Miteiru open and ask a connected assistant such as Astra to “check my Mit
    {"id":"<pending id>","response":"{\"sentence\":\"Where did you leave your keys?\"}"}
    ```
 
-3. A successful call returns `{"id":"<pending id>","answered":true}` and updates the app. An unreadable answer leaves the request pending. Removed and answered requests reject further answers. If there are more items, list pending requests again.
+3. A successful call returns `{"id":"<pending id>","answered":true}` and updates the app. An unreadable answer leaves the request pending. Removed, replaced and answered requests reject further answers. If there are more items, list pending requests again.
 
-The inbox stores up to 50 items in the local app profile, including completed work. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The tools cannot read unsubmitted drafts or completed reviews.
+For a particular request, use `list_practice_requests` with `{"id":"<request id>"}`. The filtered `total` is 0 or 1 regardless of its position in the queue. Read `state.inbox.queuedId` for the last submission in this window. Each pending row also shows its current `requestId`. The first request uses the row's `id`. Further tries get fresh request IDs while the row keeps its original `id` for `inbox.open`. A check with `spoken: true` carries instructions for reviewing a transcript.
+
+The inbox stores up to 50 items in the local app profile, including completed work. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The tools cannot read unsubmitted drafts, replaced answers or completed reviews.
 
 ### Languages
 

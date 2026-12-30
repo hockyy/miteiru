@@ -307,6 +307,8 @@ function Learn() {
   // Report the committed selection and tokenization state. A pasted document stays in the window.
   useAppControls({
     scope: 'study',
+    idleForQuit: view === 'inbox' && tokenizerModeLoaded && !inbox.loading && !inbox.saving && !inbox.error
+      && liveCaptions.state !== 'running' && liveCaptions.state !== 'starting',
     dirty: isAnalyzing ? 'unsaved text and a pending OpenRouter analysis in Read'
       : sentenceInput || directInput ? 'unsaved text in Read' : undefined,
     state: {

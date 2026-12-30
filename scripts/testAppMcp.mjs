@@ -18,6 +18,7 @@ const profile = mkdtempSync(join(tmpdir(), 'miteiru-mcp-test-'));
 const env = {...process.env, MITEIRU_USER_DATA_DIR: profile, MITEIRU_MCP_TEST: '1', MITEIRU_MUTED: '1'};
 delete env.MITEIRU_SMOKE_TEST;
 const registration = () => JSON.parse(readFileSync(join(profile, 'analyzer-server.json'), 'utf8'));
+const savedInbox = () => JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).practice.inbox;
 let app, bridge, lines, snapshot;
 let seq = 0;
 
@@ -64,8 +65,10 @@ async function connect() {
   lines = createInterface({input: bridge.stdout})[Symbol.asyncIterator]();
   assert.equal((await rpc('initialize', {protocolVersion: '2025-06-18'})).serverInfo.name, 'miteiru');
   bridge.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-  const names = (await rpc('tools/list')).tools.map(tool => tool.name);
+  const {tools} = await rpc('tools/list');
+  const names = tools.map(tool => tool.name);
   assert.ok(names.length >= 18 && names.includes('inspect_app') && names.includes('app_action'));
+  assert.equal(tools.find(t => t.name === 'list_practice_requests').inputSchema.properties.id.type, 'string');
 }
 
 async function tool(name, args = {}) {
@@ -96,6 +99,8 @@ async function checkPractice() {
   const attempt = '昨日、bookを買いました。';
   await act('study.view', {view: 'practice'});
   await act('practice.draft', {sentence, attempt});
+  assert.ok(!control('app.quit'));
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'app.quit'}), /unavailable/);
   assert.ok(snapshot.state.practice.hasAttempt && snapshot.state.practice.provider === 'assistant');
   assert.ok(!JSON.stringify(snapshot).includes(attempt));
   assert.ok(control('app.home').requiresDecision);
@@ -105,6 +110,7 @@ async function checkPractice() {
   const {requests, total} = await tool('list_practice_requests');
   assert.equal(total, 1);
   const [item] = requests;
+  assert.equal(snapshot.state.inbox.queuedId, item.id);
   assert.equal(item.sentence, sentence);
   assert.equal(item.attempt, attempt);
   assert.ok(snapshot.state.inbox.items.some(row => row.id === item.id && !row.ready));
@@ -137,6 +143,118 @@ async function checkPractice() {
   await act('review.tab', {tab: 'Word by word'});
   assert.equal(snapshot.state.review.tab, 'Word by word');
   await act('study.view', {view: 'read'});
+}
+
+// The assistant receives a dictated answer as text. No audio capture, credentials or provider calls.
+async function checkSpokenPractice() {
+  await act('home.study');
+  await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 1, 'first completed review');
+  // Put the relevant request beyond the default page. None of these should be answered by mistake.
+  const otherIds = new Set();
+  for (let index = 0; index < 5; index++) {
+    await act('study.view', {view: 'practice'});
+    await act('practice.submit', {type: 'generate'});
+    const {queuedId, items} = snapshot.state.inbox;
+    assert.ok(queuedId && items.some(row => row.id === queuedId && !row.ready));
+    otherIds.add(queuedId);
+  }
+  assert.equal(otherIds.size, 5);
+  await act('study.view', {view: 'practice'});
+  const sentence = 'I bought two books.';
+  const attempts = ['本を買った。', '本を二冊買う。', '本を二冊買いました。'];
+  const reasons = ['Include the number of books.', 'Use the past tense.', 'The number and tense both work.'];
+  const redacted = () => {
+    for (const text of [sentence, ...attempts, ...reasons]) assert.ok(!JSON.stringify(snapshot).includes(text));
+  };
+  await act('practice.draft', {sentence});
+  assert.equal(snapshot.state.practice.phase, 'edit');
+  const ids = new Set();
+  for (const [index, attempt] of attempts.entries()) {
+    if (index) {
+      await act('practice.again');
+      assert.equal(snapshot.state.practice.phase, 'again');
+      assert.equal(snapshot.state.practice.peeking, false);
+      assert.ok(!snapshot.controls.some(c => c.id.startsWith('review.')));
+      await act('practice.peek');
+      assert.equal(snapshot.state.practice.peeking, true);
+      await act('practice.peek');
+      assert.equal(snapshot.state.practice.peeking, false);
+    }
+    const {card} = snapshot.state.practice;
+    assert.ok(card);
+    const inputs = {card, attempt, spoken: true};
+    await act('practice.try', inputs);
+    assert.equal(snapshot.state.study.view, 'practice');
+    assert.equal(snapshot.state.practice.phase, 'waiting');
+    assert.notEqual(snapshot.state.practice.card, card);
+    const id = snapshot.state.practice.requestId;
+    assert.ok(id && !ids.has(id) && !otherIds.has(id));
+    ids.add(id);
+    redacted();
+    // A replacement needs the learner. Forging an approval must fail before a prompt.
+    const replace = control('practice.try');
+    assert.ok(replace?.requiresDecision || replace?.mayRequireDecision);
+    await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'practice.try',
+      inputs: {...inputs, card: snapshot.state.practice.card, confirm: true}}), /Unknown argument/);
+    await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'practice.try', inputs}),
+      /must be one of|unavailable|stale|changed/);
+    if (!index) {
+      const before = snapshot.instance;
+      await stop(bridge);
+      await connect();
+      snapshot = await tool('inspect_app');
+      assert.equal(snapshot.instance, before);
+      assert.equal(snapshot.state.practice.requestId, id);
+      assert.equal(snapshot.state.practice.phase, 'waiting');
+      redacted();
+    }
+    const page = await tool('list_practice_requests');
+    assert.equal(page.total, 6);
+    assert.ok(page.requests.every(row => otherIds.has(row.id)));
+    const {requests, total} = await tool('list_practice_requests', {id});
+    assert.equal(total, 1);
+    assert.equal(requests.length, 1);
+    const [pending] = requests;
+    assert.equal(pending.id, id);
+    assert.equal(pending.sentence, sentence);
+    assert.equal(pending.attempt, attempt);
+    assert.equal(pending.spoken, true);
+    assert.match(pending.instructions, /spoken|speech|transcri/i);
+    const correct = index === attempts.length - 1;
+    const response = JSON.stringify({
+      correct, translation: attempts.at(-1), explanation: reasons[index],
+      changes: correct ? [] : [{original: attempt, replacement: attempts.at(-1), explanation: reasons[index]}],
+      words: [{source: 'two', replacement: '二冊', gloss: 'two books', reading: 'にさつ'}],
+    });
+    assert.ok((await tool('answer_practice_request', {id, response})).answered);
+    await waitFor(s => s.state.practice?.phase === 'review' && s.state.practice.tries === index + 1,
+      'feedback on the same Practice card');
+    assert.equal(snapshot.state.practice.feedback.correct, correct);
+    assert.equal(snapshot.state.practice.spoken, true);
+    redacted();
+    assert.deepEqual(await tool('list_practice_requests', {id}), {total: 0, requests: []});
+    await assert.rejects(tool('answer_practice_request', {id, response}), /no longer pending/);
+  }
+  await act('study.view', {view: 'inbox'});
+  const {items} = snapshot.state.inbox;
+  assert.equal(items.length, 7);
+  const row = items.find(item => item.tries === 3);
+  assert.ok(row?.ready);
+  assert.equal((await tool('list_practice_requests')).total, 5);
+  const saved = savedInbox().find(item => item.id === row.id);
+  assert.equal(saved.sentence, sentence);
+  const history = [...saved.earlier, saved];
+  assert.deepEqual(history.map(item => item.attempt), attempts);
+  assert.deepEqual(history.map(item => item.feedback.explanation), reasons);
+  for (const [index, item] of history.entries()) {
+    assert.equal(item.feedback.sentence, sentence);
+    assert.equal(item.feedback.attempt, attempts[index]);
+    assert.equal(item.feedback.translation, attempts.at(-1));
+    assert.equal(item.feedback.words[0].reading, 'にさつ');
+    assert.equal(item.feedback.changes.length, index < 2 ? 1 : 0);
+  }
+  redacted();
+  return row.id;
 }
 
 async function checkLearning() {
@@ -261,6 +379,7 @@ try {
   await act('system.close');
   await act('downloads.open');
   assert.equal(snapshot.modal, 'downloads');
+  assert.ok(!control('app.quit'));
   assert.ok(!control('home.study'));
   await act('downloads.close');
   await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'home.study', inputs: {confirmed: true}}), /Unknown argument/);
@@ -281,10 +400,21 @@ try {
   await checkPractice();
   await checkLearning();
   await checkVideo();
+  const spokenRow = await checkSpokenPractice();
 
   // A long-lived bridge must rediscover a new port/token. Never restart anything outside this test.
   const oldInstance = snapshot.instance;
-  await stop(app);
+  const allReviews = savedInbox();
+  if (process.platform === 'win32') {
+    assert.ok(control('app.quit') && !snapshot.unsaved.length);
+    await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'app.quit', inputs: {force: true}}),
+      /Unknown argument/);
+    await act('app.quit');
+    assert.equal(snapshot.closeRequested, true);
+    for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
+    assert.equal(app.exitCode, 0, 'Miteiru should close normally after saving the inbox');
+  } else await stop(app);
+  assert.deepEqual(savedInbox(), allReviews);
   await assert.rejects(tool('inspect_app'), /isn't open/);
   const next = await start();
   assert.ok(next.token !== reg.token);
@@ -292,13 +422,28 @@ try {
   assert.notEqual(snapshot.instance, oldInstance);
   await assert.rejects(tool('app_action', {instance: oldInstance, id: 'home.watch'}), /window changed/);
   await act('home.study');
-  await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 1, 'persisted review');
+  await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 7, 'persisted reviews');
+  await act('study.view', {view: 'inbox'});
+  assert.deepEqual(savedInbox(), allReviews);
+  assert.ok(snapshot.state.inbox.items.some(row => row.id === spokenRow && row.tries === 3 && row.ready));
+  await act('inbox.open', {id: spokenRow});
+  assert.equal(snapshot.state.practice.tries, 3);
+  assert.equal(snapshot.state.practice.feedback.correct, true);
+  for (const number of [1, 2, 3]) {
+    await act('practice.showTry', {number});
+    assert.equal(snapshot.state.practice.shownTry, number);
+  }
+  await act('practice.again');
+  const reopen = control('practice.try');
+  assert.ok(reopen?.requiresDecision || reopen?.mayRequireDecision);
+  await act('study.view', {view: 'read'});
   await act('study.read', {text: '猫です。\n本を買いました。'});
   await waitFor(s => s.state.study.lines === 2 && s.state.study.tokens > 0, 'tokenized passage');
   await act('study.panel', {panel: 'sentences', open: true});
   await act('study.line', {index: 1});
   assert.equal(snapshot.state.study.selectedIndex, 1);
   assert.ok(control('app.home').requiresDecision && control('study.read').requiresDecision);
+  assert.ok(!control('app.quit'));
   console.log('Passed native MCP app workflow and both reconnections.');
 } catch (error) {
   if (snapshot) console.error('Last test state:', JSON.stringify(snapshot.state).slice(0, 4000), snapshot.controls.map(c => c.id));

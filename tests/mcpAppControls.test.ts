@@ -107,6 +107,34 @@ test('unsaved work, paid playback and destructive decisions stay with the learne
   await assert.rejects(headless.app_action({}), /Open Miteiru/);
 });
 
+test('clean quit cannot override a dirty panel, active operation or modal, even with confirmation', async () => {
+  const {ui, request} = fixture();
+  let saves = 0;
+  ui.register(key, {scope: 'app', state: {view: 'learn'}, actions: {
+    quit: {label: 'Close cleanly', idleOnly: true, run: () => { saves++; }},
+  }});
+  const page = Symbol();
+  const panel = Symbol();
+  const quit = () => ui.handle(request('app.quit'), () => true, commit);
+  assert.equal(ui.idleWindow(), null);
+  await assert.rejects(quit(), /unavailable/);
+  ui.register(page, {scope: 'study', state: {view: 'inbox'}, idleForQuit: true, actions: {}});
+  const initial = ui.idleWindow();
+  assert.ok(initial);
+  for (const guard of [{dirty: 'typing'}, {dirty: 'saving'}, {modal: true}]) {
+    ui.register(panel, {scope: 'editor', state: {}, actions: {}, ...guard});
+    assert.equal(ui.idleWindow(), null);
+    await assert.rejects(quit(), /unavailable/);
+  }
+  assert.equal(saves, 0);
+  ui.register(panel, null);
+  await assert.rejects(ui.handle(request('app.quit', {force: true}), () => true, commit), /Unknown argument/);
+  await quit();
+  assert.equal(saves, 1);
+  ui.register(page, {scope: 'home', state: {lang: 'ja'}, idleForQuit: true, actions: {}});
+  assert.notEqual(ui.idleWindow(), initial);
+});
+
 test('the front dialog owns the current controls, even when another panel finishes loading', async () => {
   const {ui, request} = fixture();
   const overlay = Symbol();

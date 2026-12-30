@@ -104,6 +104,7 @@ function Home() {
   };
   useAppControls({
     scope: 'home',
+    idleForQuit: languageLoaded && !isLoadingLanguage && !packs.busy && !isDownloading && !isRemovingCache,
     state: {
       selected: languageLoaded ? selected : null, languages, loading: isLoadingLanguage,
       notice: notice ?? packs.error?.message ?? packs.readyMessage,

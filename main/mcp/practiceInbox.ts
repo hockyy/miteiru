@@ -13,18 +13,38 @@ export interface PracticeSubmission {
   level: PracticeLevel;
   sentence: string;
   attempt: string;
+  spoken?: boolean;
+}
+
+export interface PracticeAttempt {
+  id: string;
+  createdAt: number;
+  attempt: string;
+  spoken?: boolean;
+}
+
+export interface PracticeTry extends PracticeAttempt {
+  feedback: PracticeFeedback;
 }
 
 export interface PracticeItem extends PracticeSubmission {
   id: string;
   createdAt: number;
+  /** A retry keeps this row's id. The first request (including legacy rows) uses id itself. */
+  requestId?: string;
+  earlier?: PracticeTry[];
+  /** Replaced before a review arrived. Private history only, never pending again. */
+  superseded?: PracticeAttempt[];
   feedback?: PracticeFeedback;
   generated?: string;
 }
 
 const KEY = "practice.inbox";
 const MAX_ITEMS = 50;
+const MAX_TRIES = 10;
+const MAX_SUPERSEDED = 10;
 const isPending = (item: PracticeItem) => !item.feedback && !item.generated;
+const requestId = (item: PracticeItem) => item.requestId ?? item.id;
 
 function newItem(input: PracticeSubmission): PracticeItem {
   if (!input || typeof input.toEnglish !== "boolean" || !getPracticeLanguages(input.lang, input.toEnglish)
@@ -38,23 +58,32 @@ function newItem(input: PracticeSubmission): PracticeItem {
   const attempt = type === "check" && typeof input.attempt === "string" ? input.attempt.trim() : "";
   if (type === "map" && !sentence) throw new Error("Enter a sentence to map its words.");
   if (type === "check" && (!sentence || !attempt)) throw new Error("Enter a sentence and your translation.");
+  if (type === "check" && input.spoken !== undefined && typeof input.spoken !== "boolean") {
+    throw new Error("Choose whether the attempt was spoken.");
+  }
   if (Array.from(sentence).length > 5000 || Array.from(attempt).length > 5000) {
     throw new Error("Keep each practice field to 5,000 characters or fewer.");
   }
-  return {id: randomUUID(), createdAt: Date.now(), lang, toEnglish, level, type, sentence, attempt};
+  return {
+    id: randomUUID(), createdAt: Date.now(), lang, toEnglish, level, type, sentence, attempt,
+    ...(type === "check" && input.spoken !== undefined ? {spoken: input.spoken} : {})
+  };
 }
 
 /** Expose only the requested work. A connected assistant cannot fetch an answered review. */
 function describeRequest(item: PracticeItem) {
-  const {id, createdAt, type, lang, toEnglish, level, sentence, attempt} = item;
+  const {createdAt, type, lang, toEnglish, level, sentence, attempt, spoken} = item;
   const languages = getPracticeLanguages(lang, toEnglish);
-  const task = {id, createdAt, type, ...languages};
+  const task = {id: requestId(item), createdAt, type, ...languages};
   if (type === "generate") {
     const topic = "a new everyday situation of your choice";
     return {...task, level, topic, instructions: sentenceMessages(languages, level, topic)[0].content};
   }
   if (type === "map") return {...task, sentence, instructions: wordMapMessages(languages, sentence)[0].content};
-  return {...task, sentence, attempt, instructions: feedbackMessages(languages, sentence, attempt)[0].content};
+  return {
+    ...task, sentence, attempt, ...(spoken !== undefined ? {spoken} : {}),
+    instructions: feedbackMessages(languages, sentence, attempt, spoken)[0].content
+  };
 }
 
 /** The app owns the queue. The renderer and MCP share one ordered writer, including across disk flushes. */
@@ -89,18 +118,43 @@ export function createPracticeInbox(onChange: () => void, openStore = getStore) 
     items.unshift(item);
     return item;
   });
+  const retry = (rowId: string, lastRequestId: string, input: Pick<PracticeSubmission, "attempt" | "spoken">) => update(items => {
+    const index = items.findIndex(item => item.id === rowId);
+    const prior = items[index];
+    if (!prior || prior.type !== "check" || requestId(prior) !== lastRequestId) {
+      throw new Error("This practice request changed or was removed. Open the latest review in Inbox.");
+    }
+    const earlier = [...(prior.earlier ?? [])];
+    const superseded = [...(prior.superseded ?? [])];
+    const {createdAt, attempt, spoken, feedback} = prior;
+    const previous = {id: lastRequestId, createdAt, attempt, ...(spoken !== undefined ? {spoken} : {})};
+    if (feedback) earlier.push({...previous, feedback});
+    else superseded.push(previous);
+    if (superseded.length > MAX_SUPERSEDED) {
+      throw new Error("This sentence already has 10 replaced answers. Wait for the current review or start a new sentence.");
+    }
+    if (earlier.length >= MAX_TRIES) throw new Error("This sentence already has 10 reviews. Start a new sentence.");
+    // The backend owns the sentence, direction and history. Only the new answer comes from the renderer.
+    const next = newItem({...prior, attempt: input?.attempt, spoken: input?.spoken});
+    const item: PracticeItem = {...prior, ...next, id: rowId, requestId: next.id, earlier, superseded};
+    delete item.feedback;
+    if (next.spoken === undefined) delete item.spoken;
+    items.splice(index, 1);
+    items.unshift(item);
+    return item;
+  });
   const remove = (id: string) => update(items => {
     const index = items.findIndex(item => item.id === id);
     if (index < 0) throw new Error("This practice item was already removed.");
     items.splice(index, 1);
     return true;
   });
-  const pending = async (limit: number) => {
-    const items = (await list()).filter(isPending).reverse();
+  const pending = async (limit: number, id?: string) => {
+    const items = (await list()).filter(item => isPending(item) && (id === undefined || requestId(item) === id)).reverse();
     return {total: items.length, requests: items.slice(0, limit).map(describeRequest)};
   };
   const answer = (id: string, response: string) => update(items => {
-    const index = items.findIndex(item => item.id === id);
+    const index = items.findIndex(item => requestId(item) === id);
     const item = items[index];
     if (!item || !isPending(item)) throw new ToolError("This practice request is no longer pending.", 409);
     if (item.type === "generate") {
@@ -121,7 +175,7 @@ export function createPracticeInbox(onChange: () => void, openStore = getStore) 
     }
     return {id, answered: true};
   });
-  return {list, enqueue, remove, pending, answer};
+  return {list, enqueue, retry, remove, pending, answer};
 }
 
 export type PracticeTools = Pick<ReturnType<typeof createPracticeInbox>, "pending" | "answer">;

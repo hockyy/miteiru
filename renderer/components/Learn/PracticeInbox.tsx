@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Clock, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Ear, Trash2 } from 'lucide-react';
 import type { PracticeItem } from '../../../main/mcp/practiceInbox';
 import type { usePracticeInbox } from '../../hooks/usePracticeInbox';
 import { useAppControls } from '../../hooks/useAppControls';
@@ -7,6 +7,7 @@ import { getPracticeLanguages } from '../../utils/translationPractice';
 import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL } from '../UI';
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
+import { SentAnswers } from './PracticeTryCard';
 
 export type InboxState = ReturnType<typeof usePracticeInbox>;
 const assistantRequest = 'Please check my Miteiru practice inbox. Call list_practice_requests, then use answer_practice_request for each pending exercise. Include the word mappings and explain the edits.';
@@ -17,13 +18,18 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
 }) {
   const [removing, setRemoving] = useState('');
   const locked = busy || inbox.saving;
-  const items = inbox.items.map(({id, type, toEnglish, generated, feedback}) =>
-    ({ id, type, toEnglish, ready: !!(generated || feedback) }));
+  // Counts and ids only. The request id finds one waiting reply, even after the assistant reconnects.
+  const items = inbox.items.map(({id, requestId = id, type, toEnglish, generated, feedback, earlier = []}) => {
+    const ready = !!(generated || feedback);
+    return { id, type, toEnglish, ready, tries: type === 'check' ? earlier.length + 1 : 0, ...(!ready && { requestId }) };
+  });
   const ready = items.filter(item => item.ready).map(item => item.id);
   const removalPending = items.some(item => item.id === removing);
   useAppControls(!visible ? null : {
     scope: 'inbox',
-    state: { items, loading: inbox.loading, saving: inbox.saving, failed: !!inbox.error, removalPending },
+    state: {
+      items, queuedId: inbox.queuedId || null, loading: inbox.loading, saving: inbox.saving, failed: !!inbox.error, removalPending,
+    },
     actions: {
       open: !locked && !removalPending && ready.length > 0 && {
         label: 'Open a ready sentence or review in Practice.',
@@ -68,6 +74,8 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
       {inbox.items.map(item => {
         const pair = getPracticeLanguages(item.lang, item.toEnglish);
         const ready = item.generated || item.feedback;
+        const tries = (item.earlier?.length ?? 0) + 1;
+        const sent = [...(item.earlier ?? []), ...(item.superseded ?? [])].sort((a, b) => a.createdAt - b.createdAt);
         return <div key={item.id} className="grid gap-2 p-3 @min-[540px]:grid-cols-[minmax(0,1fr)_auto] @min-[540px]:items-center @min-[540px]:gap-4 @min-[540px]:p-5">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold">
@@ -78,17 +86,27 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
                   <Clock size={14} aria-hidden="true" /> Waiting
                 </span>}
               </span>
+              {tries > 1 && <span className="rounded-md bg-blue-100 px-2 py-1 tabular-nums text-blue-900">{tries} tries</span>}
               <span>{pair?.source} → {pair?.target} · {item.type === 'map' ? 'Word by word' : item.type === 'check' ? 'Review' : 'Sentence'}</span>
             </div>
             <p className="line-clamp-2 font-semibold" lang={item.toEnglish && (item.generated || item.sentence) ? item.lang : 'en'}>
               {item.generated || item.sentence || `${item.level} sentence request`}
             </p>
-            {item.attempt && <p className="line-clamp-1 text-sm text-blue-900" lang={item.toEnglish ? 'en' : item.lang}>{item.attempt}</p>}
+            {item.attempt && <p className="line-clamp-1 text-sm text-blue-900" lang={item.toEnglish ? 'en' : item.lang}>
+              {item.spoken && <><Ear size={14} className="mr-1 inline align-[-2px] text-blue-700" aria-hidden="true" /><span className="sr-only" lang="en">Heard: </span></>}
+              {item.attempt}
+            </p>}
             <p className={UI_HINT_TEXT}>{new Date(item.createdAt).toLocaleString()}</p>
+            {sent.length > 0 && <details className="text-sm">
+              <summary className="w-fit cursor-pointer rounded-sm font-bold text-blue-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                Earlier answers ({sent.length})
+              </summary>
+              <SentAnswers answers={sent} lang={item.toEnglish ? 'en' : item.lang} />
+            </details>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {removing === item.id ? <>
-              <span className="text-xs font-bold text-red-800">Remove request?</span>
+              <span className="text-xs font-bold text-red-800">{sent.length ? `Remove this sentence and all ${sent.length + 1} answers?` : 'Remove request?'}</span>
               <button type="button" className={UI_ACTION_BTN} disabled={locked} onClick={() => setRemoving('')}>Keep</button>
               <Button type="danger" size="small" disabled={locked} onPress={() => void inbox.remove(item.id)}>Remove</Button>
             </> : <>

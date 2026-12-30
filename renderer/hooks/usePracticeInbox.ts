@@ -11,6 +11,7 @@ export function usePracticeInbox(lang: string) {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [queuedId, setQueuedId] = useState('');
   const session = useRef<Session | null>(null);
   const items = useMemo(() => all.filter(item => item.lang === lang).sort((a, b) => b.createdAt - a.createdAt), [all, lang]);
 
@@ -68,22 +69,40 @@ export function usePracticeInbox(lang: string) {
     }
   }
 
-  const enqueue = (input: PracticeSubmission) => save(async () => {
-    const { lang, toEnglish, type, level } = input;
-    const item: PracticeItem = await window.backend.invoke('practice:enqueue', {
-      lang, toEnglish, type, level,
-      sentence: type === 'generate' ? '' : input.sentence,
-      attempt: type === 'check' ? input.attempt : '',
+  async function queueTry(input: PracticeSubmission, rowId?: string, lastRequestId?: string): Promise<PracticeItem | null> {
+    let item: PracticeItem;
+    const saved = await save(async () => {
+      const { lang, toEnglish, type, level, attempt, spoken } = input;
+      item = rowId
+        ? await window.backend.invoke('practice:try', rowId, lastRequestId, { attempt, spoken })
+        : await window.backend.invoke('practice:enqueue', {
+          lang, toEnglish, type, level,
+          sentence: type === 'generate' ? '' : input.sentence,
+          attempt: type === 'check' ? attempt : '',
+          ...(type === 'check' && spoken !== undefined ? { spoken } : {}),
+        });
+      if (!item?.id || (rowId && (item.id !== rowId || !item.requestId || item.requestId === lastRequestId))) {
+        throw new Error('Could not add the practice request.');
+      }
+      // An answer or even another retry can reach this window before the save returns.
+      return rows => {
+        const prior = rows.find(row => row.id === item.id);
+        if (prior && (prior.requestId ?? prior.id) !== lastRequestId) return rows;
+        if (rowId && !prior) return rows;
+        return [item, ...rows.filter(row => row.id !== item.id)];
+      };
     });
-    if (!item?.id) throw new Error('Could not add the practice request.');
-    // A change event can deliver the answered item before enqueue resolves.
-    return rows => rows.some(row => row.id === item.id) ? rows : [item, ...rows];
-  });
+    if (!saved) return null;
+    setQueuedId(item.requestId ?? item.id);
+    return item;
+  }
+
+  const enqueue = async (input: PracticeSubmission) => !!await queueTry(input);
 
   const remove = (id: string) => save(async () => {
     if (!await window.backend.invoke('practice:remove', id)) throw new Error('Could not remove the practice request.');
     return rows => rows.filter(row => row.id !== id);
   });
 
-  return { items, otherCount: all.length - items.length, error: saveError || loadError, loading, saving, enqueue, remove };
+  return { items, otherCount: all.length - items.length, error: saveError || loadError, loading, saving, queuedId, queueTry, enqueue, remove };
 }

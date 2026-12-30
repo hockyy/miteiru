@@ -550,7 +550,7 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
     get_status, search_videos, rate_video, open_video, analyze_text, list_saved_words,
     inspect_app: () => appControl(),
     app_action: args => appControl({instance: args.instance as string, id: args.id as string, inputs: args.inputs as AppAction["inputs"]}),
-    list_practice_requests: async args => requirePractice().pending(args.limit as number),
+    list_practice_requests: async args => requirePractice().pending(args.limit as number, args.id as string | undefined),
     answer_practice_request: async args => requirePractice().answer(args.id as string, args.response as string),
     lookup_word: languageTool("lookup_word"),
     lookup_character: languageTool("lookup_character"),

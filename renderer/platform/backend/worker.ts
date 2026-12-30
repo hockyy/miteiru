@@ -9,7 +9,7 @@ import type {AnalyzerRequestEvent, WorkerInbound, WorkerOutbound} from './protoc
 import type {AnalyzerRequest, AnalyzerResponse} from '../../../main/handler/languages/analyzerServer';
 import {SYS_KV_BATCH, SYS_WRITE_BYTES, SYS_ZSTD_DECOMPRESS} from './protocol';
 import {appRoot, initRuntime, type SysInfo} from './shims/runtime';
-import {dispatchInvoke, dispatchSend, setEventSink} from './shims/desktop';
+import {dispatchInvoke, dispatchSend, ipcMain, setEventSink} from './shims/desktop';
 import {dispatchProcEvent} from './shims/childProcess';
 import {installFetch} from './shims/httpFetch';
 import {openStore} from './shims/store';
@@ -156,7 +156,8 @@ const boot = async () => {
     }
   }, createAssetProbe());
 
-  setStoreFactory(() => openStore());
+  const settings = openStore();
+  setStoreFactory(() => settings);
 
   const appDataDirectory = info.userData;
   const packageJson = {version: info.version};
@@ -186,6 +187,12 @@ const boot = async () => {
   registerStartupHandlers(setTokenizer, appDataDirectory);
   registerAnalyzerHandlers({getTokenizer, getToneType});
   const practice = registerAssistantHandlers();
+  ipcMain.handle('app:prepare-quit', async () => {
+    // practice.list waits for the ordered inbox writer. Then drain any remaining settings.
+    await practice.list();
+    await (await settings).flushForQuit();
+    return true;
+  });
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();

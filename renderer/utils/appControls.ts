@@ -15,6 +15,8 @@ export interface AppControl {
   confirm?: string | ((inputs: Record<string, any>) => string | undefined);
   leavesPage?: boolean;
   resumesVideo?: boolean;
+  /** Only a page that explicitly reports idle can offer clean shutdown. */
+  idleOnly?: boolean;
 }
 
 export interface AppScope {
@@ -25,6 +27,7 @@ export interface AppScope {
   modal?: boolean | string;
   dirty?: string;
   playbackWarning?: string;
+  idleForQuit?: boolean;
 }
 
 const dialog = (scope: AppScope) => scope.modal === true ? scope.scope : scope.modal || null;
@@ -45,12 +48,13 @@ export class AppControls {
     const scopes = [...this.mounted.values()];
     const modal = dialogOfLast(scopes);
     const unsaved = scopes.flatMap(item => item.dirty ? [item.dirty] : []);
+    const idle = !modal && !unsaved.length && scopes.some(item => item.idleForQuit);
     const playbackWarning = scopes.find(item => item.playbackWarning)?.playbackWarning;
     const actions = new Map<string, AppControl>();
     for (const item of scopes) {
       if (modal && dialog(item) !== modal) continue;
       for (const [name, control] of Object.entries(item.actions)) {
-        if (!control) continue;
+        if (!control || (control.idleOnly && !idle)) continue;
         const id = `${item.scope}.${name}`;
         if (actions.has(id)) throw new Error(`More than one ${id} is open. Close one in Miteiru first.`);
         actions.set(id, control);
@@ -73,6 +77,14 @@ export class AppControls {
           (action.resumesVideo && playbackWarning) ? {requiresDecision: true} : {})
       }))
     };
+  }
+
+  /** A transient comparison value only. A changed view or newly pending decision cancels a clean close. */
+  idleWindow(): string | null {
+    const {actions, scopes} = this.current();
+    if (this.running || !actions.has('app.quit')) return null;
+    const fields = scopes.filter(item => ['home', 'inbox', 'study', 'app'].includes(item.scope));
+    return JSON.stringify(fields.map(item => item.state));
   }
 
   /** The older open_video route must respect the very same editors and modal boundaries. */

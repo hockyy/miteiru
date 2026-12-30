@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Lightbulb, MessagesSquare, WholeWord } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Ear, Lightbulb, MessagesSquare, WholeWord } from 'lucide-react';
 import type { PracticeChange, PracticeFeedback, PracticeKind, PracticeSpan } from '../../utils/translationPractice';
 import { getLanguageDisplayName } from '../../languages/manifest';
 import { UI_ACTION_BTN, UI_SECTION } from '../UI';
@@ -8,7 +8,7 @@ import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
 import { useAppControls } from '../../hooks/useAppControls';
 
-const categories: Record<PracticeKind, [string, string]> = {
+export const categories: Record<PracticeKind, [string, string]> = {
   grammar: ['Grammar', 'bg-sky-100 text-sky-900'],
   vocabulary: ['Vocabulary', 'bg-violet-100 text-violet-900'],
   spelling: ['Spelling', 'bg-amber-100 text-amber-950'],
@@ -25,9 +25,21 @@ type Links = {
   explain: (index: number) => void;
 };
 
-/** Split at all note boundaries. Overlapping notes share a button, never duplicate text. */
-function MarkedLine({text, side, changes, view, links}: {
-  text: string; side: Side; changes: PracticeChange[]; view: View; links: Links;
+export const practiceLine = 'mt-1.5 whitespace-pre-wrap text-base font-medium leading-[1.9] [overflow-wrap:anywhere] @min-[440px]:text-lg';
+
+/** A transcript can be misheard, so it is labelled as what the assistant heard. */
+export function AnswerHeading({spoken, label = spoken ? 'Heard' : 'Your translation'}: {spoken?: boolean; label?: string}) {
+  return (
+    <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-blue-900">
+      {spoken && <Ear size={16} aria-hidden="true" />} {label}
+    </h2>
+  );
+}
+
+/** Split at all note boundaries. Overlapping notes share a button, never duplicate text.
+ * Without links the marks only show where to look. Explanations would give a covered fix away. */
+export function MarkedLine({text, side, changes, view = 'Edits', links}: {
+  text: string; side: Side; changes: PracticeChange[]; view?: View; links?: Links;
 }) {
   if (view === 'Plain') return <>{text}</>;
   const edges = new Set([0, text.length]);
@@ -41,7 +53,7 @@ function MarkedLine({text, side, changes, view, links}: {
     const notes = changes.flatMap((change, index) =>
       change[side].some(span => span.start <= start && span.end >= end) ? [index] : []);
     if (!notes.length) return part;
-    const active = notes.find(index => links.active.includes(index));
+    const active = notes.find(index => links?.active.includes(index));
     const index = active ?? notes[0];
     const change = changes[index];
     const [label, category] = categories[change.kind];
@@ -50,10 +62,14 @@ function MarkedLine({text, side, changes, view, links}: {
       : original ? 'bg-rose-100 text-rose-900' : side === 'original' ? 'bg-amber-100 text-amber-950' : 'bg-emerald-100 text-emerald-950';
     const decoration = view === 'Edits' && original ? 'line-through decoration-rose-600'
       : change.mark === 'underline' || view === 'Patterns' ? 'underline decoration-2 underline-offset-4' : '';
+    const shape = `inline max-w-full rounded-sm text-left whitespace-pre-wrap box-decoration-clone [overflow-wrap:anywhere] ${tint} ${decoration}`;
+    if (!links) {
+      return <mark key={start} className={`${shape} [&+mark]:ml-0.5`}>{part}<span className="sr-only select-none"> ({label})</span></mark>;
+    }
     return (
       <button type="button" key={start} aria-haspopup="dialog" title={change.explanation}
         aria-label={`${part} · ${label} · Note ${index + 1}`}
-        className={`inline max-w-full rounded-sm text-left whitespace-pre-wrap box-decoration-clone [overflow-wrap:anywhere] [&+button]:ml-0.5 ${tint} ${decoration} ${active !== undefined ? 'ring-2 ring-blue-500' : ''}`}
+        className={`${shape} [&+button]:ml-0.5 ${active !== undefined ? 'ring-2 ring-blue-500' : ''}`}
         onMouseEnter={() => links.highlight(notes)} onMouseLeave={() => links.highlight([])}
         onFocus={() => links.highlight(notes)} onBlur={() => links.highlight([])} onClick={() => links.explain(index)}>
         {part}
@@ -121,13 +137,14 @@ function Explanation({feedback, index, lang, select}: {
 interface ReviewProps {
   visible?: boolean;
   feedback: PracticeFeedback;
+  spoken?: boolean;
   sourceLang: string;
   targetLang: string;
   onMoveToAnalyzer: () => void;
   onLookup: (word: string) => void;
 }
 
-export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyzer, onLookup, visible = true}: ReviewProps) {
+export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, visible = true}: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
   const [tab, setTab] = useState(mapOnly ? 'Word by word' : 'Notes');
@@ -167,8 +184,7 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
     },
   });
   const line = (text: string, side: Side) => (
-    <p lang={side === 'source' ? sourceLang : targetLang}
-      className="mt-1.5 whitespace-pre-wrap text-base font-medium leading-[1.9] [overflow-wrap:anywhere] @min-[440px]:text-lg">
+    <p lang={side === 'source' ? sourceLang : targetLang} className={practiceLine}>
       <MarkedLine text={text} side={side} changes={changes} view={view} links={links} />
     </p>
   );
@@ -191,7 +207,7 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
             {line(sentence, 'source')}
           </section>
           {!correct && !mapOnly && <section className="p-3 @min-[440px]:p-4">
-            <h2 className="text-sm font-extrabold text-blue-900">Your translation</h2>
+            <AnswerHeading spoken={spoken} />
             {line(attempt, 'original')}
           </section>}
           <section className={`p-3 @min-[440px]:p-4 ${correct ? 'bg-emerald-50' : 'bg-blue-50'}`}>

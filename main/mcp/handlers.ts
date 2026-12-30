@@ -44,6 +44,7 @@ export const registerAssistantHandlers = () => {
   });
   ipcMain.handle("practice:list", () => practice.list());
   ipcMain.handle("practice:enqueue", (_event, input) => practice.enqueue(input));
+  ipcMain.handle("practice:try", (_event, rowId, lastRequestId, input) => practice.retry(rowId, lastRequestId, input));
   ipcMain.handle("practice:remove", (_event, id) => practice.remove(id));
   return practice;
 };

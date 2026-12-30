@@ -62,7 +62,7 @@ function practicePane(t: TestContext) {
   const props: React.ComponentProps<typeof TranslationPractice> = {
     open: true, view: 'practice', lang: 'ja', selectedLine: '', openRouterApiKey: '', openRouterModel: '',
     onLookup, onView: view => views.push(view), onOpenSettings: noop, onMoveToAnalyzer: noop,
-    inbox: { items: [], otherCount: 0, error: '', loading: false, saving: false,
+    inbox: { items: [], otherCount: 0, error: '', loading: false, saving: false, queuedId: '', queueTry: async () => null,
       enqueue: async item => { submissions.push(item); return true; }, remove: async () => true },
   };
   const read = () => host.render(() => TranslationPractice(props));

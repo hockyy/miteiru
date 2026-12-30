@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {Store} from "../renderer/platform/backend/shims/store";
+import {setSys} from "../renderer/platform/backend/sys";
 import {createFakeFs} from "./helpers/fakeSys";
 
 const FILE = "C:/Users/test/AppData/Roaming/miteiru/config.json";
@@ -51,6 +52,23 @@ test("a second store opened afterwards sees what the first persisted", async () 
   const second = await Store.open(FILE);
   assert.equal(second.get("toneType"), "num");
   assert.deepEqual(second.get("deep.value"), [1, 2, 3]);
+});
+
+test("clean close waits for explicit saves, refuses disk errors and preserves unrelated settings", async () => {
+  const fake = createFakeFs();
+  const store = new Store(FILE, {theme: "dark"});
+  const queued = store.setAndFlush("practice.inbox", [{id: "legacy", sentence: "Test."}]);
+  store.set("font.size", 14);
+  await Promise.all([queued, store.flushForQuit()]);
+  const saved = fake.files.get(FILE);
+  assert.deepEqual(JSON.parse(saved), {theme: "dark", font: {size: 14}, practice: {inbox: [{id: "legacy", sentence: "Test."}]}});
+  setSys(async () => { throw new Error("Disk is full"); });
+  store.set("font.size", 16);
+  await assert.rejects(store.flushForQuit(), /Disk is full/);
+  assert.equal(fake.files.get(FILE), saved);
+  const recovered = createFakeFs();
+  await store.flushForQuit();
+  assert.equal(JSON.parse(recovered.files.get(FILE)).font.size, 16);
 });
 
 test("a missing file starts empty and a corrupt one is set aside, not overwritten", async () => {

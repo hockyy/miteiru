@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PracticeItem } from '../../main/mcp/practiceInbox';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { PracticeAttempt, PracticeItem, PracticeTry } from '../../main/mcp/practiceInbox';
+import type { usePracticeInbox } from './usePracticeInbox';
 import { aiResultCache, AiResultError, isAbortError } from '../utils/aiResultCache';
 import { openRouterMessages, readThinkingSetting, streamOpenRouterCompletion } from '../utils/openRouterClient';
 import {
@@ -9,10 +10,15 @@ import {
 
 interface PracticeOptions {
   open: boolean;
+  visible?: boolean;
+  view?: 'closed' | 'practice' | 'inbox';
+  inbox?: ReturnType<typeof usePracticeInbox>;
   lang: string;
   openRouterApiKey: string;
   openRouterModel: string;
 }
+
+type Phase = 'edit' | 'waiting' | 'review' | 'again';
 
 const topics = [
   'a small surprise', 'food and cooking', 'a missed train', 'an animal', 'making plans',
@@ -20,17 +26,40 @@ const topics = [
   'life at work', 'a family trip', 'a lost item', 'a childhood memory', 'a new neighbor',
 ];
 
-// Permission to send a draft without disclosing learner input lasts only until the first local edit.
-const emptyDraft = { sentence: '', attempt: '', feedback: null as PracticeFeedback | null, assistantDraft: false, inboxId: '' };
+// Only an untouched practice.draft can bypass confirmation for the older practice.submit route.
+const emptyDraft = {
+  sentence: '', attempt: '', feedback: null as PracticeFeedback | null, assistantDraft: false, inboxId: '',
+  phase: 'edit' as Phase, requestId: '', tries: [] as PracticeTry[], spoken: false, peeking: false,
+  sentenceCleared: false, typedAnswer: false, superseded: [] as PracticeAttempt[],
+};
+
+function checkDraft(item: PracticeItem, sentenceCleared: boolean): typeof emptyDraft {
+  const { sentence, attempt, createdAt, spoken, feedback } = item;
+  const id = item.requestId ?? item.id;
+  const tries = [...(item.earlier ?? [])];
+  if (feedback) tries.push({ id, createdAt, attempt, spoken, feedback });
+  return {
+    ...emptyDraft, sentence, attempt, sentenceCleared, spoken: !!spoken, feedback: feedback ?? null,
+    inboxId: item.id, requestId: id, tries, superseded: item.superseded ?? [], phase: feedback ? 'review' : 'waiting',
+  };
+}
+
+function leaveCard(current: typeof emptyDraft) {
+  if (current.phase === 'waiting') {
+    return { ...emptyDraft, sentence: current.sentence, attempt: current.attempt, typedAnswer: !!current.attempt };
+  }
+  return { ...current, sentenceCleared: false };
+}
 
 function unsaved(draft: typeof emptyDraft, toEnglish: boolean, items: PracticeItem[]) {
   if (!draft.sentence && !draft.attempt) return false;
+  if (draft.phase === 'again' && !draft.attempt.trim() && items.some(item => item.id === draft.inboxId)) return false;
   return !items.some(item => item.toEnglish === toEnglish && (item.generated || item.sentence) === draft.sentence
     && item.attempt === draft.attempt && (!draft.feedback || item.id === draft.inboxId));
 }
 
 export function useTranslationPractice(
-  { open, lang, openRouterApiKey, openRouterModel }: PracticeOptions,
+  { open, visible = true, view = 'practice', inbox, lang, openRouterApiKey, openRouterModel }: PracticeOptions,
   complete = streamOpenRouterCompletion,
 ) {
   const [level, setLevel] = useState<PracticeLevel>('Beginner');
@@ -39,6 +68,13 @@ export function useTranslationPractice(
   const [otherDirection, setOtherDirection] = useState(emptyDraft);
   const [busy, setBusy] = useState<'generating' | 'checking' | 'mapping' | null>(null);
   const [error, setError] = useState('');
+  const [card, setCard] = useState(() => crypto.randomUUID());
+  const currentCard = useRef(card);
+  const newCard = useCallback(() => {
+    currentCard.current = crypto.randomUUID();
+    setCard(currentCard.current);
+  }, []);
+  const active = open && visible && view === 'practice';
   const request = useRef<AbortController | null>(null);
   const lastTopic = useRef(-1);
   const languages = getPracticeLanguages(lang, toEnglish);
@@ -46,27 +82,66 @@ export function useTranslationPractice(
     : !openRouterApiKey.trim() ? openRouterMessages.missingApiKey
     : !openRouterModel.trim() ? openRouterMessages.missingModel : '';
 
-  const cancel = useCallback(() => {
+  const stopModel = useCallback(() => {
     request.current?.abort();
     request.current = null;
     setBusy(null);
     setError('');
   }, []);
 
+  const cancel = useCallback(() => {
+    stopModel();
+    newCard();
+    setDraft(leaveCard);
+  }, [stopModel, newCard]);
+
   useEffect(() => {
-    cancel();
+    stopModel();
     return () => request.current?.abort();
-  }, [open, lang, openRouterApiKey, openRouterModel, cancel]);
+  }, [open, lang, openRouterApiKey, openRouterModel, stopModel]);
+
+  useLayoutEffect(() => {
+    if (!active) cancel();
+    else newCard();
+    return () => { currentCard.current = ''; };
+  }, [active, lang, cancel, newCard]);
+
+  const row = inbox?.items.find(item => item.id === draft.inboxId);
+  useEffect(() => {
+    if (!active || !inbox || inbox.saving || draft.phase !== 'waiting' || currentCard.current !== card) return;
+    if (!row && (inbox.loading || inbox.error)) return;
+    if (!row || (row.requestId ?? row.id) !== draft.requestId || row.lang !== lang || row.toEnglish !== toEnglish
+      || row.sentence !== draft.sentence || row.attempt !== draft.attempt) {
+      newCard();
+      setDraft(leaveCard);
+    } else if (row.feedback) {
+      newCard();
+      setDraft(checkDraft(row, draft.sentenceCleared));
+    }
+  }, [active, card, draft, inbox, lang, newCard, row, row?.feedback, row?.requestId, toEnglish]);
 
   function edit(patch: Partial<typeof draft>) {
-    cancel();
-    setDraft(current => ({ ...current, ...patch, feedback: null, assistantDraft: false, inboxId: '' }));
+    stopModel();
+    newCard();
+    setDraft(current => {
+      const attempt = patch.attempt ?? current.attempt;
+      if (patch.sentence !== undefined) {
+        return { ...emptyDraft, attempt, typedAnswer: !!attempt, sentence: patch.sentence };
+      }
+      const keepReview = current.tries.length > 0 && current.phase !== 'waiting';
+      return {
+        ...(keepReview ? current : emptyDraft), sentence: current.sentence, attempt, feedback: null,
+        phase: keepReview ? 'again' : 'edit', sentenceCleared: current.sentenceCleared,
+        assistantDraft: false, typedAnswer: !!attempt, spoken: false, peeking: false,
+      };
+    });
   }
 
   function swapDirection() {
-    cancel();
+    stopModel();
+    newCard();
     setDraft(otherDirection);
-    setOtherDirection(draft);
+    setOtherDirection(leaveCard(draft));
     setToEnglish(!toEnglish);
   }
 
@@ -86,8 +161,9 @@ export function useTranslationPractice(
   }
 
   function replaceDraft(next: typeof draft, direction: boolean) {
-    cancel();
-    if (direction !== toEnglish) setOtherDirection(draft);
+    stopModel();
+    newCard();
+    if (direction !== toEnglish) setOtherDirection(leaveCard(draft));
     setToEnglish(direction);
     setDraft(next);
   }
@@ -98,7 +174,30 @@ export function useTranslationPractice(
     setLevel(item.level);
     // A word map contains no attempt. Keep the draft the learner did not share.
     const attempt = item.type === 'map' && local.sentence.trim() === item.sentence ? local.attempt : item.attempt;
-    replaceDraft({ ...emptyDraft, inboxId: item.id, sentence: item.generated || item.sentence, attempt, feedback: item.feedback ?? null }, item.toEnglish);
+    replaceDraft(item.type === 'check' ? checkDraft(item, false) : {
+      ...emptyDraft, inboxId: item.id, sentence: item.generated || item.sentence, attempt, typedAnswer: !!attempt,
+      sentenceCleared: !!item.generated, feedback: item.feedback ?? null, phase: item.feedback ? 'review' : 'edit',
+    }, item.toEnglish);
+  }
+
+  function again() {
+    if (draft.phase !== 'review' || !draft.feedback?.attempt) return;
+    edit({ attempt: '' });
+  }
+
+  async function sendTry(answer: string, spoken: boolean): Promise<boolean> {
+    const sentence = draft.sentence.trim();
+    const attempt = answer.trim();
+    if (!active || !languages || !sentence || !attempt || !inbox || inbox.saving || request.current
+      || currentCard.current !== card) return false;
+    const saved = await inbox.queueTry({ lang, toEnglish, type: 'check', level, sentence, attempt, spoken },
+      draft.requestId ? draft.inboxId : undefined, draft.requestId || undefined);
+    if (!saved) return false;
+    if (currentCard.current === card) {
+      newCard();
+      setDraft(checkDraft(saved, true));
+    }
+    return true;
   }
 
   async function run(action: NonNullable<typeof busy>) {
@@ -122,7 +221,7 @@ export function useTranslationPractice(
         const raw = await complete(openRouterApiKey, openRouterModel, messages, { signal });
         const next = parsePracticeSentence(raw);
         if (!next || next === sentence) throw new AiResultError('Could not get a new sentence. Try again.');
-        if (!signal.aborted) setDraft({ ...emptyDraft, sentence: next });
+        if (!signal.aborted) replaceDraft({ ...emptyDraft, sentence: next }, toEnglish);
       } else {
         const mapOnly = action === 'mapping';
         const thinking = await readThinkingSetting();
@@ -137,7 +236,7 @@ export function useTranslationPractice(
             : 'Could not read the feedback. Check your translation again.');
           return result;
         }, { signal });
-        if (!signal.aborted) setDraft({ ...emptyDraft, sentence, attempt, feedback });
+        if (!signal.aborted) replaceDraft({ ...emptyDraft, sentence, attempt, feedback, phase: 'review' }, toEnglish);
       }
     } catch (cause) {
       if (!signal.aborted && !isAbortError(cause)) {
@@ -153,9 +252,11 @@ export function useTranslationPractice(
 
   return {
     ...draft, languages, toEnglish, swapDirection, level, setLevel, busy, error, setupMessage, cancel, openItem, loadSelectedLine,
+    card, again, sendTry, previous: draft.tries.at(draft.feedback ? -2 : -1)?.feedback ?? null,
+    peek: () => setDraft(current => ({ ...current, peeking: !current.peeking })),
     hasUnsavedDraft: (items: PracticeItem[], direction: boolean) => unsaved(direction === toEnglish ? draft : otherDirection, direction, items),
     setAssistantDraft: (sentence: string, attempt = '', direction = false) =>
-      replaceDraft({ ...emptyDraft, sentence: sentence.trim(), attempt: attempt.trim(), assistantDraft: true }, direction),
+      replaceDraft({ ...emptyDraft, sentence: sentence.trim(), attempt: attempt.trim(), assistantDraft: true, sentenceCleared: true }, direction),
     setSentence: (sentence: string) => edit({ sentence }),
     setAttempt: (attempt: string) => edit({ attempt }),
     reset: () => edit(emptyDraft),

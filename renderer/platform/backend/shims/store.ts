@@ -100,6 +100,21 @@ export class Store {
     await this.writing;
   }
 
+  /** Unlike a debounced save, a shutdown must report disk errors and leave the window open. */
+  async flushForQuit() {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    const commit = this.writing.then(() => this.writeSnapshot(this.data));
+    const tail = commit.catch(() => undefined);
+    this.writing = tail;
+    await commit;
+    if (this.timer || this.writing !== tail) {
+      throw new Error('Settings changed while saving. Keep Miteiru open.');
+    }
+  }
+
   /** For explicit saves: publish the new value only after its atomic file replacement succeeds. */
   setAndFlush(key: string, value: unknown): Promise<void> {
     const commit = this.writing.then(async () => {

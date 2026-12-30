@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, ArrowRightLeft, BookOpen, BookOpenText, LoaderCircle, PencilLine, Plus, Sparkles, WholeWord,
+  ArrowRight, ArrowRightLeft, BookOpen, BookOpenText, EyeOff, LoaderCircle, PencilLine, Plus, Repeat2, Sparkles, WholeWord,
 } from 'lucide-react';
 import { useTranslationPractice } from '../../hooks/useTranslationPractice';
 import { useAppControls } from '../../hooks/useAppControls';
@@ -13,6 +13,7 @@ import { PracticeDictionary } from './PracticeDictionary';
 import { EnglishDictionary } from './EnglishDictionary';
 import { PracticeInbox, type InboxState } from './PracticeInbox';
 import { PracticeReview } from './PracticeReview';
+import { CoveredTry, ReplacedAnswers, TryPicker, WaitingTry } from './PracticeTryCard';
 
 export type PracticeView = 'closed' | 'practice' | 'inbox';
 
@@ -31,6 +32,8 @@ interface Props {
   onMoveToAnalyzer: (text: string) => void;
 }
 
+// One Inbox row keeps at most this many reviewed tries, and as many answers replaced before a review.
+const MAX_TRIES = 10;
 const field = `${UI_FIELD_INPUT} block resize-y text-base leading-relaxed placeholder:text-sm @min-[540px]:text-lg`;
 
 export function TranslationPractice(props: Props) {
@@ -42,25 +45,43 @@ export function TranslationPractice(props: Props) {
   const viaInbox = provider ? provider === 'assistant' : !props.openRouterApiKey.trim();
   const inInbox = view === 'inbox';
   const practice = useTranslationPractice(props);
-  const { languages, toEnglish, level, sentence, attempt, feedback, busy, error, setupMessage } = practice;
+  const {
+    languages, toEnglish, level, sentence, attempt, feedback, busy, error, setupMessage, phase, card, tries, peeking,
+  } = practice;
+  const editing = phase === 'edit';
+  const covered = phase === 'again' && !peeking;
+  // Peek brings back the whole review. The answer in progress stays in the hook until it is covered again.
+  const review = phase === 'again' && peeking ? practice.previous : feedback;
+  const [picked, setPicked] = useState({ card: '', index: 0 });
+  const shownTry = picked.card === card ? picked.index : tries.length - 1;
+  const shownReview = review && (tries[shownTry]?.feedback ?? review);
+  const paneRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const attemptRef = useRef<HTMLTextAreaElement>(null);
-  const reviewRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
-  const confirmReplace = toEnglish && !!pendingLine && pendingLine === selectedLine;
-  const previousBusy = useRef(busy);
+  const editSource = useRef(false);
+  // A line from Read could be the covered translation itself. Offer it only beside an editor or a review.
+  const readLine = editing || review ? selectedLine : '';
+  const confirmReplace = toEnglish && !!pendingLine && pendingLine === readLine;
+  const before = useRef({ open: false, busy });
   const sourceLang = toEnglish ? lang : languageCodes.english;
   const targetLang = toEnglish ? languageCodes.english : lang;
 
   useEffect(() => {
-    if (open && !inInbox && !busy && !error) {
-      if (keepRef.current) keepRef.current.focus();
-      else if (feedback) reviewRef.current?.focus();
-      else if (previousBusy.current === 'generating' || sourceRef.current?.value) attemptRef.current?.focus();
-      else sourceRef.current?.focus();
-    }
-    previousBusy.current = busy;
-  }, [open, inInbox, busy, error, feedback, toEnglish]);
+    const { open: wasOpen, busy: wasBusy } = before.current;
+    before.current = { open: open && !inInbox, busy };
+    if (!open || inInbox || busy || error) return;
+    // A review can land while the learner types in another panel. Only opening Practice takes focus from there.
+    const pane = paneRef.current;
+    const focused = pane?.ownerDocument.activeElement;
+    if (wasOpen && focused && focused !== pane.ownerDocument.body && !pane.contains(focused)) return;
+    if (keepRef.current) keepRef.current.focus();
+    else if (review || phase === 'waiting') cardRef.current?.focus();
+    else if (!editSource.current && (covered || wasBusy === 'generating' || sourceRef.current?.value)) attemptRef.current?.focus();
+    else sourceRef.current?.focus();
+    editSource.current = false;
+  }, [open, inInbox, busy, error, review, phase, covered, toEnglish]);
 
   useEffect(() => {
     if (confirmReplace) keepRef.current?.focus();
@@ -68,7 +89,12 @@ export function TranslationPractice(props: Props) {
 
   const locked = !!busy || inbox.saving;
   const ready = !!languages && !locked && (viaInbox || !setupMessage);
-  const canCheck = ready && !!sentence.trim() && !!attempt.trim();
+  const full = tries.length >= MAX_TRIES;
+  const canCheck = ready && (editing || covered) && !!sentence.trim() && !!attempt.trim();
+  const canSend = canCheck && !(covered && viaInbox && full);
+  const canRetry = phase === 'review' && tries.length > 0 && !full;
+  // Lead with another try until an answer works, then with the next sentence. The learner decides either way.
+  const retryFirst = phase === 'again' || (canRetry && !feedback?.correct);
   const showDictionary = toEnglish && !!dictionaryFor && dictionaryFor === sentence;
   async function submit(type: 'generate' | 'check' | 'map') {
     setPendingLine('');
@@ -77,8 +103,15 @@ export function TranslationPractice(props: Props) {
     if (saved) onView('inbox');
     return saved;
   }
+  // On screen, another try joins its Inbox row and waits on this card. The practice.submit action always opens Inbox.
+  const sendAnswer = () => {
+    if (!viaInbox || !covered) return submit('check');
+    setPendingLine('');
+    return practice.sendTry(attempt, false);
+  };
   const swap = () => { setPendingLine(''); practice.swapDirection(); };
   const reset = () => { setPendingLine(''); practice.reset(); };
+  const sayAgain = () => { setPendingLine(''); practice.again(); };
   const changeProvider = (next: 'assistant' | 'openrouter') => { practice.cancel(); setProvider(next); };
   const useReadLine = () => {
     if (practice.loadSelectedLine(selectedLine)) attemptRef.current?.focus();
@@ -90,8 +123,8 @@ export function TranslationPractice(props: Props) {
   const unsaved = hasDraft(false) || hasDraft(true);
   const editable = visible && !locked && !!languages && !confirmReplace;
   const requestTypes = ['generate'];
-  if (!feedback && sentence.trim()) requestTypes.push('map');
-  if (!feedback && canCheck) requestTypes.push('check');
+  if ((editing || covered) && sentence.trim()) requestTypes.push('map');
+  if (canCheck) requestTypes.push('check');
   function submitDecision({type}: Record<string, string>) {
     if (!viaInbox) {
       if (type === 'generate') return 'Request a paid sentence from OpenRouter and replace the current exercise?';
@@ -101,6 +134,13 @@ export function TranslationPractice(props: Props) {
     if (type === 'check') return 'Share this sentence and attempt with connected assistants for review?';
     if (type === 'map') return 'Share this sentence with connected assistants for a word map?';
   }
+  // Sharing a learner's sentence and giving up an answer they typed or already queued stay their decisions.
+  const tryDecision = [
+    !practice.sentenceCleared && 'Share this sentence and your answer with connected assistants for review? '
+      + 'This also covers later tries on this card, until you edit the sentence or leave the card.',
+    practice.typedAnswer && 'Replace the answer you typed?',
+    phase === 'waiting' && 'Replace the answer that is waiting for review?',
+  ].filter(Boolean).join('\n');
   // Keep the navigation guard mounted for drafts behind Read, Inbox or the opposite direction.
   // Never put the attempt, the sentence, a provider error or a completed answer in a snapshot.
   useAppControls(!visible && !unsaved && !locked ? null : {
@@ -111,7 +151,9 @@ export function TranslationPractice(props: Props) {
       visible, toEnglish, level, languages, provider: viaInbox ? 'assistant' : 'openrouter',
       hasSentence: !!sentence, hasAttempt: !!attempt, busy, saving: inbox.saving, ready,
       failed: !!error || (viaInbox && !!inbox.error), replaceDecision: confirmReplace,
-      dictionary: !feedback && showDictionary, inboxId: practice.inboxId || null,
+      dictionary: editing && showDictionary, inboxId: practice.inboxId || null,
+      phase, card, requestId: practice.requestId || null, spoken: practice.spoken, peeking,
+      tries: tries.length + (phase === 'waiting' ? 1 : 0), shownTry: review && tries.length ? shownTry + 1 : null,
       feedback: feedback && {
         correct: feedback.correct, changes: feedback.changes.length, words: feedback.words.length,
         hasExplanation: !!feedback.explanation,
@@ -145,24 +187,52 @@ export function TranslationPractice(props: Props) {
           if (await submit(type) === false) throw new Error('The practice request could not be saved. Check Inbox.');
         },
       },
+      try: editable && !!sentence.trim() && !full && (phase !== 'waiting' || practice.superseded.length < MAX_TRIES) && {
+        label: 'Send the learner’s answer to the sentence on this card and wait here for its review. Pass their exact words, '
+          + 'mistakes included, with spoken true for speech. If card is rejected, inspect and check they answered the sentence now shown.',
+        args: {
+          card: { type: 'string', enum: [card] },
+          attempt: { type: 'string', minLength: 1, maxLength: 5000 },
+          spoken: { type: 'boolean', optional: true },
+        },
+        confirm: tryDecision || undefined,
+        run: async args => {
+          if (!args.attempt.trim()) throw new Error('Enter the learner’s answer.');
+          setPendingLine('');
+          setProvider('assistant');
+          if (!await practice.sendTry(args.attempt, !!args.spoken)) throw new Error('The answer could not be saved. Inspect the app.');
+        },
+      },
+      again: editable && canRetry && {
+        label: 'Say it again. Covers the suggested translation and starts an empty answer.', run: sayAgain,
+      },
+      peek: editable && phase === 'again' && {
+        label: peeking ? 'Cover the review again, keeping the answer in progress.' : 'Peek at the covered review, keeping the answer in progress.',
+        run: practice.peek,
+      },
+      showTry: editable && !!review && tries.length > 1 && {
+        label: 'Show the review of one try at this sentence, counting from 1.',
+        args: { number: { type: 'integer', minimum: 1, maximum: tries.length } },
+        run: ({number}) => setPicked({ card, index: number - 1 }),
+      },
       swap: editable && { label: 'Switch translation direction, keeping both drafts.', run: swap },
       provider: editable && {
         label: 'Select a review provider.', args: { provider: { type: 'string', enum: ['assistant', 'openrouter'] } },
         run: args => changeProvider(args.provider),
       },
-      level: editable && !feedback && {
+      level: editable && editing && {
         label: 'Select the generated sentence level.',
         args: { level: { type: 'string', enum: ['Beginner', 'Intermediate', 'Advanced'] } },
         run: args => practice.setLevel(args.level),
       },
-      useRead: editable && !!selectedLine && {
+      useRead: editable && !!readLine && {
         label: 'Use the selected Read line in Practice.', run: useReadLine,
         confirm: hasDraft(true) ? 'Load the selected line into Practice? This may clear unsaved feedback.' : undefined,
       },
-      dictionary: editable && !feedback && toEnglish && !!sentence.trim() && {
+      dictionary: editable && editing && toEnglish && !!sentence.trim() && {
         label: 'Toggle the offline dictionary.', run: () => setDictionaryFor(showDictionary ? '' : sentence),
       },
-      revise: editable && !!feedback && {
+      revise: editable && (!!feedback || phase === 'waiting') && {
         label: 'Return to the translation editor.', run: practice.revise,
         confirm: hasDraft(toEnglish) ? 'Clear the current review and edit the translation?' : undefined,
       },
@@ -176,18 +246,22 @@ export function TranslationPractice(props: Props) {
   });
   if (!open) return null;
   const generate = (
-    <Button type={feedback ? 'primary' : 'secondary'} size={feedback ? 'medium' : 'small'}
+    <Button type={review && !retryFirst ? 'primary' : 'secondary'} size={review && !retryFirst ? 'medium' : 'small'}
       disabled={!ready} onPress={() => void submit('generate')}>
       <Sparkles size={15} aria-hidden="true" />
-      {viaInbox ? 'Request a sentence' : feedback ? 'Next sentence' : 'Give me a sentence'}
+      {viaInbox ? 'Request a sentence' : review ? 'Next sentence' : 'Give me a sentence'}
     </Button>
   );
+  const cardProps = { languages, sourceLang, targetLang, number: tries.length + 1, disabled: locked };
   return (
-    <div className={`${UI_COLUMN_BG} @container h-full min-h-0 overflow-y-auto text-blue-950 [overflow-wrap:anywhere] [&_button:enabled]:cursor-pointer [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-blue-500 [&_button:focus-visible]:ring-offset-2`}>
-      <div className={`mx-auto space-y-3 p-3 @min-[540px]:p-5 ${!inInbox && feedback ? 'max-w-6xl' : 'max-w-3xl'}`}>
+    <div ref={paneRef} className={`${UI_COLUMN_BG} @container h-full min-h-0 overflow-y-auto text-blue-950 [overflow-wrap:anywhere] [&_button:enabled]:cursor-pointer [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-blue-500 [&_button:focus-visible]:ring-offset-2`}>
+      <div className={`mx-auto space-y-3 p-3 @min-[540px]:p-5 ${!inInbox && review ? 'max-w-6xl' : 'max-w-3xl'}`}>
+        <p role="status" className="sr-only">
+          {!inInbox && (phase === 'waiting' ? 'Sent. Waiting for review.' : phase === 'review' && tries.length > 0 && 'Review ready.')}
+        </p>
         {(inInbox || viaInbox) && inbox.error &&
           <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{inbox.error}</p>}
-        {(busy || inbox.saving) && (
+        {(busy || (inbox.saving && !practice.requestId)) && (
           <div role="status" className={`${UI_SECTION} sticky top-2 z-10 flex flex-wrap items-center gap-2 px-3 py-2 text-sm font-bold text-blue-900`}>
             <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" />
             <span className="min-w-0 flex-1">{busy === 'checking' ? 'Checking your translation…' : busy === 'mapping'
@@ -226,17 +300,17 @@ export function TranslationPractice(props: Props) {
             </div>
           )}
           {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
-          {languages && selectedLine && (confirmReplace ? (
+          {languages && readLine && (confirmReplace ? (
             <div className="space-y-2 rounded-xl border border-yellow-200 bg-yellow-100 p-3 text-sm text-blue-950">
               <p role="alert" className="font-bold">Replace your current draft with this line from Read?</p>
-              <p lang={lang} className="line-clamp-2">{selectedLine}</p>
+              <p lang={lang} className="line-clamp-2">{readLine}</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={UI_ACTION_BTN} ref={keepRef} onClick={() => {
                   setPendingLine('');
-                  (reviewRef.current || attemptRef.current)?.focus();
+                  (cardRef.current || attemptRef.current)?.focus();
                 }}>Keep draft</button>
                 <Button type="danger" size="small" disabled={locked} onPress={() => {
-                  practice.setSentence(selectedLine);
+                  practice.setSentence(readLine);
                   practice.setAttempt('');
                   setPendingLine('');
                   attemptRef.current?.focus();
@@ -244,35 +318,54 @@ export function TranslationPractice(props: Props) {
               </div>
             </div>
           ) : (
-            <button type="button" disabled={locked} title={selectedLine}
+            <button type="button" disabled={locked} title={readLine}
               className={`${UI_SECTION} flex w-full items-center gap-3 px-3 py-2 text-left enabled:hover:bg-yellow-100 disabled:opacity-50`}
               onClick={useReadLine}>
               <BookOpenText size={18} className="shrink-0 text-blue-700" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold text-blue-800">Use selected line from Read</span>
-                <span lang={lang} className="block truncate text-sm font-semibold">{selectedLine}</span>
+                <span lang={lang} className="block truncate text-sm font-semibold">{readLine}</span>
               </span>
               <ArrowRight size={16} className="shrink-0 text-blue-700" aria-hidden="true" />
             </button>
           ))}
-          {feedback ? (
-            <div ref={reviewRef} tabIndex={-1} className="space-y-3 outline-none">
+          {review ? (
+            <div ref={cardRef} tabIndex={-1} role="group" aria-label="Translation review" className="space-y-3 outline-none">
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="secondary" size="small" disabled={locked} onPress={practice.revise}>
+                {phase === 'again' && <Button disabled={locked} onPress={practice.peek}>
+                  <EyeOff size={16} aria-hidden="true" /> Cover again
+                </Button>}
+                {canRetry && <Button type={retryFirst ? 'primary' : 'secondary'} size={retryFirst ? 'medium' : 'small'}
+                  title="Cover the suggested translation and try from memory" disabled={locked} onPress={sayAgain}>
+                  <Repeat2 size={16} aria-hidden="true" /> Say it again
+                </Button>}
+                {feedback && !full && shownTry === tries.length - 1 && <Button type="secondary" size="small" disabled={locked} onPress={practice.revise}>
                   <PencilLine size={15} aria-hidden="true" /> {feedback.attempt ? 'Edit & retry' : 'Try translating'}
-                </Button>
+                </Button>}
                 <Button type="secondary" size="small" disabled={locked} onPress={reset}>
                   <Plus size={15} aria-hidden="true" /> My own sentence
                 </Button>
                 <div className="@min-[530px]:ml-auto">{generate}</div>
               </div>
-              <PracticeReview visible={visible} key={targetLang} feedback={feedback} sourceLang={sourceLang} targetLang={targetLang}
+              {tries.length > 1 && <TryPicker tries={tries} shown={shownTry} onShow={index => setPicked({ card, index })} />}
+              {full && <p className={`${UI_HINT_TEXT} px-1`}>This sentence has {MAX_TRIES} saved tries. Choose another sentence to keep practicing.</p>}
+              <PracticeReview visible={visible} key={targetLang} feedback={shownReview} sourceLang={sourceLang} targetLang={targetLang}
+                spoken={tries.length ? tries[shownTry].spoken : practice.spoken}
                 onLookup={props.onLookup}
-                onMoveToAnalyzer={() => onMoveToAnalyzer(toEnglish ? feedback.sentence : feedback.translation)} />
+                onMoveToAnalyzer={() => onMoveToAnalyzer(toEnglish ? shownReview.sentence : shownReview.translation)} />
+              <ReplacedAnswers answers={practice.superseded} lang={targetLang} />
             </div>
-          ) : languages && (
+          ) : languages && (phase === 'waiting' ? (
+            <div ref={cardRef} tabIndex={-1} role="group" aria-label="Answer waiting for review" className="space-y-3 outline-none">
+              <WaitingTry {...cardProps} sentence={sentence} attempt={attempt} spoken={practice.spoken} requestId={practice.requestId}
+                onEdit={practice.revise} onReset={reset} />
+              <ReplacedAnswers answers={practice.superseded} lang={targetLang} />
+            </div>
+          ) : (
             <div className={UI_SECTION}>
-              <div className="space-y-2.5 border-b border-blue-200 p-3 @min-[540px]:p-5">
+              {covered ? <CoveredTry {...cardProps} previous={practice.previous} spoken={tries.at(-1)?.spoken} onPeek={practice.peek}
+                onEditSentence={() => { editSource.current = true; practice.setSentence(sentence); }} />
+              : <div className="space-y-2.5 border-b border-blue-200 p-3 @min-[540px]:p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="mr-auto text-sm font-extrabold text-blue-900" htmlFor="practice-source">{languages.source} sentence</label>
                   <div className="flex max-w-full flex-wrap items-center gap-2">
@@ -302,34 +395,37 @@ export function TranslationPractice(props: Props) {
                 {showDictionary && <div className="max-h-[32vh] overflow-y-auto rounded-lg border border-blue-200 px-2">
                   <PracticeDictionary lang={lang} text={sentence} onLookup={props.onLookup} />
                 </div>}
-              </div>
+              </div>}
               <div className="space-y-2 p-3 @min-[540px]:p-5">
                 <label className="block text-sm font-extrabold text-blue-900" htmlFor="practice-attempt">Your {languages.target} translation</label>
                 <textarea id="practice-attempt" ref={attemptRef} lang={targetLang} className={field} rows={3}
                   placeholder={`Try it in ${languages.target}…`} value={attempt} spellCheck={false}
                   readOnly={locked} onChange={e => { setPendingLine(''); practice.setAttempt(e.target.value); }}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' && hasCtrlModifier(e) && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && canCheck) {
+                    if (e.key === 'Enter' && hasCtrlModifier(e) && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && canSend) {
                       e.preventDefault();
-                      if (!e.repeat) void submit('check');
+                      if (!e.repeat) void sendAnswer();
                     }
                   }} />
                 <p className={`${UI_HINT_TEXT} leading-relaxed`}>
+                  {covered && viaInbox && 'Say it to your connected assistant, or type it here. '}
                   Missing a word? Leave it in {languages.source}. Mixed languages and rough drafts are welcome.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-blue-200 bg-blue-50 px-3 py-3 @min-[540px]:px-5">
-                {(sentence || attempt) && <Button type="secondary" size="small" disabled={locked} className="mr-auto"
+                {editing && (sentence || attempt) && <Button type="secondary" size="small" disabled={locked} className="mr-auto"
                   onPress={() => { reset(); sourceRef.current?.focus(); }}>Clear</Button>}
                 <kbd className={`${MEANING_KBD} hidden @min-[400px]:inline`}>{formatKeys(['Ctrl', 'Enter'])}</kbd>
-                <Button disabled={!canCheck} onPress={() => void submit('check')}>
-                  {viaInbox ? 'Send to inbox' : 'Check translation'} <ArrowRight size={16} aria-hidden="true" />
+                <Button disabled={!canSend} onPress={() => void sendAnswer()}>
+                  {!viaInbox ? 'Check translation' : covered ? 'Send for review' : 'Send to inbox'} <ArrowRight size={16} aria-hidden="true" />
                 </Button>
               </div>
             </div>
-          )}
-          {languages && !feedback && <p className={`${UI_HINT_TEXT} px-1 leading-relaxed`}>
-            {viaInbox ? 'Ask your connected assistant to check the inbox after you send a request.' : 'Requests use your saved OpenRouter model.'}
+          ))}
+          {languages && (editing || covered) && <p className={`${UI_HINT_TEXT} px-1 leading-relaxed`}>
+            {!viaInbox ? 'Requests use your saved OpenRouter model.'
+              : covered ? 'Sending shares this sentence, this answer and later tries on this card with connected assistants.'
+              : 'Ask your connected assistant to check the inbox after you send a request.'}
           </p>}
         </>}
       </div>

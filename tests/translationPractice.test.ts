@@ -13,6 +13,22 @@ import {
 
 const excerpts = (text: string, spans: PracticeSpan[]) => spans.map(({ start, end }) => text.slice(start, end));
 
+test('dictation guidance targets meaning and grammar, while typed feedback still checks spelling', () => {
+  const pair = getPracticeLanguages('ja', false)!;
+  const source = 'Learner source';
+  const attempt = 'Private transcript';
+  const typed = feedbackMessages(pair, source, attempt);
+  assert.deepEqual(feedbackMessages(pair, source, attempt, false), typed);
+  assert.match(typed[0].content, /mixed-language placeholders, spelling and grammar/);
+  assert.doesNotMatch(typed[0].content, /mishearing|pronunciation/);
+  const [system, data] = feedbackMessages(pair, source, attempt, true);
+  assert.match(system.content, /Ignore spelling, kanji choice and punctuation/);
+  assert.match(system.content, /mishearing.*without grading it wrong/);
+  assert.match(system.content, /Never score pronunciation/);
+  assert.doesNotMatch(system.content, /Learner source|Private transcript|placeholders, spelling and grammar/);
+  assert.deepEqual(data, typed[1]);
+});
+
 test('practice pairs English with each study language in either direction', () => {
   for (const [code, name] of [['ja', 'Japanese'], ['zh-CN', 'Mandarin'], ['yue', 'Cantonese'], ['vi', 'Vietnamese']]) {
     assert.deepEqual(getPracticeLanguages(code, false), { source: 'English', target: name });
