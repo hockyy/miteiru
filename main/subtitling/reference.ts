@@ -21,6 +21,7 @@ export interface LineWord {
   beats: Beat[];
   /** Its reading is unknown (a name in Latin letters, say), so it is never marked right or wrong. */
   free: boolean;
+  romaji?: string;
   /** Reviewed spellings from the file. As private as the word itself. */
   aliases: string[];
   /** On the clip's clock. Without word times in the file, an estimate from the beats. */
@@ -164,11 +165,21 @@ export async function readLine(line: HufLine, analyze: Analyze): Promise<LineWor
     return {text, from, to, kind, aliases, beats: own, noise: kind === "filler", startMs: 0, endMs: 0,
       free: latin || !own.length || unread.some(gap => gap.from < to && gap.to > from)};
   });
+  // A spoken ファ is one beat. Some dictionary spellings (fua) would sound like two if typed back.
+  // Use a file spelling only for the same word at this position and only if it reads back correctly.
+  const fileWords = new Map<number, HufLine["words"][number]>();
+  let offset = 0;
+  for (const item of line.words) {
+    if (item.romaji) fileWords.set(offset, item);
+    offset += item.text.length;
+  }
   for (const word of words) {
     const [first] = word.beats;
     // を + おく: the お starts a word, it does not hold the one before.
     if (first?.sound === "ー" && first.kana !== "ー") Object.assign(first, {sound: first.also[0], also: ["ー"]});
     const kana = word.beats.map(beat => beat.kana).join("");
+    const original = fileWords.get(word.from);
+    if (!word.free && original?.text === word.text && original.romaji && sameReading(kana, original.romaji)) word.romaji = original.romaji;
     if (CLIPPED.test(kana)) word.beats.at(-1)!.loose = true;
     // えっと, えーと and えと are one noise. So are はあ and はあああ.
     word.noise ||= EXCLAIMED.test(kana);

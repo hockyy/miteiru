@@ -38,8 +38,11 @@ export function withSubtitlingReadings<T extends Token>(tokens: T[], answer?: An
   const starts = new Map(positions.map(({start}, i) => [start, i]));
   const ends = new Map(positions.map(({end}, i) => [end, i]));
   const readings = new Map<number, {end: number; kana: string}>();
-  for (const [index, {text, reading}] of answer.words.entries()) {
+  const spellings = new Map<number, string>();
+  for (const [index, {text, reading, romaji}] of answer.words.entries()) {
     if (!isHiragana(reading)) continue;
+    const button = starts.get(words[index].start);
+    if (romaji && button !== undefined && positions[button].end === words[index].end) spellings.set(button, romaji);
     const parts = japaneseRuby(text, reading).map(({base, ruby}) => ({
       base, kana: ruby || toHiragana(base, {convertLongVowelMark: false}),
     }));
@@ -85,10 +88,13 @@ export function withSubtitlingReadings<T extends Token>(tokens: T[], answer?: An
     // A っ at a button boundary gets its consonant from the next button. 一 / 回 reads ik / kai.
     const next = hiragana.endsWith('っ') && readings.get(end)?.kana[0];
     const consonant = next && toRomaji('っ' + next).slice(0, -toRomaji(next).length);
-    if (hiragana === token.hiragana && !consonant) return token;
-    const separation = splitOkuriganaCompact(token.origin, hiragana);
+    const spelling = spellings.get(index);
+    const same = hiragana === token.hiragana && !consonant;
+    if (same && (!spelling || token.separation.length !== 1 || token.separation[0].romaji === spelling)) return token;
+    const separation = same ? [{...token.separation[0]}] : splitOkuriganaCompact(token.origin, hiragana);
     if (separation.map(part => part.hiragana).join('') !== hiragana) return token;
     if (consonant) separation.at(-1)!.romaji += consonant;
-    return {...token, hiragana, separation, ...('romaji' in token ? {romaji: toRomaji(hiragana) + (consonant || '')} : {})};
+    if (spelling && separation.length === 1) separation[0].romaji = spelling;
+    return {...token, hiragana, separation, ...('romaji' in token ? {romaji: separation.map(part => part.romaji).join('')} : {})};
   });
 }

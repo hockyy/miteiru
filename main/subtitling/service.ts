@@ -165,7 +165,8 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     }
     if (!ja.open) {
       result.answer = {text: line.text, words: words.map((word, i) => ({
-        text: word.text, reading: kanaOf(word), startMs: word.startMs, endMs: word.endMs, caught: checked?.tiles[i].state === "caught" && ja.opened[i] !== 2,
+        text: word.text, reading: kanaOf(word), ...(word.romaji ? {romaji: word.romaji} : {}),
+        startMs: word.startMs, endMs: word.endMs, caught: checked?.tiles[i].state === "caught" && ja.opened[i] !== 2,
       }))};
     }
     return result;

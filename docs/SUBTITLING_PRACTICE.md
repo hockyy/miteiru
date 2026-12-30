@@ -91,7 +91,8 @@ The `.huf` file is a `holokara-unified-format` 0.1.0 document. Lyrics files in t
 | `sentences[].id` | Recommended | Drafts belong to it. Keep it when you correct a file. |
 | `startMs`, `endMs`, `syncMs` | Yes (`syncMs` optional) | A line plays from start to end exactly, with no padding. |
 | `words[].content` | Yes | Joined, they make the line. A line without speech is skipped: ♪, ｗｗｗ or a description in brackets such as （笑）. |
-| `words[].rubyMap.hiragana`, or `readings` | Recommended | What is actually said. It wins over Miteiru's own reading. `readings` is one reading or a list, first one first. `rubyMap.romaji` is used when there is no kana. |
+| `words[].rubyMap.hiragana`, or `readings` | Recommended | What is actually said. It wins over Miteiru's own reading. `readings` is one reading or a list, first one first. |
+| `words[].rubyMap.romaji` | Optional | Supplies the pronunciation if kana is missing. On a revealed word, a matching spelling such as `fansa` for ファンサ can also replace a dictionary spelling that breaks up the sound. |
 | `words[].startAtMs` | Optional | Milliseconds from the start of the line, for **Hear it**. Words may share a time. Two different times in a line are enough. Without them, or if they're out of order, Miteiru estimates from the beats. |
 | `words[].aliases` | Optional | Reviewed spellings of a name in Latin letters, such as `["Mizumiya Su"]` for 水宮枢. Only the exact name counts, in any letter case. |
 | `translations.en`, `translations.id` | Optional | Covered until the learner has written their own. `translation` works too. |

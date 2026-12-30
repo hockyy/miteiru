@@ -82,7 +82,7 @@ export interface JapaneseView {
   check?: Omit<Check, "tiles"> & {tiles: TileView[]};
 }
 
-export interface AnswerWord {text: string; reading: string; startMs: number; endMs: number; caught: boolean}
+export interface AnswerWord {text: string; reading: string; romaji?: string; startMs: number; endMs: number; caught: boolean}
 /** The clip's own line. Sent to the window only when the learner has caught it or asked to see it. */
 export interface Answer {text: string; words: AnswerWord[]}
 

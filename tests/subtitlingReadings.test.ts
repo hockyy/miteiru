@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {processKuromojinToSeparations} from '../main/handler/languages/japaneseAnalysis';
 import {parseHuf} from '../main/subtitling/huf';
+import {createSubtitling} from '../main/subtitling/service';
+import {memoryDisk} from './helpers/subtitlingDisk';
 import {readLine} from '../main/subtitling/reference';
 import type {Answer} from '../main/subtitling/types';
 import {buildRubyCopyHtml} from '../renderer/components/Subtitle/subtitleLanguageSupport';
@@ -35,6 +37,29 @@ test('the revealed furigana, romaji and copied ruby agree with the reading used 
     [raw.origin, raw.basicForm, raw.pos, raw.userDictionaryMeaning]);
   assert.equal(raw.hiragana, 'よしわるし');
   assert.equal(raw.separation.map(part => part.romaji).join(''), 'yoshiwarushi');
+});
+
+test('the spelling shown after a check can be typed back, even for a small vowel', async () => {
+  const raw = token('ファンサ', 'ファンサ');
+  const folder = '/profile/Subtitling';
+  const file = {format: 'holokara-unified-format', sentences: [
+    {startMs: 0, endMs: 500, words: [{content: 'ファンサ', rubyMap: {hiragana: 'ふぁんさ', romaji: 'fansa'}}]},
+    {startMs: 500, endMs: 900, words: [{content: 'ファンサ', rubyMap: {hiragana: 'ふぁんさ', romaji: 'mistake'}}]},
+  ]};
+  const {disk} = memoryDisk({[`${folder}/a.mp4`]: 'video', [`${folder}/a.huf`]: JSON.stringify(file)});
+  const service = createSubtitling({userData: '/profile', documents: '/docs', disk, analyze: async () => [raw],
+    settings: async () => ({get: () => '', set: () => {}}), notify: () => {}});
+  const {clips: [card]} = await service.shelf();
+  const clip = await service.open(card.id);
+  const missed = await service.check(card.id, clip.line.id, 'fuansa');
+  assert.ok(missed.line.ja.open);
+  assert.doesNotMatch(JSON.stringify(missed), /fansa/);
+  const caught = await service.check(card.id, clip.line.id, 'fansa');
+  const [shown] = withSubtitlingReadings([raw], caught.line.answer);
+  assert.equal(shown.separation[0].romaji, 'fansa');
+  assert.equal(raw.separation[0].romaji, 'fuansa');
+  const next = await service.reveal(card.id, clip.lines[1].id);
+  assert.equal(next.line.answer!.words[0].romaji, undefined);
 });
 
 test('repeated kanji use their own readings, skipping spaces, asides and laughter', () => {

@@ -6,6 +6,8 @@ export interface HufWord {
   text: string;
   /** Kana or romaji given by the file. The first is what was said, the rest are accepted too. */
   readings: string[];
+  /** Optional display spelling. The checker always uses kana when available. */
+  romaji?: string;
   /**
    * Reviewed spellings of a name in Latin letters, exactly as its owner writes it: `Mizumiya Su` for 水宮枢. They count
    * as heard right whatever the usual romanization says.
@@ -69,7 +71,9 @@ function wordsOf(sentence: Record<string, unknown>, lineStart: number, duration:
     // Newer files count from the start of the line. Older ones used the clip's own clock.
     const at = Number.isFinite(word.startAtMs) ? Number(word.startAtMs)
       : Number.isFinite(word.startMs) ? Number(word.startMs) - lineStart : NaN;
-    return {text: typeof word.content === "string" ? word.content : "", readings: readingsOf(word), aliases: aliasesOf(word.aliases), at};
+    const romaji = ruby(record(word.rubyMap).romaji);
+    return {text: typeof word.content === "string" ? word.content : "", readings: readingsOf(word), aliases: aliasesOf(word.aliases), at,
+      ...(/^[a-zāīūēō][a-zāīūēō' -]{0,99}$/i.test(romaji) ? {romaji} : {})};
   }).filter(word => word.text);
   // Speech recognition often gives several words one time, and even two times place a line better than a guess. One time
   // for the whole line, as in Miteiru's own exports, says nothing.
