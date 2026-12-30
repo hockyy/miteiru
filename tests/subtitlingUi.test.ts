@@ -252,11 +252,17 @@ test('an assistant can work the line, but replacing or sharing what the learner 
 
 test('slow replay addresses a missed sound without revealing an answer or spending a hint', async () => {
   const {page: target, calls} = page();
-  target.player.isPaused = () => false;
-  target.playPart = range => { calls.push(['part', range.startMs, range.endMs]); };
+  let starts = 1;
+  target.player.playCount = () => starts;
+  target.player.isPaused = () => false; // Still hearing the original line at the instant of the request.
+  target.playPart = range => {
+    calls.push(['part', range.startMs, range.endMs]);
+    setTimeout(() => { starts++; }, 5);
+  };
   const {act, state} = register(target);
   assert.deepEqual(state.japanese.listenFor, ['different']);
   await act('hear');
+  assert.equal(starts, 2, 'wait for the new playback, even if the last line was still playing');
   await act('hear', {issue: 1});
   await assert.rejects(act('hear', {issue: 2}), /from 1 to 1/);
   assert.deepEqual(calls, [['part', 0, 500], ['part', 0, 500]]);

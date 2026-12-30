@@ -17,6 +17,8 @@ export function useClipPlayer(video: string | null) {
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState(false);
   const player = useRef<NativePlayer | null>(null);
+  // A replay briefly pauses while seeking. The old line can still be playing when the command returns.
+  const starts = useRef(0);
   const lines = useRef<LinePlayback | null>(null);
   const latest = useRef({speed, loop, ended: undefined as (() => void) | undefined});
   Object.assign(latest.current, {speed, loop});
@@ -45,7 +47,7 @@ export function useClipPlayer(video: string | null) {
     document.documentElement.classList.add('miteiru-native-video');
     native.on('loadedmetadata', () => setPhase('ready'));
     native.on('error', () => setPhase('failed'));
-    native.on('play', () => setPlaying(true));
+    native.on('play', () => { starts.current++; setPlaying(true); });
     native.on('pause', () => setPlaying(false));
     native.open().then(() => {
       if (gone) return;
@@ -79,6 +81,7 @@ export function useClipPlayer(video: string | null) {
   /** Where mpv says it is, for the assistant's snapshot. */
   const observed = useCallback(() => player.current?.observedTime() ?? null, []);
   const isPaused = useCallback(() => player.current?.paused() ?? true, []);
-  return {clock, setStage, phase, playing, speed, loop, setLoop, changeSpeed, playRange, playFrom, pause, resume, onEnded, observed, isPaused};
+  const playCount = useCallback(() => starts.current, []);
+  return {clock, setStage, phase, playing, speed, loop, setLoop, changeSpeed, playRange, playFrom, pause, resume, onEnded, observed, isPaused, playCount};
 }
 export type ClipPlayer = ReturnType<typeof useClipPlayer>;

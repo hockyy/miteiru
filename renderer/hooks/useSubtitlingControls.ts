@@ -66,6 +66,12 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
   const misses = check?.notes.filter(note => !note.soft) ?? [];
   const editing = idle && !watching;
   const playable = ready && player.phase === 'ready';
+  // A short cue can finish between observations. Count a new start even if it has already stopped.
+  const replay = (start: () => void) => {
+    const before = player.playCount();
+    start();
+    return waitForPlayer(() => player.playCount() > before);
+  };
   const blanks = check?.tiles.flatMap((tile, i) => tile.state === 'missed' || tile.state === 'close' ? [i + 1] : []) ?? [];
   // An assistant that wrote the subtitle already knows it. Sharing the learner's own typing is their decision.
   const theirs = text.trim() !== '' && text !== written.current;
@@ -83,7 +89,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       },
       ...(own ? {translation: {offered: own.offered, compared: own.compared, verdict: own.verdict, waiting: own.waiting?.id ?? null, reviews: own.reviews.length}} : {}),
       player: {
-        ready: player.phase === 'ready', failed: player.phase === 'failed', playing: player.playing, speed: player.speed, loop: player.loop,
+        ready: player.phase === 'ready', failed: player.phase === 'failed', speed: player.speed, loop: player.loop,
+        get playing() { return !player.isPaused(); },
         get seconds() { return player.observed(); },
       },
       ...(watching ? {subtitles: shown} : {}),
@@ -103,16 +110,17 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       },
       play: playable && {
         label: watching ? 'Play the clip with the learner’s subtitles from here.' : 'Play this line.',
-        run: () => { if (watching) player.resume(); else playLine(); return waitForPlayer(() => !player.isPaused()); },
+        run: () => {
+          if (!watching) return replay(playLine);
+          player.resume();
+          return waitForPlayer(() => !player.isPaused());
+        },
       },
       pause: playable && {label: 'Pause.', run: () => { player.pause(); return waitForPlayer(player.isPaused); }},
       hear: playable && editing && track === 'ja' && ja.open && !!ja.checked?.trim() && misses.length > 0 && {
         label: 'Play one missed part slowly, once. Count from 1 in japanese.listenFor. The answer stays hidden.',
         args: {issue: {type: 'integer', minimum: 1, maximum: misses.length, optional: true}},
-        run: args => {
-          page.playPart(misses[(args.issue ?? 1) - 1]);
-          return waitForPlayer(() => !player.isPaused());
-        },
+        run: args => replay(() => page.playPart(misses[(args.issue ?? 1) - 1])),
       },
       speed: playable && {
         label: 'Set the playback speed.', args: {rate: {type: 'number', minimum: 0.5, maximum: 1}}, run: args => player.changeSpeed(args.rate),

@@ -159,6 +159,8 @@ async function checkPlayback() {
   snapshot = await tool('inspect_app');
   assert.equal(state().player.playing, false, 'A 60 ms line must not run into the next one');
   near(state().player.seconds, 3.56, 0.12, 'the shortest line');
+  await go('play');
+  await stopsAt(3.56, 'replaying the 60 ms line');
   await go('loop', {on: true});
   await go('line', {number: 4});
   await delay(2600);
