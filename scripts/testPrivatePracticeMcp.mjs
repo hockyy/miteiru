@@ -10,7 +10,7 @@ export function seedPrivateHistory(profile) {
   const translation = '小さなランプが光る。';
   const explanation = 'The subject of shining takes が.';
   const words = [{source: [{start: 8, end: 12}], replacement: [{start: 3, end: 6}], reading: 'ランプ', gloss: 'lamp'}];
-  const original = '小さなランプを光る。';
+  const original = '小さなライトを光る。';
   const map = {sentence, translation, attempt: '', explanation: '', words, changes: [], correct: false};
   const change = {
     source: [{start: 8, end: 12}], original: [{start: 6, end: 7}], replacement: [{start: 6, end: 7}],
@@ -78,14 +78,24 @@ export function seedPrivateHistory(profile) {
     assert.equal(practice.feedback.correct, true);
     assert.equal(practice.feedback.words, 1);
     await checkListening();
+    assert.ok(!control('review.saveWord'));
     await perform('practice.showTry', {number: 1});
+    await waitFor(() => control('review.saveWord'), 'private Japanese vocabulary');
+    const candidates = getSnapshot().state.review.words;
+    assert.ok(control('review.saveWord').requiresDecision);
+    assert.deepEqual(candidates.items, [{number: 1, status: 'new'}]);
+    redacted(getSnapshot());
     assert.equal(getSnapshot().state.practice.feedback.correct, false);
     assert.equal(getSnapshot().state.practice.feedback.words, 1);
     await perform('review.tab', {tab: 'Word by word'});
     assert.equal(getSnapshot().state.review.tab, 'Word by word');
     await perform('practice.openMap');
     assert.equal(getSnapshot().state.practice.shownMap, 2);
+    assert.ok(!control('review.saveWord') && !getSnapshot().state.review.words);
     await perform('practice.revise');
+    await waitFor(() => control('review.saveWord'), 'restored vocabulary');
+    assert.notEqual(getSnapshot().state.review.words.token, candidates.token);
+    redacted(getSnapshot());
     assert.equal(getSnapshot().state.practice.shownTry, 1);
     assert.equal(getSnapshot().state.practice.feedback.correct, false);
     assert.equal(getSnapshot().state.app.practicePending, false);

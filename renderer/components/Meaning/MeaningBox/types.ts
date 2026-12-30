@@ -14,6 +14,8 @@ export type SidebarInsets = {
 
 export type MeaningBoxProps = {
   meaning: string;
+  /** The learner opened this dictionary visit from Practice. Keep its contents out of MCP. */
+  privateLookup?: boolean;
   /** Words in the current subtitle, used locally for phrase links and sense selection. */
   contextTokens?: readonly ConversationToken[];
   /** An already visible translation of these tokens, offered only when saving a grammar example. */

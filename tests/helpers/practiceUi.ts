@@ -18,6 +18,8 @@ interface Options {
   onInfographic?: (feedback: unknown) => Promise<boolean>;
   /** Voices installed in Windows. Naming any, even none, also runs the review card itself, with a speaker that is never real. */
   voices?: {id: string; name: string}[];
+  /** The offline analysis of each sentence, short meanings, and saved levels. Giving it also runs the review card itself. */
+  words?: {tokens: Record<string, object[] | Promise<object[]>>; glosses: Record<string, string>; levels: Record<string, number>};
 }
 
 // Tests can open several windows in turn, so each one restores what was there before the first.
@@ -63,7 +65,7 @@ export function openHistory(files: Files, notify = () => {}, fault = () => {}) {
 }
 
 /** The real Practice view, hook, runner and stores in one window. Only the disk, OpenRouter and native prompts are synthetic. */
-export function practice(t: TestContext, {rows = [], files = new Map(), replies = [], openRouterApiKey = '', onInfographic, voices}: Options = {}) {
+export function practice(t: TestContext, {rows = [], files = new Map(), replies = [], openRouterApiKey = '', onInfographic, voices, words}: Options = {}) {
   const main = new HookHost();
   // The bundle reads its hooks from this one object. Pointing it at another host is how a part gets its own state.
   const {react} = main;
@@ -86,7 +88,8 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
       return speech.wav();
     },
   };
-  const running = voices ? new Set([...parts, 'PracticeReview', 'ReadAloud']) : parts;
+  const running = voices || words ? new Set([...parts, 'PracticeReview', 'ReadAloud', 'SuggestedWords']) : parts;
+  const saves: string[] = [];
   const {appControls, TranslationPractice} = loadHooks<typeof import('./studyControlsFixture')>('tests/helpers/studyControlsFixture.ts', main, native, {
     ai: {
       APICallError: {isInstance: () => false}, RetryError: {isInstance: () => false},
@@ -132,6 +135,10 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
         invoked.push(channel);
         const [scope, action] = channel.split(':');
         if (scope === 'practice-history') return history[action](...args);
+        if (words && channel === 'analyzeText') return words.tokens[args[0] as string] ?? [];
+        if (words && channel === 'learningGlossesJapanese') {
+          return (args[0] as {target: string}[]).map(({target}) => words.glosses[target] ?? '');
+        }
         if (channel !== 'ai-usage:record') throw new Error(`Unexpected channel ${channel}`);
       },
       on: (channel: string, run: () => void) => {
@@ -160,6 +167,17 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
       queueTry: async (input, id, requestId) => id ? queue.retry(id, requestId!, input) : queue.enqueue(input),
     },
   };
+
+  if (words) {
+    props.getLearningState = word => words.levels[word] ?? 0;
+    // The page's own rule: a word that is already Learning or Known keeps its level.
+    props.onSaveWord = async word => {
+      saves.push(word);
+      if (words.levels[word] === 1 || words.levels[word] === 2) return 'unchanged';
+      words.levels[word] = 1;
+      return 'saved';
+    };
+  }
 
   // Stand-ins for the page, so focus rules run without a browser.
   const body = {}, page = {body, activeElement: body as object};
@@ -252,7 +270,7 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   };
   render();
   return {
-    rows, files, props, prompts, focus, page, calls, speech, disk, store, history, invoked, questions, answers, queue,
+    rows, files, props, prompts, focus, page, calls, saves, speech, disk, store, history, invoked, questions, answers, queue,
     render, text, find, button, press, change, type, openWindow, act, inspect, state, has, inputs, say, reply,
   };
 }

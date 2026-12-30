@@ -106,6 +106,36 @@ test('an unsaved note permits only editor controls, requires decisions and never
   assert.deepEqual(controls.inspect().unsaved, []);
 });
 
+test('Practice lookups keep their entire visit private, including the notes panel', async t => {
+  const history = new HookHost();
+  t.after(() => history.dispose());
+  const {default: useMeaning} = loadHooks<typeof import('../renderer/hooks/useMeaning')>('renderer/hooks/useMeaning.tsx', history);
+  const read = () => history.render(() => useMeaning());
+  read().openPrivateMeaning('窓');
+  assert.equal(read().privateLookup, true);
+  read().setMeaning('窓口');
+  assert.equal(read().privateLookup, true);
+  read().undo();
+  assert.equal(read().meaning, '窓');
+  assert.equal(read().privateLookup, true);
+  read().undo();
+  assert.equal(read().privateLookup, false);
+  read().openPrivateMeaning('窓');
+  read().setMeaning('');
+  read().setMeaning('本');
+  assert.equal(read().privateLookup, false);
+
+  const {ui, mount, controls, act} = fixture(t);
+  mount(() => ui.UserNotesSection({
+    term: '窓', lang: 'ja', popup: true, privateLookup: true, isLoading: true,
+    userNote: null, isGenerating: false, tokenizeMiteiru: async () => [],
+    onSave: async () => {}, onDelete: async () => {}, onAIGenerate: async () => {}, onNavigateToTerm: () => {},
+  }));
+  assert.ok(!JSON.stringify(controls.inspect()).includes('窓'));
+  await act('note.toggle');
+  assert.ok(!JSON.stringify(controls.inspect()).includes('窓'));
+});
+
 test('forecast consent covers restarting one paid tool while disabling the other', async t => {
   const {ui, mount, act} = fixture(t);
   let tipsEnabled = true;
@@ -315,11 +345,12 @@ test('a flashcard withholds its answer and leaves grading accessible, while a wo
   let level = 1;
   let isFlash = true;
   let answer = false;
+  let privateLookup = false;
   const tokenize = async () => [];
   mount(() => ui.MeaningBox({
     lang: 'ja', meaning: word, setMeaning: next => { word = next; }, showCloseButton: !isFlash,
     getLearningState: () => level, setLearningLevel: (_, next) => { level = next; }, tokenizeMiteiru: tokenize,
-    customComponent: isFlash ? 'Review' : null, showMeaning: answer,
+    customComponent: isFlash ? 'Review' : null, showMeaning: answer, privateLookup,
   }));
   await flushPromises();
   draw();
@@ -341,6 +372,18 @@ test('a flashcard withholds its answer and leaves grading accessible, while a wo
   assert.equal(level, 2);
   await assert.rejects(act('lookup.level', {level: 0}));
   assert.equal(level, 2);
+  privateLookup = true;
+  draw();
+  const hidden = controls.inspect();
+  assert.ok(!JSON.stringify(hidden).includes(word));
+  assert.ok(!Reflect.has(hidden.state.lookup, 'definitions'));
+  const change = hidden.controls.find(control => control.id === 'lookup.level');
+  assert.ok(change?.requiresDecision && !change.mayRequireDecision);
+  await assert.rejects(act('lookup.level', {level: 1}), /did not approve/);
+  assert.equal(level, 2);
+  await act('lookup.level', {level: 1}, true);
+  assert.equal(level, 1);
+  privateLookup = false;
   word = '鳥';
   draw();
   await flushPromises();

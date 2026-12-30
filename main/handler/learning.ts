@@ -9,6 +9,8 @@ const TERM_IMAGES_KEY_PREFIX = 'termImages/';
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'];
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+export type SaveIfNewResult = {status: 'saved' | 'unchanged'; card: SavedCard};
+
 // Outside every <language>/<word> range, so loads, exports and language tools never see it.
 const journalKey = (lang: string) => `lastGrade:${lang}`;
 type GradeJournal = {last: LastGrade; before: string; after: string};
@@ -118,6 +120,34 @@ class Learning {
     return {previous, updated};
   }
 
+  /** Only add an absent or explicitly New word. Keep existing schedules and the last grade intact. */
+  static saveWordIfNew(word: string, lang: string): Promise<SaveIfNewResult> {
+    return this.review<SaveIfNewResult>(async () => {
+      if (!word?.trim() || !lang?.trim()) throw new Error('Invalid word or language');
+      const key = `${lang}/${word}`;
+      const raw = await this.db.get(key);
+      if (raw !== undefined) {
+        // parseEntry treats corrupt records as New for display. That fallback must never authorize a write.
+        const stored = JSON.parse(raw);
+        const {level, updTime} = typeof stored === 'number' && /^\d+$/.test(raw.trim())
+          ? {level: stored, updTime: 0} : stored;
+        if (!Number.isSafeInteger(level) || level < 0 || !Number.isSafeInteger(updTime) || updTime < 0) {
+          throw new Error('Invalid saved entry');
+        }
+        if (level > 0) return {status: 'unchanged', card: {level, updTime}};
+      }
+      const card = {level: 1, updTime: Date.now()};
+      await this.db.batch([
+        raw === undefined ? {type: 'absent', key} : {type: 'check', key, value: raw},
+        {type: 'put', key, value: JSON.stringify(card)},
+      ]);
+      return {status: 'saved', card};
+    }).catch(() => {
+      // Retry conflicts first. Neither a parser nor a storage error may expose the private word over IPC.
+      throw new Error('Could not save the word.');
+    });
+  }
+
   static gradeCard(word: string, lang: string, difficulty: Difficulty): Promise<GradeResult> {
     return this.review<GradeResult>(async () => {
       if (!lang || !word || !validDifficulty(difficulty)) throw new Error('Invalid flashcard grade');
@@ -205,6 +235,7 @@ class Learning {
   }
 
   static registerHandler() {
+    ipcMain.handle('saveWordIfNew', (_event, word, lang) => this.saveWordIfNew(word, lang));
     ipcMain.handle('gradeCard', (_event, word, lang, difficulty) => this.gradeCard(word, lang, difficulty));
     ipcMain.handle('undoGrade', (_event, last, lang) => this.undoGrade(last, lang));
     ipcMain.handle('readLastGrade', (_event, lang) => this.readLastGrade(lang));

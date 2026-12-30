@@ -51,6 +51,7 @@ import {exampleLanguage} from '../../../utils/mandarinScript';
  */
 const MeaningBox = ({
   meaning,
+  privateLookup = false,
   contextTokens,
   contextTranslation,
   onOpenGrammar,
@@ -206,9 +207,9 @@ const MeaningBox = ({
   useAppControls(isOpen ? {
     scope: 'lookup', modal: popup && 'lookup',
     state: {
-      word: meaning, lang, speaking, level: getLearningState?.(meaning),
+      ...(privateLookup ? {privateLookup: true} : {word: meaning}), lang, speaking, level: getLearningState?.(meaning),
       entry: meaningIndex + 1, count: otherMeanings.length, exporting: isExportingAnki,
-      ...(showMeaning && !privateEntry && {
+      ...(showMeaning && !privateEntry && !privateLookup && {
         notFound: !!meaningContent.notFound, definitions: getDictionaryDefinitions(meaningContent, lang).slice(0, 30),
         headwords: meaningContent.single.slice(0, 20).map(({text, reading}) => ({text, reading})), hskLevel,
       }),
@@ -221,7 +222,11 @@ const MeaningBox = ({
       level: !!setLearningLevel && !!getLearningState && {
         label: 'Save as New (0), Learning (1) or Known (2)',
         args: {level: {type: 'integer', minimum: 0, maximum: 2}},
-        confirm: ({level}) => level === 0 ? 'Reset the current word to New?' : undefined,
+        nativeDecision: privateLookup ? 'always' : undefined,
+        confirm: ({level}) => {
+          if (level === 0) return 'Reset the current word to New?';
+          if (privateLookup) return `Save the Practice word 「${meaning}」 as ${level === 1 ? 'Learning' : 'Known'}? Connected assistants can see saved words.`;
+        },
         run: ({level}) => setLearningLevel(meaning, level),
       },
       speak: supported && !speaking && {
@@ -301,6 +306,7 @@ const MeaningBox = ({
 
         {showMeaning && <UserNotesSection
           key={noteKey}
+          privateLookup={privateLookup}
           popup={popup}
           onEditingChange={onNoteEditingChange}
           isLoading={notesApi.isLoading}
@@ -320,7 +326,7 @@ const MeaningBox = ({
         {showMeaning && lang === videoConstants.japaneseLang && inflectionTable ? (
           <InflectionSection
             popup={popup}
-            privateEntry={privateEntry}
+            privateEntry={privateEntry || privateLookup}
             table={inflectionTable}
             lang={lang}
             tokenizeMiteiru={tokenizeMiteiru}

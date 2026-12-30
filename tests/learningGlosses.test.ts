@@ -1478,12 +1478,20 @@ test("Chinese and Vietnamese glosses keep their short-meaning rules", () => {
   assert.equal(pickVietnameseGloss("a very long meaning that will not fit, another overly long meaning"), "");
 });
 
-test("glossAll keeps request order and turns a failed lookup into an empty gloss", async () => {
-  const glosses = await glossAll([{target: "a"}, {target: "boom"}, {target: "c"}], async ({target}) => {
-    if (target === "boom") throw new Error("lookup failed");
-    return target.toUpperCase();
-  });
-  assert.deepEqual(glosses, ["A", "", "C"]);
+test("glossAll keeps request order and omits failed lookups without logging private words or causes", async () => {
+  const errors: unknown[][] = [];
+  const report = console.error;
+  console.error = (...args) => errors.push(args);
+  try {
+    const glosses = await glossAll([{target: "a"}, {target: "private word"}, {target: "c"}], async ({target}) => {
+      if (target === "private word") throw new Error("private meaning");
+      return target.toUpperCase();
+    });
+    assert.deepEqual(glosses, ["A", "", "C"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    console.error = report;
+  }
   assert.deepEqual(await glossAll(undefined as never, async () => "x"), []);
 });
 

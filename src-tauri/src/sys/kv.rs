@@ -24,12 +24,13 @@ pub struct RangeOpts {
   pub values: Option<bool>,
 }
 
-/// One operation in a batch. A check compares the stored UTF-8 value exactly.
+/// Check compares the stored UTF-8 value exactly. Absent requires no row at all.
 #[derive(Debug, PartialEq)]
 pub enum Op<'a> {
   Put(&'a str, &'a str),
   Del(&'a str),
   Check(&'a str, &'a str),
+  Absent(&'a str),
 }
 
 pub type Row = (Option<String>, Option<String>);
@@ -175,6 +176,14 @@ fn apply(conn: &Connection, ops: &[Op]) -> Result<(), String> {
           return Err("KV_CONFLICT".into());
         }
       }
+      Op::Absent(key) => {
+        let exists: bool = conn
+          .query_row("SELECT EXISTS(SELECT 1 FROM kv WHERE key = ?1)", [key], |r| r.get(0))
+          .map_err(db_err)?;
+        if exists {
+          return Err("KV_CONFLICT".into());
+        }
+      }
     }
   }
   Ok(())
@@ -184,10 +193,10 @@ fn apply(conn: &Connection, ops: &[Op]) -> Result<(), String> {
 /// the load's transaction is already open, so the batch joins it, and a failed batch rolls back
 /// the whole load: an import that fails is redone from scratch anyway.
 pub fn batch(conn: &mut Connection, ops: &[Op]) -> Result<(), String> {
-  let conditional = ops.iter().any(|op| matches!(op, Op::Check(..)));
+  let conditional = ops.iter().any(|op| matches!(op, Op::Check(..) | Op::Absent(..)));
   if !conn.is_autocommit() {
     if conditional {
-      // A grade must not join or abort a bulk dictionary import.
+      // A conditional edit must not join or abort a bulk dictionary import.
       return Err("EINVAL: conditional kv batch during bulk load".into());
     }
     let applied = apply(conn, ops);
@@ -221,7 +230,7 @@ fn read_str<'a>(body: &'a [u8], at: &mut usize) -> Option<&'a str> {
 }
 
 /// A kv_batch body, as renderer/platform/backend/shims/level.ts encodes it: the operation count
-/// (u32), then a kind (0 put, 1 del, 2 check), the key, and for put or check the value. Keys and
+/// (u32), then a kind (0 put, 1 del, 2 check, 3 absent), the key, and for put or check the value. Keys and
 /// values are UTF-8 after their byte length (u32); every u32 is little-endian.
 pub fn decode_batch(body: &[u8]) -> Result<Vec<Op<'_>>, String> {
   let malformed = || "EINVAL: invalid argument, malformed kv batch".to_string();
@@ -236,6 +245,7 @@ pub fn decode_batch(body: &[u8]) -> Result<Vec<Op<'_>>, String> {
       0 => Op::Put(key, read_str(body, &mut at).ok_or_else(malformed)?),
       1 => Op::Del(key),
       2 => Op::Check(key, read_str(body, &mut at).ok_or_else(malformed)?),
+      3 => Op::Absent(key),
       _ => return Err(malformed()),
     });
   }
@@ -623,8 +633,8 @@ mod tests {
           text(&mut out, k);
           text(&mut out, v);
         }
-        Op::Del(k) => {
-          out.push(1);
+        Op::Del(k) | Op::Absent(k) => {
+          out.push(if matches!(op, Op::Absent(..)) { 3 } else { 1 });
           text(&mut out, k);
         }
       }
@@ -634,7 +644,10 @@ mod tests {
 
   #[test]
   fn decodes_batches_and_rejects_malformed_ones() {
-    let ops = [Op::Put("raw/words/1", "{\"id\":\"1\"}"), Op::Check("猫", "2"), Op::Del("ひらがな-1"), Op::Put("", "")];
+    let ops = [
+      Op::Put("raw/words/1", "{\"id\":\"1\"}"), Op::Check("猫", "2"), Op::Del("ひらがな-1"),
+      Op::Absent("ja/𠮷"), Op::Put("", ""),
+    ];
     let body = encode(&ops);
     assert_eq!(decode_batch(&body).unwrap(), ops);
     assert_eq!(decode_batch(&encode(&[])).unwrap(), vec![]);
@@ -724,12 +737,34 @@ mod tests {
   }
 
   #[test]
+  fn absent_batch_preserves_an_intervening_insert_from_another_connection() {
+    let dir = tmp("kv-save-race");
+    let loc = dir.join("db").to_string_lossy().to_string();
+    let mut app = open_db(&loc).unwrap();
+    let other = open_db(&loc).unwrap();
+    let key = "ja/𠮷";
+    let save = [Op::Put("marker", "1"), Op::Absent(key), Op::Put(key, "1")];
+    for value in ["2", ""] {
+      assert_eq!(get(&app, key).unwrap(), None);
+      put(&other, key, value).unwrap();
+      assert_eq!(batch(&mut app, &save).unwrap_err(), "KV_CONFLICT");
+      assert_eq!(get(&other, key).unwrap().as_deref(), Some(value));
+      assert_eq!(get(&other, "marker").unwrap(), None);
+      del(&other, key).unwrap();
+    }
+    batch(&mut app, &save).unwrap();
+    assert_eq!(get(&other, key).unwrap().as_deref(), Some("1"));
+    assert_eq!(get(&other, "marker").unwrap().as_deref(), Some("1"));
+  }
+
+  #[test]
   fn checked_batch_never_joins_or_aborts_a_bulk_import() {
     let dir = tmp("kv-bulk-check");
     let mut conn = open_db(&dir.join("db").to_string_lossy()).unwrap();
     set_bulk(&conn, true).unwrap();
     batch(&mut conn, &[Op::Put("word", "entry")]).unwrap();
     assert!(batch(&mut conn, &[Op::Check("word", "entry"), Op::Del("word")]).is_err());
+    assert!(batch(&mut conn, &[Op::Absent("missing"), Op::Del("word")]).is_err());
     assert!(!conn.is_autocommit());
     set_bulk(&conn, false).unwrap();
     assert_eq!(get(&conn, "word").unwrap().as_deref(), Some("entry"));

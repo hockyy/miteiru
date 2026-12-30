@@ -69,7 +69,11 @@ async function connect() {
   const {tools} = await rpc('tools/list');
   const names = tools.map(tool => tool.name);
   assert.ok(names.length >= 18 && names.includes('inspect_app') && names.includes('app_action'));
-  if (process.platform === 'win32') assert.match(tools.find(t => t.name === 'app_action').description, /review\.listen/);
+  if (process.platform === 'win32') {
+    const {description} = tools.find(t => t.name === 'app_action');
+    assert.match(description, /review\.listen/);
+    assert.match(description, /review\.saveWord/);
+  }
   assert.equal(tools.find(t => t.name === 'list_practice_requests').inputSchema.properties.id.type, 'string');
 }
 
@@ -172,8 +176,8 @@ async function checkSpeech() {
 }
 
 async function checkPractice() {
-  const sentence = 'I bought a book.';
-  const attempt = '昨日、bookを買いました。';
+  const sentence = 'I saw a cat.';
+  const attempt = '昨日、catを見ました。';
   await act('study.view', {view: 'practice'});
   await act('practice.draft', {sentence, attempt});
   assert.ok(!control('app.quit'));
@@ -199,9 +203,9 @@ async function checkPractice() {
   assert.equal(snapshot.instance, before);
   assert.equal(snapshot.state.study.view, 'inbox');
   const response = JSON.stringify({
-    correct: false, translation: '本を買いました。', explanation: 'Use 本 for book and leave out yesterday.',
-    changes: [{source: 'book', original: '昨日、book', replacement: '本', reading: 'ほん', explanation: 'The source gives no date.'}],
-    words: [{source: 'book', replacement: '本', gloss: 'book', reading: 'ほん'}],
+    correct: false, translation: '猫を見ました。', explanation: 'Use 猫 for cat and leave out yesterday.',
+    changes: [{source: 'cat', original: '昨日、cat', replacement: '猫', reading: 'ねこ', explanation: 'The source gives no date.'}],
+    words: [{source: 'cat', replacement: '猫', gloss: 'cat', reading: 'ねこ'}],
   });
   const answer = {id: item.id, response};
   assert.ok((await tool('answer_practice_request', answer)).answered);
@@ -233,11 +237,26 @@ async function checkPractice() {
       await waitFor(s => s.state.review.speech.error === 'no-voice', 'no Japanese voice after checking again');
     }
   }
+  await waitFor(() => control('review.saveWord'), 'offline vocabulary from the suggestion');
+  const {token, items} = snapshot.state.review.words;
+  assert.deepEqual(items, [{number: 1, status: 'new'}]);
+  assert.ok(token && control('review.saveWord').requiresDecision);
+  assert.doesNotMatch(JSON.stringify(snapshot.state.review), /猫|ねこ/);
+  const requestWord = inputs => tool('app_action', {instance: snapshot.instance, id: 'review.saveWord', inputs});
+  await assert.rejects(requestWord({token, number: 1, confirmed: true}), /Unknown argument/);
+  await assert.rejects(requestWord({token: 'another-review', number: 1}), /must be one of/);
+  assert.equal((await tool('known_words', {language: 'ja'})).words.length, 0);
   await act('review.explain', {index: 0});
   assert.equal(snapshot.modal, 'explanation');
+  assert.ok(!control('review.saveWord'));
   await assert.rejects(tool('set_word_levels', {language: 'ja', words: [{word: '猫', level: 'new'}]}), /did not approve/);
   await assert.rejects(tool('app_action', {instance: before, id: 'app.home'}), /unavailable/);
   await act('explanation.close');
+  // Independently save through the existing vocabulary API. Never answer a native prompt here.
+  assert.equal((await saveLevel('猫', 'learning')).updated, 1);
+  await waitFor(s => s.state.review.words?.items[0].status === 'learning', 'external save reflected on review');
+  assert.ok(!control('review.saveWord'));
+  assert.equal((await readJapaneseCard('猫')).level, 'learning');
   await act('review.tab', {tab: 'Word by word'});
   assert.equal(snapshot.state.review.tab, 'Word by word');
   await act('study.view', {view: 'read'});
@@ -480,7 +499,6 @@ async function checkLearning() {
   await act('reading.showRomaji', {value: true});
   assert.equal(snapshot.state.reading.showRomaji, true);
   await act('settings.close');
-  await tool('set_word_levels', {language: 'ja', words: [{word: '猫', level: 'learning'}]});
   await act('words.open');
   await act('words.filter', {query: '猫'});
   await waitFor(s => s.state.words.items?.some(row => row.word === '猫' && row.level === 1), 'saved word');

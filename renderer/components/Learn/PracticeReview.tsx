@@ -7,8 +7,10 @@ import { CopyButton } from '../Utils/CopyButton';
 import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
 import { canRead, lacksVoice, ReadAloud, voiceLabels } from './ReadAloud';
+import { saveWordQuestion, SuggestedWords, wordStatus } from './SuggestedWords';
 import { appControls, useAppControls } from '../../hooks/useAppControls';
 import { useReadAloud } from '../../hooks/useReadAloud';
+import { useSuggestedWords, type SuggestedWord } from '../../hooks/useSuggestedWords';
 
 export const categories: Record<PracticeKind, [string, string]> = {
   grammar: ['Grammar', 'bg-sky-100 text-sky-900'],
@@ -151,6 +153,9 @@ interface ReviewProps {
   /** The tool chosen on another try at this sentence, so the same kind of note can be compared. */
   initialTab?: string;
   onTab?: (tab: string) => void;
+  /** Saved word levels, and the write that never lowers one. Without both, no words are offered. */
+  getLearningState?: (word: string) => number;
+  onSaveWord?: (word: string) => Promise<'saved' | 'unchanged'>;
 }
 
 // Whether captions hear the PC depends on their audio source, so this says only what could happen.
@@ -158,6 +163,7 @@ const captionWarning = 'Live captions may pick up the sound. If you’re sharing
 
 export function PracticeReview({
   feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true, covered = false, captioning = false,
+  getLearningState, onSaveWord,
 }: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
@@ -195,6 +201,35 @@ export function PracticeReview({
   }, [captioning, speech]);
   // Subscribe before playback so even a popup that opens during synthesis cancels the request.
   useLayoutEffect(() => visible ? appControls.onModalOpen(speech.stop) : undefined, [visible, speech.stop]);
+  const suggested = useSuggestedWords({
+    lang: studyLang, suggestion: translation, answer: attempt, spoken: !!spoken,
+    active: visible && !toEnglish && !mapOnly && !correct && !!getLearningState && !!onSaveWord,
+  });
+  const words = suggested.words ?? [];
+  // Under a popup or an explanation the list stays in place, so closing that never moves the page, but offers nothing.
+  const wordsInReach = words.length > 0 && !covered && selected === null;
+  const statusOf = ({ word }: SuggestedWord) => wordStatus(getLearningState(word));
+  const [savingWord, setSavingWord] = useState<number | null>(null);
+  const [failedWord, setFailedWord] = useState<number | null>(null);
+  const saveRunning = useRef(false);
+  /** One word the learner chose, by its own button or in the prompt. Two quick presses save it once. */
+  async function saveWord(index: number) {
+    if (saveRunning.current) return false;
+    saveRunning.current = true;
+    setSavingWord(index);
+    setFailedWord(null);
+    try {
+      await onSaveWord(words[index].word);
+      return true;
+    } catch {
+      // Never log or pass on the cause. It could quote the word.
+      setFailedWord(index);
+      return false;
+    } finally {
+      saveRunning.current = false;
+      setSavingWord(null);
+    }
+  }
   useAppControls(!visible ? null : {
     scope: 'review',
     state: {
@@ -202,6 +237,10 @@ export function PracticeReview({
       // The code says whether to add a voice or just try again. It never contains the sentence.
       speech: { available: readable, speaking: speech.speaking, failed: !!speech.error, error: speech.error },
       ...(voices.length > 1 && { voice: labels[voices.findIndex(voice => voice.id === speech.voice)] ?? null }),
+      // Numbers as the learner sees them. The words themselves stay on the page.
+      ...(wordsInReach && {
+        words: { token: suggested.token, items: words.map((word, index) => ({ number: index + 1, status: statusOf(word) })) },
+      }),
     },
     actions: {
       listen: readable && !speech.speaking && {
@@ -221,6 +260,20 @@ export function PracticeReview({
       },
       checkVoices: speech.supported && (lacksVoice(speech) || (speech.error === 'failed' && !speech.voices)) && {
         label: 'Look again for an installed voice, after the learner adds one in Windows Settings. Nothing is read aloud.', run: checkVoices,
+      },
+      saveWord: wordsInReach && savingWord === null && words.some(word => statusOf(word) === 'new') && {
+        label: 'Save one new word from the suggestion to Learning, by the number beside it on screen. The learner sees the word and '
+          + 'decides each time. Check its status in state.review.words afterwards.',
+        args: { token: { type: 'string', enum: [suggested.token] }, number: { type: 'integer', minimum: 1, maximum: words.length } },
+        nativeDecision: 'always',
+        confirm: ({number}) => {
+          const word = words[number - 1];
+          if (statusOf(word) !== 'new') throw new Error('This word is already saved.');
+          // The prompt blocks the page, and the Stop button with it.
+          speech.stop();
+          return saveWordQuestion(word);
+        },
+        run: async ({number}) => { if (!await saveWord(number - 1)) throw new Error('The word could not be saved. Try again.'); },
       },
       tab: {
         label: 'Choose a feedback tool.',
@@ -333,6 +386,7 @@ export function PracticeReview({
           {correct ? 'No changes needed.' : 'No individual edits were provided.'} Open Word by word to explore the sentence.
         </p>}
       </aside>
+      {words.length > 0 && <SuggestedWords words={words} statusOf={statusOf} saving={savingWord} failed={failedWord} onSave={saveWord} />}
       {visible && selected !== null && changes[selected] && <Explanation feedback={feedback} lang={targetLang} index={selected} select={explain} />}
     </div>
   );

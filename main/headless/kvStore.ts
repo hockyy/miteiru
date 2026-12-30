@@ -37,16 +37,17 @@ export interface RangeOptions {
 export type BatchOp =
   | {put: true; key: string; value: string}
   | {put: false; key: string}
-  | {check: true; key: string; value: string};
+  | {check: true; key: string; value: string}
+  | {absent: true; key: string};
 
 const kvError = (error: unknown) => `EIO: i/o error, kv: ${error instanceof Error ? error.message : String(error)}`;
 
-/** kv.rs decode_batch: a u32 count, then a kind byte (0 put, 1 del, 2 check), key and any value, each u32-length-prefixed UTF-8; little-endian. */
+/** kv.rs decode_batch: a u32 count, then a kind byte (0 put, 1 del, 2 check, 3 absent), key and any value, each u32-length-prefixed UTF-8; little-endian. */
 export const decodeBatch = (body: ArrayBuffer | Uint8Array): BatchOp[] => {
   const bytes = body instanceof Uint8Array ? body : new Uint8Array(body);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder("utf-8", {fatal: true});
-  // A leading U+FEFF belongs to the expected raw value, just as it does in Rust.
+  // Guards and writes must address the same key, including a leading U+FEFF, just as in Rust.
   const exact = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true});
   const malformed = () => new Error("EINVAL: invalid argument, malformed kv batch");
   let at = 0;
@@ -70,9 +71,11 @@ export const decodeBatch = (body: ArrayBuffer | Uint8Array): BatchOp[] => {
   for (let index = 0; index < count; index++) {
     if (at >= bytes.length) throw malformed();
     const kind = bytes[at++];
-    if (kind === 0) ops.push({put: true, key: text(), value: text()});
-    else if (kind === 1) ops.push({put: false, key: text()});
-    else if (kind === 2) ops.push({check: true, key: text(exact), value: text(exact)});
+    const key = text(exact);
+    if (kind === 0) ops.push({put: true, key, value: text()});
+    else if (kind === 1) ops.push({put: false, key});
+    else if (kind === 2) ops.push({check: true, key, value: text(exact)});
+    else if (kind === 3) ops.push({absent: true, key});
     else throw malformed();
   }
   if (at !== bytes.length) throw malformed();
@@ -185,8 +188,15 @@ export class KvStore {
       try {
         // Like kv.rs, apply operations in order under the write lock.
         let check: ReturnType<DatabaseSync["prepare"]>;
+        let exists: ReturnType<DatabaseSync["prepare"]>;
         for (const op of ops) {
-          if ("check" in op) {
+          if ("absent" in op) {
+            exists ??= db.prepare("SELECT 1 FROM kv WHERE key = ?");
+            if (exists.get(op.key)) {
+              db.exec("ROLLBACK");
+              return false;
+            }
+          } else if ("check" in op) {
             check ??= db.prepare("SELECT 1 FROM kv WHERE key = ? AND value = ?");
             if (!check.get(op.key, op.value)) {
               db.exec("ROLLBACK");

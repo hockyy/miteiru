@@ -98,7 +98,8 @@ export class AppControls {
       view: (state.app as {view: string}).view, modal, unsaved, running: this.running, state,
       controls: [...actions].map(([id, action]) => ({
         id, label: action.label, inputs: action.args ?? {},
-        ...(typeof action.confirm === 'function' || action.nativeDecision === 'conditional' ? {mayRequireDecision: true} : {}),
+        ...((typeof action.confirm === 'function' && action.nativeDecision !== 'always') || action.nativeDecision === 'conditional'
+          ? {mayRequireDecision: true} : {}),
         ...(typeof action.confirm === 'string' || action.nativeDecision === 'always' || (action.leavesPage && unsaved.length) ||
           (action.resumesVideo && playbackWarning) ? {requiresDecision: true} : {})
       }))

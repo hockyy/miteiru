@@ -270,6 +270,14 @@ Use `inbox.open` to [resume a waiting check](TRANSLATION_PRACTICE.md#resume-a-wa
 
 The pending queue has 50 slots. Completed work frees a slot and stays in the local profile. Inbox shows all pending requests and up to 50 recent replies. Use History to browse older ones. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The request tools cannot read unsubmitted drafts, replaced answers or completed reviews.
 
+#### Save a suggested word
+
+Open an English-to-Japanese check that has a correction. Inspect `state.review.words` after local analysis finishes. The list is absent if no suggestions apply, while the answer is covered and on word maps. The learner sees meanings and readings. MCP gets an opaque token, one-based numbers and statuses (`new`, `learning` or `known`).
+
+For “save word two”, use the current instance and `app_action` with `id` of `review.saveWord` and `inputs` of `{"token":"<current token>","number":2}`. Only request a `new` word. A native prompt names it and explains that saved words become visible to assistants. There is no approval input. Inspect the numbered row again for its new status. A concurrent save or grade takes precedence. Never reuse a list token across tries, infer the learner's decision from silence, or retry a declined save.
+
+Word lookups opened from Practice omit the word, definitions, related terms and inflections from snapshots. A private `note.related` uses a one-based number. A private `lookup.level` always asks before changing vocabulary.
+
 #### Listen to a Practice sentence
 
 On Windows, open a review or word map and call `inspect_app`. Read `state.review.speech`. With `available: true`, call `app_action` with the current instance, `id` of `review.listen` and `inputs` of `{"slow":true}` for 0.8× speed, or `{}` for normal speed. The learner decides at the speaker prompt each time. Only the visible study sentence can be read. No arbitrary text, audio or approval parameter is accepted.

@@ -20,6 +20,7 @@ import {
 
 interface UserNotesSectionProps {
   popup?: boolean;
+  privateLookup?: boolean;
   onEditingChange?: (editing: boolean) => void;
   term: string;
   lang: string;
@@ -80,6 +81,7 @@ const NoteSection = ({
 
 export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
   popup,
+  privateLookup,
   onEditingChange,
   term,
   lang,
@@ -252,10 +254,10 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
     scope: 'note', modal: isEditing ? 'lookup.note' : popup && 'lookup',
     dirty: isEditing ? 'Unsaved personal note' : undefined,
     state: {
-      term, open, isEditing, isLoading, isGenerating, saving, saveError, readFailed, showingPack, hasSavedNote,
+      ...(!privateLookup && {term}), open, isEditing, isLoading, isGenerating, saving, saveError, readFailed, showingPack, hasSavedNote,
       // Only bundled lessons are public. Never serialize a saved note, draft or private
       // related term, even in an action's input choices.
-      ...(open && !isLoading && showingPack && !isEditing && {
+      ...(!privateLookup && open && !isLoading && showingPack && !isEditing && {
         definition: draft.definition.slice(0, 2000), usageNote: draft.usageNote.slice(0, 2000),
         grammar: draft.grammar?.slice(0, 2000), funFact: draft.funFact.slice(0, 2000),
         examples: visibleExamples.slice(0, 12).map(example => ({
@@ -272,11 +274,15 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
       traditional: open && !isEditing && mandarin && showingPack && !!packed.traditional && {
         label: 'Traditional characters', args: {value: {type: 'boolean'}}, run: ({value}) => setTraditional(value),
       },
-      related: popup && open && !isEditing && showingPack && draft.relatedTerms.length > 0 && {
+      related: popup && open && !isEditing && showingPack && draft.relatedTerms.length > 0 && (privateLookup ? {
+        label: 'Look up a related term by its position, counting from 1.',
+        args: {number: {type: 'integer', minimum: 1, maximum: Math.min(draft.relatedTerms.length, MAX_RELATED_TERMS)}},
+        run: ({number}) => onNavigateToTerm(draft.relatedTerms[number - 1]),
+      } : {
         label: 'Look up a related term',
         args: {term: {type: 'string', enum: draft.relatedTerms.slice(0, MAX_RELATED_TERMS)}},
         run: ({term}) => onNavigateToTerm(term),
-      },
+      }),
       edit: canEdit && {label: 'Edit a personal note', run: startEditing},
       generate: canEdit && {
         label: 'Generate and save a personal note',

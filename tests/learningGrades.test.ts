@@ -309,6 +309,99 @@ async function withOtherWriter<T>(run: () => Promise<T>, write: (put: (key: stri
   }
 }
 
+const saveIfNew = (word: string) => Learning.saveWordIfNew(word, "ja");
+
+test("concurrent saves add a missing or explicitly New word just once, due now, without retiring undo", async () => {
+  await db.put("ja/猫", "1");
+  const {last, card} = await grade("猫", "banish");
+  const journal = await db.get("lastGrade:ja");
+  await db.put("ja/犬", "0");
+  await db.put("ja/鳥", '{ "updTime": 12, "level": 0 }');
+  for (const word of ["魚", "犬", "鳥"]) {
+    const start = Date.now();
+    let writes = 0;
+    const [first, again, state] = await withOtherWriter(
+      () => Promise.all([saveIfNew(word), saveIfNew(word), load()]), () => writes++);
+    assert.equal(writes, 1);
+    assert.equal(first.status, "saved");
+    assert.equal(first.card.level, 1);
+    assert.ok(first.card.updTime >= start && first.card.updTime <= Date.now());
+    assert.deepEqual(again, {status: "unchanged", card: first.card});
+    assert.deepEqual(state[word], first.card);
+  }
+  assert.deepEqual(await saveIfNew("猫"), {status: "unchanged", card});
+  assert.equal(await db.get("lastGrade:ja"), journal);
+  assert.deepEqual(await readLast(), last);
+  assert.deepEqual(await undo(last), {status: "undone", card: {level: 1, updTime: 0}});
+  assert.equal((await load()).魚.level, 1);
+});
+
+test("existing positive levels and schedules are returned without writing or exposing extra fields", async () => {
+  const entries = ["1", "2", "3", '{ "level": 2, "updTime": 42, "extra": "private" }'];
+  for (const raw of entries) {
+    await db.put("ja/猫", raw);
+    const result = await withOtherWriter(() => saveIfNew("猫"), () => assert.fail("unexpected write"));
+    assert.deepEqual(result, {status: "unchanged", card: Learning.parseEntry(raw)});
+    assert.equal(await db.get("ja/猫"), raw);
+  }
+});
+
+test("malformed entries and failed reads or writes never become new words or leak their text", async t => {
+  const report = t.mock.method(console, "error", () => {});
+  const word = "private-test-word";
+  const key = "ja/" + word;
+  const failure = {message: "Could not save the word."};
+  for (const raw of ["", word, "0junk", "null", "{}", "[]", '"0"', "-1", "0.5",
+    '{"level":"0","updTime":1}', '{"level":0}', '{"level":0,"updTime":null}', '{"level":0,"updTime":-1}']) {
+    await db.put(key, raw);
+    await assert.rejects(saveIfNew(word), failure);
+    assert.equal(await db.get(key), raw);
+  }
+  await db.del(key);
+  await assert.rejects(saveIfNew("  "), failure);
+  await assert.rejects(Learning.saveWordIfNew(word, ""), failure);
+  for (const fail of ["kv_get", SYS_KV_BATCH]) {
+    setSys(async (cmd, args) => {
+      if (cmd === fail) throw new Error("storage error for " + key);
+      return fixture.bridge(cmd, args);
+    });
+    try {
+      await assert.rejects(saveIfNew(word), failure);
+    } finally {
+      setSys(fixture.bridge);
+    }
+    assert.equal(await db.get(key), undefined);
+  }
+  assert.deepEqual(await load(), {});
+  assert.equal(report.mock.callCount(), 0);
+  assert.equal((await saveIfNew(word)).status, "saved");
+});
+
+test("a word made Known after the read stays Known, whether absent or explicitly New", async () => {
+  const key = "ja/猫";
+  const known = '{ "level": 2, "updTime": 1234 }';
+  for (const raw of [undefined, "0", '{"level":0,"updTime":12}']) {
+    if (raw !== undefined) await db.put(key, raw);
+    const result = await withOtherWriter(() => saveIfNew("猫"), put => put(key, known));
+    assert.deepEqual(result, {status: "unchanged", card: {level: 2, updTime: 1234}});
+    assert.equal(await db.get(key), known);
+  }
+});
+
+test("an intervening corrupt insert and repeated conflicts both fail safely and leave the queue usable", async () => {
+  const failure = {message: "Could not save the word."};
+  await assert.rejects(withOtherWriter(() => saveIfNew("猫"), put => put("ja/猫", "")), failure);
+  assert.equal(await db.get("ja/猫"), "");
+  let attempts = 0;
+  await assert.rejects(withOtherWriter(() => saveIfNew("犬"), (put, attempt) => {
+    attempts = attempt;
+    put("ja/犬", JSON.stringify({level: 0, updTime: attempt}));
+  }), failure);
+  assert.equal(attempts, 3);
+  assert.equal(await db.get("ja/犬"), '{"level":0,"updTime":3}');
+  assert.equal((await saveIfNew("犬")).status, "saved");
+});
+
 test("a grade keeps an overlapping level edit and undo restores that exact edit", async () => {
   await db.put("ja/猫", "1");
   const edit = '{ "level": 2, "updTime": 123 }';

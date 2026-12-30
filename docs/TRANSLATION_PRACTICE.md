@@ -16,6 +16,12 @@ An assistant can send a typed answer or a transcript to the sentence already on 
 
 After a review, choose **Say it again** to keep the marks on your last attempt, cover the suggested translation and start with an empty answer. Choose **Peek** to check the suggestion. The card keeps up to ten reviewed attempts in one Inbox row. Replacing a pending answer retires that request. Older reviews stay available. If you edit or move away while waiting, look for the reply in **Inbox**. OpenRouter reviews are separate.
 
+### Words in the suggestion
+
+After an English-to-Japanese correction, look for up to six numbered words from the suggested translation. The offline dictionary compares word forms and readings with your answer. It can miss synonyms or confuse words that sound alike. Choose suggestions you want to study. If the list is empty, try **Dictionary**.
+
+Choose **+ Learning** beside one word to add its dictionary form to Flashcards. Connected assistants can see saved words. Existing Learning and Known entries keep their levels and review dates. A private Practice lookup stays private as you follow related terms and use Back. [An assistant can request a single save by number](LOCAL_API.md#save-a-suggested-word) and Miteiru asks you first.
+
 ### Listen to a review on Windows
 
 On a review or word map, choose **Listen** under the study-language sentence or **Slow** for 0.8× speed. For a translation into English you hear the original. In the other direction you hear the suggested translation. Use **Stop** while the voice prepares or speaks. Switching tries, covering the answer, opening an explanation or leaving the card stops the sound.

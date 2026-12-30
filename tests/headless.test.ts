@@ -263,6 +263,37 @@ test("a second SQLite connection can invalidate a read and the JS bridge returns
   assert.deepEqual(second.getMany(other, [key, "journal"]), ["graded", "2"]);
 });
 
+test("an absent guard sees a competing insert and rolls back the whole headless batch", async t => {
+  const first = new KvStore(sqlite());
+  const second = new KvStore(sqlite());
+  t.after(() => {
+    first.closeAll();
+    second.closeAll();
+  });
+  const location = path.join(scratch, "absent");
+  const handle = first.open(location);
+  const other = second.open(location);
+  const sys = createNodeSys({} as never, first);
+  // A guard must protect the very same key that the put will write, including its first code point.
+  const key = "\uFEFFja/𠮷";
+  second.put(other, "ja/𠮷", "keep");
+  const save = () => sys(SYS_KV_BATCH, {handle, data: encodeBatch([
+    {type: "put", key: "marker", value: "1"},
+    {type: "absent", key},
+    {type: "put", key, value: "1"},
+  ])});
+  for (const value of ["2", ""]) {
+    assert.equal(first.get(handle, key), null);
+    second.put(other, key, value);
+    await assert.rejects(save(), (error: unknown) => error === "KV_CONFLICT");
+    assert.deepEqual(second.getMany(other, [key, "marker"]), [value, null]);
+    second.del(other, key);
+  }
+  await save();
+  assert.deepEqual(second.getMany(other, [key, "marker"]), ["1", "1"]);
+  assert.equal(second.get(other, "ja/𠮷"), "keep");
+});
+
 test("KvStore leaves a 7.x LevelDB folder to the app, and decodeBatch reads kv.rs's format", () => {
   const legacy = path.join(scratch, "legacyDB");
   fs.mkdirSync(legacy, {recursive: true});
@@ -290,7 +321,11 @@ test("KvStore leaves a 7.x LevelDB folder to the app, and decodeBatch reads kv.r
   assert.deepEqual(new Uint8Array(encodeBatch([{type: "check", key: "ja/猫", value: "確認𠮷"}])), check);
   assert.deepEqual(decodeBatch(check), [{check: true, key: "ja/猫", value: "確認𠮷"}]);
   assert.throws(() => encodeBatch([{type: "check", key: "x"}]), /EINVAL/);
-  assert.throws(() => decodeBatch(encode([[3, "x"]])), /malformed/);
+  const absent = encode([[3, "ja/𠮷"]]);
+  assert.deepEqual(new Uint8Array(encodeBatch([{type: "absent", key: "ja/𠮷"}])), absent);
+  assert.deepEqual(decodeBatch(absent), [{absent: true, key: "ja/𠮷"}]);
+  assert.throws(() => decodeBatch(absent.slice(0, -1)), /malformed/);
+  assert.throws(() => decodeBatch(encode([[4, "x"]])), /malformed/);
   assert.throws(() => decodeBatch(check.slice(0, -1)), /malformed/);
   assert.throws(() => decodeBatch(encode([[0, "x", "y"]]).slice(0, -1)), /malformed/);
 });

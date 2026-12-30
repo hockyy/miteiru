@@ -61,6 +61,8 @@ function Learn() {
   const {
     meaning,
     setMeaning,
+    privateLookup,
+    openPrivateMeaning,
     undo
   } = useMeaning();
   const [currentTime, setCurrentTime] = useState(0);
@@ -222,6 +224,7 @@ function Learn() {
     changeLearningState,
     setLearningLevel,
     getLearningState,
+    saveWordIfNew,
     refreshTrigger,
   } = useLearningState(lang);
 
@@ -406,6 +409,7 @@ function Learn() {
             className={"flex flex-col justify-center items-center bg-white min-h-screen w-[100vw]"}>
           <MeaningBox 
                       hskEnabled={Boolean(primaryStyling.mandarinHsk)}
+                      privateLookup={privateLookup}
                       lang={lang} 
                       meaning={meaning} 
                       contextTokens={readOpen ? contextTokens : undefined}
@@ -494,7 +498,8 @@ function Learn() {
               captioning={liveCaptions.running || liveCaptions.starting}
               covered={!!meaning || studio.open}
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
-              inbox={inbox} selectedLine={directInput} onLookup={setMeaning}
+              inbox={inbox} selectedLine={directInput} onLookup={openPrivateMeaning}
+              getLearningState={getLearningState} onSaveWord={saveWordIfNew}
               sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromReview : undefined}
               onOpenSettings={openSettings} onMoveToAnalyzer={readText}/>
           </StudyWorkspace>

@@ -114,6 +114,17 @@ const put = (word: string, value: string | {level: number; updTime: number}) =>
   Learning.db.put('ja/' + word, typeof value === 'string' ? value : JSON.stringify(value));
 const raw = (word: string) => Learning.db.get('ja/' + word);
 
+test('a word saved through saveWordIfNew is due in the Learning deck on the next visit', async () => {
+  const save = () => dispatchInvoke('saveWordIfNew', ['鳥', 'ja']);
+  const result = await save();
+  const card = JSON.parse(await raw('鳥'));
+  assert.deepEqual(result, {status: 'saved', card});
+  assert.deepEqual(await save(), {status: 'unchanged', card});
+  const page = await open({'flash.deck': 'learning'});
+  assert.deepEqual([page.state().word, page.state().deckSize, page.state().dueLearning], ['鳥', 1, 1]);
+  page.close();
+});
+
 test('the keyboard grades and undoes through the real store, across a restart', async () => {
   const old = JSON.stringify({level: 1, updTime: Date.now() - 2 * DAY});
   await put('猫', '1');

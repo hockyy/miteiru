@@ -313,8 +313,8 @@ export const glossAll = (
 ): Promise<string[]> => Promise.all((Array.isArray(requests) ? requests : []).map(async (request) => {
   try {
     return await gloss(request ?? {target: ""});
-  } catch (error) {
-    console.error("[learningGlosses]", request?.target, error);
+  } catch {
+    // A lookup or its failure can contain a word from a private practice review.
     return "";
   }
 }));

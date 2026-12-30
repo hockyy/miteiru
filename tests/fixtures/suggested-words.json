@@ -1,0 +1,194 @@
+{
+  "tokens": {
+    "最後": {"basicForm":"最後","pos":"名詞-一般","hiragana":"さいご"},
+    "の": {"basicForm":"の","pos":"助詞-連体化","hiragana":"の"},
+    "電車": {"basicForm":"電車","pos":"名詞-一般","hiragana":"でんしゃ"},
+    "を": {"basicForm":"を","pos":"助詞-格助詞-一般","hiragana":"を"},
+    "乗り遅れて": {"basicForm":"乗り遅れる","pos":"動詞-自立","hiragana":"のりおくれて"},
+    "、": {"basicForm":"、","pos":"記号-読点","hiragana":"、"},
+    "rain": {"basicForm":"*","pos":"名詞-固有名詞-組織","hiragana":""},
+    "中": {"basicForm":"中","pos":"名詞-非自立-副詞可能","hiragana":"なか"},
+    "歩いて": {"basicForm":"歩く","pos":"動詞-自立","hiragana":"あるいて"},
+    "帰った": {"basicForm":"帰る","pos":"動詞-自立","hiragana":"かえった"},
+    "。": {"basicForm":"。","pos":"記号-句点","hiragana":"。"},
+    "に": {"basicForm":"に","pos":"助詞-格助詞-一般","hiragana":"に"},
+    "雨": {"basicForm":"雨","pos":"名詞-一般","hiragana":"あめ"},
+    "彼女": {"basicForm":"彼女","pos":"名詞-代名詞-一般","hiragana":"かのじょ"},
+    "は": {"basicForm":"は","pos":"助詞-係助詞","hiragana":"は"},
+    "納豆": {"basicForm":"納豆","pos":"名詞-一般","hiragana":"なっとう"},
+    "食べない": {"basicForm":"食べる","pos":"動詞-自立","hiragana":"たべない"},
+    "食べた": {"basicForm":"食べる","pos":"動詞-自立","hiragana":"たべた"},
+    "こと": {"basicForm":"こと","pos":"名詞-非自立-一般","hiragana":"こと"},
+    "が": {"basicForm":"が","pos":"助詞-格助詞-一般","hiragana":"が"},
+    "ない": {"basicForm":"ない","pos":"形容詞-自立","hiragana":"ない"},
+    "会議": {"basicForm":"会議","pos":"名詞-サ変接続","hiragana":"かいぎ"},
+    "来週": {"basicForm":"来週","pos":"名詞-副詞可能","hiragana":"らいしゅう"},
+    "変わりました": {"basicForm":"変わる","pos":"動詞-自立","hiragana":"かわりました"},
+    "延期": {"basicForm":"延期","pos":"名詞-サ変接続","hiragana":"えんき"},
+    "されました": {"basicForm":"する","pos":"動詞-自立","hiragana":"されました"},
+    "出る": {"basicForm":"出る","pos":"動詞-自立","hiragana":"でる"},
+    "前": {"basicForm":"前","pos":"名詞-副詞可能","hiragana":"まえ"},
+    "light": {"basicForm":"*","pos":"名詞-一般","hiragana":""},
+    "消してください": {"basicForm":"消す","pos":"動詞-自立","hiragana":"けしてください"},
+    "電気": {"basicForm":"電気","pos":"名詞-一般","hiragana":"でんき"},
+    "友達": {"basicForm":"友達","pos":"名詞-一般","hiragana":"ともだち"},
+    "本": {"basicForm":"本","pos":"名詞-一般","hiragana":"ほん"},
+    "貸して": {"basicForm":"貸す","pos":"動詞-自立","hiragana":"かして"},
+    "ペン": {"basicForm":"ペン","pos":"名詞-一般","hiragana":"ぺん"},
+    "貸した": {"basicForm":"貸す","pos":"動詞-自立","hiragana":"かした"},
+    "借りて": {"basicForm":"借りる","pos":"動詞-自立","hiragana":"かりて"},
+    "Yesterday": {"basicForm":"*","pos":"名詞-固有名詞-組織","hiragana":""},
+    "brother": {"basicForm":"*","pos":"名詞-固有名詞-組織","hiragana":""},
+    "と": {"basicForm":"と","pos":"助詞-並立助詞","hiragana":"と"},
+    "museum": {"basicForm":"*","pos":"名詞-一般","hiragana":""},
+    "行って": {"basicForm":"行く","pos":"動詞-自立","hiragana":"いって"},
+    "painting": {"basicForm":"*","pos":"名詞-一般","hiragana":""},
+    "見た": {"basicForm":"見る","pos":"動詞-自立","hiragana":"みた"},
+    "昨日": {"basicForm":"昨日","pos":"名詞-副詞可能","hiragana":"きのう"},
+    "弟": {"basicForm":"弟","pos":"名詞-一般","hiragana":"おとうと"},
+    "美術館": {"basicForm":"美術館","pos":"名詞-一般","hiragana":"びじゅつかん"},
+    "絵": {"basicForm":"絵","pos":"名詞-一般","hiragana":"え"},
+    "あめ": {"basicForm":"あめ","pos":"名詞-一般","hiragana":"あめ"},
+    "なか": {"basicForm":"なか","pos":"名詞-非自立-副詞可能","hiragana":"なか"},
+    "あるいて": {"basicForm":"あるく","pos":"動詞-自立","hiragana":"あるいて"},
+    "かえった": {"basicForm":"かえる","pos":"動詞-自立","hiragana":"かえった"},
+    "声": {"basicForm":"声","pos":"名詞-一般","hiragana":"こえ"},
+    "きれい": {"basicForm":"きれい","pos":"名詞-形容動詞語幹","hiragana":"きれい"},
+    "です": {"basicForm":"です","pos":"助動詞","hiragana":"です"},
+    "美しい": {"basicForm":"美しい","pos":"形容詞-自立","hiragana":"うつくしい"},
+    "橋": {"basicForm":"橋","pos":"名詞-接尾-一般","hiragana":"きょう"},
+    "買いました": {"basicForm":"買う","pos":"動詞-自立","hiragana":"かいました"},
+    "箸": {"basicForm":"箸","pos":"名詞-一般","hiragana":"はし"},
+    "先生": {"basicForm":"先生","pos":"名詞-一般","hiragana":"せんせい"},
+    "来ました": {"basicForm":"来る","pos":"動詞-自立","hiragana":"きました"},
+    "いらっしゃいました": {"basicForm":"いらっしゃる","pos":"動詞-自立","hiragana":"いらっしゃいました"},
+    "漢字": {"basicForm":"漢字","pos":"名詞-一般","hiragana":"かんじ"},
+    "読みます": {"basicForm":"読む","pos":"動詞-自立","hiragana":"よみます"},
+    "読めます": {"basicForm":"読む","pos":"動詞-自立","hiragana":"よめます"},
+    "Tanaka": {"basicForm":"*","pos":"名詞-固有名詞-組織","hiragana":""},
+    "さん": {"basicForm":"さん","pos":"名詞-接尾-人名","hiragana":"さん"},
+    "doctor": {"basicForm":"*","pos":"名詞-一般","hiragana":""},
+    "田中": {"basicForm":"田中","pos":"名詞-固有名詞-人名-姓","hiragana":"たなか"},
+    "医者": {"basicForm":"医者","pos":"名詞-一般","hiragana":"いしゃ"},
+    "computer": {"basicForm":"*","pos":"名詞-一般","hiragana":""},
+    "使います": {"basicForm":"使う","pos":"動詞-自立","hiragana":"つかいます"},
+    "コンピューター": {"basicForm":"コンピューター","pos":"名詞-一般","hiragana":"こんぴゅーたー"},
+    "昼": {"basicForm":"昼","pos":"名詞-副詞可能","hiragana":"ひる"},
+    "ご飯": {"basicForm":"ご飯","pos":"名詞-一般","hiragana":"ごはん"},
+    "食べました": {"basicForm":"食べる","pos":"動詞-自立","hiragana":"たべました"},
+    "か": {"basicForm":"か","pos":"助詞-副助詞／並立助詞／終助詞","hiragana":"か"},
+    "もう": {"basicForm":"もう","pos":"副詞-一般","hiragana":"もう"},
+    "母": {"basicForm":"母","pos":"名詞-一般","hiragana":"はは"},
+    "私": {"basicForm":"私","pos":"名詞-代名詞-一般","hiragana":"わたし"},
+    "野菜": {"basicForm":"野菜","pos":"名詞-一般","hiragana":"やさい"},
+    "食べます": {"basicForm":"食べる","pos":"動詞-自立","hiragana":"たべます"},
+    "食べさせました": {"basicForm":"食べる","pos":"動詞-自立","hiragana":"たべさせました"},
+    "うち": {"basicForm":"うち","pos":"名詞-一般","hiragana":"うち"},
+    "持って": {"basicForm":"持つ","pos":"動詞-自立","hiragana":"もって"},
+    "家": {"basicForm":"家","pos":"名詞-一般","hiragana":"いえ"}
+  },
+  "reviews": [
+    {
+      "name": "left in English", "spoken": false,
+      "answer": ["最後","の","電車","を","乗り遅れて","、","rain","の","中","を","歩いて","帰った","。"],
+      "suggestion": ["最後","の","電車","に","乗り遅れて","、","雨","の","中","を","歩いて","帰った","。"],
+      "expected": ["雨"], "extras": []
+    },
+    {
+      "name": "wrong tense only", "spoken": false,
+      "answer": ["彼女","は","納豆","を","食べない","。"],
+      "suggestion": ["彼女","は","納豆","を","食べた","こと","が","ない","。"],
+      "expected": [], "extras": []
+    },
+    {
+      "name": "wrong word", "spoken": false,
+      "answer": ["会議","は","来週","に","変わりました","。"],
+      "suggestion": ["会議","は","来週","に","延期","されました","。"],
+      "expected": ["延期"], "extras": []
+    },
+    {
+      "name": "praise beside a gap", "spoken": false,
+      "answer": ["出る","前","に","light","を","消してください","。"],
+      "suggestion": ["出る","前","に","電気","を","消してください","。"],
+      "expected": ["電気"], "extras": []
+    },
+    {
+      "name": "mixed up two verbs", "spoken": false,
+      "answer": ["友達","に","本","を","貸して","、","ペン","を","貸した","。"],
+      "suggestion": ["友達","に","本","を","借りて","、","ペン","を","貸した","。"],
+      "expected": ["借りる"], "extras": []
+    },
+    {
+      "name": "many gaps", "spoken": false,
+      "answer": ["Yesterday","、","brother","と","museum","に","行って","、","painting","を","見た","。"],
+      "suggestion": ["昨日","、","弟","と","美術館","に","行って","、","絵","を","見た","。"],
+      "expected": ["昨日","弟","美術館","絵"], "extras": []
+    },
+    {
+      "name": "wrote kana", "spoken": false,
+      "answer": ["あめ","の","なか","を","あるいて","かえった","。"],
+      "suggestion": ["雨","の","中","を","歩いて","帰った","。"],
+      "expected": [], "extras": []
+    },
+    {
+      "name": "fair synonym", "spoken": false,
+      "answer": ["彼女","の","声","は","きれい","です","。"],
+      "suggestion": ["彼女","の","声","は","美しい","です","。"],
+      "expected": ["美しい"], "extras": []
+    },
+    {
+      "name": "misheard homophone, spoken", "spoken": true,
+      "answer": ["昨日","橋","を","買いました","。"],
+      "suggestion": ["昨日","箸","を","買いました","。"],
+      "expected": [], "extras": ["箸"]
+    },
+    {
+      "name": "wrong kanji, typed", "spoken": false,
+      "answer": ["昨日","橋","を","買いました","。"],
+      "suggestion": ["昨日","箸","を","買いました","。"],
+      "expected": ["箸"], "extras": []
+    },
+    {
+      "name": "honorific", "spoken": false,
+      "answer": ["先生","が","来ました","。"],
+      "suggestion": ["先生","が","いらっしゃいました","。"],
+      "expected": ["いらっしゃる"], "extras": []
+    },
+    {
+      "name": "potential form", "spoken": false,
+      "answer": ["漢字","を","読みます","。"],
+      "suggestion": ["漢字","が","読めます","。"],
+      "expected": [], "extras": []
+    },
+    {
+      "name": "name and job", "spoken": false,
+      "answer": ["Tanaka","さん","は","doctor","です","。"],
+      "suggestion": ["田中","さん","は","医者","です","。"],
+      "expected": ["医者"], "extras": []
+    },
+    {
+      "name": "loanword", "spoken": false,
+      "answer": ["computer","を","使います","。"],
+      "suggestion": ["コンピューター","を","使います","。"],
+      "expected": ["コンピューター"], "extras": []
+    },
+    {
+      "name": "adverb", "spoken": false,
+      "answer": ["昼","ご飯","を","食べました","か","。"],
+      "suggestion": ["もう","昼","ご飯","を","食べました","か","。"],
+      "expected": ["もう"], "extras": []
+    },
+    {
+      "name": "passive and causative", "spoken": false,
+      "answer": ["母","は","私","に","野菜","を","食べます","。"],
+      "suggestion": ["母","は","私","に","野菜","を","食べさせました","。"],
+      "expected": [], "extras": []
+    },
+    {
+      "name": "short kana trap", "spoken": false,
+      "answer": ["うち","に","かえった","。"],
+      "suggestion": ["絵","を","持って","家","に","帰った","。"],
+      "expected": ["絵","持つ"], "extras": ["家"]
+    }
+  ]
+}

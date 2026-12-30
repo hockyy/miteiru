@@ -82,6 +82,62 @@ test("a click made during a load survives a snapshot with a later due date", asy
   assert.equal(updated.changeLearningState("猫"), 2);
 });
 
+test("saveWordIfNew waits for confirmation and remembers both a new card and a concurrent Known edit", async t => {
+  const h = setup(t);
+  const initial = await h.load({});
+  const reply = deferred();
+  const stored = {猫: card(1, 10), 犬: card(2, future)};
+  h.replies.push(reply.promise, {status: "unchanged", card: stored.犬});
+  const saving = initial.saveWordIfNew("猫");
+  assert.equal(h.read().getLearningState("猫"), 0);
+  assert.equal(h.read().refreshTrigger, initial.refreshTrigger);
+  reply.resolve({status: "saved", card: stored.猫});
+  assert.equal(await saving, "saved");
+  assert.equal(h.read().getLearningState("猫"), 1);
+  assert.equal(await initial.saveWordIfNew("犬"), "unchanged");
+  const confirmed = h.read();
+  assert.equal(confirmed.getLearningState("犬"), 2);
+  assert.equal(confirmed.refreshTrigger, initial.refreshTrigger + 2);
+  assert.equal(confirmed.savedWords, initial.savedWords, "local saves leave the current flashcard sitting intact");
+  assert.equal(confirmed.saveWordIfNew, initial.saveWordIfNew);
+  assert.deepEqual(h.calls, [["loadLearningState", "ja"], ["saveWordIfNew", "猫", "ja"], ["saveWordIfNew", "犬", "ja"]]);
+  assert.deepEqual((await h.reload({})).savedWords, stored);
+});
+
+test("a failed conditional save rejects without the private word or a speculative edit", async t => {
+  const h = setup(t);
+  const report = t.mock.method(console, "error", () => {});
+  const initial = await h.load({});
+  const word = "private-test-word";
+  h.replies.push(new Error("failed to write " + word), {status: "saved", card: card(1, 5)});
+  await assert.rejects(initial.saveWordIfNew(word), {message: "Could not save the word."});
+  assert.equal(report.mock.callCount(), 0);
+  assert.equal(h.read().getLearningState(word), 0);
+  assert.equal(h.read().refreshTrigger, initial.refreshTrigger);
+  assert.equal(await initial.saveWordIfNew(word), "saved");
+  assert.equal(h.read().getLearningState(word), 1);
+});
+
+test("a delayed conditional save cannot replace a later popup edit or cross language sessions", async t => {
+  const h = setup(t);
+  const initial = await h.load({});
+  const first = deferred();
+  const second = deferred();
+  h.replies.push(first.promise, second.promise);
+  const pending = initial.saveWordIfNew("猫");
+  initial.setLearningLevel("猫", 2);
+  first.resolve({status: "saved", card: card(1, 5)});
+  await pending;
+  assert.equal(h.read().getLearningState("猫"), 2);
+  const next = initial.saveWordIfNew("犬");
+  await h.load({}, "zh");
+  await assert.rejects(initial.saveWordIfNew("猫"), {message: "Could not save the word."});
+  await h.load({});
+  second.resolve({status: "unchanged", card: card(2, future)});
+  await next;
+  assert.equal(h.read().getLearningState("犬"), 0);
+});
+
 test("an undo restores the backend record and a reload never revives the graded due date", async t => {
   const h = setup(t);
   const before = card(2, 0);

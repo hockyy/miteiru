@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import type {SaveIfNewResult} from '../../main/handler/learning';
 import {sortAndFilterTopXPercentToJson} from "../utils/utils";
 import {videoConstants} from "../utils/constants";
 import {useStoreData} from "./useStoreData";
@@ -89,8 +90,8 @@ const useLearningState = (lang: string) => {
     saveLearningEntry(content, {level, updTime: Date.now()});
   }, [saveLearningEntry]);
 
-  // Grade and undo are never optimistic. The backend returns the exact saved record or rejects.
-  const review = useCallback(async <T extends GradeResult | UndoResult,>(word: string, save: () => Promise<T>) => {
+  // Conditional saves, grades and undo only update the cache after the backend confirms them.
+  const review = useCallback(async <T extends SaveIfNewResult | GradeResult | UndoResult,>(word: string, save: () => Promise<T>) => {
     const session = active.current;
     if (!session || session.lang !== lang) throw new Error('The review language has changed.');
     const order = ++session.order;
@@ -111,6 +112,14 @@ const useLearningState = (lang: string) => {
     }
   }, [lang, reload, remember]);
 
+  const saveWordIfNew = useCallback(async (word: string) => {
+    try {
+      const result = await review<SaveIfNewResult>(word, () => window.backend.invoke('saveWordIfNew', word, lang));
+      return result.status;
+    } catch {
+      throw new Error('Could not save the word.');
+    }
+  }, [lang, review]);
   const gradeCard = useCallback((word: string, difficulty: Difficulty) =>
     review<GradeResult>(word, () => window.backend.invoke('gradeCard', word, lang, difficulty)), [lang, review]);
   const undoGrade = useCallback((last: LastGrade) =>
@@ -168,6 +177,7 @@ const useLearningState = (lang: string) => {
     getLearningState,
     changeLearningState,
     setLearningLevel,
+    saveWordIfNew,
     frequencyPrimary,
     setFrequencyPrimary,
     learningPercentage,

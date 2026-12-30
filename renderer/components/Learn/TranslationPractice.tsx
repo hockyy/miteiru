@@ -44,6 +44,9 @@ interface Props {
   covered?: boolean;
   /** Live captions are listening, or about to. */
   captioning?: boolean;
+  /** Saved word levels, and the write that never lowers one. */
+  getLearningState?: (word: string) => number;
+  onSaveWord?: (word: string) => Promise<'saved' | 'unchanged'>;
 }
 
 // One saved sentence keeps at most this many reviewed tries, and an Inbox row as many answers replaced before a review.
@@ -517,7 +520,8 @@ export function TranslationPractice(props: Props) {
               </div>}
               {full && !shownMap && <p className={`${UI_HINT_TEXT} px-1`}>This sentence has {MAX_TRIES} saved tries. Choose another sentence to keep practicing.</p>}
               {/* Each try starts clean, but keeps the chosen tool so notes or word links can be compared. */}
-              <PracticeReview visible={visible} covered={props.covered} captioning={props.captioning} key={tries[shownTry]?.id ?? `${targetLang} ${shownMap}`} feedback={shownReview} sourceLang={sourceLang} targetLang={targetLang}
+              <PracticeReview visible={visible} covered={props.covered} captioning={props.captioning}
+                getLearningState={props.getLearningState} onSaveWord={props.onSaveWord} key={tries[shownTry]?.id ?? `${targetLang} ${shownMap}`} feedback={shownReview} sourceLang={sourceLang} targetLang={targetLang}
                 spoken={tries.length ? tries[shownTry]?.spoken : practice.spoken}
                 initialTab={savedId && reviewTab.row === savedId ? reviewTab.tab : undefined}
                 onTab={tab => setReviewTab({ row: savedId ?? '', tab })}
