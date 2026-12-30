@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
-import {seedPrivateHistory} from './testPrivatePracticeMcp.mjs';
+import {seedLegacyWord, seedPrivateHistory} from './testPrivatePracticeMcp.mjs';
 
 const installed = process.argv[2] === '--installed';
 assert.ok(!process.argv[2] || (installed && process.platform === 'win32' && process.argv[3]),
@@ -803,6 +803,8 @@ try {
   } else await stop(app);
   assert.deepEqual(savedInbox(), allReviews);
   await assert.rejects(tool('inspect_app'), /isn't open/);
+  // Only seed the disposable profile while its window is closed. Current controls never write level 3.
+  await seedLegacyWord(profile);
   const next = await start();
   assert.ok(next.token !== reg.token);
   await waitFor(s => s.state.home?.selected?.code === 'ja', 'restored selection after reconnect');
@@ -815,7 +817,7 @@ try {
   await act('study.view', {view: 'inbox'});
   assert.deepEqual(savedInbox(), allReviews);
   assert.ok(snapshot.state.inbox.items.some(row => row.id === spokenRow && row.tries === 3 && row.ready));
-  await checkPrivateHistory(helpers);
+  await checkPrivateHistory(helpers, {legacyWord: true});
   if (sheets) await sheets.checkReopenedInfographics(helpers, examples);
   await act('inbox.open', {id: spokenRow});
   assert.equal(snapshot.state.practice.tries, 3);

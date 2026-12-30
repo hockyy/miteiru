@@ -172,11 +172,11 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   };
 
   if (words) {
-    props.getLearningState = word => words.levels[word] ?? 0;
+    props.getSavedLevel = word => words.levels[word];
     // The page's own rule: a word that is already Learning or Known keeps its level.
     props.onSaveWord = async word => {
       saves.push(word);
-      if (words.levels[word] === 1 || words.levels[word] === 2) return 'unchanged';
+      if (words.levels[word] > 0) return 'unchanged';
       words.levels[word] = 1;
       return 'saved';
     };

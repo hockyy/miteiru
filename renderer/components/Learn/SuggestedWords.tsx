@@ -1,12 +1,9 @@
 import React, { useRef } from 'react';
 import { Check } from 'lucide-react';
+import type { SavedLevel } from '../../../main/language/savedLevels';
 import { readingDiffers } from '../../../main/mcp/videoCoverage';
 import type { SuggestedWord } from '../../hooks/useSuggestedWords';
 import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION } from '../UI';
-
-export type WordStatus = 'new' | 'learning' | 'known';
-/** Level 3 only means common in the open subtitles. Such a word was never saved. */
-export const wordStatus = (level: number): WordStatus => level === 1 ? 'learning' : level === 2 ? 'known' : 'new';
 
 export const savedWordNotice = 'Saved words join Flashcards, and connected assistants can see them.';
 
@@ -20,7 +17,7 @@ export const saveWordQuestion = (item: SuggestedWord) => [
 
 /** Words the review used and the learner's answer didn't. They are saved one at a time, and none is chosen in advance. */
 export function SuggestedWords({ words, statusOf, saving, failed, onSave }: {
-  words: SuggestedWord[]; statusOf: (word: SuggestedWord) => WordStatus;
+  words: SuggestedWord[]; statusOf: (word: SuggestedWord) => SavedLevel;
   /** Positions in the list, or null. */
   saving: number | null; failed: number | null;
   onSave: (index: number) => Promise<boolean>;

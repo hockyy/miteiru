@@ -33,12 +33,15 @@ const useLearningState = (lang: string) => {
     return () => { active.current = null; };
   }, [lang]);
 
-  const getLearningState = useCallback((content: string): number => {
+  const getSavedLevel = useCallback((content: string): number | undefined => {
     const edit = cached.get(content);
     if (edit) return edit.card.level;
     if (savedWords && Object.hasOwn(savedWords, content)) return savedWords[content].level;
-    return Object.hasOwn(analysis, content) ? 3 : 0;
-  }, [cached, savedWords, analysis]);
+  }, [cached, savedWords]);
+
+  // Frequency is a subtitle display hint. It cannot tell Practice whether a card already exists.
+  const getLearningState = useCallback((content: string): number =>
+    getSavedLevel(content) ?? (Object.hasOwn(analysis, content) ? 3 : 0), [getSavedLevel, analysis]);
 
   const getLearningStateClass = useCallback((content) => {
     return `state${getLearningState(content)}`
@@ -175,6 +178,7 @@ const useLearningState = (lang: string) => {
   return {
     getLearningStateClass,
     getLearningState,
+    getSavedLevel,
     changeLearningState,
     setLearningLevel,
     saveWordIfNew,

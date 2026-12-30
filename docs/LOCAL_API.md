@@ -289,7 +289,7 @@ The pending queue has 50 slots. Completed work frees a slot and stays in the loc
 
 #### Save a suggested word
 
-Open an English-to-Japanese check that has a correction. Inspect `state.review.words` after local analysis finishes. The list is absent if no suggestions apply, while the answer is covered and on word maps. The learner sees meanings and readings. MCP gets an opaque token, one-based numbers and statuses (`new`, `learning` or `known`).
+Open an English-to-Japanese check that has a correction. Inspect `state.review.words` after local analysis finishes. The list is absent if no suggestions apply, while the answer is covered and on word maps. The learner sees meanings and readings. MCP gets an opaque token, one-based numbers and statuses (`new`, `learning` or `known`). A saved level 3 from an older profile counts as `known`. Subtitle frequency alone does not mark a word as saved.
 
 For “save word two”, use the current instance and `app_action` with `id` of `review.saveWord` and `inputs` of `{"token":"<current token>","number":2}`. Only request a `new` word. A native prompt names it and explains that saved words become visible to assistants. There is no approval input. Inspect the numbered row again for its new status. A concurrent save or grade takes precedence. Never reuse a list token across tries, infer the learner's decision from silence, or retry a declined save.
 

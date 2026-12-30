@@ -17,6 +17,7 @@ import {mandarinSpokenTones} from "../language/mandarinTones";
 import {classifyAccent, lookupPitchAccent, splitIntoMorae, type PitchAccentMap} from "../language/pitchAccent";
 import {comparableJyutping, comparablePinyin, numberedTone, pinyinMarked, pinyinNumbered, pinyinToNumbersBatch, stripVietnamese, vietnameseTone} from "../language/readings";
 import {alignTokens, type Piece} from "../language/tokenAlign";
+import {savedLevelName, type SavedLevel} from "../language/savedLevels";
 import {ToolError} from "./protocol";
 import {isCountedWord, wordKey} from "./videoCoverage";
 
@@ -64,11 +65,7 @@ const MAX_ALTERNATIVES = 3;
 const LINES_AT_ONCE = 4;
 const MAX_TOTAL_CHARACTERS = 200_000;
 
-export const SAVED_LEVELS = ["new", "learning", "known"] as const;
-export type SavedLevel = typeof SAVED_LEVELS[number];
-
-/** A stored level as the tools name it. 0 is New saved explicitly; 3 (common in a video) is never stored but reads as Known. */
-export const savedLevelName = (level: number | undefined): SavedLevel => (level === 1 ? "learning" : level === 2 || level === 3 ? "known" : "new");
+export {SAVED_LEVELS, savedLevelName, type SavedLevel} from "../language/savedLevels";
 
 const levelOf = (saved: SavedWords, key: string) => (Object.prototype.hasOwnProperty.call(saved, key) ? saved[key]?.level : undefined);
 

@@ -54,6 +54,16 @@ test('words the answer lacked are listed by number, and an assistant sees only t
   assert.deepEqual([app.saves, app.prompts, app.questions], [[], [], []], 'nothing is saved by looking');
 });
 
+test('a legacy saved word shows Known and offers no save or confirmation', async t => {
+  const app = await reviewed(t, [checked('rainでmuseumに行った。')], {雨: 3});
+  const {token, items} = words(app);
+  assert.deepEqual(items, [{number: 1, status: 'known'}, {number: 2, status: 'new'}]);
+  assert.match(app.text(), /wet weather Known/);
+  await assert.rejects(app.act('review.saveWord', {token, number: 1}, true), /already saved/);
+  assert.deepEqual([app.saves, app.prompts], [[], []]);
+  redacted(app);
+});
+
 test('each button saves exactly its own word, once, without a prompt', async t => {
   const app = await reviewed(t, [checked('rainでmuseumに行った。')]);
   const written = deferred<void>();

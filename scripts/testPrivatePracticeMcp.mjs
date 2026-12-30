@@ -1,8 +1,20 @@
 // A versioned synthetic profile for installed-app verification without provider calls.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+
+export async function seedLegacyWord(profile) {
+  const {DatabaseSync} = await import('node:sqlite');
+  const db = new DatabaseSync(realpathSync(join(profile, 'learningStateDB.sqlite3')));
+  try {
+    // A future due date keeps this card out of the independent flashcard exercise.
+    db.prepare('INSERT INTO kv (key, value) VALUES (?, ?)').run('ja/ランプ',
+      JSON.stringify({level: 3, updTime: Date.now() + 86400000}));
+  } finally {
+    db.close();
+  }
+}
 
 export function seedPrivateHistory(profile) {
   const file = join(profile, 'practice-history.json');
@@ -52,7 +64,7 @@ export function seedPrivateHistory(profile) {
   writeFileSync(file, contents, {flag: 'wx'});
   const copies = new Set();
 
-  return async ({act, tool, waitFor, control, getSnapshot}) => {
+  return async ({act, tool, waitFor, control, getSnapshot}, {legacyWord = false} = {}) => {
     const {id} = row;
     const redacted = value => {
       const encoded = JSON.stringify(value);
@@ -123,10 +135,15 @@ export function seedPrivateHistory(profile) {
     await checkListening();
     assert.ok(!control('review.saveWord'));
     await perform('practice.showTry', {number: 1});
-    await waitFor(() => control('review.saveWord'), 'private Japanese vocabulary');
-    const candidates = getSnapshot().state.review.words;
-    assert.ok(control('review.saveWord').requiresDecision);
-    assert.deepEqual(candidates.items, [{number: 1, status: 'new'}]);
+    const checkVocabulary = async () => {
+      await waitFor(s => s.state.review?.words?.items?.length, 'private Japanese vocabulary');
+      const candidates = getSnapshot().state.review.words;
+      assert.deepEqual(candidates.items, [{number: 1, status: legacyWord ? 'known' : 'new'}]);
+      if (legacyWord) assert.ok(!control('review.saveWord'));
+      else assert.ok(control('review.saveWord').requiresDecision);
+      return candidates.token;
+    };
+    const token = await checkVocabulary();
     redacted(getSnapshot());
     assert.equal(getSnapshot().state.practice.feedback.correct, false);
     assert.equal(getSnapshot().state.practice.feedback.words, 1);
@@ -136,8 +153,8 @@ export function seedPrivateHistory(profile) {
     assert.equal(getSnapshot().state.practice.shownMap, 2);
     assert.ok(!control('review.saveWord') && !getSnapshot().state.review.words);
     await perform('practice.revise');
-    await waitFor(() => control('review.saveWord'), 'restored vocabulary');
-    assert.notEqual(getSnapshot().state.review.words.token, candidates.token);
+    assert.notEqual(await checkVocabulary(), token);
+    if (legacyWord) console.log('Verified a legacy saved word stays Known before and after opening a word map.');
     redacted(getSnapshot());
     assert.equal(getSnapshot().state.practice.shownTry, 1);
     assert.equal(getSnapshot().state.practice.feedback.correct, false);

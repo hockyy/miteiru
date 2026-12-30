@@ -82,6 +82,22 @@ test("a click made during a load survives a snapshot with a later due date", asy
   assert.equal(updated.changeLearningState("猫"), 2);
 });
 
+test("a subtitle frequency hint never becomes a saved level, while legacy cards survive loads and save conflicts", async t => {
+  const h = setup(t);
+  const initial = await h.load({猫: card(3, future)});
+  initial.setFrequencyPrimary(new Map([["犬", 8]]));
+  const shown = h.read();
+  assert.equal(shown.getLearningState("犬"), 3);
+  assert.equal(shown.getSavedLevel("犬"), undefined);
+  assert.equal(shown.getSavedLevel("猫"), 3);
+  h.replies.push({status: "unchanged", card: card(3, future)});
+  assert.equal(await shown.saveWordIfNew("犬"), "unchanged");
+  assert.equal(h.read().getSavedLevel("犬"), 3);
+  const reset = await h.reload({犬: card(0, 1)});
+  assert.equal(reset.getSavedLevel("犬"), 0);
+  assert.equal(reset.getLearningState("犬"), 0);
+});
+
 test("saveWordIfNew waits for confirmation and remembers both a new card and a concurrent Known edit", async t => {
   const h = setup(t);
   const initial = await h.load({});

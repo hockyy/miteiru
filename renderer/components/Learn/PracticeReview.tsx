@@ -7,7 +7,8 @@ import { CopyButton } from '../Utils/CopyButton';
 import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
 import { ReadAloud } from './ReadAloud';
-import { saveWordQuestion, SuggestedWords, wordStatus } from './SuggestedWords';
+import { saveWordQuestion, SuggestedWords } from './SuggestedWords';
+import { savedLevelName } from '../../../main/language/savedLevels';
 import { useAppControls } from '../../hooks/useAppControls';
 import { useCaptioning } from '../../hooks/useCaptioning';
 import { useSpokenText } from '../../hooks/useSpokenText';
@@ -155,13 +156,13 @@ interface ReviewProps {
   initialTab?: string;
   onTab?: (tab: string) => void;
   /** Saved word levels, and the write that never lowers one. Without both, no words are offered. */
-  getLearningState?: (word: string) => number;
+  getSavedLevel?: (word: string) => number | undefined;
   onSaveWord?: (word: string) => Promise<'saved' | 'unchanged'>;
 }
 
 export function PracticeReview({
   feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true, covered = false, captioning = false,
-  getLearningState, onSaveWord,
+  getSavedLevel, onSaveWord,
 }: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
@@ -187,12 +188,12 @@ export function PracticeReview({
   });
   const suggested = useSuggestedWords({
     lang: studyLang, suggestion: translation, answer: attempt, spoken: !!spoken,
-    active: visible && !toEnglish && !mapOnly && !correct && !!getLearningState && !!onSaveWord,
+    active: visible && !toEnglish && !mapOnly && !correct && !!getSavedLevel && !!onSaveWord,
   });
   const words = suggested.words ?? [];
   // Under a popup or an explanation the list stays in place, so closing that never moves the page, but offers nothing.
   const wordsInReach = words.length > 0 && !covered && selected === null;
-  const statusOf = ({ word }: SuggestedWord) => wordStatus(getLearningState(word));
+  const statusOf = ({ word }: SuggestedWord) => savedLevelName(getSavedLevel(word));
   const [savingWord, setSavingWord] = useState<number | null>(null);
   const [failedWord, setFailedWord] = useState<number | null>(null);
   const saveRunning = useRef(false);

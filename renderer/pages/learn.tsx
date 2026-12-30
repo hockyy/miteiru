@@ -224,6 +224,7 @@ function Learn() {
     changeLearningState,
     setLearningLevel,
     getLearningState,
+    getSavedLevel,
     saveWordIfNew,
     refreshTrigger,
   } = useLearningState(lang);
@@ -499,7 +500,7 @@ function Learn() {
               covered={!!meaning || studio.open}
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
               inbox={inbox} selectedLine={directInput} onLookup={openPrivateMeaning}
-              getLearningState={getLearningState} onSaveWord={saveWordIfNew}
+              getSavedLevel={getSavedLevel} onSaveWord={saveWordIfNew}
               sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromPractice : undefined}
               onOpenSettings={openSettings} onMoveToAnalyzer={readText}/>
           </StudyWorkspace>
