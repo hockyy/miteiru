@@ -1,13 +1,12 @@
 import {randomUUID} from "node:crypto";
 import * as fs from "node:fs/promises";
 import {basename, join} from "node:path";
-import {parsePracticeFeedback} from "../../renderer/utils/translationPractice";
 import {ToolError} from "../mcp/protocol";
 import {type Check, checkLine} from "./check";
 import {type Clip, type ClipFiles, createClipReader, shortHash} from "./clips";
 import {type HufLine, type Translation, TRANSLATIONS} from "./huf";
 import {type Analyze, type LineWord, readLine} from "./reference";
-import {subtitleInstructions, TRANSLATION_NAMES} from "./review";
+import {parseSubtitleFeedback, subtitleInstructions, TRANSLATION_NAMES} from "./review";
 import {createDraftStore, type DraftFiles, type JapaneseDraft, type Saved, type SavedClip, type SavedLine, type TranslationDraft} from "./store";
 import type {ClipCard, ClipView, Draft, Ending, LineSummary, LineUpdate, LineView, Shelf, Track, TranslationView} from "./types";
 
@@ -135,11 +134,13 @@ export function createSubtitling({userData, documents, analyze, settings, notify
   function translation(line: HufLine, lang: Translation, open: boolean, value?: TranslationDraft): TranslationView {
     const reference = line.translations[lang];
     const reviews = value?.reviews ?? [];
+    const covered = open ? reviews.length : value?.retry?.reviews ?? 0;
+    const request = value?.request;
     return {
       text: value?.text ?? "", offered: !!reference, compared: !!value?.compared, verdict: value?.verdict ?? null,
       ...(value?.compared && reference ? {reference} : {}),
-      waiting: value?.request ? {id: value.request.id, attempt: value.request.attempt} : null,
-      reviews: open ? [] : reviews, covered: open ? reviews.length : 0,
+      waiting: request ? {id: request.id, ...(value?.retry?.waiting === request.id ? {} : {attempt: request.attempt})} : null,
+      reviews: reviews.slice(covered), covered,
     };
   }
 
@@ -233,7 +234,11 @@ export function createSubtitling({userData, documents, analyze, settings, notify
   const write = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, saved => {
     const text = editable(value);
     if (track === "ja") japanese(saved).text = text;
-    else translationOf(saved, languageOf(track)).text = text;
+    else {
+      const own = translationOf(saved, languageOf(track));
+      if (own.text.trim() !== text.trim()) delete own.verdict;
+      own.text = text;
+    }
   });
 
   const checkAnswer = (clipId: string, lineId: string, value: string) => edit(clipId, lineId, async (saved, line) => {
@@ -281,6 +286,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     const own = translationOf(saved, languageOf(track));
     if (own.text.trim()) own.kept = own.text.trim();
     own.text = "";
+    own.retry = {reviews: own.reviews.length, waiting: own.request?.id};
     delete own.compared;
     delete own.verdict;
   });
@@ -291,6 +297,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     const text = editable(value);
     if (!text.trim()) throw new Error("Write your own version first.");
     Object.assign(own, {text, compared: true, done: true, kept: text.trim()});
+    delete own.retry;
   });
 
   const judge = (clipId: string, lineId: string, track: Track, verdict: "works" | "again") => edit(clipId, lineId, saved => {
@@ -346,7 +353,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     const item = (await store.read(waitingIn)).find(({request}) => request.id === id);
     if (!item) return null;
     const {line} = await findLine(item.clipId, item.lineId).catch(() => { throw new ToolError("This clip is no longer in the learner's folder.", 409); });
-    const feedback = parsePracticeFeedback(response, line.text, item.request.attempt);
+    const feedback = parseSubtitleFeedback(response, line.text, item.request.attempt);
     if (!feedback || Array.from(feedback.translation).length > MAX_TEXT) {
       throw new ToolError("Return JSON with a boolean correct, a translation, an explanation and changes.");
     }
@@ -354,6 +361,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
       const own = all[item.clipId]?.lines[item.lineId]?.translations?.[item.lang];
       if (own?.request?.id !== id) throw new ToolError("This practice request is no longer pending.", 409);
       own.reviews.push({id, at: Date.now(), attempt: item.request.attempt, feedback});
+      if (own.retry?.waiting === id) own.retry.reviews = own.reviews.length;
       delete own.request;
     });
     try { notify(item.clipId, item.lineId); } catch { /* A closed window can't undo a saved review. */ }

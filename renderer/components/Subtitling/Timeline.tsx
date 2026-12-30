@@ -28,7 +28,8 @@ function Playhead({clock, scale}: {clock: PlaybackClock; scale: number}) {
 }
 
 /** Three subtitle tracks on the clip's own time. Each block is the learner's writing, so the clip fills up as they work. */
-export function Timeline({lines, current, track, clock, disabled, onGo}: {
+export function Timeline({lines, current, track, clock, disabled, blind, onGo}: {
+  blind?: boolean;
   lines: LineSummary[]; current: string; track: Track; clock: PlaybackClock; disabled: boolean; onGo: (line: string, track: Track) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -82,8 +83,9 @@ export function Timeline({lines, current, track, clock, disabled, onGo}: {
             const {text, subtitle, done} = line.drafts[key];
             const colors = trackColors[key];
             // Trying a finished line again: the earlier answer is right there in the learner's own words.
-            const covered = !text.trim() && !!subtitle;
-            const own = text.trim();
+            const otherTranslation = blind && line.id === current && key !== 'ja' && key !== track;
+            const own = otherTranslation ? '' : text.trim();
+            const covered = !own && !!subtitle;
             const here = line.id === current && key === track;
             const missed = key === 'ja' && isMissed(line);
             return <button key={line.id} type="button" disabled={disabled} onClick={() => onGo(line.id, key)} aria-current={here || undefined}

@@ -156,6 +156,11 @@ test('a translation stays the learner’s call: compare, decide, then ask', () =
   assert.doesNotMatch(compared, /wrong|incorrect|score/i);
   const waiting = show(view({}, {answer, translations: {en: translation(), id: translation({waiting: {id: 'r1', attempt: 'Kucing'}})}}), 'Kucing terbang');
   assert.match(waiting, /Waiting for your assistant You sent Kucing\b.*Send the new version instead Take it back/);
+  const retry = show(view({}, {answer, translations: {en: translation(), id: translation({covered: 1, waiting: {id: 'old'}})}}), '');
+  assert.match(retry, /earlier subtitle is still in the inbox.*Take it back.*when you finish this translation/);
+  assert.doesNotMatch(retry, /You sent|Send the new version/);
+  const revise = show(view({}, {answer, translations: {en: translation(), id: translation({text: 'Kucing', compared: true, verdict: 'again', reference: 'Kucingnya melompat.'})}}), 'Kucing');
+  assert.match(revise, /Not quite Try again Next line/);
   const feedback = {sentence: '猫', attempt: 'Kucing terbang', correct: true, translation: 'Kucing terbang', explanation: 'Fun and clear.', changes: [], words: []};
   const reviewed = view({}, {answer, translations: {en: translation(), id: translation({compared: true, reviews: [{id: 'r1', at: 1, attempt: 'Kucing terbang', feedback}]})}});
   assert.match(show(reviewed, 'Kucing terbang'), /This works Fun and clear\./);
@@ -173,6 +178,9 @@ test('the timeline names every block and the shelf says where to go on', () => {
   // A finished line that's being tried again must not show its old answer.
   const again = render(React.createElement(Timeline, {lines: [summary(1, {ending: 'caught'}, {ja: draft('', true, 'ねこがとんだ')})], current: 'l1', track: 'ja', clock, disabled: false, onGo: nothing}));
   assert.ok(again.includes('covered while you try again') && !again.includes('ねこ'));
+  const blind = render(React.createElement(Timeline, {lines: [summary(1, {}, {en: draft('Secret wording', true), id: draft('Kucing')})],
+    current: 'l1', track: 'id', clock, disabled: false, blind: true, onGo: nothing}));
+  assert.ok(blind.includes('Kucing') && !blind.includes('Secret wording'));
   const card = {id: 'a', title: 'Clip', people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, missed: 1, next: 2, updatedAt: 1};
   const shelf = {folder: 'Subtitling', missing: false, standard: true, unpaired: ['x.huf'], clips: [card, {...card, id: 'b', complete: 2}, {...card, id: 'c', updatedAt: null}, {...card, id: 'd', problem: 'Broken.'}]};
   const page = text(render(React.createElement(ClipShelf, {shelf, busy: '', error: '', onHome: nothing, onOpen: nothing, onChoose: nothing, onStandard: nothing, onRefresh: nothing})));

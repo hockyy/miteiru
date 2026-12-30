@@ -219,12 +219,33 @@ async function checkTranslation() {
   assert.equal(total, 1);
   assert.deepEqual([requests[0].sentence, requests[0].attempt, requests[0].target, requests[0].clipTranslation], ['ちょっと待って', 'Wait a second', 'English', 'Hold on a moment.']);
   await assert.rejects(tool('answer_practice_request', {id, response: '{}'}), /Return JSON/);
+  await assert.rejects(tool('answer_practice_request', {id, response: JSON.stringify({correct: false, translation: 'Wait a second', explanation: 'Try this.'})}), /Retry this review/);
   await tool('answer_practice_request', {id, response: JSON.stringify({correct: true, translation: '', explanation: 'Same meaning, same hurry.', changes: []})});
   await waitFor(() => state().translation.reviews === 1 && !state().translation.waiting, 'the review on its line');
   await assert.rejects(tool('answer_practice_request', {id, response: '{}'}), /no longer pending/);
   await go('track', {track: 'id'});
   await go('write', {text: 'Tunggu dong'});
   await go('compare');
+  await go('ask');
+  const pending = state().translation.waiting;
+  await go('again');
+  assert.equal(state().translation.waiting, pending);
+  await tool('answer_practice_request', {id: pending, response: JSON.stringify({correct: true, explanation: 'The casual appeal fits.', changes: []})});
+  await waitFor(() => !state().translation.waiting, 'a late reply to the first attempt');
+  assert.equal(state().translation.reviews, 0);
+  await go('track', {track: 'en'});
+  assert.equal(state().translation.reviews, 1);
+  await go('again');
+  assert.deepEqual([state().translation.reviews, state().hasText, state().translation.compared], [0, false, false]);
+  await go('write', {text: 'Hang on!'});
+  await go('compare');
+  assert.equal(state().translation.reviews, 1);
+  await go('judge', {verdict: 'works'});
+  await go('track', {track: 'id'});
+  assert.equal(state().translation.reviews, 0);
+  await go('write', {text: 'Tunggu sebentar dong'});
+  await go('compare');
+  assert.equal(state().translation.reviews, 1);
   assert.deepEqual(state().clip.done, {ja: 2, en: 1, id: 1});
 }
 

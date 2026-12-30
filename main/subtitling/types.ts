@@ -95,9 +95,10 @@ export interface TranslationView {
   /** The clip's translation. Sent only after the learner has compared their own. */
   reference?: string;
   verdict: "works" | "again" | null;
-  waiting: {id: string; attempt: string} | null;
+  /** A request from before Start over can still be withdrawn, without quoting the earlier subtitle. */
+  waiting: {id: string; attempt?: string} | null;
   reviews: SubtitleReview[];
-  /** How many reviews are kept back while the learner tries the Japanese again. They quote the line. */
+  /** Reviews that would give away the Japanese line or a previous translation. */
   covered: number;
 }
 

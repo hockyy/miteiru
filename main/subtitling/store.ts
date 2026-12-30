@@ -24,6 +24,8 @@ export interface TranslationDraft {
   done?: boolean;
   kept?: string;
   request?: {id: string; at: number; attempt: string};
+  /** Reviews before Start over, including a reply still in flight. Released on the next comparison. */
+  retry?: {reviews: number; waiting?: string};
   reviews: SubtitleReview[];
 }
 

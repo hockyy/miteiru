@@ -147,8 +147,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       reveal: editing && track === 'ja' && ja.open && {
         label: 'Only when the learner asks: show them the whole line. It counts as opened, not caught. The text is not returned.', run: () => did(act('reveal')),
       },
-      again: editing && (track === 'ja' ? !ja.open : !!own?.compared) && {
-        label: 'Cover the answer and start this subtitle again. Earlier tries and reviews stay.', run: () => did(act('again', track)),
+      again: editing && (track === 'ja' ? !ja.open : !!own?.compared || !!own?.reviews.length) && {
+        label: 'Start this subtitle over. Keep earlier reviews covered until the new attempt is finished.', run: () => did(act('again', track)),
       },
       compare: editing && !!own && !own.compared && !!text.trim() && {
         label: own.offered ? 'Finish the translation and show the clip’s own version beside it.' : 'Finish the translation.', run: () => did(act('compare', track, text)),

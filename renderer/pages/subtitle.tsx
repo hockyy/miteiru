@@ -139,7 +139,7 @@ function Subtitling() {
 
   const at = useLineAt(clock, lines);
   const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''})) : [{lang: track, text}];
-  const translated = !!line && (line.translations.en.compared || line.translations.id.compared);
+  const translated = !!line && (track === 'ja' ? line.translations.en.compared || line.translations.id.compared : line.translations[track].compared);
   // A speaker can use a different reading from the dictionary. Only the revealed line gets the clip's readings.
   const tokenizeAnswer = useCallback(async (value: string) =>
     withSubtitlingReadings(await tokenizeMiteiru(value), line?.answer), [tokenizeMiteiru, line?.answer]);
@@ -225,7 +225,9 @@ function Subtitling() {
                 {line.changed && <p className="rounded-xl border border-yellow-200 bg-yellow-100 px-3 py-2 text-sm font-semibold text-blue-950">This line was corrected in the clip since you worked on it. Your subtitles are unchanged.</p>}
                 {track === 'ja' ? <JapanesePanel {...panel} drilling={drill.length > 0} preferred={preferred} onCheck={() => void act('check', text)} onHint={word => void act('hint', word)}
                   onReveal={() => void act('reveal')} onAgain={() => { void act('again', 'ja'); playLine(); }} onAccept={() => void act('accept')} onPlay={playPart} onTranslate={translate}/>
-                  : <TranslationPanel {...panel} lang={track} onCompare={() => void act('compare', track, text)} onAgain={() => void act('again', track)}
+                  : <TranslationPanel key={`${place} ${track}`} {...panel} lang={track} onCompare={() => void act('compare', track, text)} onAgain={async () => {
+                    if (await act('again', track)) { input.current?.focus({preventScroll: true}); playLine(); }
+                  }}
                     onJudge={verdict => void act('judge', track, verdict)} onAsk={() => void act('ask', track, text)} onWithdraw={() => void act('withdraw', track)}
                     onJapanese={() => void openLine(index, 'ja')}/>}
               </div>
@@ -233,7 +235,8 @@ function Subtitling() {
           </>}
         </main>
       </div>
-      <Timeline lines={lines} current={watching ? lines[at]?.id ?? '' : line.id} track={track} clock={clock} disabled={!!busy} onGo={(id, key) => {
+      <Timeline lines={lines} current={watching ? lines[at]?.id ?? '' : line.id} track={track} clock={clock} disabled={!!busy}
+        blind={!watching && (track === 'ja' ? line.ja.open : !translated)} onGo={(id, key) => {
         // While watching, the gutter still belongs to the line that was open before.
         const target = id ? lines.findIndex(item => item.id === id) : index;
         if (watching) stopWatching();

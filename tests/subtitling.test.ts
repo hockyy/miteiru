@@ -236,6 +236,55 @@ test('a review goes out only when asked, quotes no covered line, and comes back 
   assert.equal((await tools.pending(5)).total, 1);
 });
 
+test('a fresh translation hides its own old reviews, even when one arrives late or the clip reopens', async () => {
+  const {service, saved, id, line} = await opened();
+  const answer = (explanation: string) => JSON.stringify({correct: true, explanation, changes: []});
+  await service.reveal(id, line);
+  for (const lang of ['en', 'id'] as const) {
+    const draft = lang === 'en' ? 'The cat leapt!' : 'Si kucing lompat!';
+    await service.compare(id, line, lang, draft);
+    const first = (await service.ask(id, line, lang, draft)).line.translations[lang].waiting!.id;
+    await service.answer(first, answer('Earlier explanation'));
+  }
+  const pending = (await service.ask(id, line, 'id', 'Kucingnya loncat!')).line.translations.id.waiting!.id;
+  const retry = (await service.again(id, line, 'id')).line.translations;
+  assert.deepEqual(retry.id.waiting, {id: pending});
+  assert.deepEqual([retry.id.covered, retry.id.reviews, retry.id.reference, retry.en.reviews.length], [1, [], undefined, 1]);
+  assert.doesNotMatch(JSON.stringify(retry.id), /Earlier explanation|Kucingnya|kucing/);
+  await service.write(id, line, 'id', 'Eh, kucingnya lompat!');
+  await service.go(id, line, 'en');
+  await service.answer(pending, answer('Late explanation'));
+  const app = desk({}, saved).service;
+  const back = (await app.go(id, line, 'id')).line.translations.id;
+  assert.deepEqual([back.covered, back.waiting, back.reviews, back.reference], [2, null, [], undefined]);
+  const next = (await app.ask(id, line, 'id', back.text)).line.translations.id.waiting!.id;
+  assert.equal((await app.pending(1, next)).requests[0].clipTranslation, undefined);
+  await app.answer(next, answer('New explanation'));
+  const early = (await app.open(id)).line.translations.id;
+  assert.deepEqual([early.covered, early.reviews.map(review => review.id), early.reference], [2, [next], undefined]);
+  await app.again(id, line, 'ja');
+  assert.equal((await app.open(id)).line.translations.id.covered, 3);
+  await app.reveal(id, line);
+  const finished = (await app.compare(id, line, 'id', back.text)).line.translations.id;
+  assert.deepEqual([finished.covered, finished.reviews.length, finished.reference], [0, 3, 'Kucingnya melompat.']);
+  const en = (await app.again(id, line, 'en')).line.translations;
+  assert.deepEqual([en.en.covered, en.en.reviews, en.id.reviews.length], [1, [], 3]);
+});
+
+test('an inconsistent review stays pending and a verdict belongs only to the wording judged', async () => {
+  const {service, id, line} = await opened();
+  await service.reveal(id, line);
+  const attempt = 'The cat leapt.';
+  const request = (await service.ask(id, line, 'en', attempt)).line.translations.en.waiting!.id;
+  await assert.rejects(service.answer(request, JSON.stringify({correct: false, translation: attempt, explanation: 'Try this.'})), /Retry this review/);
+  assert.equal((await service.pending(1, request)).total, 1);
+  await service.answer(request, JSON.stringify({correct: true, explanation: 'Leapt gets the sudden movement across.'}));
+  await service.compare(id, line, 'en', attempt);
+  await service.judge(id, line, 'en', 'again');
+  assert.equal((await service.write(id, line, 'en', attempt + ' ')).line.translations.en.verdict, 'again');
+  assert.equal((await service.write(id, line, 'en', 'The cat took off!')).line.translations.en.verdict, null);
+});
+
 test('steps that make no sense are refused before anything is saved', async () => {
   const app = await opened();
   const before = app.writes;

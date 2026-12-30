@@ -40,7 +40,9 @@ It compares sounds, beat by beat, so 聞いた, きいた and *kiita* are the sa
 - Drawing out a sound for effect (やばーい) is optional. Real long vowels and stops are not: おばさん and おばあさん are different people.
 - Files can be wrong. After you've seen the line, **Mine was right** counts your answer.
 
-Translations are never graded. **Easy to read in time** only compares the length of your subtitle with its time on screen.
+The comparison is yours to judge. A shorter line or a different way to say the same thing is fine. **Easy to read in time** only compares the length of your subtitle with its time on screen.
+
+Choose **Not quite** and **Try again** to hear the line and write a fresh version. You can also choose **Start over** after a review. Previous reviews, including replies that arrive late, stay covered until you finish the new version. A review you request for the new wording can still arrive before you compare. English and Indonesian have separate attempts. Comparing one keeps the other covered while you work on it.
 
 ## Your subtitles stay with you
 
@@ -105,7 +107,7 @@ If you correct a line later, the learner's drafts stay and the line says that it
 
 The page has [app controls](LOCAL_API.md#subtitling-practice) for opening clips, moving between lines, playing, writing, checking and watching. An assistant sees scores and states only. The clip's lines, its translations and the learner's words stay in the window. No control accepts a file or folder path.
 
-Reviews use the same two tools as Translation practice. `list_practice_requests` includes subtitles the learner has sent, with `source` of `Japanese` and `target` of `English` or `Indonesian`. Follow the `instructions` of each request. A paraphrase that carries the meaning is correct.
+Reviews use the same two tools as Translation practice. `list_practice_requests` includes subtitles the learner has sent, with `source` of `Japanese` and `target` of `English` or `Indonesian`. Follow the `instructions` of each request. A paraphrase that carries the meaning is correct. Say what works and keep the learner’s wording. If a change matters, explain the Japanese phrase behind it. A correction that leaves the subtitle unchanged or suggests only a style preference stays pending for the reviewer to reconsider.
 
 ## For developers
 
