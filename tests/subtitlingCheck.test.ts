@@ -161,6 +161,23 @@ test('one spelling with two readings in a line is read either way, whichever fit
   assert.ok(performance.now() - from < 2000);
 });
 
+test('the analysis cuts words the way they are heard', async () => {
+  const analyze = (tokens: [string, string, string][]): Analyze => async () => tokens.map(([origin, hiragana, pos]) => ({origin, hiragana, pos}));
+  const cut = async (text: string, tokens: [string, string, string][]) => (await readLine(lineOf([text]), analyze(tokens))).map(word => `${word.text}:${word.beats.map(beat => beat.kana).join('')}:${word.kind}`);
+  assert.deepEqual(await cut('ひげです', [['ひ', 'ひ', '名詞-一般'], ['げ', 'げ', '名詞-接尾-一般'], ['です', 'です', '助動詞']]), ['ひげ:ひげ:word', 'です:です:word']);
+  assert.deepEqual(await cut('3個だ', [['3', '', '名詞-数'], ['個', 'こ', '名詞-接尾-助数詞'], ['だ', 'だ', '助動詞']]), ['3個:さんこ:word', 'だ:だ:word']);
+  assert.deepEqual(await cut('行くんだ', [['行く', 'いく', '動詞-自立'], ['ん', 'ん', '名詞-非自立-一般'], ['だ', 'だ', '助動詞']]), ['行く:いく:word', 'んだ:んだ:word']);
+  assert.deepEqual(await cut('えっと、猫が', [['えっと', 'えっと', 'フィラー'], ['、', '、', '記号-読点'], ['猫', 'ねこ', '名詞-一般'], ['が', 'が', '助詞-格助詞-一般']]), ['えっと:えっと:filler', '猫:ねこ:word', 'が:が:particle']);
+  // The analysis sees やばい. The line keeps its drawn-out spelling.
+  let seen = '';
+  const words = await readLine(lineOf(['やばーいｗｗ']), async text => { seen = text; return [{origin: 'やばい', hiragana: 'やばい', pos: '形容詞-自立'}, {origin: 'ｗｗ', hiragana: 'だぶりゅー', pos: '記号-アルファベット'}]; });
+  assert.deepEqual([seen, words.map(word => word.text)], ['やばいｗｗ', ['やばーい']]);
+  // The file heard あたし where the dictionary says わたし, and キミ is one word in it.
+  const line = lineOf([['私', 'あたし'], ['達', 'たち'], 'は']);
+  const read = await readLine(line, analyze([['私達', 'わたしたち', '名詞-代名詞-一般'], ['は', 'は', '助詞-係助詞']]));
+  assert.deepEqual(read.map(word => [word.text, word.beats.map(beat => beat.kana).join('')]), [['私達', 'あたしたち'], ['は', 'は']]);
+});
+
 test('corrections point at their moment in the clip, by the file’s word times when it has them', async () => {
   const at = (word: Word, startAtMs: number): Word => [word[0], word[1], {startAtMs}];
   const timed = [at(['猫', 'ねこ'], 0), at(['が', 'が'], 900), at(['鳴く', 'なく'], 900)];

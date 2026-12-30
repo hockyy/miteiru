@@ -53,6 +53,8 @@ function withoutDrawl(text: string) {
   return {clean, start: (i: number) => at[i], end: (i: number) => at[i] ?? text.length};
 }
 
+const LETTER = /^[ぁ-ゖァ-ヶ]$/;
+const LETTERS = /^(?:名詞(?!-非自立)|接頭詞|記号-アルファベット)/;
 const kindOf = (pos = ""): LineWord["kind"] => pos.startsWith("フィラー") ? "filler" : pos.startsWith("助詞") ? "particle" : "word";
 
 /** Words of `text` with their readings, by Miteiru's own analysis. */
@@ -70,6 +72,12 @@ export async function analyzeWords(text: string, analyze: Analyze): Promise<Span
     const span: Span = {from: start(found), to: end(cursor), kana: hiragana || digitReading(origin), kind: kindOf(pos)};
     const previous = spans.at(-1);
     const joined = previous && previous.to === span.from ? tokens[i - 1] : undefined;
+    // A word the dictionary doesn't expect in kana comes apart into letters: ひ + げ. Nobody hears it as two.
+    if (joined && LETTER.test(joined.origin) && LETTER.test(origin) && LETTERS.test(joined.pos ?? "") && LETTERS.test(pos)) {
+      previous!.to = span.to;
+      previous!.kana = previous!.kana && span.kana ? previous!.kana + span.kana : "";
+      continue;
+    }
     // 3 + 個 is one word whose reading depends on both. んだ is heard as one, too.
     if (joined?.pos?.startsWith("名詞-数") && /助数詞|^名詞-接尾/.test(pos) || joined?.origin === "ん" && pos.startsWith("助動詞")) {
       const counted = counterReading && `${counterReading.number}${counterReading.counter}`;

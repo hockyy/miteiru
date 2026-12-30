@@ -4,7 +4,7 @@ import type {LineSummary, Track} from '../../../main/subtitling/types';
 import {type PlaybackClock, usePlaybackTick} from '../../utils/playbackClock';
 import {clockTime, isMissed, trackNames, TRACKS} from '../../utils/subtitling';
 
-const GUTTER = 118;
+const GUTTER = 134;
 const ROW = 30;
 const RULER = 20;
 /** Below this, a one-second line is too narrow to click. Long clips scroll instead. */
