@@ -7,6 +7,7 @@ import {appControls, useAppControls} from './useAppControls';
 import {useStoreData} from './useStoreData';
 import {practiceWorkPending, subscribePracticeWork} from '../utils/privatePractice';
 import {captionCloseState, guardPracticeClose, type CaptionCloseState} from '../utils/practiceCloseGuard';
+import {measureSpeech} from './useReadAloud';
 
 export const ASSISTANT_OPEN_VIDEO_EVENT = 'assistant:open-video';
 const ask = (question: string) => window.confirm(question);
@@ -20,6 +21,7 @@ export function useAssistantWindow() {
   const view = router.pathname.slice(1);
   const pending = useSyncExternalStore(subscribePracticeWork, practiceWorkPending, () => false);
   const [captions, setCaptions] = useState<CaptionCloseState>('unknown');
+  const [speechTest, setSpeechTest] = useState<{lang: string; normal?: number; slow?: number; error?: string}>();
   useEffect(() => {
     if (window.miteiru?.platform !== 'win32' || !window.backend) return;
     const app = getCurrentWindow();
@@ -59,10 +61,22 @@ export function useAssistantWindow() {
   const [tips, , tipsReady, tipsFailed] = useStoreData('forecast.boxTips', false);
   const [dictionary, , dictionaryReady, dictionaryFailed] = useStoreData('userDictionary.enabled', false);
   useAppControls({
-    scope: 'app', state: {view, practicePending: pending, captionSession: captions},
+    scope: 'app', state: {view, practicePending: pending, captionSession: captions, ...(speechTest && {speechTest})},
     playbackWarning: tips || dictionary || !tipsReady || !dictionaryReady || tipsFailed || dictionaryFailed
       ? 'Opening media may send subtitles to paid AI study tools. Continue?' : undefined,
     actions: {
+      testSpeech: typeof window !== 'undefined' && window.__MITEIRU_MCP_TEST__ === true && {
+        label: 'Decode a fixed synthetic phrase silently in the disposable Windows test profile.',
+        args: {lang: {type: 'string', enum: ['ja', 'zh-CN', 'zh-TW', 'yue', 'vi']}},
+        run: async ({lang}) => {
+          try {
+            const {normal, slow} = await measureSpeech(lang);
+            setSpeechTest({lang, normal, slow});
+          } catch (error) {
+            setSpeechTest({lang, error: error instanceof Error && error.message === 'no-voice' ? 'no-voice' : 'failed'});
+          }
+        },
+      },
       quit: !pending && captions === 'idle' && typeof window !== 'undefined' && window.miteiru?.platform === 'win32' && {
         label: 'Close idle Miteiru only when the learner asks. Never discards work. Verify disconnection after the reply.',
         idleOnly: true,

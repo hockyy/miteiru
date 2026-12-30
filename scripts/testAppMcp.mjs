@@ -69,6 +69,7 @@ async function connect() {
   const {tools} = await rpc('tools/list');
   const names = tools.map(tool => tool.name);
   assert.ok(names.length >= 18 && names.includes('inspect_app') && names.includes('app_action'));
+  if (process.platform === 'win32') assert.match(tools.find(t => t.name === 'app_action').description, /review\.listen/);
   assert.equal(tools.find(t => t.name === 'list_practice_requests').inputSchema.properties.id.type, 'string');
 }
 
@@ -150,6 +151,26 @@ async function checkCaptionShare() {
   privateState();
 }
 
+let japaneseVoice = false;
+async function checkSpeech() {
+  if (process.platform !== 'win32') return;
+  // There is no text, voice path, playback or approval input on this diagnostic.
+  assert.deepEqual(Object.keys(control('app.testSpeech').inputs), ['lang']);
+  for (const lang of ['ja', 'zh-CN', 'zh-TW', 'yue', 'vi']) {
+    await act('app.testSpeech', {lang});
+    const measured = snapshot.state.app.speechTest;
+    assert.equal(measured.lang, lang);
+    if (measured.error) {
+      assert.equal(measured.error, 'no-voice');
+      console.log('No installed speech voice', lang);
+      continue;
+    }
+    assert.ok(measured.normal >= 0.1 && measured.slow > measured.normal * 1.15);
+    if (lang === 'ja') japaneseVoice = true;
+    console.log('Silent speech decode', lang, measured.normal, measured.slow);
+  }
+}
+
 async function checkPractice() {
   const sentence = 'I bought a book.';
   const attempt = '昨日、bookを買いました。';
@@ -191,6 +212,27 @@ async function checkPractice() {
   assert.equal(snapshot.state.practice.inboxId, item.id);
   assert.equal(snapshot.state.practice.feedback.correct, false);
   assert.ok(snapshot.state.practice.feedback.changes && snapshot.state.practice.feedback.words);
+  if (process.platform === 'win32') {
+    await waitFor(s => s.state.review?.speech?.available || s.state.review?.speech?.failed,
+      'local voice or an explicit unavailable state');
+    assert.equal(snapshot.state.review.speech.speaking, null);
+    assert.equal(snapshot.state.review.speech.available, japaneseVoice);
+    if (snapshot.state.review.speech.available) {
+      assert.ok(control('review.listen').requiresDecision);
+      assert.ok(!control('review.stop'));
+      if (control('review.voice')) {
+        const name = control('review.voice').inputs.name.enum.find(item => item !== snapshot.state.review.voice);
+        assert.ok(name);
+        await act('review.voice', {name});
+        assert.equal(snapshot.state.review.voice, name);
+        assert.equal(snapshot.state.review.speech.speaking, null);
+      }
+    } else {
+      assert.ok(!control('review.listen'));
+      await act('review.checkVoices');
+      await waitFor(s => s.state.review.speech.error === 'no-voice', 'no Japanese voice after checking again');
+    }
+  }
   await act('review.explain', {index: 0});
   assert.equal(snapshot.modal, 'explanation');
   await assert.rejects(tool('set_word_levels', {language: 'ja', words: [{word: '猫', level: 'new'}]}), /did not approve/);
@@ -577,6 +619,7 @@ try {
   assert.ok(list.result.tools.some(item => item.name === 'app_action'));
   assert.equal((await tool('get_status')).server, 'app');
   await waitFor(s => s.state.home?.selected?.code === 'vi', 'initial non-Japanese selection');
+  await checkSpeech();
   await act('system.open');
   assert.ok(!control('system.clearCache'));
   await act('system.troubleshooting');

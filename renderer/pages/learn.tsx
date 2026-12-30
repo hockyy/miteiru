@@ -491,6 +491,8 @@ function Learn() {
               </div>
             </div>
             <TranslationPractice key={lang} visible={panels.document} open={practiceOpen} view={practiceView} onView={showView}
+              captioning={liveCaptions.running || liveCaptions.starting}
+              covered={!!meaning || studio.open}
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
               inbox={inbox} selectedLine={directInput} onLookup={setMeaning}
               sheets={canMakeSheets && <SharedSheets studio={studio}/>} onInfographic={canMakeSheets ? studio.fromReview : undefined}

@@ -11,6 +11,7 @@ mod frontend_server;
 mod infographic;
 pub mod mcp_bridge;
 mod player;
+mod speech;
 mod sys;
 #[cfg(not(windows))]
 mod video_gl;
@@ -61,6 +62,8 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       info::sys_info,
+      speech::speech_voices,
+      speech::speech_synthesize,
       #[cfg(windows)]
       caption_window::set_caption_window,
       #[cfg(windows)]

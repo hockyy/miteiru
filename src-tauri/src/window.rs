@@ -20,7 +20,8 @@ pub fn create_main(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     }
     // The same off-screen test can verify a packaged binary. Only hide a disposable test
     // profile directly inside the OS temp folder, never a normal launch or a user's profile.
-    if std::env::var("MITEIRU_MCP_TEST").as_deref() == Ok("1") {
+    let mcp_test = std::env::var("MITEIRU_MCP_TEST").as_deref() == Ok("1");
+    if mcp_test {
         let profile = std::path::PathBuf::from(std::env::var_os("MITEIRU_USER_DATA_DIR").unwrap_or_default());
         let temporary = profile.parent() == Some(std::env::temp_dir().as_path())
             && profile.file_name().and_then(|s| s.to_str()).is_some_and(|s| s.starts_with("miteiru-mcp-test-"));
@@ -53,6 +54,10 @@ pub fn create_main(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     // The embedded YouTube player needs the test mute flag too, before the page initializes.
     if crate::sys::info::start_muted() {
         builder = builder.initialization_script("window.__MITEIRU_START_MUTED__ = true;");
+        if mcp_test && cfg!(windows) {
+            // Only the hidden, muted, temporary profile can run the silent voice fixture.
+            builder = builder.initialization_script("window.__MITEIRU_MCP_TEST__ = true;");
+        }
     }
     // Windows: the page never leaves the app's origin (links are sent to the browser by the page,
     // renderer/platform/tauriBridge.ts). Only Windows reports main-frame navigations alone; on

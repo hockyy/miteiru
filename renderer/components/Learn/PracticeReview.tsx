@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Ear, Lightbulb, MessagesSquare, WholeWord } from 'lucide-react';
 import type { PracticeChange, PracticeFeedback, PracticeKind, PracticeSpan } from '../../utils/translationPractice';
 import { getLanguageDisplayName } from '../../languages/manifest';
@@ -6,7 +6,9 @@ import { UI_ACTION_BTN, UI_SECTION } from '../UI';
 import { CopyButton } from '../Utils/CopyButton';
 import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
-import { useAppControls } from '../../hooks/useAppControls';
+import { canRead, lacksVoice, ReadAloud, voiceLabels } from './ReadAloud';
+import { appControls, useAppControls } from '../../hooks/useAppControls';
+import { useReadAloud } from '../../hooks/useReadAloud';
 
 export const categories: Record<PracticeKind, [string, string]> = {
   grammar: ['Grammar', 'bg-sky-100 text-sky-900'],
@@ -136,6 +138,10 @@ function Explanation({feedback, index, lang, select}: {
 
 interface ReviewProps {
   visible?: boolean;
+  /** A word popup or another window lies over the review, out of reach of its Stop button. */
+  covered?: boolean;
+  /** Live captions are listening, or about to. */
+  captioning?: boolean;
   feedback: PracticeFeedback;
   spoken?: boolean;
   sourceLang: string;
@@ -147,7 +153,12 @@ interface ReviewProps {
   onTab?: (tab: string) => void;
 }
 
-export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true}: ReviewProps) {
+// Whether captions hear the PC depends on their audio source, so this says only what could happen.
+const captionWarning = 'Live captions may pick up the sound. If you’re sharing, viewers could see this sentence.';
+
+export function PracticeReview({
+  feedback, spoken, sourceLang, targetLang, onMoveToAnalyzer, onLookup, initialTab = 'Notes', onTab, visible = true, covered = false, captioning = false,
+}: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
   const [tab, showTab] = useState(mapOnly ? 'Word by word' : initialTab);
@@ -161,10 +172,56 @@ export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMove
   const links = {active, highlight, explain};
   const toEnglish = targetLang === 'en';
   const studyLang = toEnglish ? sourceLang : targetLang;
+  // Only the study-language sentence on this card is ever read. Another try, a covered answer or another view
+  // replaces the card, which stops it.
+  const studyText = toEnglish ? sentence : translation;
+  const speech = useReadAloud({ lang: studyLang, text: studyText, active: visible && !covered && selected === null });
+  const readable = canRead(speech, studyText);
+  const voices = speech.voices ?? [];
+  const labels = voiceLabels(voices);
+  const [check, setCheck] = useState<'' | 'checking' | 'missing'>('');
+  const checkVoices = async () => {
+    setCheck(lacksVoice(speech) ? 'checking' : '');
+    await speech.reloadVoices();
+    setCheck('missing');
+  };
+  const listen = (slow: boolean) => {
+    if (!captioning || window.confirm(`${captionWarning}\n\nRead it aloud?`)) void speech.listen(slow);
+  };
+  const captioned = useRef(captioning);
+  useLayoutEffect(() => {
+    if (captioning && !captioned.current) speech.stop();
+    captioned.current = captioning;
+  }, [captioning, speech]);
+  // Subscribe before playback so even a popup that opens during synthesis cancels the request.
+  useLayoutEffect(() => visible ? appControls.onModalOpen(speech.stop) : undefined, [visible, speech.stop]);
   useAppControls(!visible ? null : {
     scope: 'review',
-    state: { tab, view, sourceLang, targetLang, mapOnly, notes: changes.length },
+    state: {
+      tab, view, sourceLang, targetLang, mapOnly, notes: changes.length,
+      // The code says whether to add a voice or just try again. It never contains the sentence.
+      speech: { available: readable, speaking: speech.speaking, failed: !!speech.error, error: speech.error },
+      ...(voices.length > 1 && { voice: labels[voices.findIndex(voice => voice.id === speech.voice)] ?? null }),
+    },
     actions: {
+      listen: readable && !speech.speaking && {
+        label: 'Read the study-language sentence on this card aloud with a voice installed on this PC. Its text stays in the window. '
+          + 'This returns once it starts. Check state.review.speech for a failure, and use review.stop at any time.',
+        args: { slow: { type: 'boolean', optional: true } },
+        // Speakers can be overheard, so the learner decides every time, even though nothing is sent.
+        confirm: `Read this sentence aloud through your speakers?${captioning ? ` ${captionWarning}` : ''}`,
+        // Only one action runs at a time. Waiting for Windows here would keep review.stop out until the audio is ready.
+        run: ({slow}) => { void speech.listen(!!slow); },
+      },
+      stop: !!speech.speaking && { label: 'Stop reading aloud.', run: speech.stop },
+      voice: voices.length > 1 && {
+        label: 'Choose the installed voice for this language. Nothing is read aloud.',
+        args: { name: { type: 'string', enum: labels } },
+        run: ({name}) => speech.setVoice(voices[labels.indexOf(name)].id),
+      },
+      checkVoices: speech.supported && (lacksVoice(speech) || (speech.error === 'failed' && !speech.voices)) && {
+        label: 'Look again for an installed voice, after the learner adds one in Windows Settings. Nothing is read aloud.', run: checkVoices,
+      },
       tab: {
         label: 'Choose a feedback tool.',
         args: { tab: { type: 'string', enum: [...(mapOnly ? [] : ['Notes']), 'Word by word', 'Dictionary'] } },
@@ -192,6 +249,8 @@ export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMove
       <MarkedLine text={text} side={side} changes={changes} view={view} links={links} />
     </p>
   );
+  const readAloud = <ReadAloud speech={speech} labels={labels} text={studyText} lang={studyLang} check={check}
+    onListen={listen} onCheck={() => void checkVoices()} />;
   return (
     <div className="grid grid-cols-1 items-start gap-3 @min-[780px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] @min-[780px]:gap-4">
       <div className="min-w-0 space-y-3 @min-[780px]:sticky @min-[780px]:top-4">
@@ -209,6 +268,7 @@ export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMove
               </div>}
             </div>
             {line(sentence, 'source')}
+            {toEnglish && readAloud}
           </section>
           {!correct && !mapOnly && <section className="p-3 @min-[440px]:p-4">
             <AnswerHeading spoken={spoken} />
@@ -226,6 +286,7 @@ export function PracticeReview({feedback, spoken, sourceLang, targetLang, onMove
               </div>
             </div>
             {line(translation, 'replacement')}
+            {!toEnglish && readAloud}
           </section>
         </article>
         {feedback.explanation && <p role="status" className="flex items-start gap-2 px-1 text-sm leading-relaxed text-blue-950 [overflow-wrap:anywhere]">

@@ -16,11 +16,14 @@ interface Options {
   replies?: (string | Promise<string>)[];
   openRouterApiKey?: string;
   onInfographic?: (feedback: unknown) => Promise<boolean>;
+  /** Voices installed in Windows. Naming any, even none, also runs the review card itself, with a speaker that is never real. */
+  voices?: {id: string; name: string}[];
 }
 
 // Tests can open several windows in turn, so each one restores what was there before the first.
 const globals = globalThis as Record<string, unknown>;
 const outside = globals.window;
+const outsideAudio = globals.Audio;
 
 // Practice's own parts run here. Everything else stays an element, and is drawn only for text().
 const parts = new Set(['PracticeInbox', 'PracticeHistory', 'HistoryRow', 'PracticeNotices', 'SaveAgain',
@@ -60,13 +63,31 @@ export function openHistory(files: Files, notify = () => {}, fault = () => {}) {
 }
 
 /** The real Practice view, hook, runner and stores in one window. Only the disk, OpenRouter and native prompts are synthetic. */
-export function practice(t: TestContext, {rows = [], files = new Map(), replies = [], openRouterApiKey = '', onInfographic}: Options = {}) {
+export function practice(t: TestContext, {rows = [], files = new Map(), replies = [], openRouterApiKey = '', onInfographic, voices}: Options = {}) {
   const main = new HookHost();
   // The bundle reads its hooks from this one object. Pointing it at another host is how a part gets its own state.
   const {react} = main;
   const mainHooks = {...react};
   const calls: {system?: string; messages: unknown}[] = [];
-  const {appControls, TranslationPractice} = loadHooks<typeof import('./studyControlsFixture')>('tests/helpers/studyControlsFixture.ts', main, {}, {
+  const speech = {
+    /** What was asked of Windows, in order. `wav` answers each one, so a test can hold it back. */
+    requests: [] as {lang: string; text: string; voice?: string | null; slow: boolean}[],
+    wav: async () => new ArrayBuffer(64),
+    installed: async () => [...voices ?? []],
+    settings: new Map<string, unknown>(),
+    speakers: [] as {paused: boolean; onended?: () => void}[],
+    playing: () => speech.speakers.filter(speaker => !speaker.paused).length,
+  };
+  const native = !voices ? {} : {
+    invoke: async (command: string, args: any) => {
+      if (command === 'speech_voices') return speech.installed();
+      if (command !== 'speech_synthesize') throw new Error(`Unexpected command ${command}`);
+      speech.requests.push(args);
+      return speech.wav();
+    },
+  };
+  const running = voices ? new Set([...parts, 'PracticeReview', 'ReadAloud']) : parts;
+  const {appControls, TranslationPractice} = loadHooks<typeof import('./studyControlsFixture')>('tests/helpers/studyControlsFixture.ts', main, native, {
     ai: {
       APICallError: {isInstance: () => false}, RetryError: {isInstance: () => false},
       streamText: ({system, messages}: {system?: string; messages: unknown}) => {
@@ -89,7 +110,22 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   const history: Record<string, (...args: any[]) => unknown> = {...store};
   const questions: string[] = [];
   const answers: boolean[] = [];
+  globals.Audio = class {
+    paused = true;
+    constructor() { speech.speakers.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+    removeAttribute() {}
+    load() {}
+  };
   globals.window = {
+    ...(voices && {
+      miteiru: {platform: 'win32'},
+      miteiruStore: {
+        get: async (key: string, fallback: unknown) => speech.settings.has(key) ? speech.settings.get(key) : fallback,
+        set: async (key: string, value: unknown) => { speech.settings.set(key, value); },
+      },
+    }),
     confirm: (question: string) => { questions.push(question); return answers.shift() ?? false; },
     backend: {
       invoke: async (channel: string, ...args: unknown[]) => {
@@ -144,7 +180,7 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
     if (Array.isArray(node)) return node.map((child, index) => mount(child, `${path}/${child?.key ?? index}`, seen));
     if (!React.isValidElement<any>(node)) return node;
     const {type, props} = node as Element;
-    if (typeof type === 'function' && parts.has(type.name)) {
+    if (typeof type === 'function' && running.has(type.name)) {
       const id = `${path}/${type.name}`;
       seen.add(id);
       if (!hosts.has(id)) hosts.set(id, new HookHost());
@@ -164,6 +200,8 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
     for (const host of [...hosts.values(), main]) run(host, () => host.dispose());
     if (outside === undefined) delete globals.window;
     else globals.window = outside;
+    if (outsideAudio === undefined) delete globals.Audio;
+    else globals.Audio = outsideAudio;
   });
 
   // A view that has just opened starts loading in its first render.
@@ -198,6 +236,12 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   const state = (scope = 'practice') => inspect().state[scope] as Record<string, any>;
   const has = (id: string) => inspect().controls.some(control => control.id === id);
   const inputs = (id: string) => inspect().controls.find(control => control.id === id)?.inputs as Record<string, any>;
+  /** Another window of the app opens over the page. Returns how to close it. */
+  const openWindow = (scope: string) => {
+    const key = Symbol();
+    appControls.register(key, {scope, modal: true, state: {}, actions: {}});
+    return () => appControls.register(key, null);
+  };
   const type = (value: string) => change('practice-attempt', value);
   const say = (attempt: string, approve = false) => act('practice.try', {card: state().card, attempt, spoken: true}, approve);
   /** An assistant's review of the request with this id. */
@@ -208,7 +252,7 @@ export function practice(t: TestContext, {rows = [], files = new Map(), replies 
   };
   render();
   return {
-    rows, files, props, prompts, focus, page, calls, disk, store, history, invoked, questions, answers, queue,
-    render, text, find, button, press, change, type, act, inspect, state, has, inputs, say, reply,
+    rows, files, props, prompts, focus, page, calls, speech, disk, store, history, invoked, questions, answers, queue,
+    render, text, find, button, press, change, type, openWindow, act, inspect, state, has, inputs, say, reply,
   };
 }

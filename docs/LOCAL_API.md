@@ -270,6 +270,14 @@ Use `inbox.open` to [resume a waiting check](TRANSLATION_PRACTICE.md#resume-a-wa
 
 The pending queue has 50 slots. Completed work frees a slot and stays in the local profile. Inbox shows all pending requests and up to 50 recent replies. Use History to browse older ones. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The request tools cannot read unsubmitted drafts, replaced answers or completed reviews.
 
+#### Listen to a Practice sentence
+
+On Windows, open a review or word map and call `inspect_app`. Read `state.review.speech`. With `available: true`, call `app_action` with the current instance, `id` of `review.listen` and `inputs` of `{"slow":true}` for 0.8× speed, or `{}` for normal speed. The learner decides at the speaker prompt each time. Only the visible study sentence can be read. No arbitrary text, audio or approval parameter is accepted.
+
+The reply can arrive during preparation. Inspect `speaking` for `normal`, `slow` or `null`. Use `review.stop` to cancel immediately, then verify `null`. A completed action alone cannot confirm that the learner heard anything. If `failed` is true, inspect `error` for `no-voice`, `too-long` or `failed`. Use `review.checkVoices` when offered after installing a voice. For multiple voices use a name from `review.voice` with `{"name":"<listed name>"}` and check `state.review.voice`. Changing voices does not speak.
+
+The [isolated test](../scripts/testAppMcp.mjs) silently decodes fixed Windows voice samples and checks speaker prompts on synthetic reviews. `app.testSpeech` exists only in the hidden, muted test profile. It never plays sound.
+
 #### Open saved Practice work
 
 1. From Study use `study.view` with `{"view":"history"}` or run `practice.history` from a Practice card. Wait for `state.history.loading` to clear. A failed load leaves the file intact.

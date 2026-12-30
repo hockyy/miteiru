@@ -42,6 +42,15 @@ export function seedPrivateHistory(profile) {
       }
     };
     const perform = async (action, args) => { await act(action, args); redacted(getSnapshot()); };
+    const checkListening = async () => {
+      if (process.platform !== 'win32') return;
+      await waitFor(s => s.state.review?.speech?.available || s.state.review?.speech?.failed, 'private voice status');
+      const {speech} = getSnapshot().state.review;
+      redacted(getSnapshot());
+      assert.equal(speech.speaking, null);
+      if (speech.available) assert.ok(control('review.listen').requiresDecision);
+      else assert.equal(speech.error, 'no-voice');
+    };
     const browse = async () => {
       await perform('practice.history');
       await waitFor(s => s.state.history && !s.state.history.loading, 'loaded private practice history');
@@ -68,6 +77,7 @@ export function seedPrivateHistory(profile) {
     assert.equal(practice.shownTry, 2);
     assert.equal(practice.feedback.correct, true);
     assert.equal(practice.feedback.words, 1);
+    await checkListening();
     await perform('practice.showTry', {number: 1});
     assert.equal(getSnapshot().state.practice.feedback.correct, false);
     assert.equal(getSnapshot().state.practice.feedback.words, 1);
@@ -85,6 +95,7 @@ export function seedPrivateHistory(profile) {
     await browse();
     await perform('history.open', {id, map: true});
     assert.equal(getSnapshot().state.review.mapOnly, true);
+    await checkListening();
     assert.equal(getSnapshot().state.practice.feedback.words, 1);
     assert.equal(getSnapshot().state.practice.maps, 2);
     assert.equal(getSnapshot().state.practice.shownMap, 2);

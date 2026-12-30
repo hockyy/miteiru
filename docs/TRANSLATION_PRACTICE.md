@@ -16,6 +16,14 @@ An assistant can send a typed answer or a transcript to the sentence already on 
 
 After a review, choose **Say it again** to keep the marks on your last attempt, cover the suggested translation and start with an empty answer. Choose **Peek** to check the suggestion. The card keeps up to ten reviewed attempts in one Inbox row. Replacing a pending answer retires that request. Older reviews stay available. If you edit or move away while waiting, look for the reply in **Inbox**. OpenRouter reviews are separate.
 
+### Listen to a review on Windows
+
+On a review or word map, choose **Listen** under the study-language sentence or **Slow** for 0.8× speed. For a translation into English you hear the original. In the other direction you hear the suggested translation. Use **Stop** while the voice prepares or speaks. Switching tries, covering the answer, opening an explanation or leaving the card stops the sound.
+
+This uses installed Windows voices and keeps the audio in memory. For a missing voice, open **Windows Settings → Time & language → Speech → Add voices** and choose the matching language and region. Return to the card and choose **Check again**. With several matching voices you can pick one per language. Sentences can be up to 500 characters.
+
+Anyone nearby may hear the sentence. Live captions may pick up the PC's sound and show it to paired viewers. When captions are starting or running, Miteiru asks before playing. [Assistant requests](LOCAL_API.md#listen-to-a-practice-sentence) always ask.
+
 ### Saved history
 
 Open **Study a text → Inbox** in the same language and Windows profile. Choose **Review** for a completed check or **Translate** for a generated sentence. The review lets you switch between tries. Replaced answers stay under **Earlier answers** without a grade. An assistant can select a review with `practice.showTry` and `{"number":1}` for the first one. Verify `state.practice.shownTry` after switching.
