@@ -1,8 +1,9 @@
+import {request} from "node:http";
 import {runningApps, type RunningApp} from "./profile";
 
 /**
  * Tool calls the headless server hands to a running Miteiru (docs/LOCAL_API.md, POST /mcp): open_video,
- * the app's practice inbox and set_word_levels, so the window shows the change at once. Everything else
+ * its window controls, the practice inbox and set_word_levels. Everything else
  * the headless server answers itself, with the same code.
  */
 export type ProxyOutcome =
@@ -17,7 +18,20 @@ const CALL_TIMEOUT_MS = 130_000;
 
 type Fetch = (url: string, init: {method: string; headers: Record<string, string>; body: string; signal: AbortSignal}) => Promise<{status: number; text(): Promise<string>}>;
 
-export const createAppProxy = (dirs: string[], {fetcher = fetch as unknown as Fetch, apps = runningApps}: {fetcher?: Fetch; apps?: (dirs: string[]) => RunningApp[]} = {}) => {
+// A system HTTP proxy or a redirect must never receive the registration token.
+const localRequest: Fetch = (url, {body, ...options}) => new Promise((resolve, reject) => {
+  const req = request(url, {...options, agent: false}, response => {
+    let text = "";
+    response.setEncoding("utf8");
+    response.on("data", chunk => { text += chunk; });
+    response.on("error", reject);
+    response.on("end", () => resolve({status: response.statusCode ?? 0, text: async () => text}));
+  });
+  req.on("error", reject);
+  req.end(body);
+});
+
+export const createAppProxy = (dirs: string[], {fetcher = localRequest, apps = runningApps}: {fetcher?: Fetch; apps?: (dirs: string[]) => RunningApp[]} = {}) => {
   let nextId = 1;
 
   const post = async (app: RunningApp, name: string, args: Record<string, unknown>) => {
@@ -37,6 +51,14 @@ export const createAppProxy = (dirs: string[], {fetcher = fetch as unknown as Fe
     for (const app of apps(dirs)) {
       let reply: {status: number; text: string};
       try {
+        if (name === "set_word_levels" && Array.isArray(args.words) && args.words.some(word => word.level === "new")) {
+          // Older apps accept removals without asking. Never send that write to such an app.
+          const check = await post(app, "inspect_app", {});
+          if (check.status === 401) continue;
+          if (check.status !== 200 || !JSON.parse(check.text)?.result?.structuredContent?.instance) {
+            return {answered: true, error: "Open a Miteiru version with window controls to approve removing saved words."};
+          }
+        }
         reply = await post(app, name, args);
       } catch {
         // Nothing listens there (it closed), or it took too long: try the other build's app.

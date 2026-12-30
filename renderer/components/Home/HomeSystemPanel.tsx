@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '../Utils/Button';
 import { FontPicker } from '../Utils/FontPicker';
 import { useAppFont } from '../../hooks/useAppFont';
+import {useAppControls} from '../../hooks/useAppControls';
 import { useStoreData } from '../../hooks/useStoreData';
 import { useUpdateState } from '../../hooks/useUpdateState';
 import { checkForUpdate, installUpdate, UPDATE_SETTING_KEY, updatesSupported, type UpdateState } from '../../platform/updates';
@@ -54,13 +55,27 @@ interface HomeSystemPanelProps extends MediaToolsProps {
   cacheCheckMessage: string;
   showCacheStatus: boolean;
   onRemoveDictCaches: () => void;
+  onApprovedClear: () => Promise<void>;
+  languageBusy: boolean;
 }
 
 /** The interface font, for every screen. Subtitle fonts are set per subtitle in the video settings. */
-const AppearancePanel = () => {
-  const [appFont, setAppFont] = useAppFont();
+const AppearancePanel = ({visible}: {visible: boolean}) => {
+  const [open, setOpen] = useState(true);
+  const [appFont, setAppFont, loaded] = useAppFont();
+  const fonts = APP_FONT_OPTIONS.filter(option => !option.requires);
+  useAppControls(visible ? {
+    scope: 'appearance', state: {open, font: APP_FONT_OPTIONS.find(option => option.value === appFont)?.label},
+    actions: {
+      toggle: {label: 'Expand or collapse Appearance', run: () => setOpen(!open)},
+      font: open && loaded && {
+        label: 'Change the app font', args: {font: {type: 'string', enum: fonts.map(option => option.label)}},
+        run: ({font}) => setAppFont(fonts.find(option => option.label === font)!.value)
+      }
+    }
+  } : null);
   return (
-    <details className={HOME_INNER_PANEL} open>
+    <details className={HOME_INNER_PANEL} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Appearance</summary>
       <div className="space-y-2 bg-blue-50 px-3 py-2.5 text-sm text-blue-900">
         <div className="font-bold">Miteiru font</div>
@@ -86,7 +101,8 @@ const updateStatus = (state: UpdateState): string => {
 };
 
 /** Updates from GitHub Releases (platform/updates.ts): the start-up check, and a manual one. */
-const UpdatesPanel = () => {
+const UpdatesPanel = ({visible}: {visible: boolean}) => {
+  const [open, setOpen] = useState(false);
   const state = useUpdateState();
   const [checkOnStart, setCheckOnStart] = useStoreData<boolean>(UPDATE_SETTING_KEY, true);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -94,8 +110,19 @@ const UpdatesPanel = () => {
     updatesSupported().then(setSupported);
   }, []);
   const busy = state.kind === 'checking' || state.kind === 'downloading' || state.kind === 'installing';
+  useAppControls(visible ? {
+    scope: 'updates', state: {open, supported, status: state.kind, checkOnStart},
+    actions: {
+      toggle: {label: 'Expand or collapse Updates', run: () => setOpen(!open)},
+      check: open && supported && !busy && {label: 'Check for updates', confirm: 'Check GitHub for Miteiru updates?', run: () => checkForUpdate()},
+      onStart: open && supported && {
+        label: 'Check for updates when Miteiru starts', args: {value: {type: 'boolean'}},
+        confirm: 'Change whether Miteiru checks for updates on startup?', run: ({value}) => setCheckOnStart(value)
+      }
+    }
+  } : null);
   return (
-    <details className={HOME_INNER_PANEL}>
+    <details className={HOME_INNER_PANEL} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Updates</summary>
       <div className="space-y-2 bg-blue-50 px-3 py-2.5 text-sm text-blue-900">
         {supported === false ? (
@@ -131,9 +158,28 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
   cacheCheckMessage,
   showCacheStatus,
   onRemoveDictCaches,
+  onApprovedClear,
+  languageBusy,
   ...mediaTools
 }) => {
   const {toolsCheckDetails, toolsCheckInProgress} = mediaTools;
+  const [open, setOpen] = useState(false);
+  const [tools, setTools] = useState(false);
+  const [troubleshooting, setTroubleshooting] = useState(false);
+  useAppControls({
+    scope: 'system', state: {open, tools, troubleshooting},
+    actions: {
+      open: !open && {label: 'Show Settings and tools', run: () => setOpen(true)},
+      close: open && {label: 'Collapse Settings and tools', run: () => setOpen(false)},
+      tools: open && {label: 'Expand or collapse Optional media tools', run: () => setTools(!tools)},
+      checkTools: open && tools && !toolsCheckInProgress && {label: 'Check optional media tools', run: mediaTools.onRefreshTools},
+      troubleshooting: open && {label: 'Expand or collapse Troubleshooting', run: () => setTroubleshooting(!troubleshooting)},
+      clearCache: open && troubleshooting && !isRemovingCache && !languageBusy && {
+        label: 'Clear old dictionary files', confirm: 'Remove old dictionary files? Your words and notes stay.',
+        run: onApprovedClear
+      }
+    }
+  });
   const rows = capabilityRows(toolsCheckDetails);
   const checked = Boolean(toolsCheckDetails);
   const allFound = checked && rows.every((row) => row.found);
@@ -145,7 +191,7 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
         ? 'Optional media tools available'
         : 'Local playback ready';
   return (
-  <details className={`${HOME_SHELL} group`}>
+  <details className={`${HOME_SHELL} group`} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className={`${HOME_SECTION_LABEL} flex cursor-pointer list-none items-center justify-between gap-3 rounded-t-3xl [&::-webkit-details-marker]:hidden`}>
       <span>Settings &amp; tools</span>
       <span className="text-[11px] font-semibold normal-case tracking-normal text-blue-800 group-open:hidden">
@@ -169,16 +215,16 @@ export const HomeSystemPanel: React.FC<HomeSystemPanelProps> = ({
         </a>
       </div>
 
-      <AppearancePanel/>
+      <AppearancePanel visible={open}/>
 
-      <UpdatesPanel/>
+      <UpdatesPanel visible={open}/>
 
-      <details className={HOME_INNER_PANEL}>
+      <details className={HOME_INNER_PANEL} open={tools} onToggle={event => setTools(event.currentTarget.open)}>
         <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Optional media tools</summary>
         <div className="px-3 py-2.5"><MediaTools {...mediaTools}/></div>
       </details>
 
-      <details className={HOME_INNER_PANEL}>
+      <details className={HOME_INNER_PANEL} open={troubleshooting} onToggle={event => setTroubleshooting(event.currentTarget.open)}>
         <summary className={`${HOME_INNER_LABEL} cursor-pointer rounded-t-2xl`}>Troubleshooting</summary>
         <div className="space-y-2 bg-blue-50 px-3 py-2.5 text-sm text-blue-900">
           <p className="text-[12px] text-blue-800">

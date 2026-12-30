@@ -1,7 +1,8 @@
 import {BrowserWindow, ipcMain} from "../../renderer/platform/backend/shims/desktop";
 import {runtime} from "../../renderer/platform/backend/shims/runtime";
 import {createPracticeInbox} from "./practiceInbox";
-import {declineOpenRequest, takeOpenRequest} from "./windowRequests";
+import {declineOpenRequest, pendingOpenTicket, takeOpenRequest} from "./windowRequests";
+import {createAppRequests} from "./appRequests";
 
 /**
  * The program path as one shell word. Windows paths can't hold a double quote; on macOS and Linux a
@@ -23,11 +24,18 @@ export const assistantConnectInfo = (command: string, platform: string = process
     : null
 });
 
+export const registerAppControls = () => {
+  const controls = createAppRequests(request => BrowserWindow.getAllWindows()[0].webContents.send("assistant:control", request));
+  ipcMain.handle("assistant:control-result", (_event, reply) => controls.receive(reply));
+  return controls.request;
+};
+
 export const registerAssistantHandlers = () => {
   // The video page asks once it can open a video, and again on each assistant:open-video event.
-  ipcMain.handle("assistant:take-open-request", async () => takeOpenRequest());
+  ipcMain.handle("assistant:pending-video", () => pendingOpenTicket());
+  ipcMain.handle("assistant:take-open-request", (_event, ticket) => takeOpenRequest(ticket));
   // A page holding typed text asked the learner first, and they chose to stay.
-  ipcMain.handle("assistant:decline-open-request", async () => declineOpenRequest());
+  ipcMain.handle("assistant:decline-open-request", (_event, ticket) => declineOpenRequest(ticket));
   // The AppImage path when running from one, else this executable (src-tauri/src/sys/info.rs).
   ipcMain.handle("assistant:connect-info", async () => assistantConnectInfo(runtime.mcpCommand || runtime.exePath));
 

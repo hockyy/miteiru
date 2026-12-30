@@ -17,6 +17,7 @@ import {
 import {isTextEntryTarget} from "../utils/keyboardTargets";
 import useLearningState from "../hooks/useLearningState";
 import useLearningKeyBind from "../hooks/useLearningKeyBind";
+import {useAppControls} from "../hooks/useAppControls";
 import {
   HOME_BODY,
   HOME_HEADER,
@@ -57,6 +58,7 @@ const VocabFlashCards: React.FC = () => {
   const [reviewedCount, setReviewedCount] = useState(0);
   const [index, setIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
   const currentWord = deck[index] ?? null;
 
   const {
@@ -66,11 +68,15 @@ const VocabFlashCards: React.FC = () => {
     savedWords,
   } = useLearningState(lang);
 
+  // A remote set_word_levels reloads the saved list. Hold that update until the learner
+  // finishes the current note, since replacing its card also unmounts the editor.
+  const displayedWords = useRef<typeof savedWords>(null);
   // The cards are the saved words useLearningState has loaded for this language (one load, shared;
   // this page used to load all of them a second time). Answers are saved without reloading them,
   // so the sitting's deck is built once.
   useEffect(() => {
-    if (!lang || !savedWords) return;
+    if (!lang || !savedWords || editingNote || displayedWords.current === savedWords) return;
+    displayedWords.current = savedWords;
     // Most overdue first.
     const sorted = (Object.entries(savedWords) as SortedVocabEntry[])
       .sort((a, b) => a[1].updTime - b[1].updTime);
@@ -78,11 +84,12 @@ const VocabFlashCards: React.FC = () => {
     setSortedVocab(sorted);
     setDeck(due);
     setIndex(0);
+    setShowAnswer(false);
     setReviewedCount(0);
     setReviewAll(false);
     setFinished(sorted.length > 0 && due.length === 0);
     setLoaded(true);
-  }, [lang, savedWords]);
+  }, [lang, savedWords, editingNote]);
 
   // Cards are kept per language, and the language is chosen on Home.
   const noLanguage = tokenizerModeLoaded && !lang;
@@ -129,6 +136,31 @@ const VocabFlashCards: React.FC = () => {
   }, [currentWord, finished, showAnswer, handleAnswer]);
 
   const nextReview = finished ? nextReviewText(sortedVocab, Date.now()) : null;
+
+  const card = !finished && loaded ? currentWord : null;
+  useAppControls({
+    scope: 'flash',
+    state: {
+      lang, loaded, noLanguage, total: sortedVocab.length, reviewAll, reviewedCount, finished, nextReview,
+      deckSize: deck.length, card: card ? index + 1 : null, word: card?.[0] ?? null,
+      answerShown: !!card && showAnswer,
+    },
+    actions: {
+      video: loaded && !sortedVocab.length && {label: 'Open a video', leavesPage: true, run: () => router.push('/video')},
+      reviewMore: finished && !!sortedVocab.length && {label: 'Review all words', run: reviewMore},
+      reveal: !!card && !showAnswer && {label: 'Show answer', run: () => setShowAnswer(true)},
+      grade: !!card && showAnswer && {
+        label: 'Grade this card and schedule review in 1, 3 or 7 days',
+        args: {difficulty: {type: 'string', enum: ['hard', 'good', 'easy']}},
+        run: ({difficulty}) => handleAnswer(difficulty),
+      },
+      banish: !!card && showAnswer && {
+        label: 'Banish this card for a year',
+        confirm: 'Hide this flashcard from review for a year?',
+        run: () => handleAnswer('banish'),
+      },
+    },
+  });
 
   const customComponent = useMemo(() => {
     if (!currentWord) return null;
@@ -253,6 +285,7 @@ const VocabFlashCards: React.FC = () => {
                       setLearningLevel={setLearningLevel}
                       getLearningState={getLearningState}
                       showMeaning={showAnswer}
+                      onNoteEditingChange={setEditingNote}
                   />
               )
           )}

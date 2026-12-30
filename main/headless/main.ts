@@ -182,13 +182,18 @@ export const startHeadless = async (options: HeadlessOptions): Promise<void> => 
 
   const callTool: ToolCall = async (name, args) => {
     const practice = name === "list_practice_requests" || name === "answer_practice_request";
-    if (setupError && !practice) throw new ToolError(setupError, 503);
-    if (name === "open_video" || practice) {
+    const windowTool = name === "inspect_app" || name === "app_action";
+    if (setupError && !practice && !windowTool) throw new ToolError(setupError, 503);
+    if (name === "open_video" || practice || windowTool) {
+      if (windowTool && !proxy) throw new ToolError("App controls require a running Miteiru and proxying enabled.", 409);
       if (practice && !proxy) throw new ToolError("The practice inbox needs the running app. Start the server without --no-proxy.", 409);
       const outcome = proxy ? await proxy.call(name, args) : {answered: false as const, reason: "not-open" as const};
       log(`${name}: ${"reason" in outcome ? `no running Miteiru took it (${outcome.reason})` : "handed to the running Miteiru"}`);
       if (practice && "reason" in outcome && outcome.reason === "unknown-tool") {
         throw new ToolError("The running Miteiru needs an update to support the practice inbox.", 409);
+      }
+      if (windowTool && "reason" in outcome && outcome.reason === "unknown-tool") {
+        throw new ToolError("This running Miteiru version does not support app controls.", 409);
       }
       if (!outcome.answered) return tools[name](args);
       if (outcome.error) throw new ToolError(outcome.error, 409);

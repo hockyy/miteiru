@@ -1,6 +1,7 @@
-import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { Button } from '../Utils/Button';
+import { useAppControls } from '../../hooks/useAppControls';
 import { hasUserNoteContent, normalizeUserNoteEntry, type MiteiruUserEntry, type UserNoteExample } from '../../hooks/useUserNotes';
 import { langpackNote } from '../../platform/languagePacks';
 import { studyNoteView } from '../../../main/dictionary/studyPacks';
@@ -18,6 +19,8 @@ import {
 } from './meaningBoxTheme';
 
 interface UserNotesSectionProps {
+  popup?: boolean;
+  onEditingChange?: (editing: boolean) => void;
   term: string;
   lang: string;
   displayLang?: string;
@@ -76,6 +79,8 @@ const NoteSection = ({
 );
 
 export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
+  popup,
+  onEditingChange,
   term,
   lang,
   displayLang = lang,
@@ -114,6 +119,11 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
     return copy;
   }, [displayLang, mandarin, packed, showingPack, term, traditional, userNote]);
   const isEditing = !!editing;
+  useLayoutEffect(() => {
+    if (!isEditing || !onEditingChange) return;
+    onEditingChange(true);
+    return () => onEditingChange(false);
+  }, [isEditing, onEditingChange]);
   const draft = editing ?? selected ?? emptyUserNote();
   const focusTerm = mandarin ? draft.exampleFocus?.term ?? term : showingPack ? packed.matchedTerm || term : term;
   const exampleLang = mandarin ? draft.exampleFocus?.script ?? lang : lang;
@@ -147,6 +157,18 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
     setEditing(null);
     setSaveError('');
   }, []);
+
+  const handleDelete = async () => {
+    setSaving(true);
+    try {
+      await onDelete();
+      handleCancel();
+    } catch {
+      setSaveError('Could not delete your note. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const boldCurrentTerm = useCallback((text: string) => {
     if (!text || typeof text !== 'string') return '';
@@ -220,6 +242,84 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
     () => (isEditing ? draft.examples : draft.examples.filter((example) => !isInflectionExample(example.meaning))),
     [draft.examples, isEditing],
   );
+
+  // While editing, only note operations are available. A new lookup, review grade or
+  // close would otherwise unmount this editor and silently discard the learner's text.
+  const writable = !isLoading && !readFailed && !isGenerating && !saving;
+  const canEdit = !isEditing && writable && !(hasSavedNote && showingPack);
+  const editingNow = isEditing && writable;
+  useAppControls({
+    scope: 'note', modal: isEditing ? 'lookup.note' : popup && 'lookup',
+    dirty: isEditing ? 'Unsaved personal note' : undefined,
+    state: {
+      term, open, isEditing, isLoading, isGenerating, saving, saveError, readFailed, showingPack, hasSavedNote,
+      // Only bundled lessons are public. Never serialize a saved note, draft or private
+      // related term, even in an action's input choices.
+      ...(open && !isLoading && showingPack && !isEditing && {
+        definition: draft.definition.slice(0, 2000), usageNote: draft.usageNote.slice(0, 2000),
+        grammar: draft.grammar?.slice(0, 2000), funFact: draft.funFact.slice(0, 2000),
+        examples: visibleExamples.slice(0, 12).map(example => ({
+          sentence: example.sentence.slice(0, 1000), meaning: example.meaning.slice(0, 1000),
+        })),
+        relatedTerms: draft.relatedTerms.slice(0, MAX_RELATED_TERMS), exampleLang,
+      }),
+    },
+    actions: {
+      toggle: !isEditing && {label: 'Expand or collapse My Notes', run: toggleOpen},
+      preview: !isEditing && !!packed && hasSavedNote && {
+        label: 'Switch between the study pack and saved copy', run: () => { setPreview(!preview); setOpen(true); },
+      },
+      traditional: open && !isEditing && mandarin && showingPack && !!packed.traditional && {
+        label: 'Traditional characters', args: {value: {type: 'boolean'}}, run: ({value}) => setTraditional(value),
+      },
+      related: popup && open && !isEditing && showingPack && draft.relatedTerms.length > 0 && {
+        label: 'Look up a related term',
+        args: {term: {type: 'string', enum: draft.relatedTerms.slice(0, MAX_RELATED_TERMS)}},
+        run: ({term}) => onNavigateToTerm(term),
+      },
+      edit: canEdit && {label: 'Edit a personal note', run: startEditing},
+      generate: canEdit && {
+        label: 'Generate and save a personal note',
+        confirm: 'Send this word to OpenRouter and its model provider and replace any saved note? Usage may cost money.',
+        run: () => { setOpen(true); return onAIGenerate(); },
+      },
+      field: editingNow && {
+        label: 'Replace one field of the draft',
+        args: {
+          field: {type: 'string', enum: ['definition', 'usageNote', 'grammar', 'funFact']},
+          value: {type: 'string', maxLength: 2000},
+        },
+        confirm: 'Replace a field in your unsaved note?',
+        run: ({field, value}) => updateDraft({[field]: value}),
+      },
+      example: editingNow && {
+        label: 'Add an example to the draft',
+        confirm: 'Add an example to your unsaved note?',
+        args: {sentence: {type: 'string', minLength: 1, maxLength: 1000}, meaning: {type: 'string', maxLength: 1000, optional: true}},
+        run: ({sentence, meaning = ''}) => {
+          if (!sentence.trim()) throw new Error('Enter a sentence.');
+          handleAddExample({sentence, meaning});
+        },
+      },
+      addRelated: editingNow && draft.relatedTerms.length < MAX_RELATED_TERMS && {
+        label: 'Add a related term to the draft',
+        confirm: 'Add a related term to your unsaved note? Filling the last slot discards any unadded term in the field.',
+        args: {term: {type: 'string', minLength: 1, maxLength: 100}},
+        run: ({term}) => {
+          if (!term.trim()) throw new Error('Enter a related term.');
+          handleAddRelatedTerm(term);
+        },
+      },
+      save: editingNow && {
+        label: 'Save your draft', confirm: 'Save this draft and replace any saved note? Unadded examples and related terms will be lost.',
+        run: handleSave,
+      },
+      cancel: editingNow && {label: 'Cancel editing', confirm: 'Discard your unsaved note changes?', run: handleCancel},
+      delete: editingNow && hasSavedNote && {
+        label: 'Delete your saved note', confirm: 'Delete this saved note and discard your unsaved changes?', run: handleDelete,
+      },
+    },
+  });
 
   return (
     <section className={MEANING_SECTION}>
@@ -534,17 +634,9 @@ export const UserNotesSection: React.FC<UserNotesSectionProps> = ({
               <button
                 type="button"
                 className="text-sm font-bold text-red-700 hover:text-red-800"
-                onClick={async () => {
+                onClick={() => {
                   if (!confirm(`Delete your saved note for "${term}"?`)) return;
-                  setSaving(true);
-                  try {
-                    await onDelete();
-                    handleCancel();
-                  } catch {
-                    setSaveError('Could not delete your note. Please try again.');
-                  } finally {
-                    setSaving(false);
-                  }
+                  void handleDelete();
                 }}
                 disabled={saving}
               >

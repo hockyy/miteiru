@@ -4,8 +4,10 @@ export type UserDictionaryEntry = {surface: string; reading: string; meaning: st
 
 export function useUserDictionary(lang: string) {
   const [entries, setEntries] = useState<UserDictionaryEntry[]>([]);
+  const [loadedLanguage, setLoadedLanguage] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
+    setLoadedLanguage('');
     if (!lang) { setEntries([]); setError(''); return; }
     let disposed = false;
     let version = 0;
@@ -16,6 +18,7 @@ export function useUserDictionary(lang: string) {
         if (disposed || version !== run) return;
         if (!result.ok) throw new Error(result.error || 'Could not read your dictionary.');
         setEntries(result.entries);
+        setLoadedLanguage(lang);
         setError('');
       } catch (failure) { if (!disposed) setError(failure instanceof Error ? failure.message : String(failure)); }
     };
@@ -35,5 +38,5 @@ export function useUserDictionary(lang: string) {
       setError('');
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   }, [lang]);
-  return {entries, error, save, remove};
+  return {entries, error, save, remove, loaded: !!lang && loadedLanguage === lang};
 }

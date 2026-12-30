@@ -5,6 +5,7 @@ import {buildShortcutGroups} from "../../utils/shortcuts";
 import {keyCommandDefinitions} from "../../utils/keyCommands";
 import {formatKeys} from "../../utils/platform";
 import {isTextEntryTarget} from "../../utils/keyboardTargets";
+import {useAppControls} from "../../hooks/useAppControls";
 
 /** The ? key opens and closes the shortcut sheet (not while typing in a field). */
 export const useShortcutSheetKey = (toggle: () => void) => {
@@ -34,6 +35,10 @@ export const ShortcutSheet = ({isOpen, onClose, languageName}: ShortcutSheetProp
       [languageName]
   );
 
+  useAppControls(isOpen ? {
+    scope: 'shortcuts', modal: true, state: {groups},
+    actions: {close: {label: 'Close keyboard shortcuts', run: onClose}},
+  } : null);
   // ModalShell handles Esc (closes the sheet, and only the sheet), focus and the dialog role.
   if (!isOpen) return null;
   return (

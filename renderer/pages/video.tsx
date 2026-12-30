@@ -5,7 +5,7 @@ import {YouTubeVideo} from "../components/VideoPlayer/YouTubeVideo";
 import MiteiruDropzone from "../components/VideoPlayer/MiteiruDropzone";
 import MeaningBox from "../components/Meaning/MeaningBox";
 import {EnglishMeaning} from "../components/Meaning/EnglishMeaning";
-import type {EnglishSelection} from "../utils/englishDefinitions";
+import {hasEnglishTranslation, type EnglishSelection} from "../utils/englishDefinitions";
 import {VideoController} from "../components/VideoPlayer/VideoController";
 import Toast from "../components/VideoPlayer/Toast";
 import {Sidebar} from "../components/VideoPlayer/Sidebar";
@@ -17,7 +17,7 @@ import useReadyPlayerCallback from "../hooks/useReadyPlayerCallback";
 import useMiteiruToast from "../hooks/useMiteiruToast";
 import useMeaning from "../hooks/useMeaning";
 import Head from "next/head";
-import {adjustTimeWithShift, getMiteiruAppName, getMiteiruVideoTitle, isLocalPath, isYoutube} from "../utils/utils";
+import {adjustTimeWithShift, getMiteiruAppName, getMiteiruVideoTitle, isLocalPath, isYoutube, SubtitleMode} from "../utils/utils";
 import {activeLineIndicesAt, setGlobalSubtitleId, SubtitleContainer} from "../components/Subtitle/DataStructures";
 import {useStoreData} from "../hooks/useStoreData";
 import {lookupPauseStep} from "../utils/lookupPause";
@@ -67,6 +67,9 @@ import {YoutubeTranscriptionControl} from '../components/VideoPlayer/YoutubeTran
 import {UserDictionaryPanel} from '../components/VideoPlayer/UserDictionaryPanel';
 import {BoxTipsOverlay} from '../components/VideoPlayer/BoxTipsOverlay';
 import {useAssistantOpenVideo} from '../hooks/useAssistantOpenVideo';
+import {useAppControls} from '../hooks/useAppControls';
+import {useCaptionControls} from '../hooks/useCaptionControls';
+import {activeVideoLines, translationWord, waitForPlayer} from '../utils/videoAppControls';
 
 function Video() {
   const {
@@ -488,7 +491,7 @@ function Video() {
     started: videoStarted
   });
   const continueLastVideo = useCallback(() => {
-    if (lastVideo) continueVideo(lastVideo);
+    if (lastVideo) return continueVideo(lastVideo);
   }, [lastVideo, continueVideo]);
   // "Continue" on Home, and "Back to Video" on Study a text, arrive here as /video?continue=1.
   const continueHandled = useRef(false);
@@ -499,6 +502,119 @@ function Video() {
     router.replace('/video', undefined, {shallow: true});
     if (lastVideo && !hasVideo) continueVideo(lastVideo);
   }, [continueRequested, lastVideoLoaded, lastVideo, tokenizerMode, lang, hasVideo, continueVideo, router]);
+
+  const languageReady = tokenizerModeLoaded && !!lang;
+  const ready = hasVideo && !!player && videoStarted && !playbackFailed;
+  const seekable = ready && enableSeeker && Number.isFinite(duration) && duration > 0;
+  const secondaryVisible = showSecondarySub && subtitleMode !== SubtitleMode.Karaoke;
+  const translation = () => activeVideoLines(secondarySub.lines, clock.get(), secondaryShift, secondaryVisible);
+  const observedTime = () => player.observedTime ? player.observedTime() : player.currentTime();
+  const play = async (playing: boolean) => {
+    setIsPlaying(playing ? 1 : 0);
+    await waitForPlayer(() => player.paused() !== playing);
+  };
+  const paidTools = forecast.hasApiKey && (forecast.tipsEnabled || forecast.dictionaryEnabled);
+  const paidNotice = paidTools || generatedAhead.enabled
+    ? 'AI study tools are on. Continuing can send media or subtitles to a paid service. Proceed?' : undefined;
+  const pickerNotice = ['Open the native file picker? You choose which video or subtitles to load.', paidNotice]
+    .filter(Boolean).join(' ');
+  // The popup registers its controls before the lookup-pause effect runs for the first time.
+  const willPauseForLookup = lookupOpen && !lookupState.current.wasOpen && pauseOnLookup && hasVideo && !!isPlaying;
+  const resumeConsent = lookupState.current.pausedByUs || willPauseForLookup ? paidNotice : undefined;
+  useAppControls({
+    scope: 'video',
+    state: {
+      language: lang, languageReady, hasVideo, title: hasVideo ? mediaFileName : null, ready,
+      playbackFailed, durationSeconds: ready && Number.isFinite(duration) ? duration / 1000 : null,
+      get playing() { return ready && !player.paused(); },
+      get seconds() { return ready ? clock.get() : null; },
+      get playerSeconds() { return ready ? observedTime() : null; },
+      controller: showController, settingsOpen: showSidebar, wordsOpen: showVocabSidebar, lookup: meaning || null,
+      audioTrack: mediaInfo.audioTracks.length ? playingAudioIndex : null, subtitleMenu: showSubtitleMenu,
+      subtitleMode: SubtitleMode[subtitleMode], autoPause, pauseOnLookup, learningStyle: Boolean(primaryStyling.learning),
+      get primary() {
+        return {count: primarySub.lines.length, enabled: showPrimarySub, shiftMs: primaryShift,
+          active: activeVideoLines(primarySub.lines, clock.get(), primaryShift, showPrimarySubtitle)};
+      },
+      get secondary() {
+        return {count: secondarySub.lines.length, enabled: showSecondarySub, shiftMs: secondaryShift, active: translation()};
+      },
+      dailyWords: !hasVideo && !isDailyWordsLoading ? dailyWords.map(({word, level}) => ({word, level})) : [],
+      liveCaptions: {supported: liveCaptions.supported, running: liveCaptions.running, starting: liveCaptions.starting},
+      paidTools, generatingSubtitles: generatedAhead.enabled,
+    },
+    actions: {
+      study: languageReady && {label: 'Open Study a text', leavesPage: true, run: () => router.push('/learn')},
+      flash: languageReady && {label: 'Open Flashcards', leavesPage: true, run: () => router.push('/flash')},
+      openFiles: languageReady && {label: 'Ask the learner to choose video or subtitle files in Miteiru', run: openFiles,
+        confirm: pickerNotice},
+      continue: languageReady && !hasVideo && !!lastVideo && {
+        label: 'Continue the last video', run: continueLastVideo, confirm: paidNotice,
+      },
+      play: ready && {label: 'Play', run: () => play(true), confirm: paidNotice},
+      pause: ready && {label: 'Pause', run: () => play(false)},
+      seek: seekable && {label: 'Seek to a position in seconds', confirm: paidNotice,
+        args: {seconds: {type: 'number', minimum: 0, maximum: duration / 1000}},
+        run: async ({seconds}) => {
+          if (clock.isPreviewing()) throw new Error('The learner is using the seek bar.');
+          changeTimeTo(seconds);
+          await waitForPlayer(() => {
+            const observed = observedTime();
+            return observed !== null && Math.abs(observed - seconds) < (player.paused() ? 0.25 : 1);
+          });
+        }},
+      repeat: seekable && showPrimarySubtitle && !primaryCleared && {
+        label: 'Repeat the current subtitle line', confirm: paidNotice, run: () => {
+          if (!activeLineIndicesAt(primarySub.lines, adjustTimeWithShift(clock.get(), primaryShift)).length) {
+            throw new Error('No subtitle line is active.');
+          }
+          backToHead();
+          return play(true);
+        }},
+      step: seekable && isLocalPath(videoSrc.path) && !isYoutube(videoSrc.path) && {
+        label: 'Play a neighboring video in this folder', args: {direction: {type: 'string', enum: ['next', 'previous']}},
+        confirm: 'Open a neighboring video and its matching subtitles from this folder?' + (paidNotice ? ' ' + paidNotice : ''),
+        run: async ({direction}) => {
+          setEnableSeeker(false);
+          if (!await onVideoChangeHandler(direction === 'next' ? 1 : -1)) throw new Error('No video in that direction.');
+        }},
+      controller: hasVideo && {label: 'Show or hide playback controls', args: {show: {type: 'boolean'}},
+        run: ({show}) => setShowController(show)},
+      subtitles: hasVideo && {label: 'Open the Subtitles menu', run: () => setShowSubtitleMenu(true)},
+      showSubtitle: {label: 'Show or hide a subtitle', args: {
+        slot: {type: 'string', enum: ['primary', 'secondary']}, show: {type: 'boolean'},
+      }, run: ({slot, show}) => (slot === 'primary' ? setShowPrimarySub : setShowSecondarySub)(show)},
+      shift: {label: 'Set subtitle timing in milliseconds. Positive values delay the subtitle.', confirm: paidNotice, args: {
+        slot: {type: 'string', enum: ['primary', 'secondary']}, milliseconds: {type: 'integer', minimum: -3600000, maximum: 3600000},
+      }, run: ({slot, milliseconds}) => (slot === 'primary' ? setPrimaryShift : setSecondaryShift)(milliseconds)},
+      lookup: languageReady && !lookupOpen && {label: 'Open the word popup in the study language',
+        args: {word: {type: 'string', maxLength: 120}}, run: ({word}) => {
+          if (!word.trim()) throw new Error('Enter a word to look up.');
+          setMeaning(word.trim());
+        }},
+      english: !lookupOpen && secondaryVisible && hasEnglishTranslation(secondarySub.path, secondarySub.lines) && {
+        label: 'Look up a word in the visible English translation', args: {word: {type: 'string', maxLength: 120}},
+        run: ({word}) => setEnglishWord(translationWord(translation(), word)),
+      },
+      shortcuts: {label: 'Open keyboard shortcuts', run: () => setShowShortcuts(true)},
+      commands: {label: 'Search video commands', run: () => setShowCommandPalette(true)},
+      dictionary: languageReady && {label: 'Open your dictionary', run: () => setShowDictionary(true)},
+      lyrics: hasVideo && {label: 'Open lyrics search', run: () => setShowLyricsSearch(true),
+        confirm: isYoutube(videoSrc.path) ? 'Open lyrics search and request the video title from YouTube?' : undefined},
+      captionSettings: liveCaptions.supported && {label: 'Open live caption settings', run: () => setShowCaptionSettings(true)},
+      captionHistory: liveCaptions.supported && {label: 'Show caption history in Miteiru', run: () => liveCaptions.history.setOpen(true),
+        confirm: 'Show your live caption history in Miteiru?'},
+    },
+  });
+  useCaptionControls(liveCaptions, showCaptionSettings, true);
+  // Keep microphone and application choices and transcript contents in the window.
+  useAppControls(showCaptionSettings || liveCaptions.history.open ? {
+    scope: 'captionPanel', modal: true, state: {panel: showCaptionSettings ? 'settings' : 'history'},
+    actions: {close: {label: 'Close live caption panel', run: () => {
+      setShowCaptionSettings(false);
+      liveCaptions.history.setOpen(false);
+    }}},
+  } : null);
 
   return (
       <React.Fragment>
@@ -512,6 +628,7 @@ function Video() {
           {hasVideo && <VideoTopBar
               onHome={goHome}
               onOpenFiles={openFiles}
+              pickerNotice={pickerNotice}
               onShowMyWords={() => setShowVocabSidebar(old => !old)}
               onShowShortcuts={toggleShortcuts}
               subtitleMenuOpen={showSubtitleMenu}
@@ -533,7 +650,7 @@ function Video() {
               onLearningStyleChange={(enabled) => setPrimaryStyling({...primaryStyling, learning: enabled})}/>}
           <BoxTipsOverlay key={videoSrc.path} tips={forecast.tips} clock={clock} enabled={forecast.tipsEnabled} shiftMs={primaryShift}
                           placement={primaryStyling.positionFromTop ? "middle" : "top"}/>
-          {englishWord && <EnglishMeaning selection={englishWord} onClose={() => setEnglishWord(null)}/>}
+          {englishWord && <EnglishMeaning selection={englishWord} onClose={() => setEnglishWord(null)} resumeConsent={resumeConsent}/>}
           <MeaningBox meaning={meaning} setMeaning={setMeaning} tokenizeMiteiru={tokenizeMiteiru}
                       contextTokens={lookupTokens?.length ? lookupTokens : undefined}
                       contextTranslation={lookupTranslation}
@@ -541,7 +658,7 @@ function Video() {
                       lang={lang} setLearningLevel={setLearningLevel}
                       getLearningState={getLearningState}
                       onBack={canGoBack ? undo : null}
-                      showCloseButton
+                      showCloseButton resumeConsent={resumeConsent}
                       sentenceCopyKey="C"
                       sidebarInsets={{
                         left: showVocabSidebar ? VOCAB_SIDEBAR_WIDTH : "0",
@@ -672,6 +789,7 @@ function Video() {
         />
         <SubtitleSelectionModal
             isOpen={showSubtitleModal}
+            paidNotice={paidNotice}
             onClose={handleCloseModal}
             onSelectPrimary={handleSelectPrimary}
             onSelectSecondary={handleSelectSecondary}
@@ -688,6 +806,8 @@ function Video() {
           asrModel={generatedAhead.asrModel} setAsrModel={generatedAhead.setAsrModel} asrModelOptions={generatedAhead.asrModelOptions}/>
         <MediaTrackSelectionModal
             isOpen={showTrackSelectionModal}
+            paidNotice={paidNotice}
+            pickerNotice={pickerNotice}
             onClose={handleCloseTrackSelectionModal}
             onConfirm={handleMediaTrackSelection}
             fileName={mediaFileName}
@@ -713,6 +833,7 @@ function Video() {
             commands={commands}
         />
         <Sidebar showSidebar={showSidebar} setShowSidebar={setShowSidebar}
+                 paidNotice={paidNotice}
                  primarySub={primarySub}
                  primaryStyling={primaryStyling}
                  setPrimaryStyling={setPrimaryStyling}

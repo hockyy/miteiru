@@ -4,6 +4,14 @@ import {Command, X, Search} from 'lucide-react';
 import {commandKeys} from '../../utils/shortcuts';
 import {hasCtrlModifier} from '../../utils/platform';
 import {useDialogFocus} from '../../hooks/useDialogFocus';
+import {useAppControls} from '../../hooks/useAppControls';
+import type {KeyCommandId} from '../../utils/keyCommands';
+
+// Only local display commands. File pickers, external apps, clipboard, and navigation never
+// inherit permission from a palette selection.
+const displayCommands = new Set<KeyCommandId>([
+  'toggle-controller', 'toggle-furigana', 'toggle-primary-sub', 'toggle-secondary-sub',
+]);
 
 const CommandPalette = ({showCommandPalette, setShowCommandPalette, commands}) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,6 +120,20 @@ const CommandPalette = ({showCommandPalette, setShowCommandPalette, commands}) =
     };
   }, [showCommandPalette, setShowCommandPalette]);
 
+  const results = Object.values(groupedCommands).flat() as typeof commands;
+  const allowed = results.filter(command => displayCommands.has(command.id));
+  useAppControls(showCommandPalette ? {
+    scope: 'commands', modal: true,
+    state: {queryLength: searchQuery.length, results: results.map(({id, commandName}) => ({id, commandName}))},
+    actions: {
+      close: {label: 'Close the video command palette', run: () => setShowCommandPalette(false)},
+      search: {label: 'Search video commands', args: {query: {type: 'string', maxLength: 120}},
+        run: ({query}) => setSearchQuery(query)},
+      select: allowed.length > 0 && {label: 'Run a matching display command',
+        args: {id: {type: 'string', enum: allowed.map(command => command.id)}},
+        run: ({id}) => handleCommandClick(allowed.find(command => command.id === id))},
+    },
+  } : null);
   if (!showCommandPalette) return null;
 
   return (

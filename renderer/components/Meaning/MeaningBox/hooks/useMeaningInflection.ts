@@ -29,50 +29,32 @@ export const useMeaningInflection = (
   lang: string,
   meaningContent: MeaningContentState,
 ) => {
-  const [table, setTable] = useState<InflectionTable | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const posTags = useMemo(() => collectPosTags(meaningContent), [meaningContent]);
-  const dictionaryForm = useMemo(
-    () => resolveDictionaryForm(term, meaningContent),
-    [term, meaningContent],
-  );
+  // A private and a public dictionary entry can have the same clicked term. Tie the
+  // table to the exact entry so its forms never surface under a different entry.
+  const request = useMemo(() => lang === videoConstants.japaneseLang && term.trim() ? {
+    term, dictionaryForm: resolveDictionaryForm(term, meaningContent), posTags: collectPosTags(meaningContent),
+  } : null, [lang, term, meaningContent]);
+  const [result, setResult] = useState<{request: typeof request; table: InflectionTable | null} | null>(null);
 
   useEffect(() => {
-    if (lang !== videoConstants.japaneseLang || !term.trim()) {
-      setTable(null);
+    if (!request) {
+      setResult(null);
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
-
     window.backend
-      .invoke("getInflectionTable", {
-        term,
-        dictionaryForm,
-        posTags,
-      })
-      .then((result: InflectionTable | null) => {
-        if (!cancelled) {
-          setTable(result);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setTable(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
+      .invoke("getInflectionTable", request)
+      .then((table: InflectionTable | null) => {
+        if (!cancelled) setResult({request, table});
+      }, () => {
+        if (!cancelled) setResult({request, table: null});
       });
 
     return () => {
       cancelled = true;
     };
-  }, [dictionaryForm, lang, posTags, term]);
+  }, [request]);
 
-  return { table, loading };
+  return {table: result?.request === request ? result.table : null, loading: !!request && result?.request !== request};
 };

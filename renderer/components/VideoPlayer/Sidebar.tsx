@@ -36,6 +36,8 @@ import {
   progressImportedMessage
 } from "../../utils/importFiles";
 import {formatKeys} from "../../utils/platform";
+import {useAppControls} from "../../hooks/useAppControls";
+import {useSettingControls, readingControls, lookControls, toggleSetting, slider} from "./settingControls";
 
 /** Tells the learner something short: the video page shows a toast; pages without one use an alert. */
 export type Notify = (message: string) => void;
@@ -105,27 +107,49 @@ const ColorRow = ({label, color, onChange}: { label: string; color: string; onCh
 );
 
 const LearningFileButtons = ({lang, notify = alertNotify}: { lang: string; notify?: Notify }) => {
-  const saveLearning = useCallback(() => {
-    window.backend.invoke('loadLearningState', lang).then((val) => {
-      window.backend.invoke("saveFile", ["json"], JSON.stringify(val))
-    })
-  }, [lang]);
-  const loadLearning = useCallback(() => {
-    window.backend.invoke("readFile", ["json"]).then(async (val) => {
+  const [status, setStatus] = useState('');
+  const saveLearning = useCallback(async () => {
+    try {
+      const words = await window.backend.invoke('loadLearningState', lang);
+      const saved = await window.backend.invoke('saveFile', ['json'], JSON.stringify(words));
+      setStatus(saved ? 'saved' : 'cancelled');
+    } catch {
+      setStatus('failed');
+      notify("Couldn't save your progress.");
+    }
+  }, [lang, notify]);
+  const loadLearning = useCallback(async () => {
+    try {
+      const val = await window.backend.invoke("readFile", ["json"]);
       const progress = parseProgressFile(val);
-      if (progress.kind === "cancelled") return;
+      if (progress.kind === "cancelled") return setStatus('cancelled');
       if (progress.kind === "invalid") {
+        setStatus('invalid');
         notify(NOT_PROGRESS_FILE_MESSAGE);
         return;
       }
       const saved = await window.backend.invoke("updateContentBatch", progress.words, lang);
       if (saved !== false) announceLearningStateChanged(lang);
+      setStatus(saved === false ? 'failed' : 'imported');
       notify(saved === false ? "Couldn't save the words from that file" : progressImportedMessage(progress.count));
-    }).catch((error) => {
+    } catch (error) {
       console.error(error);
+      setStatus('failed');
       notify("Couldn't read that file");
-    });
+    }
   }, [lang, notify]);
+  useSettingControls({
+    scope: 'progress',
+    state: {lang, status},
+    actions: {
+      save: {label: 'Save progress via the file picker', confirm: 'Choose where to save your word progress?', run: saveLearning},
+      load: {
+        label: 'Import progress via the file picker',
+        confirm: 'Choose a progress file to import? Matching word levels and review dates can be overwritten.',
+        run: loadLearning,
+      },
+    },
+  });
   return <div className="flex min-w-0 flex-row gap-2 w-full">
     <Button type="secondary" className="miteiru-btn--fill" onPress={saveLearning}>Save to a file…</Button>
     <Button type="secondary" className="miteiru-btn--fill" onPress={loadLearning}>Load from a file…</Button>
@@ -205,14 +229,16 @@ const MandarinStudySettings = ({subtitleStyling, update}: {
 };
 
 /** What the primary subtitle shows: readings, meanings, learning colours. */
-export const SubtitleContentSettings = ({subtitleStyling, setSubtitleStyling, lang}: {
+export const SubtitleContentSettings = ({subtitleStyling, setSubtitleStyling, lang, paidNotice}: {
   subtitleStyling: CJKStyling;
   setSubtitleStyling: (styling: CJKStyling) => void;
   lang: string;
+  paidNotice?: string;
 }) => {
   const update = useStylingUpdate(subtitleStyling, setSubtitleStyling);
   const reading = READING_NAME[lang];
   const japanese = lang === videoConstants.japaneseLang;
+  useSettingControls(readingControls(subtitleStyling, lang, reading, update, paidNotice));
   return <div className="flex flex-col gap-3">
     {reading && <ToggleRow label={`Show ${reading}`} checked={subtitleStyling.showFurigana}
                            onChange={(value) => update("showFurigana", value)}/>}
@@ -249,7 +275,7 @@ export const SubtitleContentSettings = ({subtitleStyling, setSubtitleStyling, la
 };
 
 /** How a subtitle looks: font, colours, outline, background and position. */
-export const SubtitleLookSettings = ({subtitleStyling, setSubtitleStyling, defaultStyling, name, withMeaning, notify = alertNotify}: {
+export const SubtitleLookSettings = ({subtitleStyling, setSubtitleStyling, defaultStyling, name, withMeaning, notify = alertNotify, paidNotice}: {
   subtitleStyling: CJKStyling;
   setSubtitleStyling: (styling: CJKStyling) => void;
   defaultStyling: CJKStyling;
@@ -257,29 +283,60 @@ export const SubtitleLookSettings = ({subtitleStyling, setSubtitleStyling, defau
   name: string;
   withMeaning: boolean;
   notify?: Notify;
+  paidNotice?: string;
 }) => {
   const update = useStylingUpdate(subtitleStyling, setSubtitleStyling);
-  const exportStyle = useCallback(() => {
-    window.backend.invoke("saveFile", ["json"], JSON.stringify(subtitleStyling))
-  }, [subtitleStyling]);
-  const importStyle = useCallback(() => {
-    window.backend.invoke("readFile", ["json"]).then((val) => {
+  const [status, setStatus] = useState('');
+  const exportStyle = useCallback(async () => {
+    try {
+      const saved = await window.backend.invoke("saveFile", ["json"], JSON.stringify(subtitleStyling));
+      setStatus(saved ? 'saved' : 'cancelled');
+    } catch {
+      setStatus('failed');
+      notify("Couldn't save your style.");
+    }
+  }, [subtitleStyling, notify]);
+  const importStyle = useCallback(async () => {
+    try {
+      const val = await window.backend.invoke("readFile", ["json"]);
       const style = parseStyleFile(val, defaultStyling);
-      if (style.kind === "cancelled") return;
+      if (style.kind === "cancelled") return setStatus('cancelled');
       if (style.kind === "invalid") {
+        setStatus('invalid');
         notify(NOT_STYLE_FILE_MESSAGE);
         return;
       }
-      setSubtitleStyling(style.style);
+      await setSubtitleStyling(style.style);
+      setStatus('imported');
       notify("Style loaded");
-    }).catch((error) => {
+    } catch (error) {
       console.error(error);
+      setStatus('failed');
       notify("Couldn't read that file");
-    });
+    }
   }, [setSubtitleStyling, defaultStyling, notify]);
   const resetStyle = useCallback(() => {
     if (window.confirm(`Reset the style of the ${name} to the defaults?`)) setSubtitleStyling(defaultStyling);
   }, [defaultStyling, name, setSubtitleStyling]);
+  const look = lookControls(subtitleStyling, withMeaning, update);
+  useSettingControls({
+    ...look,
+    state: {...look.state, status},
+    actions: {
+      ...look.actions,
+      import: {
+        label: 'Import style via the file picker',
+        confirm: ['Choose a style file? Importing replaces the current style.', paidNotice].filter(Boolean).join(' '),
+        run: importStyle,
+      },
+      export: {label: 'Save style via the file picker', confirm: 'Choose where to save the current style?', run: exportStyle},
+      reset: {
+        label: 'Reset this style',
+        confirm: ['Reset the current style to defaults?', paidNotice].filter(Boolean).join(' '),
+        run: () => setSubtitleStyling(defaultStyling),
+      },
+    },
+  });
   return <div className="flex flex-col gap-3">
     <div className="flex flex-col gap-1.5 text-sm text-white/85">
       Font
@@ -411,6 +468,31 @@ export const AiStudySettings = ({forecast, dictionaryCount, onOpenDictionary}: {
   forecast: AiStudyForecast; dictionaryCount: number; onOpenDictionary: () => void;
 }) => {
   const status = aiStudyStatus(forecast);
+  const request = 'Allow Miteiru to send subtitle text to OpenRouter and its model provider? Usage may cost money.';
+  // Either toggle restarts the forecast, including switching one off while the other
+  // stays on. Turning off the last tool must remain possible without a network prompt.
+  const forecastDecision = (otherEnabled: boolean) => ({value}: Record<string, boolean>) =>
+    value || otherEnabled ? request : undefined;
+  useSettingControls({
+    scope: 'forecast',
+    state: {
+      status, tips: forecast.tipsEnabled, dictionary: forecast.dictionaryEnabled, lookahead: forecast.lookahead,
+      dictionaryCount,
+    },
+    actions: {
+      tips: (forecast.hasApiKey || forecast.tipsEnabled) &&
+        toggleSetting('Box tips', forecast.setTipsEnabled, forecastDecision(forecast.dictionaryEnabled)),
+      dictionary: (forecast.hasApiKey || forecast.dictionaryEnabled) &&
+        toggleSetting('AI word splitting', forecast.setDictionaryEnabled, forecastDecision(forecast.tipsEnabled)),
+      lookahead: {
+        label: 'Lookahead in seconds', args: {value: {type: 'string', enum: LOOKAHEADS.map(o => o.id)}},
+        confirm: forecast.tipsEnabled || forecast.dictionaryEnabled ? request : undefined,
+        run: ({value}) => forecast.setLookahead(Number(value)),
+      },
+      retry: status === 'error' && {label: 'Retry', confirm: request, run: forecast.retry},
+      openDictionary: {label: 'Open your dictionary', run: onOpenDictionary},
+    },
+  });
   return <>
     <SidebarSection title="While you watch">
       <ToggleRow label="Box tips" disabled={!forecast.hasApiKey && !forecast.tipsEnabled}
@@ -476,11 +558,13 @@ export const Sidebar = ({
                           languageName,
                           notify,
                           requestedTab,
+                          paidNotice,
                           forecast,
                           dictionaryCount,
                           onOpenDictionary
                         }: {
   requestedTab?: { tab: SettingsTab; nonce: number };
+  paidNotice?: string;
   forecast: AiStudyForecast;
   dictionaryCount: number;
   onOpenDictionary: () => void;
@@ -495,9 +579,11 @@ export const Sidebar = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedNonce]);
   const [lookTarget, setLookTarget] = useState<"primary" | "secondary">("primary");
+  const [advanced, setAdvanced] = useState(false);
+  const [lyricsExport, setLyricsExport] = useState('');
   const mainName = mainSubtitleName(languageName);
   const usesToneNumbers = lang === videoConstants.chineseLang || lang === videoConstants.cantoneseLang;
-  const exportHufHandler = useCallback(() => {
+  const exportHufHandler = useCallback(async () => {
     if (!primarySub || !primarySub.lines || primarySub.lines.length === 0) {
       alert(`No ${mainName.toLowerCase()} loaded to export.`);
       return;
@@ -505,13 +591,65 @@ export const Sidebar = ({
 
     try {
       const hufContent = primarySub.toHufString();
-      window.backend.invoke("saveFile", ["huf", "json"], hufContent);
+      const saved = await window.backend.invoke("saveFile", ["huf", "json"], hufContent);
+      setLyricsExport(saved ? 'saved' : 'cancelled');
     } catch (error) {
+      setLyricsExport('failed');
       console.error('Failed to export HUF:', error);
       alert(`Failed to export HUF: ${error.message || 'Unknown error'}`);
     }
   }, [primarySub, mainName]);
   const isKaraoke = subtitleMode == SubtitleMode.Karaoke;
+  const playback = showSidebar && tab === 'playback';
+  const subtitles = showSidebar && tab === 'subtitles';
+  const data = showSidebar && tab === 'data';
+  const look = showSidebar && tab === 'look';
+  useAppControls({
+    scope: 'settings',
+    state: {
+      open: showSidebar,
+      ...(showSidebar && {tab}),
+      ...(playback && {autoPause, pauseOnLookup, karaoke: isKaraoke, ...(usesToneNumbers && {toneType})}),
+      ...(subtitles && {
+        learningPercentage,
+        ...(isAssFile(primarySub.path) && {originalPrimary: !!primarySub.ass}),
+        ...(isAssFile(secondarySub.path) && {originalSecondary: !!secondarySub.ass}),
+      }),
+      ...(look && {lookTarget}),
+      ...(data && {advanced, lyricsExport}),
+    },
+    actions: {
+      open: !showSidebar && {label: 'Open video settings', run: () => setShowSidebar(true)},
+      close: showSidebar && {label: 'Close video settings', run: () => setShowSidebar(false)},
+      tab: showSidebar && {
+        label: 'Choose settings section', args: {tab: {type: 'string', enum: TABS.map(o => o.id)}},
+        run: ({tab}) => setTab(tab),
+      },
+      autoPause: playback && toggleSetting('Pause after each line', setAutoPause),
+      pauseOnLookup: playback && toggleSetting('Pause while looking up words', setPauseOnLookup),
+      karaoke: playback && toggleSetting('Karaoke mode', on => setSubtitleMode(on ? SubtitleMode.Karaoke : SubtitleMode.Normal)),
+      toneNumbers: playback && usesToneNumbers && toggleSetting('Tone numbers', on => setToneType(on ? 'num' : 'symbol'), paidNotice),
+      lyrics: playback && !!setShowLyricsSearch && {
+        label: 'Open lyrics search',
+        confirm: 'Open lyrics search? For YouTube videos, Miteiru may contact YouTube to fetch the title.',
+        run: () => setShowLyricsSearch(true),
+      },
+      originalPrimary: subtitles && isAssFile(primarySub.path) &&
+        toggleSetting('Original ASS styling on primary', on => setOriginalAss('primary', on), paidNotice),
+      originalSecondary: subtitles && isAssFile(secondarySub.path) &&
+        toggleSetting('Original ASS styling on translation', on => setOriginalAss('secondary', on), paidNotice),
+      learningPercentage: subtitles && slider('Treat this percentage of common words as known', 0, 100, 0.4, setLearningPercentage),
+      lookTarget: look && {
+        label: 'Choose which subtitle to style', args: {value: {type: 'string', enum: ['primary', 'secondary']}},
+        run: ({value}) => setLookTarget(value),
+      },
+      anki: data && {label: 'Preview Anki export (learner confirms in Miteiru)', run: () => { void exportAllAnkiCards(); }},
+      advanced: data && toggleSetting('Advanced data options', setAdvanced),
+      exportLyrics: data && advanced && primarySub?.lines?.length > 0 && {
+        label: 'Save lyrics as HUF', confirm: 'Choose where to save the current subtitles as lyrics?', run: exportHufHandler,
+      },
+    },
+  });
   return <>
     {ankiExportModal}
     <SidebarShell
@@ -563,7 +701,7 @@ export const Sidebar = ({
         </SidebarSection>
         <SidebarSection title={mainName}>
           <SubtitleContentSettings subtitleStyling={primaryStyling} setSubtitleStyling={setPrimaryStyling}
-                                   lang={lang}/>
+                                   lang={lang} paidNotice={paidNotice}/>
         </SidebarSection>
         <SidebarSection title="Words to learn">
           <ColorKey/>
@@ -582,7 +720,7 @@ export const Sidebar = ({
         {lookTarget === "primary"
           ? <SubtitleLookSettings key="primary" subtitleStyling={primaryStyling} setSubtitleStyling={setPrimaryStyling}
                                   defaultStyling={defaultPrimarySubtitleStyling} name={mainName} withMeaning
-                                  notify={notify}/>
+                                  notify={notify} paidNotice={paidNotice}/>
           : <SubtitleLookSettings key="secondary" subtitleStyling={secondaryStyling}
                                   setSubtitleStyling={setSecondaryStyling}
                                   defaultStyling={defaultSecondarySubtitleStyling} name={TRANSLATION_NAME}
@@ -607,7 +745,8 @@ export const Sidebar = ({
           </Button>
           <Hint>Words without My Notes are skipped. Add one in a word&rsquo;s popup.</Hint>
         </SidebarSection>
-        <details className="rounded-2xl border border-white/10 bg-white/[0.04]">
+        <details open={advanced} onToggle={event => setAdvanced(event.currentTarget.open)}
+                 className="rounded-2xl border border-white/10 bg-white/[0.04]">
           <summary className="cursor-pointer rounded-2xl px-4 py-3 text-xs font-black uppercase tracking-[0.18em] text-white/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
             Advanced
           </summary>

@@ -1,0 +1,310 @@
+// Exercise the real Tauri window, worker, loopback API and stdio bridge in a disposable profile.
+// Run against the checkout's debug build, or explicitly choose the installed build (docs/LOCAL_API.md).
+import assert from 'node:assert/strict';
+import {spawn, execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import {createInterface} from 'node:readline';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const installed = process.argv[2] === '--installed';
+assert.ok(!process.argv[2] || (installed && process.platform === 'win32' && process.argv[3]),
+  'Usage: node scripts/testAppMcp.mjs [--installed <verified pack directory>]');
+const exe = installed ? join(process.env.LOCALAPPDATA, 'Miteiru', 'miteiru.exe')
+  : resolve('src-tauri/target/debug/miteiru' + (process.platform === 'win32' ? '.exe' : ''));
+const profile = mkdtempSync(join(tmpdir(), 'miteiru-mcp-test-'));
+const env = {...process.env, MITEIRU_USER_DATA_DIR: profile, MITEIRU_MCP_TEST: '1', MITEIRU_MUTED: '1'};
+delete env.MITEIRU_SMOKE_TEST;
+const registration = () => JSON.parse(readFileSync(join(profile, 'analyzer-server.json'), 'utf8'));
+let app, bridge, lines, snapshot;
+let seq = 0;
+
+async function stop(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const closed = once(child, 'exit');
+  child.kill();
+  await closed;
+}
+
+async function start() {
+  app = spawn(exe, [], {env, windowsHide: true, stdio: ['ignore', 'ignore', 'inherit']});
+  await once(app, 'spawn');
+  for (let i = 0; i < 300; i++) {
+    assert.equal(app.exitCode, null, 'The test window exited');
+    let reg;
+    try { reg = registration(); } catch { /* not ready */ }
+    if (reg?.pid === app.pid) {
+      assert.equal(reg.host, '127.0.0.1');
+      return reg;
+    }
+    await delay(100);
+  }
+  throw new Error('The isolated app did not register.');
+}
+
+async function rpc(method, params = {}) {
+  const id = ++seq;
+  bridge.stdin.write(JSON.stringify({jsonrpc: '2.0', id, method, params}) + '\n');
+  const timer = setTimeout(() => bridge.kill(), 110000);
+  try {
+    const line = await lines.next();
+    assert.ok(!line.done, 'Bridge disconnected during ' + method);
+    const reply = JSON.parse(line.value);
+    assert.equal(reply.id, id);
+    assert.ok(!reply.error, reply.error?.message);
+    return reply.result;
+  } finally { clearTimeout(timer); }
+}
+
+async function connect() {
+  bridge = spawn(exe, ['--mcp'], {env, windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']});
+  await once(bridge, 'spawn');
+  lines = createInterface({input: bridge.stdout})[Symbol.asyncIterator]();
+  assert.equal((await rpc('initialize', {protocolVersion: '2025-06-18'})).serverInfo.name, 'miteiru');
+  bridge.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+  const names = (await rpc('tools/list')).tools.map(tool => tool.name);
+  assert.ok(names.length >= 18 && names.includes('inspect_app') && names.includes('app_action'));
+}
+
+async function tool(name, args = {}) {
+  const result = await rpc('tools/call', {name, arguments: args});
+  if (result.isError) throw new Error(name + ': ' + result.content[0].text);
+  return result.structuredContent;
+}
+
+const control = id => snapshot.controls.find(c => c.id === id);
+async function waitFor(predicate, description) {
+  for (let i = 0; i < 160; i++) {
+    snapshot = await tool('inspect_app');
+    if (predicate(snapshot)) return;
+    await delay(100);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+async function act(id, inputs = {}) {
+  if (!control(id)) await waitFor(() => control(id), id);
+  assert.ok(!control(id).requiresDecision, 'The test must leave decisions to the learner: ' + id);
+  snapshot = await tool('app_action', {instance: snapshot.instance, id, inputs});
+  console.log(id, '→', snapshot.view, snapshot.modal ?? snapshot.state.study?.view ?? '');
+}
+
+async function checkPractice() {
+  const sentence = 'I bought a book.';
+  const attempt = '昨日、bookを買いました。';
+  await act('study.view', {view: 'practice'});
+  await act('practice.draft', {sentence, attempt});
+  assert.ok(snapshot.state.practice.hasAttempt && snapshot.state.practice.provider === 'assistant');
+  assert.ok(!JSON.stringify(snapshot).includes(attempt));
+  assert.ok(control('app.home').requiresDecision);
+  assert.equal((await tool('list_practice_requests')).total, 0);
+  await act('practice.submit', {type: 'check'});
+  assert.equal(snapshot.state.study.view, 'inbox');
+  const {requests, total} = await tool('list_practice_requests');
+  assert.equal(total, 1);
+  const [item] = requests;
+  assert.equal(item.sentence, sentence);
+  assert.equal(item.attempt, attempt);
+  assert.ok(snapshot.state.inbox.items.some(row => row.id === item.id && !row.ready));
+
+  const before = snapshot.instance;
+  await stop(bridge);
+  await connect();
+  snapshot = await tool('inspect_app');
+  assert.equal(snapshot.instance, before);
+  assert.equal(snapshot.state.study.view, 'inbox');
+  const response = JSON.stringify({
+    correct: false, translation: '本を買いました。', explanation: 'Use 本 for book and leave out yesterday.',
+    changes: [{source: 'book', original: '昨日、book', replacement: '本', reading: 'ほん', explanation: 'The source gives no date.'}],
+    words: [{source: 'book', replacement: '本', gloss: 'book', reading: 'ほん'}],
+  });
+  const answer = {id: item.id, response};
+  assert.ok((await tool('answer_practice_request', answer)).answered);
+  await assert.rejects(tool('answer_practice_request', answer), /no longer pending/);
+  assert.equal((await tool('list_practice_requests')).total, 0);
+  await waitFor(s => s.state.inbox.items.some(row => row.id === item.id && row.ready), 'feedback in Inbox');
+  await act('inbox.open', {id: item.id});
+  assert.equal(snapshot.state.practice.inboxId, item.id);
+  assert.equal(snapshot.state.practice.feedback.correct, false);
+  assert.ok(snapshot.state.practice.feedback.changes && snapshot.state.practice.feedback.words);
+  await act('review.explain', {index: 0});
+  assert.equal(snapshot.modal, 'explanation');
+  await assert.rejects(tool('set_word_levels', {language: 'ja', words: [{word: '猫', level: 'new'}]}), /did not approve/);
+  await assert.rejects(tool('app_action', {instance: before, id: 'app.home'}), /unavailable/);
+  await act('explanation.close');
+  await act('review.tab', {tab: 'Word by word'});
+  assert.equal(snapshot.state.review.tab, 'Word by word');
+  await act('study.view', {view: 'read'});
+}
+
+async function checkLearning() {
+  await act('study.tool', {tool: 'grammar'});
+  await act('grammar.level', {level: 'N5'});
+  await waitFor(s => s.state.grammar?.count > 0, 'Japanese grammar catalog');
+  assert.ok(!('results' in snapshot.state.grammar));
+  await act('grammar.select', {index: 0});
+  assert.equal(snapshot.state.grammar.selectedIndex, 0);
+  assert.ok(!('selected' in snapshot.state.grammar));
+  await act('grammarLines.add');
+  assert.equal(snapshot.modal, 'grammarLine');
+  await act('grammarLine.cancel');
+  await act('grammar.back');
+  await act('study.tool', {tool: 'characters'});
+  await act('characters.explore', {glyph: '猫'});
+  assert.equal(snapshot.state.characters.glyph, '猫');
+  await act('characters.close');
+  await act('settings.open');
+  await act('reading.showRomaji', {value: true});
+  assert.equal(snapshot.state.reading.showRomaji, true);
+  await act('settings.close');
+  await tool('set_word_levels', {language: 'ja', words: [{word: '猫', level: 'learning'}]});
+  await act('words.open');
+  await act('words.filter', {query: '猫'});
+  await waitFor(s => s.state.words.items?.some(row => row.word === '猫' && row.level === 1), 'saved word');
+  await act('words.close');
+  await act('study.lookup', {word: '猫'});
+  await waitFor(s => s.state.lookup?.definitions?.length, 'dictionary lookup');
+  await act('lookup.close');
+  await act('app.home');
+  await act('home.flash');
+  await act('flash.reveal');
+  assert.ok(snapshot.state.flash.answerShown && snapshot.state.flash.word === '猫');
+  await act('flash.grade', {difficulty: 'good'});
+  assert.equal(snapshot.state.flash.reviewedCount, 1);
+  await act('app.home');
+}
+
+async function checkVideo() {
+  await act('home.watch');
+  await act('video.shortcuts');
+  assert.equal(snapshot.modal, 'shortcuts');
+  await act('shortcuts.close');
+  await act('video.commands');
+  await act('commands.search', {query: 'hide'});
+  assert.equal(snapshot.state.commands.queryLength, 4);
+  await act('commands.close');
+  await act('video.dictionary');
+  await act('dictionary.search', {query: 'fixture'});
+  assert.equal(snapshot.state.dictionary.searchLength, 7);
+  await act('dictionary.close');
+  await act('settings.open');
+  await act('settings.tab', {tab: 'playback'});
+  await act('settings.autoPause', {value: false});
+  assert.equal(snapshot.state.settings.autoPause, false);
+  await act('settings.tab', {tab: 'look'});
+  await act('look.size', {value: 32});
+  assert.equal(snapshot.state.look.size, 32);
+  await act('settings.close');
+  await act('video.continue');
+  await waitFor(s => s.state.video.ready && s.state.video.primary.count === 1, 'video and subtitle loaded');
+  await act('video.pause');
+  await act('video.seek', {seconds: 8});
+  assert.ok(Math.abs(snapshot.state.video.seconds - 8) < 1);
+  assert.ok(Math.abs(snapshot.state.video.playerSeconds - 8) < 0.25);
+  assert.equal(snapshot.state.video.primary.active[0].text, '猫です。');
+  await act('video.shift', {slot: 'primary', milliseconds: 123});
+  assert.equal(snapshot.state.video.primary.shiftMs, 123);
+  await act('video.showSubtitle', {slot: 'primary', show: false});
+  assert.equal(snapshot.state.video.primary.enabled, false);
+  await act('video.subtitles');
+  assert.ok(control('subtitles.removePrimary').requiresDecision);
+  await act('subtitles.close');
+  await act('speed.set', {rate: 1.5});
+  assert.equal(snapshot.state.speed.rate, 1.5);
+  await act('volume.set', {level: 0});
+  assert.equal(snapshot.state.volume.level, 0);
+  await act('video.play');
+  await waitFor(s => s.state.video.playing && s.state.video.playerSeconds > 8.3, 'advancing player clock');
+  await act('video.pause');
+  assert.equal(snapshot.state.video.playing, false);
+  await act('app.home');
+}
+
+try {
+  if (installed) {
+    const {prepareTestPacks} = await import('./testAppMcpPacks.mjs');
+    await prepareTestPacks(profile, exe, resolve(process.argv[3]));
+  }
+  const path = join(profile, 'fixture.mp4');
+  const primary = join(profile, 'fixture.ja.srt');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=blue:s=320x180:r=10:d=45', '-an', '-c:v', 'mpeg4', path], {windowsHide: true});
+  writeFileSync(primary, '1\n00:00:00,000 --> 00:00:40,000\n猫です。\n\n');
+  writeFileSync(join(profile, 'config.json'), JSON.stringify({
+    app: {lastLanguageMode: 4},
+    video: {last: {path, title: 'fixture', position: 0, subtitles: {primary}, savedAt: Date.now()}},
+  }));
+
+  // Refuse a build without the new tools before launching its window.
+  await connect();
+  await assert.rejects(tool('inspect_app'), /isn't open/);
+  const reg = await start();
+  const endpoint = 'http://127.0.0.1:' + reg.port + '/mcp';
+  const call = {method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', redirect: 'error'};
+  assert.equal((await fetch(endpoint, call)).status, 401);
+  const headers = {'X-Miteiru-Analyzer-Token': reg.token};
+  assert.equal((await fetch(endpoint, {...call, headers: {...headers, Origin: 'https://example.invalid'}})).status, 403);
+  const list = await (await fetch(endpoint, {...call, headers})).json();
+  assert.ok(list.result.tools.some(item => item.name === 'app_action'));
+  assert.equal((await tool('get_status')).server, 'app');
+  await waitFor(s => s.state.home?.selected?.code === 'vi', 'initial non-Japanese selection');
+  await act('system.open');
+  assert.ok(!control('system.clearCache'));
+  await act('system.troubleshooting');
+  assert.ok(control('system.clearCache').requiresDecision);
+  await act('appearance.toggle');
+  assert.ok(!control('appearance.font'));
+  await act('appearance.toggle');
+  await act('appearance.font', {font: 'System font'});
+  assert.equal(snapshot.state.appearance.font, 'System font');
+  await act('system.close');
+  await act('downloads.open');
+  assert.equal(snapshot.modal, 'downloads');
+  assert.ok(!control('home.study'));
+  await act('downloads.close');
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'home.study', inputs: {confirmed: true}}), /Unknown argument/);
+  await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'home.selectLanguage', inputs: {language: 'xx'}}), /must be one of/);
+  for (const language of ['vi', 'yue', 'zh-CN', 'ja']) {
+    await act('home.selectLanguage', {language});
+    assert.equal(snapshot.state.home.selected.code, language);
+    await act('home.loadLanguage');
+    assert.equal(snapshot.loadedLanguage, language);
+    assert.equal(snapshot.state.home.selected.code, language);
+  }
+  assert.equal(snapshot.state.home.selected.name, 'Japanese');
+  assert.equal((await tool('get_status')).language.code, 'ja');
+  const analysis = await tool('analyze_text', {text: '猫です。', detail: 'full'});
+  assert.ok(analysis.tokens.some(token => token.s === '猫'));
+  await act('home.study');
+  await waitFor(s => s.view === 'learn' && s.state.study.loaded && s.state.study.lang === 'ja', 'Study a text in Japanese');
+  await checkPractice();
+  await checkLearning();
+  await checkVideo();
+
+  // A long-lived bridge must rediscover a new port/token. Never restart anything outside this test.
+  const oldInstance = snapshot.instance;
+  await stop(app);
+  await assert.rejects(tool('inspect_app'), /isn't open/);
+  const next = await start();
+  assert.ok(next.token !== reg.token);
+  await waitFor(s => s.state.home?.selected?.code === 'ja', 'restored selection after reconnect');
+  assert.notEqual(snapshot.instance, oldInstance);
+  await assert.rejects(tool('app_action', {instance: oldInstance, id: 'home.watch'}), /window changed/);
+  await act('home.study');
+  await waitFor(s => s.state.study?.loaded && s.state.study.inboxCount === 1, 'persisted review');
+  await act('study.read', {text: '猫です。\n本を買いました。'});
+  await waitFor(s => s.state.study.lines === 2 && s.state.study.tokens > 0, 'tokenized passage');
+  await act('study.panel', {panel: 'sentences', open: true});
+  await act('study.line', {index: 1});
+  assert.equal(snapshot.state.study.selectedIndex, 1);
+  assert.ok(control('app.home').requiresDecision && control('study.read').requiresDecision);
+  console.log('Passed native MCP app workflow and both reconnections.');
+} catch (error) {
+  if (snapshot) console.error('Last test state:', JSON.stringify(snapshot.state).slice(0, 4000), snapshot.controls.map(c => c.id));
+  throw error;
+} finally {
+  await stop(bridge);
+  await stop(app);
+  rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 300});
+}

@@ -713,7 +713,7 @@ test("open_video says when the learner turned the video down to keep what they t
   const result = await run(deps, "open_video", {video: "aaaaaaaaaaa"});
   assert.equal(result.opened, false);
   // Not opened, so nothing about how it opened.
-  assert.equal(result.note, "The learner chose to stay on the page they had open, where they had typed something, so the video didn't open.");
+  assert.match(result.note, /didn't open.*learner declined/);
 });
 
 // ---- answering within the local API's 2 minutes ----------------------------------------------

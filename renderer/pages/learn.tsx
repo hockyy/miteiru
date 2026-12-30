@@ -27,6 +27,7 @@ import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
 import {TranslationPractice} from "../components/Learn/TranslationPractice";
 import {LearnLiveCaptionControl} from "../components/Learn/LearnLiveCaptionControl";
 import {usePracticeInbox} from "../hooks/usePracticeInbox";
+import {useAppControls} from "../hooks/useAppControls";
 import {CharacterExplorerPanel, supportsCharacterTree} from "../components/Radicals/CharacterSection";
 import {GrammarInLine} from "../components/Learn/GrammarInLine";
 import dynamic from "next/dynamic";
@@ -41,10 +42,11 @@ import {useSentenceAnki} from "../hooks/useSentenceAnki";
 import {splitIntoLines} from "../utils/textUtils";
 import {getLanguageDisplayName, languageCodes} from "../languages/manifest";
 import useLiveCaptions from "../hooks/useLiveCaptions";
+import {useCaptionControls} from '../hooks/useCaptionControls';
 import {LiveCaptionOverlay} from "../components/Subtitle/LiveCaptionOverlay";
 
 import {withCurrentDefaultFont} from "../utils/fonts";
-import {StudyWorkspace, useStudyPanels, type ReferenceTool, type StudyView} from "../components/Learn/StudyWorkspace";
+import {StudyWorkspace, studyViewDecision, useStudyPanels, type ReferenceTool, type StudyView} from "../components/Learn/StudyWorkspace";
 import {StudyReader} from "../components/Learn/StudyReader";
 
 const GrammarStudyPanel = dynamic(() => import("../components/Learn/GrammarStudyPanel").then(mod => mod.GrammarStudyPanel), {
@@ -65,9 +67,12 @@ function Learn() {
   const [rubyContent, setRubyCopyContent] = useRubyCopy();
   const [sentences, setSentences] = useState<string[]>([]);
   const [sentenceInput, setSentenceInput] = useState('');
-  const handleSentenceClick = useCallback((sentence: string) => {
-    setDirectInput(sentence);
-  }, [setDirectInput]);
+  const editText = (text: string) => {
+    const lines = splitIntoLines(text);
+    setSentenceInput(text);
+    setSentences(lines);
+    if (!lines.includes(directInput)) setDirectInput(lines[0] ?? '');
+  };
 
   const handleMoveToAnalyzer = useCallback((text: string) => {
     const trimmed = text.trim();
@@ -104,6 +109,7 @@ function Learn() {
   const liveCaptions = useLiveCaptions(lang);
   const [liveRuby, setLiveRuby] = useRubyCopy();
   const liveOpen = view === 'live';
+  useCaptionControls(liveCaptions, liveOpen);
   const readOpen = view === 'closed';
   const practiceView = liveOpen ? 'closed' : view;
   const showPreview = readOpen && (liveCaptions.running || liveCaptions.starting || !!liveCaptions.error);
@@ -286,6 +292,96 @@ function Learn() {
     ? translationResult.text : undefined;
   const contextTranslation = translationResult?.failed ? undefined : translation;
   const activeTool = (tool === 'grammar' && !isJapanese) || (tool === 'characters' && !canExplore) ? 'translate' : tool;
+  const selectLine = (line: string) => {
+    setDirectInput(line);
+    if (liveOpen) showView('closed');
+    else panels.focusDocument();
+  };
+  const reading = panels.document && readOpen;
+  const selected = reading && !!directInput.trim();
+  const views = ['read', 'practice', 'inbox'];
+  if (liveCaptions.supported) views.push('live');
+  const tools = ['translate'];
+  if (isJapanese) tools.push('grammar');
+  if (canExplore) tools.push('characters');
+  // Report the committed selection and tokenization state. A pasted document stays in the window.
+  useAppControls({
+    scope: 'study',
+    dirty: isAnalyzing ? 'unsaved text and a pending OpenRouter analysis in Read'
+      : sentenceInput || directInput ? 'unsaved text in Read' : undefined,
+    state: {
+      lang, language: languageName, loaded: tokenizerModeLoaded && !!lang, view: readOpen ? 'read' : view,
+      document: panels.document, tool: panels.tools ? activeTool : null, sentences: panels.lines,
+      lines: sentences.length, selectedIndex: sentences.indexOf(directInput), tokens: contextTokens?.length ?? 0,
+      inboxCount: inbox.items.length, autoTranslate: isAutoTranslating, translated: !!contextTranslation,
+      analysis: isAnalyzing ? 'running' : analysisErrorMessage ? 'failed' : sentenceAnalysis ? 'ready' : 'closed',
+      captions: liveCaptions.state,
+    },
+    actions: {
+      view: !inbox.saving && {
+        label: 'Show Read, Practice, Inbox or supported caption history. This does not start capture.',
+        args: {view: {type: 'string', enum: views}},
+        confirm: args => studyViewDecision(args.view, view, isAutoTranslating, liveCaptions.history.available),
+        run: args => showView(args.view === 'read' ? 'closed' : args.view),
+      },
+      video: !inbox.saving && {
+        label: 'Back to video', leavesPage: true, resumesVideo: true, run: () => router.push('/video?continue=1')
+      },
+      read: reading && !!lang && {
+        label: 'Enter a passage in Read, one sentence per line.',
+        args: {text: {type: 'string', maxLength: 10000}},
+        confirm: sentenceInput || directInput || isAutoTranslating
+          ? 'Replace Read and clear any current analysis?' + (isAutoTranslating ? ' Google will auto-translate the new text.' : '')
+          : undefined,
+        run: ({text}) => editText(text),
+      },
+      panel: {
+        label: 'Show or hide a study panel.',
+        args: {panel: {type: 'string', enum: ['tools', 'sentences']}, open: {type: 'boolean'}},
+        run: ({panel, open}) => panels.show(panel, open),
+      },
+      tool: {
+        label: 'Open a reference tool.', args: {tool: {type: 'string', enum: tools}},
+        run: args => { panels.show('tools'); chooseTool(args.tool); },
+      },
+      line: panels.lines && sentences.length > 0 && {
+        label: 'Select a sentence by its zero-based index.',
+        args: {index: {type: 'integer', minimum: 0, maximum: sentences.length - 1}},
+        confirm: hasAnalysisPanel || isAutoTranslating
+          ? 'Switch lines and clear any current analysis?' + (isAutoTranslating ? ' Google will auto-translate the selected line.' : '')
+          : undefined,
+        run: ({index}) => selectLine(sentences[index]),
+      },
+      lookup: !!lang && {
+        label: 'Open a word in the study dictionary.', args: {word: {type: 'string', maxLength: 150}},
+        run: ({word}) => {
+          if (!word.trim()) throw new Error('Choose a word to look up.');
+          setMeaning(word.trim());
+        },
+      },
+      translate: selected && {
+        label: 'Translate the selected line with Google.', confirm: 'Send this sentence to Google Translate?',
+        run: () => handleTranslate(true),
+      },
+      autoTranslate: selected && {
+        label: 'Toggle Google auto-translate.', run: toggleAutoTranslate,
+        confirm: isAutoTranslating ? undefined : 'Send this and future selected lines to Google Translate automatically?',
+      },
+      analysis: selected && hasApiKey && !isBuildingAnkiCard && {
+        label: hasAnalysisPanel ? 'Close or cancel the analysis.' : 'Analyze the sentence with OpenRouter.',
+        confirm: hasAnalysisPanel ? 'Cancel and clear the current sentence analysis?' : ankiDraft
+          ? 'Discard the Anki draft and send this line to OpenRouter for paid analysis?'
+          : 'Send this sentence to OpenRouter for paid analysis?',
+        run: handleAnalyzeSentence,
+      },
+      buildCard: selected && hasApiKey && !isBuildingAnkiCard && !isOpeningAnkiCard && {
+        label: 'Build a sentence card with OpenRouter.',
+        confirm: ankiDraft || hasAnalysisPanel ? 'Discard the current draft or analysis and send this line to OpenRouter for a paid card?'
+          : 'Send this line to OpenRouter for a paid Anki card draft?',
+        run: handleBuildAnkiCard,
+      },
+    },
+  });
   return (
       <React.Fragment>
         {ankiExportModal}
@@ -322,31 +418,26 @@ function Learn() {
             reference={<>
               {/* Keep drafts and search results when changing reference tools. */}
               <div className="h-full" hidden={activeTool !== 'translate'}>
-                <LearnStudyPanel lang={lang} languageLoaded={tokenizerModeLoaded}
+                <LearnStudyPanel lang={lang} languageLoaded={tokenizerModeLoaded} visible={panels.tools && activeTool === 'translate'}
                   openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
                   onMoveToAnalyzer={readText} onLookup={setMeaning} onOpenSettings={openSettings}/>
               </div>
               {canExplore && treeLang === lang && <div hidden={activeTool !== 'characters'} className="h-full overflow-y-auto bg-blue-50 p-3">
-                <CharacterExplorerPanel key={lang} lang={lang} text={directInput || sentenceInput}
+                <CharacterExplorerPanel key={lang} lang={lang} text={directInput || sentenceInput} visible={panels.tools && activeTool === 'characters'}
                   onLookup={setMeaning} onClose={() => chooseTool('translate')} standalone/>
               </div>}
               {grammar && isJapanese && <div className="h-full" hidden={activeTool !== 'grammar'}>
-                <GrammarStudyPanel request={grammar} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
+                <GrammarStudyPanel request={grammar} visible={panels.tools && activeTool === 'grammar'} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
                   onMoveToAnalyzer={readText} onAppendToAnalyzer={text => { handleAppendToAnalyzer(text); showView('closed'); }}
                   tokenizeMiteiru={tokenizeMiteiru} setMeaning={setMeaning}
                   onClose={() => { setGrammar(null); chooseTool('translate'); }}/>
               </div>}
             </>}
             sentences={sentences.length > 0
-              ? <SentenceList sentences={sentences} selected={directInput}
-                  onSentenceClick={line => {
-                    handleSentenceClick(line);
-                    if (liveOpen) showView('closed');
-                    else panels.focusDocument();
-                  }}/>
+              ? <SentenceList sentences={sentences} selected={directInput} onSentenceClick={selectLine}/>
               : <p className="px-3 py-6 text-center text-sm text-blue-800">Enter text in Read to see each line here.</p>}
             details={hasAnkiBuilderPanel ? (
-              <AnkiCardBuilderPanel draft={ankiDraft} isBuilding={isBuildingAnkiCard} isOpening={isOpeningAnkiCard}
+              <AnkiCardBuilderPanel visible={panels.lines} draft={ankiDraft} isBuilding={isBuildingAnkiCard} isOpening={isOpeningAnkiCard}
                 openStatusMessage={ankiOpenStatusMessage} errorMessage={ankiErrorMessage ?? undefined}
                 onUpdateDraft={updateAnkiDraft} onOpen={openAnkiCard} onClose={clearAnkiCard}/>
             ) : null}
@@ -364,18 +455,13 @@ function Learn() {
                 />}
                 {readOpen && <StudyReader
                   languageName={languageName} sentenceInput={sentenceInput} directInput={directInput}
-                  onInput={text => {
-                    const lines = splitIntoLines(text);
-                    setSentenceInput(text);
-                    setSentences(lines);
-                    if (!lines.includes(directInput)) setDirectInput(lines[0] ?? '');
-                  }}
+                  onInput={editText}
                   subtitle={<PrimarySubtitle setMeaning={setMeaning} currentTime={currentTime}
                     subtitle={primarySub} shift={0} subtitleStyling={primaryStyling}
                     getLearningStateClass={getLearningStateClass} changeLearningState={changeLearningState}
                     setRubyCopyContent={setRubyCopyContent}/>}
                   grammar={isJapanese && !!contextTokens?.length &&
-                    <GrammarInLine tokens={contextTokens} translation={contextTranslation} onOpen={openGrammar}/>}
+                    <GrammarInLine visible={reading} tokens={contextTokens} translation={contextTranslation} onOpen={openGrammar}/>}
                   onLiveCaptions={liveCaptions.supported && !showPreview ? () => showView('live') : undefined}
                   translation={translation} onTranslate={() => handleTranslate(true)}
                   analysis={hasAnalysisPanel && <AIAnalysisPanel key={directInput} source={directInput.trim()} lang={lang}
@@ -386,7 +472,7 @@ function Learn() {
                 />}
               </div>
             </div>
-            <TranslationPractice key={lang} open={practiceOpen} view={practiceView} onView={showView}
+            <TranslationPractice key={lang} visible={panels.document} open={practiceOpen} view={practiceView} onView={showView}
               lang={lang} openRouterApiKey={openRouterApiKey} openRouterModel={openRouterModel}
               inbox={inbox} selectedLine={directInput} onLookup={setMeaning}
               onOpenSettings={openSettings} onMoveToAnalyzer={readText}/>

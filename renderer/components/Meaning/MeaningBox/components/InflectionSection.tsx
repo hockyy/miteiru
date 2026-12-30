@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { FaChevronDown } from "react-icons/fa";
 import { Button } from "../../../Utils/Button";
+import { useAppControls } from "../../../../hooks/useAppControls";
 import type { UserNoteExample } from "../../../../hooks/useUserNotes";
 import {
   flattenInflectionRows,
@@ -15,6 +16,8 @@ import {
 } from "../../meaningBoxTheme";
 
 type InflectionSectionProps = {
+  popup?: boolean;
+  privateEntry?: boolean;
   table: InflectionTable;
   lang: string;
   tokenizeMiteiru: (text: string) => Promise<unknown>;
@@ -32,6 +35,8 @@ const KIND_LABELS: Record<InflectionTable["kind"], string> = {
 };
 
 export const InflectionSection = ({
+  popup,
+  privateEntry,
   table,
   lang,
   tokenizeMiteiru,
@@ -68,6 +73,21 @@ export const InflectionSection = ({
     setOpen(true);
     await onGenerateExamples(visibleRows);
   }, [onGenerateExamples, visibleRows]);
+  useAppControls({
+    scope: 'inflection', modal: popup && 'lookup',
+    state: {open, showExtended, isGenerating, failed: !!errorMessage, forms: open && !privateEntry ? visibleForms : []},
+    actions: {
+      expand: {label: 'Show inflections', args: {value: {type: 'boolean'}}, run: ({value}) => setOpen(value)},
+      extended: open && extendedRows.length > 0 && {
+        label: 'Show extended forms', args: {value: {type: 'boolean'}}, run: ({value}) => setShowExtended(value),
+      },
+      examples: !privateEntry && !isGenerating && visibleForms.length > 0 && {
+        label: 'Generate examples for these forms',
+        confirm: 'Send these forms and their meaning to OpenRouter and its model provider and replace examples in My Notes? Usage may cost money.',
+        run: handleGenerate,
+      },
+    },
+  });
 
   return (
     <section className={MEANING_SECTION}>

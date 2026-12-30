@@ -1,12 +1,13 @@
 import React, {useEffect, useRef, useState} from "react";
 import {ChevronLeft, X} from "lucide-react";
 import {useDialogFocus} from "../../hooks/useDialogFocus";
+import {useAppControls} from "../../hooks/useAppControls";
 import {useLanguagePacks} from "../../hooks/useLanguagePacks";
 import {englishDefinition, englishKey, englishWords, type EnglishEntry, type EnglishSelection} from "../../utils/englishDefinitions";
 import {isTextEntryTarget} from "../../utils/keyboardTargets";
 import {Button} from "../Utils/Button";
 import {CopyButton} from "../Utils/CopyButton";
-import {EnglishEntryView} from "./EnglishEntryView";
+import {englishEntryDisplay, EnglishEntryView} from "./EnglishEntryView";
 import {ENGLISH_PACK_ID, EnglishPackOffer} from "./EnglishPackOffer";
 import {EnglishPersonalNote} from "./EnglishPersonalNote";
 import {useMeaningCopyShortcuts} from "./MeaningBox/hooks/useMeaningCopyShortcuts";
@@ -54,7 +55,9 @@ function SubtitleLine({text, start, away, onPick}: {
  * definition above them changes height. The line is kept here, so it outlives its cue if the video
  * plays on. Copying, the note and the definition all belong to the word in the heading.
  */
-export function EnglishMeaning({selection, onClose}: {selection: EnglishSelection; onClose: () => void}) {
+export function EnglishMeaning({selection, onClose, resumeConsent}: {
+  selection: EnglishSelection; onClose: () => void; resumeConsent?: string;
+}) {
   const card = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const pressedOutside = useRef(false);
@@ -106,6 +109,36 @@ export function EnglishMeaning({selection, onClose}: {selection: EnglishSelectio
   const retry = () => setAttempt(count => count + 1);
   useDialogFocus(card, {onEscape: dismiss});
   useMeaningCopyShortcuts(true, word, "");
+  const words = englishWords(text);
+  const related = loading ? [] : entry?.related?.map(item => item.word) ?? [];
+  const display = !loading && entry && !entry.packMissing ? englishEntryDisplay(entry, expanded) : null;
+  useAppControls({
+    scope: 'english', modal: 'english',
+    state: {
+      word, loading, expanded, path, words: words.map(item => item.surface),
+      ...(!loading && {
+        packMissing: !!entry?.packMissing, unavailable: !!entry?.unavailable, related,
+        definition: entry?.note?.definition ?? entry?.senses[0]?.[1],
+        senses: display?.groups.flatMap(([, items]) => items.slice(0, display.limit)).slice(0, 24),
+      }),
+    },
+    actions: {
+      close: {label: 'Close English dictionary', confirm: resumeConsent, run: onClose},
+      back: path.length > 1 && {label: 'Previous word', run: () => visit(path[path.length - 2])},
+      select: words.length > 0 && {
+        label: 'Choose a word in the line by zero-based index',
+        args: {index: {type: 'integer', minimum: 0, maximum: words.length - 1}},
+        run: ({index}) => pick(words[index].start, words[index].end),
+      },
+      related: related.length > 0 && {
+        label: 'Open a related word', args: {word: {type: 'string', enum: related}}, run: ({word}) => visit(word),
+      },
+      expand: display?.extra > 0 && {
+        label: 'Show all English meanings', args: {value: {type: 'boolean'}}, run: ({value}) => setExpanded(value),
+      },
+      retry: !loading && !!(entry?.unavailable || entry?.packMissing) && {label: 'Retry English lookup', run: retry},
+    },
+  });
 
   return <div className="fixed inset-y-0 z-[21] flex items-end justify-center bg-blue-950/25 px-3 pb-[9vh] pt-3 transition-[left,right] duration-300 ease-out"
     // Between the open side panels, as the subtitles are (the video page sets these).

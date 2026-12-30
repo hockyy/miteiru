@@ -10,6 +10,7 @@ import {
   useUserNotes,
 } from '../../hooks/useUserNotes';
 import { useStoreData } from '../../hooks/useStoreData';
+import { useAppControls } from '../../hooks/useAppControls';
 import { DEFAULT_OPENROUTER_MODEL } from '../../utils/openRouterConstants';
 import { generateUserNoteWithAI } from '../../utils/generateUserNoteWithAI';
 import { ColorKey } from './ColorKey';
@@ -389,6 +390,51 @@ const VocabSidebar = ({
     }
     return getVocabReadingPreview(hoverTokens.tokens, lang);
   }, [hoverTokens, hoveredWord, lang]);
+
+  const ready = showVocabSidebar && isFresh && !!visibleRange;
+  const matches = ready && shown.length > 0;
+  useAppControls({
+    scope: 'words',
+    state: showVocabSidebar ? {
+      open: true, lang, ready, failed: loadFailedFor === dataKey, level: filter.level, searching: !!filter.query,
+      ...(ready && {
+        total: entries.length, levels: levelSummary, notesCount, matches: shown.length,
+        start: visibleRange.start,
+        items: shown.slice(visibleRange.start, visibleRange.end).map(([word, state]) => ({word, level: state.level})),
+      }),
+    } : {open: false},
+    actions: {
+      open: !showVocabSidebar && {label: 'Open My words', run: () => setShowVocabSidebar(() => true)},
+      close: showVocabSidebar && {label: 'Close My words', run: () => setShowVocabSidebar(() => false)},
+      filter: ready && entries.length > 0 && {
+        label: 'Find saved words by text or level (omit both to clear)',
+        confirm: notesCount > 0 ? 'Search saved words including definitions from your personal notes?' : undefined,
+        args: {
+          query: {type: 'string', maxLength: 256, optional: true},
+          level: {type: 'string', enum: ['0', '1', '2', '3', 'notes'], optional: true},
+        },
+        run: ({query = '', level}) => setFilter({
+          query, level: level === 'notes' ? 'notes' : level === undefined ? null : Number(level),
+        }),
+      },
+      at: matches && {
+        label: 'Show the saved word at a zero-based position in the filtered list',
+        args: {index: {type: 'integer', minimum: 0, maximum: shown.length - 1}},
+        run: ({index}) => {
+          scrollTargetRef.current = {word: shown[index][0]};
+          setRange(windowAround(shown.length, index));
+        },
+      },
+      select: matches && {
+        label: 'Open a matching saved word',
+        args: {word: {type: 'string', maxLength: 512}},
+        run: ({word}) => {
+          if (!shown.some(([term]) => term === word)) throw new Error('Choose a word from the filtered list.');
+          setMeaning(word);
+        },
+      },
+    },
+  });
 
   const subtitleParts = [lang];
   if (vocab) {

@@ -4,6 +4,7 @@ import { Button } from '../Utils/Button';
 import { GrammarStudyEntry } from '../../types/jpGrammar';
 import { jlptLevelBadgeClass } from '../../utils/jpGrammarCatalog';
 import { hasGeneratedGrammarNotes, sameGrammarLine, type useGrammarNotes } from '../../hooks/useGrammarNotes';
+import { useAppControls } from '../../hooks/useAppControls';
 import { practiceLessons } from '../../utils/jpGrammarPractice';
 import { NoteExampleSentence } from '../Meaning/NoteExampleSentence';
 import { GrammarLessonCard } from './GrammarInLine';
@@ -11,6 +12,7 @@ import { GrammarLines } from './GrammarLines';
 import { UI_ACTION_BTN } from '../UI';
 
 interface GrammarStudyDisplayProps {
+  visible?: boolean;
   entry: GrammarStudyEntry;
   notes: ReturnType<typeof useGrammarNotes>;
   allowAI: boolean;
@@ -32,7 +34,7 @@ interface GrammarStudyDisplayProps {
 }
 
 export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
-  entry, notes, allowAI, onRelated, tokenizeMiteiru, setMeaning,
+  entry, visible = true, notes, allowAI, onRelated, tokenizeMiteiru, setMeaning,
   isGenerating,
   isAddingExamples,
   canGoPrevious,
@@ -83,6 +85,33 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
     onCopyExamplesToAnalyzer('append');
   }, [onCopyExamplesToAnalyzer]);
 
+  const examples = entry.userData?.examples ?? [];
+  const related = entry.userData?.relatedGrammar ?? [];
+  const confirmRead = 'Replace Read with this example? Google may translate it if auto-translate is on.';
+  useAppControls(!visible ? null : {
+    scope: 'grammarExamples',
+    state: {count: examples.length, relatedCount: related.length, saved: !!saved, saving, failed},
+    actions: {
+      save: !!lesson && !saved && !saving && !notes.isLoading && !notes.readFailed && {
+        label: 'Save the lesson example to personal lines.', confirm: 'Save this example to your grammar notes?',
+        run: saveExample,
+      },
+      lesson: !!lesson && {
+        label: 'Open the lesson example in Read.', confirm: confirmRead, run: () => onMoveToAnalyzer(lesson.sentence),
+      },
+      example: examples.length > 0 && {
+        label: 'Open a generated example in Read by zero-based index.', confirm: confirmRead,
+        args: {index: {type: 'integer', minimum: 0, maximum: examples.length - 1}},
+        run: ({index}) => onMoveToAnalyzer(examples[index].sentence),
+      },
+      related: related.length > 0 && {
+        label: 'Search a related grammar point by zero-based index.',
+        args: {index: {type: 'integer', minimum: 0, maximum: related.length - 1}},
+        run: ({index}) => onRelated(related[index]),
+      },
+    },
+  });
+
   return (
     <article className="rounded-lg border-2 border-indigo-300 bg-indigo-50/50 overflow-hidden">
       <div className="flex items-start justify-between gap-2 px-3 py-2 bg-indigo-100 border-b border-indigo-200">
@@ -123,7 +152,7 @@ export const GrammarStudyDisplay: React.FC<GrammarStudyDisplayProps> = ({
                 onClick={saveExample}>{saving ? 'Saving…' : 'Save example'}</button>}
           {failed && !saved && <span role="alert" className="text-xs text-red-800">Could not save. Try again.</span>}
         </GrammarLessonCard>
-        <GrammarLines entry={entry} notes={notes} onAnalyze={onMoveToAnalyzer} />
+        <GrammarLines visible={visible} entry={entry} notes={notes} onAnalyze={onMoveToAnalyzer} />
         {hasSavedNotes && (
           <div className="space-y-3 border-t border-indigo-200 pt-3">
             {entry.userData?.usageNote && (

@@ -19,6 +19,7 @@ import {
 } from "../../utils/subtitleLabels";
 import {isMissingYtDlpError, YT_DLP_NEEDED, ytDlpSetupSteps} from "../../utils/toolSetup";
 import {ModalShell} from "./ModalShell";
+import {useAppControls} from "../../hooks/useAppControls";
 
 interface MediaTrackSelectionModalProps {
   isOpen: boolean;
@@ -31,6 +32,8 @@ interface MediaTrackSelectionModalProps {
   videoUrl?: string; // YouTube URL for fetching online subtitles
   /** Closes this and opens the file picker, for a subtitle file the learner already has. */
   onOpenSubtitleFile?: () => void;
+  paidNotice?: string;
+  pickerNotice?: string;
 }
 
 export interface TrackSelection {
@@ -79,7 +82,9 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
   currentAppLanguage,
   appLanguageCode,
   videoUrl,
-  onOpenSubtitleFile
+  onOpenSubtitleFile,
+  paidNotice,
+  pickerNotice
 }) => {
   const [selectedPrimarySubtitle, setSelectedPrimarySubtitle] = useState<number | null>(null);
   const [selectedSecondarySubtitle, setSelectedSecondarySubtitle] = useState<number | null>(null);
@@ -186,7 +191,7 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
       preprocessOptions,
       originalAss
     };
-    onConfirm(selection);
+    return onConfirm(selection);
   }, [
     onConfirm,
     preprocessOptions,
@@ -226,26 +231,70 @@ const MediaTrackSelectionModal: React.FC<MediaTrackSelectionModalProps> = ({
     if (videoUrl) fetchAvailableSubtitles(videoUrl);
   }, [videoUrl, fetchAvailableSubtitles]);
 
-  if (!isOpen) return null;
-
   const loadingCaptions = isYouTubeUrl && isLoadingYoutube;
   const ytDlpMissing = isYouTubeUrl && isMissingYtDlpError(youtubeError);
   const noCaptions = isYouTubeUrl && hasLoadedYoutube && !isLoadingYoutube && !youtubeError && youtubeSubtitles.length === 0;
   const showAllCaps = (!selectedPrimaryType && !selectedSecondaryType)
     || (selectedPrimaryType && !originalAss.primary) || (selectedSecondaryType && !originalAss.secondary);
 
-  const renderAssChoice = (slot: Slot) => {
+  const supportsAss = (slot: Slot) => {
     const index = slot === 'primary' ? selectedPrimarySubtitle : selectedSecondarySubtitle;
     const type = slot === 'primary' ? selectedPrimaryType : selectedSecondaryType;
-    if (type !== 'embedded' || index === null || !isAssCodec(subtitleTracks[index]?.codec)) return null;
+    return type === 'embedded' && index !== null && isAssCodec(subtitleTracks[index]?.codec);
+  };
+  const changeAss = (slot: Slot, value: boolean) => {
+    userPickedRef.current = true;
+    setOriginalAss(current => ({...current, [slot]: value}));
+  };
+  const tracks = isOpen ? [
+    ...described.map(({label, picture}, index) => ({id: 'embedded-' + index, label, disabled: picture,
+      source: 'embedded' as const, index})),
+    ...(isYouTubeUrl ? youtubeSubtitles.map((subtitle, index) => ({id: 'youtube-' + index,
+      label: describeYoutubeCaption(subtitle), disabled: false, source: 'youtube' as const, index})) : []),
+  ] : [];
+  const assSlots = (['primary', 'secondary'] as const).filter(supportsAss);
+  const downloadNotice = selectedPrimaryType === 'youtube' || selectedSecondaryType === 'youtube'
+    ? 'Download and load the selected captions from YouTube?' : undefined;
+  useAppControls(isOpen ? {
+    scope: 'subtitleTracks', modal: true,
+    state: {
+      loading: loadingCaptions, failed: !!youtubeError, ytDlpMissing, tracks, footerSummary, originalAss,
+      primary: selectedPrimaryType ? selectedPrimaryType + '-' + selectedPrimarySubtitle : 'none',
+      secondary: selectedSecondaryType ? selectedSecondaryType + '-' + selectedSecondarySubtitle : 'none',
+      titleCaseAllCaps: !!preprocessOptions.titleCaseAllCaps,
+    },
+    actions: {
+      close: {label: 'Cancel subtitle selection', run: onClose},
+      select: {label: 'Select a track for a subtitle slot', args: {
+        slot: {type: 'string', enum: ['primary', 'secondary']},
+        track: {type: 'string', enum: ['none', ...tracks.filter(t => !t.disabled).map(t => t.id)]},
+      }, run: ({slot, track}) => {
+        if (track === 'none') return handleChange(slot, null, null);
+        const match = tracks.find(t => t.id === track && !t.disabled);
+        if (!match) throw new Error('Select a text track from the current list.');
+        handleChange(slot, match.index, match.source);
+      }},
+      originalAss: assSlots.length > 0 && {label: 'Keep an ASS track’s original styling',
+        args: {slot: {type: 'string', enum: assSlots}, enabled: {type: 'boolean'}},
+        run: ({slot, enabled}) => changeAss(slot, enabled)},
+      titleCase: !!showAllCaps && {label: ALL_CAPS_OPTION_LABEL, args: {enabled: {type: 'boolean'}},
+        run: ({enabled}) => setPreprocessOptions({...preprocessOptions, titleCaseAllCaps: enabled})},
+      apply: !loadingCaptions && {label: 'Load the selected subtitles', run: handleConfirm,
+        confirm: [downloadNotice, selectedPrimaryType && paidNotice].filter(Boolean).join(' ') || undefined},
+      retry: isYouTubeUrl && !!youtubeError && !checkingTools && {label: 'Check tools and retry YouTube captions', run: checkAgain},
+      openFiles: !!onOpenSubtitleFile && {label: 'Ask the learner to choose another file', run: onOpenSubtitleFile,
+        confirm: pickerNotice ?? 'Close this picker and open a native file dialog? You choose the file.'},
+    },
+  } : null);
+  if (!isOpen) return null;
+
+  const renderAssChoice = (slot: Slot) => {
+    if (!supportsAss(slot)) return null;
     return (
       <div className="mt-3 border-t border-white/10 pt-3">
         <AssStyleChoice slot={slot} label={slot === 'primary' ? 'Main subtitle style' : 'Translation style'}
                         originalAss={originalAss[slot]}
-                        onChange={value => {
-                          userPickedRef.current = true;
-                          setOriginalAss(current => ({...current, [slot]: value}));
-                        }}/>
+                        onChange={value => changeAss(slot, value)}/>
       </div>
     );
   };

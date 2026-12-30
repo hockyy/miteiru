@@ -13,8 +13,16 @@ export class HookHost {
   private next = 0;
   private effects: (() => void)[] = [];
   private dirty = false;
+  private contextDefaults = new WeakMap<object, unknown>();
   readonly react = {
     ...React,
+    // HookHost renders a single component, without surrounding providers.
+    createContext: <T>(initial: T) => {
+      const context = React.createContext(initial);
+      this.contextDefaults.set(context, initial);
+      return context;
+    },
+    useContext: <T>(context: React.Context<T>) => this.contextDefaults.get(context) as T,
     useState: (initial: any) => {
       const index = this.next++;
       if (!(index in this.slots)) {
@@ -39,6 +47,7 @@ export class HookHost {
       return this.slots[index].value;
     },
     useCallback: (callback: (...args: any[]) => any, deps?: unknown[]) => this.react.useMemo(() => callback, deps),
+    useLayoutEffect: (create: () => void | (() => void), deps?: unknown[]) => this.react.useEffect(create, deps),
     useEffect: (create: () => void | (() => void), deps?: unknown[]) => {
       const index = this.next++;
       if (sameDeps(this.slots[index]?.deps, deps)) return;

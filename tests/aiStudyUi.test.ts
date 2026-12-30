@@ -59,7 +59,7 @@ const entry = (surface: string, source: 'ai' | 'manual', meaning = 'a meaning'):
   ({surface, reading: `${surface}-reading`, meaning, language: 'ja', source, updatedAt: 0});
 const panel = (entries: UserDictionaryEntry[], error = '') => renderToStaticMarkup(React.createElement(UserDictionaryPanel, {
   isOpen: true, onClose: noop, languageName: 'Japanese',
-  dictionary: {entries, error, save: async () => undefined, remove: async () => undefined}
+  dictionary: {entries, error, loaded: true, save: async () => undefined, remove: async () => undefined}
 }));
 
 test('the dictionary search matches word, reading and meaning', () => {

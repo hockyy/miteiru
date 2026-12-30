@@ -1,5 +1,6 @@
 import React, {ReactNode, RefObject} from "react";
 import {ArrowLeft, ArrowRight, ArrowUp, ArrowDown} from "./Icons";
+import {SettingsVisible} from "./settingControls";
 
 export const RIGHT_SIDEBAR_WIDTH = "min(92vw, 28rem)";
 export const VOCAB_SIDEBAR_WIDTH = "min(92vw, 28rem)";
@@ -97,7 +98,7 @@ export const SidebarShell = ({
     </div>
 
     <div className="flex flex-col gap-4">
-      {children}
+      <SettingsVisible.Provider value={showSidebar}>{children}</SettingsVisible.Provider>
     </div>
   </aside>
 );

@@ -43,7 +43,7 @@ test("practice crosses the real IPC and MCP routes, survives reopening and only 
   t.after(() => {
     setEventSink(() => undefined);
     for (const channel of ["practice:list", "practice:enqueue", "practice:remove", "assistant:connect-info",
-      "assistant:take-open-request", "assistant:decline-open-request"]) ipcMain.removeHandler(channel);
+      "assistant:pending-video", "assistant:take-open-request", "assistant:decline-open-request"]) ipcMain.removeHandler(channel);
   });
   const tools = createMiteiruTools({...deps, practice});
   const call = async (name: string, args = {}) => {

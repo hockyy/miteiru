@@ -1,10 +1,12 @@
 import React, {useCallback, useEffect, useRef} from "react";
 import {formatKeys} from "../../utils/platform";
 import {AiSpendChip} from "./AiCostIndicator";
+import {useAppControls} from "../../hooks/useAppControls";
 
 type VideoTopBarProps = {
   onHome: () => void;
   onOpenFiles: () => void;
+  pickerNotice?: string;
   onShowMyWords: () => void;
   onShowShortcuts: () => void;
   subtitleMenuOpen: boolean;
@@ -48,6 +50,7 @@ const MENU_ITEM =
 export const VideoTopBar = ({
   onHome,
   onOpenFiles,
+  pickerNotice,
   onShowMyWords,
   onShowShortcuts,
   subtitleMenuOpen,
@@ -108,8 +111,29 @@ export const VideoTopBar = ({
   // Choosing an item closes the menu.
   const choose = (action: () => void) => () => {
     setSubtitleMenuOpen(false);
-    action();
+    return action();
   };
+
+  useAppControls(subtitleMenuOpen ? {
+    scope: 'subtitles', modal: true,
+    state: {languageName, learningStyleEnabled, hasPrimarySubtitle, hasSecondarySubtitle},
+    actions: {
+      close: {label: 'Close the subtitle menu', run: () => setSubtitleMenuOpen(false)},
+      learningStyle: !!onLearningStyleChange && {label: 'Set learning style', args: {enabled: {type: 'boolean'}},
+        run: ({enabled}) => choose(() => onLearningStyleChange(enabled))()},
+      tracks: canChooseTracks && {label: isYoutube ? 'Choose YouTube captions' : 'Choose subtitles from the video',
+        run: choose(onChooseTracks)},
+      audio: canChooseAudio && {label: 'Switch audio tracks', run: choose(onChooseAudio)},
+      generate: isYoutube && !!onGenerateAhead && {label: 'Open subtitles from audio', run: choose(onGenerateAhead)},
+      ai: !!onOpenAiSettings && {label: 'Open AI study tools', run: choose(onOpenAiSettings)},
+      openFiles: {label: 'Ask the learner to choose a subtitle file', run: choose(onOpenFiles),
+        confirm: pickerNotice ?? 'Open the native file picker? You choose which file to load.'},
+      removePrimary: hasPrimarySubtitle && {label: 'Remove main subtitle', run: choose(onRemovePrimary),
+        confirm: 'Remove the main subtitle from the current video?'},
+      removeSecondary: hasSecondarySubtitle && {label: 'Remove translation', run: choose(onRemoveSecondary),
+        confirm: 'Remove the translation from the current video?'},
+    },
+  } : null);
 
   return <nav
       ref={barRef}

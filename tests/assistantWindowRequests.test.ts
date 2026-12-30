@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {afterEach, test} from "node:test";
 import {setEventSink} from "../renderer/platform/backend/shims/desktop";
 import {assistantConnectInfo} from "../main/mcp/handlers";
-import {declineOpenRequest, OPEN_VIDEO_EVENT, requestOpenVideo, takeOpenRequest} from "../main/mcp/windowRequests";
+import {declineOpenRequest, OPEN_VIDEO_EVENT, pendingOpenTicket, requestOpenVideo, takeOpenRequest} from "../main/mcp/windowRequests";
 import type {OpenVideoRequest} from "../main/mcp/tools";
 
 const request = (videoId: string): OpenVideoRequest => ({
@@ -49,6 +49,17 @@ test("a newer request replaces the older one, which resolves replaced", async ()
 
   assert.equal(takeOpenRequest()?.videoId, "bbbbbbbbbbb");
   assert.equal(await newer, "opened");
+});
+
+test("a decision about an earlier video cannot open or discard its replacement", async () => {
+  const first = requestOpenVideo(request("aaaaaaaaaaa"));
+  const ticket = pendingOpenTicket();
+  const next = requestOpenVideo(request("bbbbbbbbbbb"));
+  assert.equal(await first, "replaced");
+  assert.equal(takeOpenRequest(ticket), null);
+  assert.equal(declineOpenRequest(ticket), false);
+  assert.equal(takeOpenRequest(pendingOpenTicket())?.videoId, "bbbbbbbbbbb");
+  assert.equal(await next, "opened");
 });
 
 test("a request the learner turns down resolves declined and can't be taken later", async () => {

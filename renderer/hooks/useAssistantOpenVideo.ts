@@ -3,6 +3,7 @@ import type {LastVideo} from '../utils/continueWatching';
 import type {TrackSelection} from '../components/Utils/MediaTrackSelectionModal';
 import {getYoutubeVideoId} from '../utils/mediaUtils';
 import {ASSISTANT_OPEN_VIDEO_EVENT} from './useAssistantWindow';
+import {appControls} from './useAppControls';
 
 /** What an AI assistant asked to open (main/mcp/tools.ts, OpenVideoRequest). */
 interface OpenVideoRequest {
@@ -76,7 +77,13 @@ export const useAssistantOpenVideo = ({ready, continueVideo, videoSource, handle
     try {
       do {
         takeAgain.current = false;
-        const request = await window.backend.invoke('assistant:take-open-request') as OpenVideoRequest | null;
+        const ticket = await window.backend.invoke('assistant:pending-video');
+        if (!ticket || unmounted.current) continue;
+        if (!appControls.canOpenVideo(question => window.confirm(question), true)) {
+          await window.backend.invoke('assistant:decline-open-request', ticket);
+          continue;
+        }
+        const request = await window.backend.invoke('assistant:take-open-request', ticket) as OpenVideoRequest | null;
         if (unmounted.current) return;
         if (!request) continue;
         setPending({videoId: request.videoId, selection: selectionFor(request), before: videoSourceRef.current, at: Date.now()});

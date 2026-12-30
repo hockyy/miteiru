@@ -18,7 +18,7 @@ test("settings link to the privacy policy and AI reporting instructions without 
     liveCaptionsSupported: false, toolsCheckOk: 0, toolsCheckMessage: "", toolsCheckInProgress: false,
     isDownloading: false, onRefreshTools: noop, onOpenToolsFolder: noop, onDownloadTool: noop,
     isRemovingCache: false, cacheCheckOk: 0, cacheCheckMessage: "", showCacheStatus: false,
-    onRemoveDictCaches: noop,
+    onRemoveDictCaches: noop, onApprovedClear: async () => {}, languageBusy: false,
   }));
   const ai = renderToStaticMarkup(React.createElement(OpenRouterSettings));
   for (const html of [home, ai]) assert.ok(html.includes('href="https://miteiru.hocky.id/privacy"'));

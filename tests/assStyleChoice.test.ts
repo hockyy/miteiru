@@ -3,7 +3,6 @@ import {test} from "node:test";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import SubtitleSelectionModal from "../renderer/components/Utils/SubtitleSelectionModal";
-import {AssStyleChoice} from "../renderer/components/Utils/AssStyleChoice";
 import type {TrackSelection} from "../renderer/components/Utils/MediaTrackSelectionModal";
 import type {SubtitlePreprocessOptions} from "../renderer/types/subtitlePreprocess";
 import {HookHost, loadHooks} from "./helpers/reactHookHost";
@@ -14,19 +13,25 @@ function descendants(node: React.ReactNode): React.ReactElement<any>[] {
   return [node, ...React.Children.toArray(children).flatMap(descendants)];
 }
 
-test("only ASS and SSA files offer original styling, with Miteiru selected by default", () => {
+test("only ASS and SSA files offer original styling, with Miteiru selected by default", t => {
+  const host = new HookHost();
+  t.after(() => host.dispose());
+  const Modal = loadHooks<typeof import('../renderer/components/Utils/SubtitleSelectionModal')>(
+    'renderer/components/Utils/SubtitleSelectionModal.tsx', host,
+  ).default;
   let preprocessOptions: SubtitlePreprocessOptions = {titleCaseAllCaps: true};
-  const dialog = (fileName: string) => SubtitleSelectionModal({
+  const props = (fileName: string): React.ComponentProps<typeof SubtitleSelectionModal> => ({
     isOpen: true, fileName, currentAppLanguage: "Japanese", onClose() {}, onSelectPrimary() {}, onSelectSecondary() {},
     preprocessOptions, onPreprocessOptionsChange: options => { preprocessOptions = options; }
-  }) as React.ReactElement;
-  const markup = (name: string) => renderToStaticMarkup(dialog(name));
+  });
+  const markup = (name: string) => renderToStaticMarkup(React.createElement(SubtitleSelectionModal, props(name)));
   assert.doesNotMatch(markup("show.ass.srt"), /Original ASS/);
   assert.match(markup("show.sSa"), /Original ASS/);
   const initial = markup("show.ASS");
   assert.match(initial, /checked=""[^>]*\/><span[^>]*>Miteiru/);
   assert.match(initial, /Fix all-caps subtitles/);
-  const choice = () => descendants(dialog("show.ass")).find(node => node.type === AssStyleChoice)!;
+  const choice = () => descendants(host.render(() => Modal(props("show.ass"))) as React.ReactElement)
+    .find(node => Object.hasOwn(node.props, "originalAss"))!;
   choice().props.onChange(true);
   const original = markup("show.ass");
   assert.match(original, /English translations stay clickable/);

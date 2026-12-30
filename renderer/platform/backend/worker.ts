@@ -111,7 +111,7 @@ const boot = async () => {
     {registerAnalyzerHandlers},
     {getStore, setStoreFactory},
     {setLanguageAssetRoots, japaneseDictionaryFolder},
-    {registerAssistantHandlers},
+    {registerAssistantHandlers, registerAppControls},
     {createMiteiruTools},
     {createMiteiruToolDeps},
     {createLanguageDeps, languageStates},
@@ -206,6 +206,7 @@ const boot = async () => {
   const learnerLanguage = async () => (toolDeps.loadedLanguage() ?? await toolDeps.rememberedLanguage())?.code ?? null;
   const tools = createMiteiruTools({
     ...toolDeps,
+    appControl: registerAppControls(),
     practice,
     language: createLanguageDeps({
       appDataDirectory,

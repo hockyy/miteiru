@@ -18,6 +18,18 @@ pub fn create_main(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     if !tauri::is_dev() {
         config.url = WebviewUrl::External(crate::frontend_server::start(app)?);
     }
+    // The same off-screen test can verify a packaged binary. Only hide a disposable test
+    // profile directly inside the OS temp folder, never a normal launch or a user's profile.
+    if std::env::var("MITEIRU_MCP_TEST").as_deref() == Ok("1") {
+        let profile = std::path::PathBuf::from(std::env::var_os("MITEIRU_USER_DATA_DIR").unwrap_or_default());
+        let temporary = profile.parent() == Some(std::env::temp_dir().as_path())
+            && profile.file_name().and_then(|s| s.to_str()).is_some_and(|s| s.starts_with("miteiru-mcp-test-"));
+        if !temporary {
+            return Err("MCP test mode requires a temporary test profile".into());
+        }
+        config.visible = false;
+        config.focus = false;
+    }
     // Windows/macOS: DOM drops keep links and OCR working; native hooks preserve file paths.
     if cfg!(any(windows, target_os = "macos")) {
         config.drag_drop_enabled = false;

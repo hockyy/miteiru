@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Layers } from 'lucide-react';
 import { AnkiExportPreview } from './ankiExport';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useAppControls } from '../../hooks/useAppControls';
 
 interface AnkiExportConfirmModalProps {
   preview: AnkiExportPreview;
@@ -54,6 +55,11 @@ export const AnkiExportConfirmModal: React.FC<AnkiExportConfirmModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialogFocus(dialogRef, { onEscape: onCancel });
+  useAppControls({
+    scope: 'ankiExport', modal: true,
+    state: {mode: preview.mode, cards: preview.cardCount, awaiting: 'Learner approval in Miteiru'},
+    actions: {cancel: {label: 'Cancel Anki export', run: onCancel}},
+  });
 
   return createPortal(
     <div

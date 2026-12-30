@@ -76,6 +76,15 @@ interface EnglishEntryViewProps {
   onRetry: () => void;
 }
 
+/** The same selection of dictionary senses for the visible card and its native controls. */
+export function englishEntryDisplay({note, senses}: EnglishEntry, expanded: boolean) {
+  const generated = !!note && note.definition === senses[0]?.[1];
+  const groups = byPart(senses);
+  const brief = note && !generated ? 0 : senses.length > BRIEF ? Math.max(1, Math.floor(BRIEF / groups.length)) : Infinity;
+  const extra = groups.reduce((sum, [, items]) => sum + Math.max(0, items.length - brief), 0);
+  return {generated, groups, brief, extra, limit: expanded ? Infinity : brief};
+}
+
 /** What an English word means: its note, its dictionary meanings, and the words it is related to. */
 export function EnglishEntryView({word, term, entry, expanded, onExpand, onVisit, onRetry}: EnglishEntryViewProps) {
   const {note, senses, source, headword = term, related = [], unchanged, unavailable} = entry;
@@ -85,15 +94,11 @@ export function EnglishEntryView({word, term, entry, expanded, onExpand, onVisit
 
   // A note without an editor's definition restates the first sense. Show that sense once, in the
   // list, and add the note to it only if it says something the example and the forms do not.
-  const generated = !!note && note.definition === senses[0]?.[1];
+  const {generated, groups, brief, extra, limit} = englishEntryDisplay(entry, expanded);
   const repeated = generated && (note.note === quote(senses[0][2]) ||
     related.some(({label}) => note.note.includes(label.replace(/ of$/, ""))));
   const tip = note && !repeated && <Tip>{note.note}</Tip>;
 
-  const groups = byPart(senses);
-  const brief = note && !generated ? 0 : senses.length > BRIEF ? Math.max(1, Math.floor(BRIEF / groups.length)) : Infinity;
-  const extra = groups.reduce((sum, [, items]) => sum + Math.max(0, items.length - brief), 0);
-  const limit = expanded ? Infinity : brief;
   // One “plural of life” already says whose meanings these are. Two origins leave it open.
   const named = headword !== term && !(origins.length === 1 && origins[0].word === headword);
 

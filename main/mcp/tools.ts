@@ -10,6 +10,7 @@ import {createLanguageTools, type LanguageToolDeps} from "./languageTools";
 import {isToolLanguage, toolLanguageInfo, type ToolLanguage} from "../language/languages";
 import {languageModes} from "../../renderer/languages/manifest";
 import type {PracticeTools} from "./practiceInbox";
+import type {AppAction} from "./appRequests";
 
 export interface LearningLanguage {
   code: string;
@@ -29,6 +30,8 @@ export interface OpenVideoRequest {
 
 export interface MiteiruToolDeps {
   version: string;
+  /** Only the active app has a renderer. */
+  appControl?(action?: AppAction, unsaveCount?: number): Promise<object>;
   /** The open app owns the practice inbox. Headless calls are forwarded to that app. */
   practice?: PracticeTools;
   /** The language loaded in Miteiru now. */
@@ -173,6 +176,11 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
   const requirePractice = () => {
     if (!deps.practice) throw new ToolError("Open Miteiru to use the practice inbox.", 409);
     return deps.practice;
+  };
+  const appControl = async (action?: AppAction) => {
+    if (!deps.appControl) throw new ToolError("Open Miteiru to inspect or use its controls.", 409);
+    const snapshot = await deps.appControl(action);
+    return {...snapshot, loadedLanguage: deps.loadedLanguage()?.code ?? null};
   };
   /** A language named in the call (its engine loaded), else null to use the learner's. */
   const namedLanguage = async (requested: unknown): Promise<LearningLanguage | null> => {
@@ -478,7 +486,7 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
 
     const notes = [
       main || outcome !== "opened" ? "" : `It has no captions in ${language.name}, so it opened without a main subtitle.`,
-      outcome === "declined" ? "The learner chose to stay on the page they had open, where they had typed something, so the video didn't open." : "",
+      outcome === "declined" ? "The video didn't open. A dialog or another action is active, or the learner declined. Inspect the app before continuing." : "",
       outcome === "replaced" ? "Another open_video call came before Miteiru's window took this one, so this video won't open." : "",
       outcome === "waiting" ? "Miteiru's window hasn't picked this up yet. It opens there if the window shows its video page within a minute." : ""
     ].filter(Boolean);
@@ -540,6 +548,8 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
 
   return {
     get_status, search_videos, rate_video, open_video, analyze_text, list_saved_words,
+    inspect_app: () => appControl(),
+    app_action: args => appControl({instance: args.instance as string, id: args.id as string, inputs: args.inputs as AppAction["inputs"]}),
     list_practice_requests: async args => requirePractice().pending(args.limit as number),
     answer_practice_request: async args => requirePractice().answer(args.id as string, args.response as string),
     lookup_word: languageTool("lookup_word"),
@@ -547,7 +557,14 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
     readings: languageTool("readings"),
     text_coverage: languageTool("text_coverage"),
     known_words: languageTool("known_words"),
-    set_word_levels: languageTool("set_word_levels"),
+    set_word_levels: async args => {
+      const count = (args.words as {level: string}[]).filter(item => item.level === "new").length;
+      if (count) {
+        if (!deps.appControl) throw new ToolError("Open Miteiru to approve removing saved words.", 409);
+        await deps.appControl(undefined, count);
+      }
+      return requireLanguageTools().set_word_levels(args);
+    },
     conjugate: languageTool("conjugate"),
     romanize: languageTool("romanize")
   };

@@ -1,4 +1,5 @@
-import React, {useMemo, useSyncExternalStore} from "react";
+import React, {useMemo, useState, useSyncExternalStore} from "react";
+import {useAppControls} from "../../hooks/useAppControls";
 import {buildShortcutGroups} from "../../utils/shortcuts";
 import {keyCommandDefinitions} from "../../utils/keyCommands";
 import {isMacPlatform} from "../../utils/platform";
@@ -28,15 +29,33 @@ export const KeyboardHelp = ({languageName}: { languageName?: string }) => {
     () => buildShortcutGroups(keyCommandDefinitions(languageName || 'main'), {languageName, mac}),
     [languageName, mac]
   );
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [pinned, setPinned] = useState<boolean | null>(null);
+  const open = pinned ?? (hovered || focused);
+  useAppControls({
+    scope: 'shortcuts',
+    state: open ? {open, groups: shortcutGroups} : {open},
+    actions: {
+      open: !open && {label: 'Show keyboard shortcuts', run: () => setPinned(true)},
+      close: open && {label: 'Hide keyboard shortcuts', run: () => setPinned(false)},
+    },
+  });
   return (
-    <div className="group fixed bottom-4 right-4 z-50">
+    <div className="fixed bottom-4 right-4 z-50"
+         onMouseEnter={() => { setHovered(true); setPinned(null); }}
+         onMouseLeave={() => { setHovered(false); setPinned(null); }}
+         onFocus={() => { setFocused(true); setPinned(null); }}
+         onBlur={() => { setFocused(false); setPinned(null); }}>
       <button
         type="button"
+        aria-expanded={open}
+        onClick={() => setPinned(pinned !== true)}
         className="rounded-full border-2 border-blue-300 bg-white px-4 py-2 text-sm font-black text-blue-900 shadow-lg transition-all hover:-translate-y-0.5 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
       >
         ⌨️ Shortcuts
       </button>
-      <section className="pointer-events-none absolute bottom-12 right-0 w-[min(92vw,720px)] translate-y-2 rounded-3xl border-2 border-blue-200 bg-white/95 p-4 text-slate-900 opacity-0 shadow-2xl transition-all group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100">
+      <section aria-hidden={!open} className={`absolute bottom-12 right-0 w-[min(92vw,720px)] rounded-3xl border-2 border-blue-200 bg-white/95 p-4 text-slate-900 shadow-2xl transition-all ${open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}>
         <div className="mb-3 flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-lg font-bold text-blue-950">Keyboard Shortcuts</h2>

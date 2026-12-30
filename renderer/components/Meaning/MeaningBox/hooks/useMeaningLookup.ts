@@ -24,6 +24,7 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
   const [meaningIndex, setMeaningIndex] = useState(0);
   const [tags, setTags] = useState<Record<string, string>>({});
   const [dictionaryRevision, setDictionaryRevision] = useState(0);
+  const [loadedTerm, setLoadedTerm] = useState('');
 
   useEffect(() => {
     if (!meaning) return;
@@ -74,10 +75,12 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
       if (nextTags) setTags(nextTags);
       setOtherMeanings(entries);
       setMeaningContent(entries[0] ?? INITIAL_MEANING_CONTENT);
+      setLoadedTerm(meaning);
       setMeaningIndex(0);
     };
 
     if (meaning === '') {
+      setLoadedTerm('');
       setMeaningContent(INITIAL_MEANING_CONTENT);
       setMeaningCharacter(INITIAL_CHARACTER_CONTENT);
       return () => {
@@ -93,6 +96,7 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
     fetchMeaningData().catch((error) => {
       console.error('Meaning lookup failed:', error);
       if (cancelled) return;
+      setLoadedTerm('');
       setOtherMeanings([]);
       setMeaningContent(INITIAL_MEANING_CONTENT);
       setMeaningIndex(0);
@@ -133,7 +137,7 @@ export const useMeaningLookup = (meaning: string, lang: string, showMeaning: boo
     tags,
     goToPreviousMeaning,
     goToNextMeaning,
-    // No word means closed, whatever content is still held.
-    isOpen: meaning !== '' && meaningContent.single.length > 0,
+    // Do not show or act on the last word's results while this lookup is in flight.
+    isOpen: meaning !== '' && loadedTerm === meaning && meaningContent.single.length > 0,
   };
 };

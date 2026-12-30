@@ -4,12 +4,14 @@ import { Button } from './Button';
 import { isAssFile, SubtitlePreprocessOptions } from '../../types/subtitlePreprocess';
 import {AssStyleChoice} from "./AssStyleChoice";
 import {ModalShell} from "./ModalShell";
+import {useAppControls} from "../../hooks/useAppControls";
 import {ALL_CAPS_OPTION_HINT, ALL_CAPS_OPTION_LABEL, mainSubtitleName, TRANSLATION_NAME} from "../../utils/subtitleLabels";
 
 interface SubtitleSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectPrimary: () => void;
+  paidNotice?: string;
   onSelectSecondary: () => void;
   fileName: string;
   currentAppLanguage: string;
@@ -21,16 +23,30 @@ const SubtitleSelectionModal: React.FC<SubtitleSelectionModalProps> = ({
   isOpen,
   onClose,
   onSelectPrimary,
+  paidNotice,
   onSelectSecondary,
   fileName,
   currentAppLanguage,
   preprocessOptions,
   onPreprocessOptionsChange
 }) => {
-  if (!isOpen) return null;
   const mainName = mainSubtitleName(currentAppLanguage);
   const ass = isAssFile(fileName);
   const originalAss = ass && preprocessOptions.originalAss;
+  useAppControls(isOpen ? {
+    scope: 'subtitleFile', modal: true,
+    state: {fileName, mainName, originalAss: !!originalAss, titleCaseAllCaps: !!preprocessOptions.titleCaseAllCaps},
+    actions: {
+      close: {label: 'Cancel loading the subtitle', run: onClose},
+      primary: {label: 'Load as the main subtitle', confirm: paidNotice, run: onSelectPrimary},
+      secondary: {label: 'Load as the translation', run: onSelectSecondary},
+      originalAss: ass && {label: 'Keep the original ASS styling', args: {enabled: {type: 'boolean'}},
+        run: ({enabled}) => onPreprocessOptionsChange({...preprocessOptions, originalAss: enabled})},
+      titleCase: !originalAss && {label: ALL_CAPS_OPTION_LABEL, args: {enabled: {type: 'boolean'}},
+        run: ({enabled}) => onPreprocessOptionsChange({...preprocessOptions, titleCaseAllCaps: enabled})},
+    },
+  } : null);
+  if (!isOpen) return null;
 
   return (
     <ModalShell

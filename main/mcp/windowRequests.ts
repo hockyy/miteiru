@@ -21,12 +21,15 @@ const REQUEST_LIFETIME_MS = 60_000;
 const DEFAULT_WAIT_MS = 20_000;
 
 interface PendingRequest {
+  ticket: number;
   request: OpenVideoRequest;
   resolve: (outcome: OpenOutcome) => void;
   timers: ReturnType<typeof setTimeout>[];
 }
 
 let pending: PendingRequest | null = null;
+let nextTicket = 0;
+export const pendingOpenTicket = () => pending?.ticket ?? null;
 
 const settle = (entry: PendingRequest, outcome: OpenOutcome) => {
   entry.timers.forEach(clearTimeout);
@@ -41,7 +44,7 @@ const settle = (entry: PendingRequest, outcome: OpenOutcome) => {
 export const requestOpenVideo = (request: OpenVideoRequest, waitMs = DEFAULT_WAIT_MS): Promise<OpenOutcome> => (
   new Promise<OpenOutcome>((resolve) => {
     if (pending) settle(pending, "replaced");
-    const entry: PendingRequest = {request, resolve, timers: []};
+    const entry: PendingRequest = {ticket: ++nextTicket, request, resolve, timers: []};
     entry.timers.push(
       setTimeout(() => resolve("waiting"), waitMs),
       setTimeout(() => {
@@ -55,8 +58,8 @@ export const requestOpenVideo = (request: OpenVideoRequest, waitMs = DEFAULT_WAI
 );
 
 /** The pending request, marked taken; null when there is none or it ran out. */
-export const takeOpenRequest = (): OpenVideoRequest | null => {
-  if (!pending) return null;
+export const takeOpenRequest = (ticket = pendingOpenTicket()): OpenVideoRequest | null => {
+  if (!pending || ticket !== pending.ticket) return null;
   const entry = pending;
   pending = null;
   settle(entry, "opened");
@@ -64,8 +67,8 @@ export const takeOpenRequest = (): OpenVideoRequest | null => {
 };
 
 /** Drops the pending request because the learner turned it down, so it can't open later on its own. */
-export const declineOpenRequest = (): boolean => {
-  if (!pending) return false;
+export const declineOpenRequest = (ticket = pendingOpenTicket()): boolean => {
+  if (!pending || ticket !== pending.ticket) return false;
   const entry = pending;
   pending = null;
   settle(entry, "declined");

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useGrammarCatalog } from '../../hooks/useGrammarCatalog';
+import { useAppControls } from '../../hooks/useAppControls';
 import { sameGrammarLine, useGrammarNotes } from '../../hooks/useGrammarNotes';
 import type { GrammarLine, JpGrammarEntry } from '../../types/jpGrammar';
 import { jlptLevelBadgeClass } from '../../utils/jpGrammarCatalog';
@@ -50,7 +51,15 @@ export function GrammarLessonCard({lesson, onAnalyze, children}: {
 
 type OpenGrammar = (entry: JpGrammarEntry) => void;
 
-function LineDetails({match, translation, onOpen}: {match: GrammarMatch; translation?: string; onOpen?: OpenGrammar}) {
+interface LineContext {
+  translation?: string;
+  onOpen?: OpenGrammar;
+  lookup: boolean;
+  popup?: boolean;
+  active: boolean;
+}
+
+function LineDetails({match, translation, onOpen, lookup, popup, active}: LineContext & {match: GrammarMatch}) {
   const notes = useGrammarNotes();
   const {entry} = match;
   const note = notes.getGrammarNote(entry.id);
@@ -70,6 +79,21 @@ function LineDetails({match, translation, onOpen}: {match: GrammarMatch; transla
       setBusy(false);
     }
   }
+
+  useAppControls(!active ? null : {
+    scope: lookup ? 'lookupPoint' : 'linePoint', modal: popup && 'lookup',
+    state: {saved: !!saved, busy, failed: error || notes.readFailed, included: !!translation && included === translation},
+    actions: {
+      translation: !saved && !!translation && !busy && {
+        label: 'Toggle including the translation in a saved line.',
+        run: () => include(included === translation ? '' : translation),
+      },
+      save: !saved && !busy && !notes.isLoading && !notes.readFailed && {
+        label: 'Save the selected grammar line.', confirm: 'Save this line to your grammar notes?', run: save,
+      },
+      study: !!onOpen && {label: 'Study this point in Grammar.', run: () => onOpen(entry)},
+    },
+  });
 
   return (
     <div className="space-y-2 border-t border-blue-100 px-3 py-3">
@@ -98,13 +122,24 @@ function LineDetails({match, translation, onOpen}: {match: GrammarMatch; transla
   );
 }
 
-function LineMatches({matches, popup, translation, onOpen}: {
-  matches: GrammarMatch[]; popup: boolean; translation?: string; onOpen?: OpenGrammar;
-}) {
-  const [selected, select] = useState<number | null>(popup ? 0 : null);
+function LineMatches({matches, ...context}: LineContext & {matches: GrammarMatch[]}) {
+  const [selected, select] = useState<number | null>(context.lookup ? 0 : null);
   const [expanded, expand] = useState(false);
   const active = selected !== null ? matches[selected] : undefined;
   const visible = expanded ? matches : matches.slice(0, 5);
+  const toggle = (index: number) => select(selected === index ? null : index);
+  useAppControls(!context.active ? null : {
+    scope: context.lookup ? 'lookupGrammar' : 'lineGrammar', modal: context.popup && 'lookup',
+    state: {selected, count: matches.length, visibleCount: visible.length},
+    actions: {
+      toggle: {
+        label: 'Show or hide a grammar match by zero-based index.',
+        args: {index: {type: 'integer', minimum: 0, maximum: visible.length - 1}},
+        run: ({index}) => toggle(index),
+      },
+      more: visible.length < matches.length && {label: 'Show all matches.', run: () => expand(true)},
+    },
+  });
   return (
     <section aria-label="Grammar in this line" className={UI_SECTION}>
       <h3 className={UI_SECTION_LABEL}>Grammar in this line</h3>
@@ -112,7 +147,7 @@ function LineMatches({matches, popup, translation, onOpen}: {
         {visible.map(({entry, start, end, sentence}, i) => (
           <button key={i} type="button" aria-expanded={selected === i}
             className={selected === i ? UI_ACTION_BTN_PRIMARY : UI_ACTION_BTN}
-            onClick={() => select(selected === i ? null : i)}>
+            onClick={() => toggle(i)}>
             <GrammarLevel entry={entry} />
             <span lang="ja" className="ml-1 break-words text-sm">{sentence.slice(start, end)}</span>
           </button>
@@ -120,7 +155,7 @@ function LineMatches({matches, popup, translation, onOpen}: {
         {visible.length < matches.length && <button type="button" className={UI_ACTION_BTN}
           onClick={() => expand(true)}>Show {matches.length - visible.length} more</button>}
       </div>
-      {active && <LineDetails key={selected} match={active} translation={translation} onOpen={onOpen} />}
+      {active && <LineDetails key={selected} match={active} {...context} />}
     </section>
   );
 }
@@ -133,9 +168,11 @@ export function grammarLineTranslation(matches: GrammarMatch[], tokens: readonly
   return translation.trim();
 }
 
-export function GrammarInLine({tokens, term, translation, onOpen}: {
+export function GrammarInLine({tokens, term, translation, onOpen, popup, visible = true}: {
   tokens: readonly ConversationToken[];
   term?: string;
+  popup?: boolean;
+  visible?: boolean;
   translation?: string;
   onOpen?: OpenGrammar;
 }) {
@@ -143,5 +180,6 @@ export function GrammarInLine({tokens, term, translation, onOpen}: {
   const matches = useMemo(() => matchGrammarInTokens(tokens, entries, term), [tokens, entries, term]);
   if (!matches.length) return null;
   return <LineMatches key={JSON.stringify([term, matches.map(m => [m.entry.id, m.start, m.sentence])])}
-    matches={matches} popup={!!term} translation={grammarLineTranslation(matches, tokens, translation)} onOpen={onOpen} />;
+    matches={matches} active={visible} lookup={!!term} popup={popup}
+    translation={grammarLineTranslation(matches, tokens, translation)} onOpen={onOpen} />;
 }

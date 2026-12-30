@@ -2,7 +2,8 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   fontLanguages, loadRadicals, regionFor, regionLabels, type RadicalData, type Region,
 } from '../../utils/radicals/data';
-import {charactersIn} from '../../utils/radicals/ids';
+import {charactersIn, isIdeograph} from '../../utils/radicals/ids';
+import {useAppControls} from '../../hooks/useAppControls';
 import {practiceCharacters} from '../../utils/radicals/practice';
 import {analyzeCharacter} from '../../utils/radicals/tree';
 import {TreeDiagram} from './TreeDiagram';
@@ -23,6 +24,8 @@ interface ExplorerProps {
   onClose?: () => void;
   initial?: string;
   standalone?: boolean;
+  visible?: boolean;
+  popup?: boolean;
 }
 
 function useCharacterData(glyph: string, extended: boolean) {
@@ -49,7 +52,7 @@ function useCharacterData(glyph: string, extended: boolean) {
 
 /** The selected region controls drawing and readings. Only an explicit click
  * changes spelling. This matters for one-to-many traditional forms. */
-export function CharacterExplorer({lang, text, onLookup, onClose, initial, standalone}: ExplorerProps) {
+export function CharacterExplorer({lang, text, onLookup, onClose, initial, standalone, visible, popup}: ExplorerProps) {
   const seed = useMemo(() => charactersIn(text), [text]);
   const [history, setHistory] = useState(() => [initial || seed[0] || (lang === 'yue' ? '睇' : lang === 'ja' ? '語' : '清')]);
   const [mode, setMode] = useState<Mode>('tree');
@@ -76,6 +79,36 @@ export function CharacterExplorer({lang, text, onLookup, onClose, initial, stand
     if (visited >= 0) go(history.slice(0, visited + 1));
     else go(history.length < 32 ? [...history, value] : [history[0], ...history.slice(-30), value]);
   };
+  const setRegion = (value: Region) => { setSelected(value); setDeep(false); };
+  useAppControls(!visible ? null : {
+    scope: standalone ? 'characters' : 'lookupCharacters', modal: popup && 'lookup',
+    state: {glyph, mode, region, loaded: !!data, failed: !!error, extended},
+    actions: {
+      retry: !!error && {label: 'Retry loading character shapes.', run: reload},
+      mode: !!data && {
+        label: 'Choose a character study mode.', args: {mode: {type: 'string', enum: Object.keys(modes)}},
+        run: args => setMode(args.mode),
+      },
+      region: !!data && {
+        label: 'Change readings and regional shapes.', args: {region: {type: 'string', enum: Object.keys(regionLabels)}},
+        run: args => setRegion(args.region),
+      },
+      explore: !!data && {
+        label: 'Explore one character.', args: {glyph: {type: 'string', maxLength: 2}},
+        run: args => {
+          if (!isIdeograph(args.glyph)) throw new Error('Enter one CJK ideograph.');
+          explore(args.glyph);
+        },
+      },
+      back: !!data && mode === 'tree' && history.length > 1 && {
+        label: 'Previous character.', run: () => go(history.slice(0, -1)),
+      },
+      lookup: !!data && mode === 'tree' && !!onLookup && dictionaryMatches && (standalone || glyph !== text) && {
+        label: 'Look up the character.', run: () => onLookup(glyph),
+      },
+      close: !!onClose && {label: 'Close the character tree.', run: onClose},
+    },
+  });
 
   return <section className="mtree" aria-label="Character tree" ref={section} tabIndex={-1}>
     <div className="mt-heading">
@@ -100,7 +133,7 @@ export function CharacterExplorer({lang, text, onLookup, onClose, initial, stand
             onClick={() => setMode(value)} aria-pressed={mode === value}>{modes[value]}</button>)}
         </div>
         <select aria-label="Readings and regional shapes" title="Changes readings and regional shapes. Select a related form to change the spelling."
-          value={region} onChange={event => {setSelected(event.target.value as Region); setDeep(false);}}>
+          value={region} onChange={event => setRegion(event.target.value as Region)}>
           {Object.entries(regionLabels).map(([code, label]) => <option value={code} key={code}>{label}</option>)}
         </select>
       </div>
@@ -108,7 +141,7 @@ export function CharacterExplorer({lang, text, onLookup, onClose, initial, stand
         nearby={seed.join('') || practiceCharacters[region]} onExpand={() => setExtended(true)} />}
       {mode === 'compare' && <Compare focus={analysis} nearby={seed} region={region} data={data}
         onExplore={explore} onExpand={() => setExtended(true)} />}
-      {mode === 'practice' && <Practice key={region} focus={glyph} data={data} region={region} onExplore={explore} />}
+      {mode === 'practice' && <Practice visible={visible} standalone={standalone} popup={popup} key={region} focus={glyph} data={data} region={region} onExplore={explore} />}
       {mode === 'tree' && <>
         <div className="mt-path">
           {history.length > 1 ? <nav aria-label="Character trail">

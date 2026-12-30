@@ -4,6 +4,7 @@ import {getUserNoteKey, normalizeUserNoteEntry, useUserNotes, type MiteiruUserEn
 import {formatKeys, hasCtrlModifier} from "../../utils/platform";
 import {MEANING_KBD, UI_FIELD_INPUT} from "../UI/miteiruUiTheme";
 import {Button} from "../Utils/Button";
+import {useAppControls} from "../../hooks/useAppControls";
 
 // Text typed but not saved yet, by note. Esc, another word or a closed card never throws it away.
 const drafts = new Map<string, string>();
@@ -61,6 +62,39 @@ export function EnglishPersonalNote({word, term, editing, onEdit}: EnglishPerson
     setProblem("");
     onEdit(true);
   };
+  const writable = !isLoading && !readFailed && !busy;
+  const hasDraft = draft !== undefined && draft !== savedText;
+  useAppControls({
+    scope: 'englishNote', modal: editing ? 'english.editor' : 'english',
+    dirty: hasDraft ? 'Unsaved English note' : undefined,
+    state: {editing, unsaved, busy, readFailed, problem, saved: !!saved},
+    actions: {
+      edit: !editing && writable && {
+        label: 'Edit your English note',
+        confirm: hasDraft && !unsaved ? 'Discard the current blank or whitespace-only draft?' : undefined,
+        run: open,
+      },
+      draft: editing && writable && {
+        label: 'Set draft note text', args: {text: {type: 'string', maxLength: 2000}},
+        confirm: 'Change the draft of your English note?',
+        run: ({text}) => keep(text),
+      },
+      save: editing && writable && !!text.trim() && {
+        label: 'Save English note', confirm: 'Save this English note and replace any existing copy?', run: save,
+      },
+      cancel: writable && (editing || unsaved) && {
+        label: 'Cancel editing and discard draft', confirm: hasDraft ? 'Discard this unsaved English note?' : undefined,
+        run: () => { keep(); onEdit(false); },
+      },
+      delete: editing && writable && !!saved && {
+        label: 'Delete your note', confirm: 'Delete your saved English note and discard unsaved changes?',
+        run: () => write(() => deleteUserNote(key), 'Could not delete your note.', saved),
+      },
+      undo: !editing && writable && !!removed && !hasDraft && !saved && {
+        label: 'Undo deletion', run: () => write(() => setUserNote(key, removed), 'Could not restore your note.'),
+      },
+    },
+  });
 
   if (readFailed) return <p role="alert" className="text-sm text-red-800">
     Couldn’t load your notes. Editing is off to protect them. Reopen Miteiru to try again.

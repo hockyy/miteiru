@@ -2,6 +2,7 @@ import React, {useRef, useState} from 'react';
 import {AudioLines, BookOpen, Captions, CircleCheck, Download, FileUp, FolderOpen, Languages, NotebookPen, RefreshCw, X} from 'lucide-react';
 import {spokenRevision} from '../../../main/dictionary/studyPacks';
 import {useDialogFocus} from '../../hooks/useDialogFocus';
+import {useAppControls} from '../../hooks/useAppControls';
 import type {LanguagePacksState} from '../../hooks/useLanguagePacks';
 import {openFolder} from '../../platform/languagePacks';
 import {captionModel, formatProgressSize, isCaptionPack, isTranslationPack as isTranslationId, packActionLabel, packRevisionLabel, packSize, packStateLabel, translationPackId, type LanguagePack} from '../../utils/languagePacks';
@@ -43,6 +44,27 @@ function PackRow({pack, packs}: {pack: LanguagePack; packs: LanguagePacksState})
   const installed = pack.state === 'installed' || outdated;
   const canRemove = installed && !!pack.dir;
   const downloading = packs.active?.packId === pack.id;
+  useAppControls({
+    scope: 'pack.' + pack.id, modal: 'downloads',
+    state: {title: pack.title, status: pack.state, bytes: pack.bytes},
+    actions: {
+      install: !packs.busy && (pack.state === 'missing' || outdated) && {
+        label: `${action} ${pack.title}`,
+        confirm: `Install ${pack.title} (${packSize(pack.bytes)})? This may download files from GitHub.`,
+        run: () => { void packs.installPack(pack.id); }
+      },
+      remove: !packs.busy && canRemove && pack.id !== 'spoken' && {
+        label: 'Remove ' + pack.title,
+        confirm: `Remove ${pack.title}? Reinstall it to use this data again.`,
+        run: () => packs.remove(pack.id)
+      },
+      restore: !packs.busy && pack.canRollback && {
+        label: 'Restore previous ' + pack.title,
+        confirm: `Restore the previous version of ${pack.title}?`,
+        run: () => packs.rollback(pack.id)
+      }
+    }
+  });
   const confirmRemove = () => {
     const detail = pack.id.startsWith('notes-') ? 'Your saved notes will stay on this device.'
       : isCaptionPack(pack.id) ? 'Windows Live Captions and other installed models will still work.'
@@ -188,6 +210,34 @@ export function LanguagesPanel({packs, mediaTools}: DownloadsProps) {
     },
   ].filter(group => group.content);
   const selected = groups.some(group => group.label === filter) ? filter : 'All';
+  useAppControls({
+    scope: 'packs', modal: 'downloads',
+    state: {
+      filter: selected, busy, status: packs.error?.message ?? packs.readyMessage,
+      active: packs.active && {id: packs.active.packId, fraction: packs.active.fraction},
+    },
+    actions: {
+      filter: groups.length > 1 && {
+        label: 'Filter downloads', args: {category: {type: 'string', enum: ['All', ...groups.map(group => group.label)]}},
+        run: ({category}) => setFilter(category)
+      },
+      cancel: packs.active?.cancelable && {
+        label: 'Cancel download', confirm: 'Cancel the current download?', run: packs.cancel
+      },
+      check: !busy && (!!notes.length || !!spoken) && {
+        label: 'Check for study pack updates', confirm: 'Check GitHub for study pack updates?', run: packs.checkUpdates
+      },
+      installFile: !busy && status?.manifestFound && {
+        label: 'Install from a file', confirm: 'Choose a language pack to install using the native file picker?',
+        run: packs.installFromFile
+      },
+      retry: !busy && !status && {label: 'Refresh pack status', run: packs.refresh},
+      dismissError: !!packs.error && {label: 'Dismiss download error', run: packs.dismissError},
+      checkTools: !!mediaTools && !mediaTools.toolsCheckInProgress && ['All', 'Media tools'].includes(selected) && {
+        label: 'Check for optional media tools', run: mediaTools.onRefreshTools
+      }
+    }
+  });
   return <>
     {groups.length > 1 && <div role="group" aria-label="Filter downloads" className="flex flex-wrap gap-1 px-3 pb-3 sm:px-6">
       {['All', ...groups.map(group => group.label)].map(label => (

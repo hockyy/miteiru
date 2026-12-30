@@ -71,7 +71,7 @@ export const AssistantSettings = () => {
 
   return <SidebarSection title="AI assistants">
     <Hint>
-      Connected MCP assistants can answer requests in your practice inbox, find videos in your language and open the one you pick with subtitles. Keep Miteiru open while they work.
+      Connected MCP assistants can inspect the current view, change settings and operate Miteiru, including Practice and video playback. Only connect assistants you trust. Keep Miteiru open and review requests for your approval here.
     </Hint>
     {info.warning && <div role="alert" className="rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs text-amber-100">{info.warning}</div>}
     <CopyBox label="Claude Code" text={info.claudeCode}/>

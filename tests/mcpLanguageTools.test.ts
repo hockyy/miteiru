@@ -199,6 +199,10 @@ const toolsWith = async (overrides: Partial<LanguageToolDeps> = {}, base: Partia
     videoInfo: async () => ({}),
     captionText: async () => "",
     openInWindow: async () => "opened",
+    appControl: async (_, count) => {
+      assert.equal(count, 1, "the learner approves resetting one word");
+      return {};
+    },
     language: state.deps,
     toneType: async () => "symbol",
     ...base

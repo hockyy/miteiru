@@ -6,6 +6,7 @@ import { UI_ACTION_BTN, UI_SECTION } from '../UI';
 import { CopyButton } from '../Utils/CopyButton';
 import { ModalShell } from '../Utils/ModalShell';
 import { PracticeDictionary, WordMappings } from './PracticeDictionary';
+import { useAppControls } from '../../hooks/useAppControls';
 
 const categories: Record<PracticeKind, [string, string]> = {
   grammar: ['Grammar', 'bg-sky-100 text-sky-900'],
@@ -83,6 +84,15 @@ function Explanation({feedback, index, lang, select}: {
 }) {
   const change = feedback.changes[index];
   const source = excerpts(feedback.sentence, change.source);
+  useAppControls({
+    scope: 'explanation', modal: true,
+    state: { index, count: feedback.changes.length, kind: change.kind },
+    actions: {
+      previous: index > 0 && { label: 'Previous note.', run: () => select(index - 1) },
+      next: index + 1 < feedback.changes.length && { label: 'Next note.', run: () => select(index + 1) },
+      close: { label: 'Close the explanation.', run: () => select(null) },
+    },
+  });
   return (
     <ModalShell title={categories[change.kind][0]} icon={<Lightbulb size={20} className="text-yellow-200" />}
       maxWidthClassName="max-w-xl" minSizeClassName="min-w-0" onClose={() => select(null)}
@@ -109,6 +119,7 @@ function Explanation({feedback, index, lang, select}: {
 }
 
 interface ReviewProps {
+  visible?: boolean;
   feedback: PracticeFeedback;
   sourceLang: string;
   targetLang: string;
@@ -116,7 +127,7 @@ interface ReviewProps {
   onLookup: (word: string) => void;
 }
 
-export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyzer, onLookup}: ReviewProps) {
+export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyzer, onLookup, visible = true}: ReviewProps) {
   const mapOnly = !feedback.attempt;
   const [view, setView] = useState<View>('Edits');
   const [tab, setTab] = useState(mapOnly ? 'Word by word' : 'Notes');
@@ -129,6 +140,32 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
   const links = {active, highlight, explain};
   const toEnglish = targetLang === 'en';
   const studyLang = toEnglish ? sourceLang : targetLang;
+  useAppControls(!visible ? null : {
+    scope: 'review',
+    state: { tab, view, sourceLang, targetLang, mapOnly, notes: changes.length },
+    actions: {
+      tab: {
+        label: 'Choose a feedback tool.',
+        args: { tab: { type: 'string', enum: [...(mapOnly ? [] : ['Notes']), 'Word by word', 'Dictionary'] } },
+        run: args => setTab(args.tab),
+      },
+      view: changes.length > 0 && {
+        label: 'Choose how to display corrections.',
+        args: { view: { type: 'string', enum: ['Edits', 'Patterns', 'Plain'] } },
+        run: args => setView(args.view),
+      },
+      explain: changes.length > 0 && (tab === 'Notes' || view !== 'Plain') && {
+        label: 'Open an explanation by its zero-based note index.',
+        args: { index: { type: 'integer', minimum: 0, maximum: changes.length - 1 } },
+        run: ({index}) => explain(index),
+      },
+      read: {
+        label: 'Move the study-language sentence into Read.',
+        confirm: 'Replace Read with this sentence? Google may translate it if auto-translate is on.',
+        run: onMoveToAnalyzer,
+      },
+    },
+  });
   const line = (text: string, side: Side) => (
     <p lang={side === 'source' ? sourceLang : targetLang}
       className="mt-1.5 whitespace-pre-wrap text-base font-medium leading-[1.9] [overflow-wrap:anywhere] @min-[440px]:text-lg">
@@ -215,7 +252,7 @@ export function PracticeReview({feedback, sourceLang, targetLang, onMoveToAnalyz
           {correct ? 'No changes needed.' : 'No individual edits were provided.'} Open Word by word to explore the sentence.
         </p>}
       </aside>
-      {selected !== null && changes[selected] && <Explanation feedback={feedback} lang={targetLang} index={selected} select={explain} />}
+      {visible && selected !== null && changes[selected] && <Explanation feedback={feedback} lang={targetLang} index={selected} select={explain} />}
     </div>
   );
 }

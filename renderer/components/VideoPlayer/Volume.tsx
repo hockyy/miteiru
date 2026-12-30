@@ -1,5 +1,7 @@
 import {useState} from "react";
 import {rangeFillStyle} from "../../utils/utils";
+import {useAppControls} from "../../hooks/useAppControls";
+import {waitForPlayer} from "../../utils/videoAppControls";
 
 export const VolumeLogo = [
 
@@ -38,12 +40,31 @@ export const Volume = ({player}) => {
   const [volume, setVolume] = useState(1);
   // The level to return to when unmuting.
   const [unmutedVolume, setUnmutedVolume] = useState(1);
+  const changeVolume = (level: number) => {
+    player.volume(level);
+    setVolume(level);
+  };
   const toggleMute = () => {
     const newVolume = volume === 0 ? unmutedVolume : 0;
     if (volume !== 0) setUnmutedVolume(volume);
-    player.volume(newVolume);
-    setVolume(newVolume);
+    changeVolume(newVolume);
   };
+  useAppControls({
+    scope: 'volume', state: {get level() { return player.volume(); }, slider: volume},
+    actions: {
+      set: {label: 'Set Miteiru player volume (0 mutes, 1 is full volume)',
+        args: {level: {type: 'number', minimum: 0, maximum: 1}},
+        run: ({level}) => {
+          changeVolume(level);
+          return waitForPlayer(() => Math.abs(player.volume() - level) < 0.01);
+        }},
+      toggleMute: {label: volume === 0 ? 'Unmute Miteiru' : 'Mute Miteiru', run: () => {
+        toggleMute();
+        const level = volume === 0 ? unmutedVolume : 0;
+        return waitForPlayer(() => Math.abs(player.volume() - level) < 0.01);
+      }},
+    },
+  });
 
   return (
       <div className={"animation flex flex-row w-fit gap-2 lg:gap-4 items-center cursor-pointer px-2 lg:px-4"}>
@@ -62,10 +83,7 @@ export const Volume = ({player}) => {
               step={0.02}
               value={volume}
               style={rangeFillStyle(volume, 0, 1)}
-              onChange={event => {
-                setVolume(event.target.valueAsNumber)
-                player.volume(event.target.valueAsNumber)
-              }}
+              onChange={event => changeVolume(event.target.valueAsNumber)}
           />
         </div>
       </div>

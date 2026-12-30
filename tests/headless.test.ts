@@ -276,4 +276,6 @@ test("the app proxy hands a call to the newest app that answers, and says when n
   assert.deepEqual(await proxyFor([4]).call("set_word_levels", {}), {answered: true, error: "Japanese isn't installed."});
   assert.deepEqual(await proxyFor([1]).call("open_video", {}), {answered: false, reason: "not-open"});
   assert.deepEqual(await proxyFor([]).call("open_video", {}), {answered: false, reason: "not-open"});
+  const older = await proxyFor([3]).call("set_word_levels", {words: [{word: "猫", level: "new"}]});
+  assert.ok(older.answered && older.error?.includes("approve removing saved words"));
 });

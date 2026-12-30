@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Clock, Trash2 } from 'lucide-react';
 import type { PracticeItem } from '../../../main/mcp/practiceInbox';
 import type { usePracticeInbox } from '../../hooks/usePracticeInbox';
+import { useAppControls } from '../../hooks/useAppControls';
 import { getPracticeLanguages } from '../../utils/translationPractice';
 import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL } from '../UI';
 import { Button } from '../Utils/Button';
@@ -10,11 +11,40 @@ import { CopyButton } from '../Utils/CopyButton';
 export type InboxState = ReturnType<typeof usePracticeInbox>;
 const assistantRequest = 'Please check my Miteiru practice inbox. Call list_practice_requests, then use answer_practice_request for each pending exercise. Include the word mappings and explain the edits.';
 
-export function PracticeInbox({inbox, busy, onOpen, onOpenSettings}: {
+export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = true, hasDraft}: {
   inbox: InboxState; busy: boolean; onOpen: (item: PracticeItem) => void; onOpenSettings: () => void;
+  visible?: boolean; hasDraft?: (direction: boolean) => boolean;
 }) {
   const [removing, setRemoving] = useState('');
   const locked = busy || inbox.saving;
+  const items = inbox.items.map(({id, type, toEnglish, generated, feedback}) =>
+    ({ id, type, toEnglish, ready: !!(generated || feedback) }));
+  const ready = items.filter(item => item.ready).map(item => item.id);
+  const removalPending = items.some(item => item.id === removing);
+  useAppControls(!visible ? null : {
+    scope: 'inbox',
+    state: { items, loading: inbox.loading, saving: inbox.saving, failed: !!inbox.error, removalPending },
+    actions: {
+      open: !locked && !removalPending && ready.length > 0 && {
+        label: 'Open a ready sentence or review in Practice.',
+        args: { id: { type: 'string', enum: ready } },
+        confirm: hasDraft ? ({id}) => {
+          const item = items.find(row => row.id === id);
+          if (item && hasDraft(item.toEnglish)) return 'Open this reply? It may replace an unsaved draft in Practice.';
+        } : undefined,
+        run: ({id}) => {
+          const item = inbox.items.find(row => row.id === id);
+          if (!item?.generated && !item?.feedback) throw new Error('The practice reply is not ready.');
+          onOpen(item);
+        },
+      },
+      requestRemoval: !locked && !removalPending && items.length > 0 && {
+        label: 'Show the removal decision in Inbox. Only the learner can approve removal.',
+        args: { id: { type: 'string', enum: items.map(item => item.id) } },
+        run: ({id}) => setRemoving(id),
+      },
+    },
+  });
   return (
     <section className={`${UI_SECTION} divide-y divide-blue-200`}>
       <div className="space-y-2.5 bg-blue-50 pb-3 @min-[540px]:pb-5">

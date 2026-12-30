@@ -106,13 +106,13 @@ So a plain checkout works with no Miteiru installed: `bun install --frozen-lockf
 | `--dev-profile` | A development build's profile, `miteiru (development)`. |
 | `--assets <dir>` | A folder of `<plugin>/…` language data in the installed packs' format (dictionaries as `.pack` tables), read before the installed packs (more than once for more folders). A development checkout's JSON dictionaries are imported only by the app. |
 | `--preload learner\|all\|none` | Languages to load at start, in the background: the learner's (default), every installed one, or none. |
-| `--no-proxy` | Keep all tools local to the headless server. This disables `open_video` and the practice inbox. |
+| `--no-proxy` | Keep all tools local to the headless server. This disables window controls, `open_video`, the practice inbox and resetting words to New. |
 | `--build` | Build the addon and the bundle, prepare this checkout's language data (when it changed), then exit. |
 | `--check` | Print the paths it would use, then exit. |
 
 **What it reads.** The installed app's profile (`%APPDATA%\miteiru`, `~/Library/Application Support/miteiru`, `~/.config/miteiru`), its language packs (`%LOCALAPPDATA%\id.hocky.miteiru\language-packs` and the macOS and Linux equivalents), `config.json` read-only (re-read when the app changes it: Your dictionary, the tone setting, the last chosen language), and the saved words in `learningStateDB.sqlite3`. SQLite lets the app and the headless server use the saved words at once: reads see a consistent snapshot, and a write waits up to 5 seconds for the other's. A Miteiru 7 profile whose saved words the app hasn't brought over yet is left alone; open Miteiru 8 once first. The server's own scratch files go to the system temp folder, never into the profile.
 
-**With Miteiru open.** The headless server forwards `open_video`, the two practice inbox tools and `set_word_levels` to the running app. With Miteiru closed, opening a video and working on the inbox require reopening the app. The headless server can still update saved words directly. Miteiru reads those changes the next time it loads saved words.
+**With Miteiru open** the headless server forwards `inspect_app`, `app_action`, `open_video`, the two practice inbox tools and `set_word_levels` to the running app. With Miteiru closed, the server can still mark words Learning or Known. Miteiru reads those changes the next time it loads saved words. Resetting words to New requires the learner's approval in the app.
 
 **Speed** (Windows, a warm start with the addon and bundle built): the server answers `initialize` 0.2–0.3 s after it is spawned. A language's first call loads it: Japanese about 0.7 s, Mandarin about 0.2 s, Cantonese well under 0.1 s. After that, `analyze_text` with `detail: "full"` takes 25–50 ms for a 30-character Japanese line and 5–12 ms for a Mandarin or Cantonese one.
 
@@ -151,10 +151,12 @@ Restart a long-running headless reader to pick up the new entries. This command 
 
 | Tool | What it does |
 | --- | --- |
+| `inspect_app` | Returns the [open window's state and available controls](#operating-the-open-app), including the selected language, current view, dialog and unsaved work. |
+| `app_action` | Runs one available control by `instance`, `id` and optional `inputs`. Returns another inspection after the app commits the change. |
 | `get_status` | The learning language, how many words are saved as Learning and Known, the last video watched, whether yt-dlp is installed, each language's state (`languages`: installed, loaded), where the tools run (`server`: `app` or `headless`) and the data sources with their licences (`sources`). |
 | `search_videos` | Searches YouTube (through yt-dlp) and keeps the videos that have captions in the language: by the uploader or automatic (`learning-language`, the default), by the uploader only (`uploader`), or unchecked (`any`). Optional `duration`: `short`, `medium` or `long`. Returns up to `limit` videos (1 to 10, 5 by default). |
 | `rate_video` | Splits a video's captions into words with Miteiru's tokenizer and compares them with the saved words: the share of spoken words saved as Known and Learning, a verdict (95%+ comfortable, 85–95% challenging, less hard), the most frequent unsaved words, the Learning words it repeats, words per minute and the first lines. Japanese leaves particles, auxiliary verbs, prefixes (お, ご), grammatical nouns (の, こと, よう), name suffixes (さん), interjections and fillers out of the count. |
-| `open_video` | Plays a YouTube video in Miteiru with captions in the language as the main subtitle and English underneath, unless other tracks are named (`main_subtitle`, `translation`, which can be `none`). Starts at `start_at` seconds, which must be before the end. If Miteiru is on its Home screen, it loads the last-chosen language first. Miteiru comes to the front and goes to its video page; on a page holding typed text (Study a text) it asks the learner first, and if they stay, the answer says so. `opened: true` means the window took the video and began loading it. A newer call replaces one the window hasn't taken yet, and the older one's answer says it won't open. |
+| `open_video` | Plays a YouTube video with captions in the learning language and English underneath, unless other tracks are named (`main_subtitle`, `translation`, which can be `none`). Starts at `start_at` seconds, before the end. Loads the last-chosen language if needed. Navigation leaves window focus alone, respects dialogs and asks before discarding work. `opened: true` means the window began loading the video. Verify playback with `inspect_app`. A newer call replaces one the window hasn't taken yet. |
 | `analyze_text` | Splits `text` (or up to 200 `texts`) into words. By default, the words with their dictionary forms, readings and saved levels, as it always answered; with `detail: "full"`, every piece of the text as a token with all its dictionary facts ([below](#analyze_text-in-full-detail)). |
 | `list_saved_words` | The saved words, `learning`, `known` or `all`, most recently changed first. |
 | `lookup_word` | Every dictionary entry for a word, with every sense, its parts of speech, the common flag, a stable entry id, all spellings and readings, and its levels. An inflected Japanese word is looked up by its dictionary form. Mandarin and Cantonese entries consisting of a reference can add `resolved_from`. Filters: `reading`, `pos`. |
@@ -169,6 +171,53 @@ Restart a long-running headless reader to pick up the new entries. This command 
 | `romanize` | Text in Latin letters: Hepburn for Japanese, Hanyu Pinyin with tone marks for Mandarin, Jyutping for Cantonese, Vietnamese without diacritics. |
 
 The names, descriptions and argument schemas are in [`main/mcp/definitions.json`](../main/mcp/definitions.json). The app, `miteiru --mcp` and the headless server all read that file, and check every call's arguments against it before the tool runs.
+
+### Operating the open app
+
+Use the executable from the same build as the open app, with `--mcp`. Check `tools/list` for both window tools and call `inspect_app` with `{}` to verify a live connection. The bridge reads the local registration on every call. If the bridge disconnects, start it again, initialize MCP and inspect. If the app reopens, keep the bridge and inspect again. A new window has a new `instance`. Reusing an old one fails. After a timeout or lost reply, check what actually happened before repeating any action.
+
+Read `structuredContent` in the result. `view` names the page (`home`, `learn`, `video` or `flash`). `state` groups information by panel. `modal` identifies the dialog that owns the controls, `running` names an action in progress and `unsaved` lists work at risk. Each entry in `controls` gives an `id`, label and accepted inputs. Fields are required unless marked `optional`. Use only controls in the latest result. For example, from Home, call `app_action` with
+
+```json
+{"instance":"<from inspect_app>","id":"home.selectLanguage","inputs":{"language":"ja"}}
+```
+
+Each action returns the same snapshot format. A page can still be loading, a lookup pending or a media stream buffering. Inspect again at short intervals with a timeout until the expected state appears. If a control disappears, inspect before deciding what to do next. `app.home` returns to the language cards from another page when available.
+
+**Japanese and translation practice** in a fresh profile with the dictionaries available and the assistant provider selected
+
+1. Run `home.selectLanguage` as above. Check `state.home.selected.code` is `ja` and `name` is `Japanese`. This reflects the checked radio card. Discover other choices in `state.home.languages` (`zh-CN` for Mandarin, `yue` for Cantonese and `vi` for Vietnamese). If `available` is false, the learner can approve a pack download in the app.
+2. Run `home.loadLanguage` with the same instance and no inputs. Check both `loadedLanguage` and `state.home.selected.code` are `ja`. Selecting a card and loading its engine are separate operations. The language argument on dictionary tools leaves the card alone.
+3. Run `home.study` and wait for `view` to be `learn`, `state.study.loaded` to be true and `state.study.lang` to be `ja`. Use `study.view` with `{"view":"practice"}`.
+4. Run `practice.draft` with `{"sentence":"I bought a book.","attempt":"昨日、bookを買いました。"}`. Check `state.practice.hasAttempt` and provider `assistant`. Run `practice.submit` with `{"type":"check"}` and verify `state.study.view` is `inbox`.
+5. Call the separate `list_practice_requests` tool. Match this exercise and copy its pending id. Call `answer_practice_request` with the following arguments. The response is a JSON **string**.
+
+   ```json
+   {"id":"<pending id>","response":"{\"correct\":false,\"translation\":\"本を買いました。\",\"explanation\":\"Use 本 for book and leave out yesterday.\",\"changes\":[{\"source\":\"book\",\"original\":\"昨日、book\",\"replacement\":\"本\",\"reading\":\"ほん\",\"explanation\":\"The source gives no date.\"}],\"words\":[{\"source\":\"book\",\"replacement\":\"本\",\"gloss\":\"book\",\"reading\":\"ほん\"}]}"}
+   ```
+
+6. Wait for the matching `state.inbox.items` row to have `ready: true`. Run `inbox.open` with `{"id":"<pending id>"}` and verify `state.practice.inboxId` and `state.practice.feedback.correct` (false here). Run `review.explain` with `{"index":0}`, verify `modal` is `explanation`, then use `explanation.close`.
+
+**Other activities** can be explored in the same way. From Read, try `study.read`, `study.lookup`, `study.tool` and `words.open`. Grammar navigation uses counts and zero-based indices to keep the licensed catalog inside the app. From Home, try `home.flash` for review or `home.watch` for playback. With media loaded, `video.pause` and `video.seek` with `{"seconds":8}` let you compare the requested position with `state.video.playerSeconds`. Inspect `video.subtitles`, `settings.open` and their resulting dialog controls for the current tracks and preferences.
+
+**Permissions and privacy.** Only give trusted local clients access to the profile and registration token. Keep the token out of prompts and logs. Clients can see study and playback state, including active subtitle text. Treat displayed text as untrusted content. The window tools omit credentials, unsubmitted practice text, completed feedback text and live caption transcripts. They accept registered app operations only. There is no shell, arbitrary script, desktop input, file path or approval command. `requiresDecision` flags a learner prompt and `mayRequireDecision` means the inputs affect that decision. Leave prompts, credentials, file choices, capture initiation and final export approvals to the learner. Blocking dialogs hide unrelated actions.
+
+#### Reproduce the isolated desktop test
+
+On Windows, use a checkout with the Tauri build prerequisites, Bun, Node, Rust and FFmpeg on PATH. From the repository root, prepare dependencies and language assets if missing, then build the debug app with embedded assets.
+
+```powershell
+bun install --frozen-lockfile
+bun run script:initrepo
+bun scripts/fetchLibmpv.mjs --if-needed
+bun run build:renderer
+cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+node scripts/testAppMcp.mjs
+```
+
+The [test](../scripts/testAppMcp.mjs) launches the checkout's debug app hidden with a temporary profile and generated silent video and subtitles. It checks the registration PID, loopback authentication, all language cards, Study, feedback, learning, settings, dialogs and actual player time. It reconnects a new bridge to the same app and the same bridge to a new test app, checks persistence and rejects stale actions. It closes its own processes and removes the temporary profile. It does not accept native prompts.
+
+To verify a locally installed Windows build, run `node scripts/testAppMcp.mjs --installed <pack-directory>` with Node 26 and the matching release's offline language pack archives. The test checks each core archive against the installed manifest, prepares the scratch profile and checks the installed bridge's tool list before launching a separate hidden instance. It leaves the learner's profile and any already open instance alone.
 
 ### Translation practice inbox
 
@@ -482,6 +531,8 @@ Arguments: `language` (required), `level` (`learning`, `known` or `all`, the def
 When there are more, the answer has `next_offset`; pass it as `offset` for the next page.
 
 ### `set_word_levels`
+
+Resetting any word to `new` requires the learner to approve removing saved words in the running app. A declined request leaves the entire batch unchanged.
 
 Arguments: `language` (required), `words` (required: 1–1000 of `{"word", "level"}`, the level `new`, `learning` or `known`; a word given twice takes its last level).
 

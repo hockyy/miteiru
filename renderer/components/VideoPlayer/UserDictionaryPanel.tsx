@@ -3,6 +3,7 @@ import {ModalShell} from '../Utils/ModalShell';
 import {Button} from '../Utils/Button';
 import {SIDEBAR_FIELD_INPUT} from './SidebarShell';
 import type {useUserDictionary, UserDictionaryEntry} from '../../hooks/useUserDictionary';
+import {useAppControls} from '../../hooks/useAppControls';
 
 const ROW_LIMIT = 100;
 const EMPTY_DRAFT = {surface: '', reading: '', meaning: ''};
@@ -32,26 +33,69 @@ export function UserDictionaryPanel({isOpen, onClose, dictionary, languageName}:
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const ids = {word: useId(), reading: useId(), meaning: useId(), search: useId()};
-  if (!isOpen) return null;
   const edit = (entry: UserDictionaryEntry) => {
     setDraft({surface: entry.surface, reading: entry.reading, meaning: entry.meaning});
     setEditing(entry.surface);
     setError('');
   };
   const clear = () => { setDraft(EMPTY_DRAFT); setEditing(null); setError(''); };
+  // Match the backend's identity. A spelling that differs only by Unicode normalization
+  // updates the same entry, so deleting the old spelling would delete the new one too.
+  const nextSurface = draft.surface.normalize('NFC').trim();
+  const renaming = editing !== null && editing !== nextSurface;
   const save = async () => {
     setSaving(true);
     try {
       await dictionary.save(draft);
-      if (editing !== null && editing !== draft.surface.trim()) await dictionary.remove(editing);
+      if (renaming) await dictionary.remove(editing);
       clear();
     }
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { setSaving(false); }
   };
-  const matches = searchDictionaryEntries(dictionary.entries, query);
+  const matches = isOpen && dictionary.loaded ? searchDictionaryEntries(dictionary.entries, query) : [];
   const shown = matches.slice(0, ROW_LIMIT);
   const shownError = error || dictionary.error;
+  const current = editing === null ? undefined : dictionary.entries.find(entry => entry.surface === editing);
+  const original = current ?? EMPTY_DRAFT;
+  const dirty = draft.surface !== original.surface || draft.reading !== original.reading || draft.meaning !== original.meaning
+    ? 'Unsaved dictionary entry' : undefined;
+  const replace = dirty ? 'Replace the current dictionary draft?' : undefined;
+  const row = {index: {type: 'integer' as const, minimum: 0, maximum: shown.length - 1}};
+  // A search can reveal a private word, reading or definition through its match count alone.
+  // Even while editing, keep entry text, form values and backend errors inside the window.
+  useAppControls(isOpen ? {
+    scope: 'dictionary', modal: true, dirty,
+    state: {
+      languageName, loaded: dictionary.loaded, editing: editing !== null, hasDraft: !!dirty, searchLength: query.length,
+      saving, failed: !!shownError, count: matches.length,
+      entries: shown.map(({surface, source}, index) => ({index, source, selected: surface === editing})),
+    },
+    actions: {
+      close: !saving && {label: 'Close dictionary and keep the draft on this page', run: onClose},
+      search: dictionary.loaded && {label: 'Search your dictionary', args: {query: {type: 'string', maxLength: 120}},
+        confirm: dictionary.entries.length ? ({query}) => query.trim()
+          ? 'Search private words, readings and meanings for ' + JSON.stringify(query) + '? The assistant will see which rows match.'
+          : undefined : undefined,
+        run: ({query}) => setQuery(query)},
+      edit: !saving && shown.length > 0 && {label: 'Edit an entry by zero-based result index', args: row, confirm: replace,
+        run: ({index}) => edit(shown[index])},
+      draft: !saving && {label: 'Fill the dictionary entry form', args: {
+        surface: {type: 'string', maxLength: 120}, reading: {type: 'string', maxLength: 250, optional: true},
+        meaning: {type: 'string', maxLength: 1000},
+      }, confirm: replace ?? (editing !== null ? 'Replace the selected dictionary entry in the editor?' : undefined),
+        run: ({surface, reading = '', meaning}) => setDraft({surface, reading, meaning})},
+      clear: !saving && (!!dirty || !!editing) && {label: 'Cancel editing',
+        confirm: dirty ? 'Discard the unsaved dictionary entry?' : undefined, run: clear},
+      save: dictionary.loaded && !saving && !!nextSurface && !!draft.meaning.trim() && {label: 'Save dictionary entry', run: save,
+        confirm: renaming ? 'Save this entry and permanently remove its previous spelling? This can overwrite an existing entry.'
+          : 'Save the displayed dictionary entry? This can overwrite an existing entry.'},
+      remove: dictionary.loaded && !saving && !!current && !dirty && {label: 'Remove the selected dictionary entry',
+        confirm: 'Permanently remove “' + current.surface + '” from your dictionary?',
+        run: () => dictionary.remove(current.surface)},
+    },
+  } : dirty ? {scope: 'dictionary', state: {open: false}, actions: {}, dirty} : null);
+  if (!isOpen) return null;
   return <ModalShell title={`Your ${languageName} dictionary`} onClose={onClose} maxWidthClassName="max-w-2xl"
     footer={<div className="flex justify-end"><Button type="primary" onPress={onClose}>Done</Button></div>}>
     <div className="space-y-5 text-sm text-white/85">

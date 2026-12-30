@@ -4,7 +4,9 @@ import useSpeech from '../../../hooks/useSpeech';
 import { useStoreData } from '../../../hooks/useStoreData';
 import { DEFAULT_OPENROUTER_MODEL } from '../../../utils/openRouterConstants';
 import { useUserNotes } from '../../../hooks/useUserNotes';
+import { useAppControls } from '../../../hooks/useAppControls';
 import { getDictionaryDefinitions } from '../meaningEntries';
+import { getUserDictionaryProvenance } from '../userDictionaryProvenance';
 import { UserNotesSection } from '../UserNotesSection';
 import { CharacterSection } from '../../Radicals/CharacterSection';
 import { CharacterContent } from './components/entries/CharacterContent';
@@ -64,6 +66,8 @@ const MeaningBox = ({
   sidebarInsets = {},
   onBack = null,
   showCloseButton = false,
+  resumeConsent,
+  onNoteEditingChange,
   sentenceCopyKey = null,
 }: MeaningBoxProps) => {
   const { speak, stop, speaking, supported } = useSpeech();
@@ -195,6 +199,43 @@ const MeaningBox = ({
     [showMeaning, subtitleStyling]
   );
 
+  // Flashcards use this same panel as the card body. Keep the review controls available
+  // there, and keep the reading and definitions hidden until the answer is revealed.
+  const popup = !customComponent;
+  const privateEntry = !!(meaningContent.userDictionary || getUserDictionaryProvenance(meaningContent, lang));
+  useAppControls(isOpen ? {
+    scope: 'lookup', modal: popup && 'lookup',
+    state: {
+      word: meaning, lang, speaking, level: getLearningState?.(meaning),
+      entry: meaningIndex + 1, count: otherMeanings.length, exporting: isExportingAnki,
+      ...(showMeaning && !privateEntry && {
+        notFound: !!meaningContent.notFound, definitions: getDictionaryDefinitions(meaningContent, lang).slice(0, 30),
+        headwords: meaningContent.single.slice(0, 20).map(({text, reading}) => ({text, reading})), hskLevel,
+      }),
+    },
+    actions: {
+      close: showCloseButton && {label: 'Close word meaning', confirm: resumeConsent, run: handleClose},
+      back: !!onBack && {label: 'Back to the previous word', run: onBack},
+      previous: meaningIndex > 0 && {label: 'Previous dictionary entry', run: goToPreviousMeaning},
+      next: meaningIndex + 1 < otherMeanings.length && {label: 'Next dictionary entry', run: goToNextMeaning},
+      level: !!setLearningLevel && !!getLearningState && {
+        label: 'Save as New (0), Learning (1) or Known (2)',
+        args: {level: {type: 'integer', minimum: 0, maximum: 2}},
+        confirm: ({level}) => level === 0 ? 'Reset the current word to New?' : undefined,
+        run: ({level}) => setLearningLevel(meaning, level),
+      },
+      speak: supported && !speaking && {
+        label: 'Pronounce this word',
+        confirm: 'Read this term aloud? Your selected speech service may process it online.',
+        run: handleSpeak,
+      },
+      stop: speaking && {label: 'Stop pronunciation', run: stop},
+      anki: !isExportingAnki && {
+        label: 'Preview this word for Anki (learner confirms in Miteiru)', run: () => { void exportToAnki(); },
+      },
+    },
+  } : null);
+
   if (!isOpen) {
     return <>{ankiExportModal}<Toast info={ankiNotice} /></>;
   }
@@ -237,7 +278,7 @@ const MeaningBox = ({
 
         {showMeaning && meaningIndex === 0 && !meaningContent.userDictionary &&
           lang === videoConstants.japaneseLang && contextTokens?.length > 0 && (
-            <GrammarInLine tokens={contextTokens} term={meaning} translation={contextTranslation} onOpen={onOpenGrammar} />
+            <GrammarInLine popup={popup} tokens={contextTokens} term={meaning} translation={contextTranslation} onOpen={onOpenGrammar} />
         )}
 
         {showMeaning && meaningIndex === 0 && !meaningContent.userDictionary && !meaningContent.notFound && (
@@ -245,7 +286,7 @@ const MeaningBox = ({
         )}
 
         {showMeaning && meaningIndex === 0 && (
-          <CharacterSection key={lang + '/' + meaning} lang={displayLang} text={meaning} onLookup={handleNavigateToTerm} />
+          <CharacterSection popup={popup} key={lang + '/' + meaning} lang={displayLang} text={meaning} onLookup={handleNavigateToTerm} />
         )}
 
         <QuickActionsSection
@@ -260,6 +301,8 @@ const MeaningBox = ({
 
         {showMeaning && <UserNotesSection
           key={noteKey}
+          popup={popup}
+          onEditingChange={onNoteEditingChange}
           isLoading={notesApi.isLoading}
           readFailed={notesApi.readFailed}
           term={meaning}
@@ -276,6 +319,8 @@ const MeaningBox = ({
 
         {showMeaning && lang === videoConstants.japaneseLang && inflectionTable ? (
           <InflectionSection
+            popup={popup}
+            privateEntry={privateEntry}
             table={inflectionTable}
             lang={lang}
             tokenizeMiteiru={tokenizeMiteiru}

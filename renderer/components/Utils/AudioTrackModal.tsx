@@ -5,6 +5,7 @@ import {MediaTrack} from '../../types/media';
 import {getLanguageEmoji, pickDefaultAudioTrack} from "../../utils/mediaUtils";
 import {describeEmbeddedTrack} from "../../utils/subtitleLabels";
 import {ModalShell} from "./ModalShell";
+import {useAppControls} from "../../hooks/useAppControls";
 
 /**
  * Desktop shell: libmpv plays every track as-is, so a file with several audio tracks only needs
@@ -31,6 +32,16 @@ const AudioTrackModal = ({isOpen, onClose, onSelect, fileName, audioTracks, appL
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [audioTracks, appLanguageCode, switching, currentIndex, isOpen]);
 
+  useAppControls(isOpen ? {
+    scope: 'audioTracks', modal: true,
+    state: {mode, selected, currentIndex, tracks: audioTracks.map((track, index) => describeEmbeddedTrack(track, index).label)},
+    actions: {
+      close: {label: switching ? 'Cancel' : 'Keep the default audio', run: onClose},
+      select: audioTracks.length > 0 && {label: 'Select an audio track by zero-based index',
+        args: {index: {type: 'integer', minimum: 0, maximum: audioTracks.length - 1}}, run: ({index}) => setSelected(index)},
+      apply: !!audioTracks[selected] && {label: 'Play the selected track', run: () => onSelect(selected)},
+    },
+  } : null);
   if (!isOpen) return null;
   return (
       <ModalShell

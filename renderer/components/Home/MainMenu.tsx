@@ -11,6 +11,7 @@ import { ContinueWatchingButton } from '../VideoPlayer/ContinueWatchingButton';
 import type { LastVideo } from '../../utils/continueWatching';
 import { DownloadsDialog, isTranslationPack } from './LanguagesPanel';
 import type { MediaToolsProps } from './MediaTools';
+import {useAppControls} from '../../hooks/useAppControls';
 import {
   HOME_BODY,
   HOME_HEADER,
@@ -125,6 +126,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   mediaTools,
 }) => {
   const [downloadsOpen, setDownloadsOpen] = useState(false);
+  useAppControls(packs ? {
+    scope: 'downloads', modal: downloadsOpen && 'downloads',
+    state: {open: downloadsOpen},
+    actions: {
+      open: !downloadsOpen && {label: 'Downloads', run: () => setDownloadsOpen(true)},
+      close: downloadsOpen && {label: 'Close downloads', run: () => setDownloadsOpen(false)}
+    }
+  } : null);
   const selected = languageModes.find((mode) => mode.id === tokenizerMode);
   const blocked = !ableToProceedToVideo || isLoadingLanguage;
   const packStatus = packs?.packsEnabled ? packs.status : null;

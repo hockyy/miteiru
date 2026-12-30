@@ -3,12 +3,22 @@ import {
   ArrowLeft, BookOpen, Captions, Inbox, ListOrdered, Mic, PanelLeft, PencilLine, Play, Settings, X,
 } from 'lucide-react';
 import {useStoreData} from '../../hooks/useStoreData';
+import {useAppControls} from '../../hooks/useAppControls';
 import {UI_COLUMN_BG, UI_HEADER_COLORS, UI_SECTION_LABEL} from '../UI';
 import type {PracticeView} from './TranslationPractice';
 import type {LiveCaptionsState} from '../../types/liveCaptions';
 
 export type ReferenceTool = 'translate' | 'grammar' | 'characters';
 export type StudyView = PracticeView | 'live';
+
+/** Returning to Read restarts the Google Translate timer even without entering fresh text. */
+export function studyViewDecision(target: string, current: StudyView, autoTranslate: boolean, historyAvailable: boolean) {
+  if (target === 'read' && current !== 'closed' && autoTranslate) {
+    return 'Resume Google auto-translate in Read? The selected line and future selections may be sent to Google.';
+  }
+  if (target === 'live' && historyAvailable) return 'Show your caption history in Miteiru?';
+}
+
 type Side = 'tools' | 'sentences';
 const modes = [
   ['closed', 'Read', BookOpen], ['live', 'Live captions', Captions],
@@ -166,7 +176,7 @@ function useSplit(key: string, initial: number) {
   const [value, setValue] = useState<number | null>(null);
   return [value ?? saved, (next: number, persist: boolean) => {
     setValue(next);
-    if (persist) void save(next);
+    if (persist) return save(next);
   }] as const;
 }
 
@@ -184,6 +194,33 @@ export function StudyWorkspace(props: WorkspaceProps) {
   const maxRight = Math.min(50, 100 - 40000 / width - (tools ? leftPercent : 0));
   const rightPercent = clamp(right, minRight, maxRight);
   const showList = props.lineCount > 0 || !details;
+  const showHeight = lines && !!details && showList;
+  useAppControls({
+    scope: 'layout',
+    state: {
+      compact,
+      toolsWidth: tools ? compact ? 100 : leftPercent : null,
+      sentencesWidth: lines ? compact ? 100 : rightPercent : null,
+      sentencesHeight: showHeight ? height : null,
+    },
+    actions: {
+      toolsWidth: !compact && tools && {
+        label: 'Set the Study tools width as a percentage of the workspace.',
+        args: {percent: {type: 'number', minimum: minLeft, maximum: maxLeft}},
+        run: ({percent}) => resizeLeft(percent, true),
+      },
+      sentencesWidth: !compact && lines && maxRight > minRight && {
+        label: 'Set the Sentences panel width as a percentage of the workspace.',
+        args: {percent: {type: 'number', minimum: minRight, maximum: maxRight}},
+        run: ({percent}) => resizeRight(percent, true),
+      },
+      sentencesHeight: showHeight && {
+        label: 'Set the percentage of the panel above the Anki card.',
+        args: {percent: {type: 'number', minimum: 20, maximum: 80}},
+        run: ({percent}) => resizeHeight(percent, true),
+      },
+    },
+  });
   const tabs: [ReferenceTool, string][] = [['translate', 'Translate']];
   if (japanese) tabs.push(['grammar', 'Grammar']);
   if (canExplore) tabs.push(['characters', 'Characters']);

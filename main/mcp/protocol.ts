@@ -110,6 +110,8 @@ const validateValue = (key: string, schema: PropertySchema, value: unknown): unk
   }
   if (schema.type === "object") {
     if (!isObject(value)) throw new ToolError(`${key} must be an object`);
+    // app_action's inputs have a different strict schema for each mounted control.
+    if (schema.additionalProperties === true && !schema.properties) return value;
     return validateObject(value, schema.properties ?? {}, schema.required ?? [], schema.additionalProperties, `${key}.`);
   }
   const kind = schema.type === "integer" ? "an integer" : "a number";
@@ -124,7 +126,7 @@ const validateValue = (key: string, schema: PropertySchema, value: unknown): unk
 };
 
 /** An object's properties checked and defaulted; `prefix` names nested ones (`words[0].`). */
-const validateObject = (
+export const validateObject = (
   given: Record<string, unknown>,
   properties: Record<string, PropertySchema>,
   required: string[],

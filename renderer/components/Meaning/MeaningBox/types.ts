@@ -34,6 +34,10 @@ export type MeaningBoxProps = {
   onBack?: (() => void) | null;
   /** Shows a "Close (Esc)" button (the pages where Esc closes the popup). */
   showCloseButton?: boolean;
+  /** Closing a lookup may resume paid subtitle processing on the video page. */
+  resumeConsent?: string;
+  /** Flashcards hold the active card while its note editor is open. */
+  onNoteEditingChange?: (editing: boolean) => void;
   /** The key that copies the whole sentence on this page ("C", "Ctrl+G"); the hint is left out when unset. */
   sentenceCopyKey?: string | null;
 };

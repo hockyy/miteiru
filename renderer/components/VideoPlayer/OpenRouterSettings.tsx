@@ -10,6 +10,8 @@ import {useStoreData} from "../../hooks/useStoreData";
 import {MITEIRU_PRIVACY_URL} from "../../utils/constants";
 import {SidebarSection, SidebarSettingRow, SIDEBAR_FIELD_INPUT} from "./SidebarShell";
 import Toggle from "./Toggle";
+import {useAppControls} from "../../hooks/useAppControls";
+import {SettingsVisible, toggleSetting} from "./settingControls";
 import {
   DEFAULT_OPENROUTER_MODEL,
   DEFAULT_OPENROUTER_THINKING,
@@ -23,6 +25,7 @@ export const OpenRouterSettings = () => {
   const [model, setModel] = useStoreData('openrouter.model', DEFAULT_OPENROUTER_MODEL);
   const [thinking, setThinking] = useStoreData<OpenRouterThinking>(OPENROUTER_THINKING_KEY, DEFAULT_OPENROUTER_THINKING);
   const [modelDraft, setModelDraft] = useState(model);
+  const [requestedModel, setRequestedModel] = useState<string>();
   const [showApiKey, setShowApiKey] = useState(false);
   const modelId = useId();
   const keyId = useId();
@@ -36,6 +39,37 @@ export const OpenRouterSettings = () => {
     setModel(modelDraft.trim());
   }, [modelDraft, setModel]);
   const modelChanged = modelDraft.trim() !== model;
+  const visible = React.useContext(SettingsVisible);
+  // Keep the key and any unsubmitted model text out of the assistant's state.
+  useAppControls(visible || modelChanged ? {
+    scope: 'aiSettings',
+    dirty: modelChanged ? 'Unsaved OpenRouter model' : undefined,
+    modal: modelChanged,
+    state: {
+      thinking: thinking === 'model', modelChanged, credentials: 'learner only',
+      ...(requestedModel && {requestedModelApplied: model === requestedModel}),
+    },
+    actions: {
+      discardModel: modelChanged && {
+        label: 'Discard the unsaved model ID', confirm: 'Discard your unsaved OpenRouter model ID?',
+        run: () => setModelDraft(model),
+      },
+      thinking: visible && !modelChanged && toggleSetting('Let the model think before answering',
+        on => setThinking(on ? 'model' : 'off'), 'Change OpenRouter thinking settings? Costs may change.'),
+      model: visible && !modelChanged && {
+        label: 'Change the OpenRouter model by provider/model ID',
+        args: {value: {type: 'string', maxLength: 160}},
+        confirm: ({value}) => {
+          if (!/^[a-z0-9._-]+\/[a-z0-9._:-]+$/i.test(value)) throw new Error('Use a provider/model ID.');
+          return `Use ${value} for AI requests? This can interrupt practice and immediately send subtitles to the new provider. Text or audio processing may cost money.`;
+        },
+        run: async ({value}) => {
+          await setModel(value);
+          setRequestedModel(value);
+        },
+      },
+    },
+  } : null);
 
   return <SidebarSection title="OpenRouter AI">
     <div className="flex flex-col gap-2">

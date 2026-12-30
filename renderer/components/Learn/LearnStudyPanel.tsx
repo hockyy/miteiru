@@ -5,6 +5,7 @@ import { MEANING_KBD, UI_ACTION_BTN, UI_FIELD_INPUT, UI_HINT_TEXT } from '../UI'
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
 import { useAiTranslation } from '../../hooks/useAiTranslation';
+import { useAppControls } from '../../hooks/useAppControls';
 import { useOfflineTranslation } from '../../hooks/useOfflineTranslation';
 import { useLanguagePacks } from '../../hooks/useLanguagePacks';
 import { packActionLabel, packSize, translationPackId } from '../../utils/languagePacks';
@@ -43,6 +44,7 @@ const TRANSLATION_NOTE_TOGGLES: { key: keyof TranslationDetailOptions; label: st
 
 interface LearnStudyPanelProps {
   lang: string;
+  visible?: boolean;
   /** Whether the page has read which language is loaded (`lang` is '' until then). */
   languageLoaded: boolean;
   openRouterApiKey: string;
@@ -54,6 +56,7 @@ interface LearnStudyPanelProps {
 
 export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   lang,
+  visible = true,
   languageLoaded,
   openRouterApiKey,
   openRouterModel,
@@ -131,6 +134,54 @@ export const LearnStudyPanel: React.FC<LearnStudyPanelProps> = ({
   const heading = englishInput ? `English → ${offlineName}`
     : targetLang ? `Translate into ${getLanguageDisplayName(lang)}` : 'Translation';
   const keyStatus = missingApiKey ? 'No API key' : missingModel ? 'Select model' : 'Key added';
+
+  useAppControls(!visible && !sourceInput && !hasResults ? null : {
+    scope: 'translate',
+    dirty: isTranslating ? 'a pending OpenRouter translation' : sourceInput || hasResults ? 'unsaved translation work' : undefined,
+    state: visible ? {
+      visible, lines: sourceSentences.length, offlineLang, offlineReady: offline.ready, live,
+      offlineResult: local?.status ?? null, tooLong: offline.tooLong,
+      aiResult: isTranslating ? 'pending' : translationErrorMessage ? 'error' : translationResult ? 'done' : null,
+      details: detailOptions,
+    } : {visible},
+    actions: !visible ? {} : {
+      input: (!missingApiKey || englishInput) && !composing && {
+        label: 'Enter text in the Translate tool.',
+        args: {text: {type: 'string', maxLength: 5000}},
+        confirm: sourceInput ? 'Replace the unsaved text in Translate?' : undefined,
+        run: ({text}) => setSourceInput(text),
+      },
+      offline: offline.canTranslate && { label: 'Translate locally.', run: offline.translate },
+      live: !!offline.ready && liveLoaded && {
+        label: 'Toggle offline translation while typing.', run: () => setLive(!live),
+      },
+      script: !!offline.ready && mandarin && {
+        label: 'Select the offline Mandarin script.',
+        args: {script: {type: 'string', enum: ['zh-CN', 'zh-TW']}}, run: args => setScript(args.script),
+      },
+      read: local?.status === 'done' && {
+        label: 'Open the offline translation in Read.',
+        confirm: 'Replace Read with this translation? Google may translate it if auto-translate is on.',
+        run: () => onMoveToAnalyzer(local.text),
+      },
+      ai: !missingApiKey && !missingModel && !!targetLang && !missingSentences && !isTranslating && {
+        label: 'Translate with OpenRouter.', confirm: 'Send these lines to OpenRouter for paid translation and replace any previous result?',
+        run: translateWithAI,
+      },
+      clear: hasResults && {
+        label: 'Cancel or clear the OpenRouter translation.', run: clearResults,
+        confirm: 'Cancel and clear the current OpenRouter translation?',
+      },
+      toggle: !missingApiKey && detailOptionsLoaded && !isTranslating && {
+        label: 'Toggle a translation style or extra.',
+        args: {option: {type: 'string', enum: [
+          ...TRANSLATION_REGISTER_TOGGLES.filter(({key}) => !detailOptions[key] || enabledRegisterCount > 1),
+          ...TRANSLATION_NOTE_TOGGLES,
+        ].map(({key}) => key)}},
+        run: ({option}) => toggleDetailOption(option),
+      },
+    },
+  });
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-white text-blue-950 [overflow-wrap:anywhere]">

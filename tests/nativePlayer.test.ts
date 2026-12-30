@@ -31,7 +31,13 @@ test("native playback fits ASS to the displayed picture across rotation and sour
     await send("video-out-params/rotate", "90");
     assert.equal(aspect(), "0.8");
     await send("video-out-params/rotate", "0");
+    await send("time-pos", "1.5");
+    player.currentTime(4);
+    assert.equal(player.observedTime(), 1.5);
+    await send("time-pos", "4");
+    assert.equal(player.observedTime(), 4);
     player.src({src: "next.mkv", path: "next.mkv"});
+    assert.equal(player.observedTime(), null);
     assert.equal(aspect(), undefined);
     await emit("player://event", {type: "playback-restart"});
     assert.equal(aspect(), "1.25");

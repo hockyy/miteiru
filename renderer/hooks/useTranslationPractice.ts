@@ -20,7 +20,14 @@ const topics = [
   'life at work', 'a family trip', 'a lost item', 'a childhood memory', 'a new neighbor',
 ];
 
-const emptyDraft = { sentence: '', attempt: '', feedback: null as PracticeFeedback | null };
+// Permission to send a draft without disclosing learner input lasts only until the first local edit.
+const emptyDraft = { sentence: '', attempt: '', feedback: null as PracticeFeedback | null, assistantDraft: false, inboxId: '' };
+
+function unsaved(draft: typeof emptyDraft, toEnglish: boolean, items: PracticeItem[]) {
+  if (!draft.sentence && !draft.attempt) return false;
+  return !items.some(item => item.toEnglish === toEnglish && (item.generated || item.sentence) === draft.sentence
+    && item.attempt === draft.attempt && (!draft.feedback || item.id === draft.inboxId));
+}
 
 export function useTranslationPractice(
   { open, lang, openRouterApiKey, openRouterModel }: PracticeOptions,
@@ -29,7 +36,7 @@ export function useTranslationPractice(
   const [level, setLevel] = useState<PracticeLevel>('Beginner');
   const [toEnglish, setToEnglish] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
-  const otherDirection = useRef(emptyDraft);
+  const [otherDirection, setOtherDirection] = useState(emptyDraft);
   const [busy, setBusy] = useState<'generating' | 'checking' | 'mapping' | null>(null);
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
@@ -53,13 +60,13 @@ export function useTranslationPractice(
 
   function edit(patch: Partial<typeof draft>) {
     cancel();
-    setDraft(current => ({ ...current, ...patch, feedback: null }));
+    setDraft(current => ({ ...current, ...patch, feedback: null, assistantDraft: false, inboxId: '' }));
   }
 
   function swapDirection() {
     cancel();
-    setDraft(otherDirection.current);
-    otherDirection.current = draft;
+    setDraft(otherDirection);
+    setOtherDirection(draft);
     setToEnglish(!toEnglish);
   }
 
@@ -67,7 +74,7 @@ export function useTranslationPractice(
   function loadSelectedLine(line: string): boolean {
     const sentence = line.trim();
     if (!sentence || request.current) return false;
-    const target = toEnglish ? draft : otherDirection.current;
+    const target = toEnglish ? draft : otherDirection;
     if (!toEnglish) swapDirection();
     if (target.sentence.trim() === sentence) {
       edit({ sentence });
@@ -78,16 +85,20 @@ export function useTranslationPractice(
     return true;
   }
 
+  function replaceDraft(next: typeof draft, direction: boolean) {
+    cancel();
+    if (direction !== toEnglish) setOtherDirection(draft);
+    setToEnglish(direction);
+    setDraft(next);
+  }
+
   function openItem(item: PracticeItem) {
     if (item.lang !== lang || (!item.generated && !item.feedback)) return;
-    cancel();
-    const local = item.toEnglish === toEnglish ? draft : otherDirection.current;
-    if (item.toEnglish !== toEnglish) otherDirection.current = draft;
-    setToEnglish(item.toEnglish);
+    const local = item.toEnglish === toEnglish ? draft : otherDirection;
     setLevel(item.level);
     // A word map contains no attempt. Keep the draft the learner did not share.
     const attempt = item.type === 'map' && local.sentence.trim() === item.sentence ? local.attempt : item.attempt;
-    setDraft({ sentence: item.generated || item.sentence, attempt, feedback: item.feedback ?? null });
+    replaceDraft({ ...emptyDraft, inboxId: item.id, sentence: item.generated || item.sentence, attempt, feedback: item.feedback ?? null }, item.toEnglish);
   }
 
   async function run(action: NonNullable<typeof busy>) {
@@ -126,7 +137,7 @@ export function useTranslationPractice(
             : 'Could not read the feedback. Check your translation again.');
           return result;
         }, { signal });
-        if (!signal.aborted) setDraft({ sentence, attempt, feedback });
+        if (!signal.aborted) setDraft({ ...emptyDraft, sentence, attempt, feedback });
       }
     } catch (cause) {
       if (!signal.aborted && !isAbortError(cause)) {
@@ -142,6 +153,9 @@ export function useTranslationPractice(
 
   return {
     ...draft, languages, toEnglish, swapDirection, level, setLevel, busy, error, setupMessage, cancel, openItem, loadSelectedLine,
+    hasUnsavedDraft: (items: PracticeItem[], direction: boolean) => unsaved(direction === toEnglish ? draft : otherDirection, direction, items),
+    setAssistantDraft: (sentence: string, attempt = '', direction = false) =>
+      replaceDraft({ ...emptyDraft, sentence: sentence.trim(), attempt: attempt.trim(), assistantDraft: true }, direction),
     setSentence: (sentence: string) => edit({ sentence }),
     setAttempt: (attempt: string) => edit({ attempt }),
     reset: () => edit(emptyDraft),

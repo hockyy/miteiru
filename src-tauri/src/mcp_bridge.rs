@@ -307,6 +307,7 @@ fn post(app: &RunningApp, body: &str) -> Result<(u16, String), String> {
       .timeout(CALL_TIMEOUT)
       .connect_timeout(CONNECT_TIMEOUT)
       .no_proxy()
+      .redirect(reqwest::redirect::Policy::none())
       .build()
       .map_err(|e| e.to_string())?;
     let response = client

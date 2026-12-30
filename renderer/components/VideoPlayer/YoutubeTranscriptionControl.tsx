@@ -5,6 +5,7 @@ import {SIDEBAR_FIELD_INPUT} from './SidebarShell';
 import {transcriptionStatus} from '../../utils/transcriptionStatus';
 import type {YoutubeTranscriptionState} from '../../utils/youtubeTranscription';
 import type {AsrModelOption} from '../../utils/generateSubtitlesConfig';
+import {useAppControls} from '../../hooks/useAppControls';
 
 export function YoutubeTranscriptionControl({isOpen, onClose, onStart, onStop, onRetry, enabled, state, hasApiKey, asrModel, setAsrModel, asrModelOptions}: {
   isOpen: boolean; onClose: () => void; onStart: () => void; onStop: () => void; onRetry: () => void;
@@ -12,8 +13,24 @@ export function YoutubeTranscriptionControl({isOpen, onClose, onStart, onStop, o
   setAsrModel: (value: string) => unknown; asrModelOptions: AsrModelOption[];
 }) {
   const modelId = useId();
-  if (!isOpen) return null;
   const status = transcriptionStatus(state, enabled);
+  const cost = 'Send upcoming audio to OpenRouter and its transcription provider? Each new 30-second piece is a paid request.';
+  useAppControls(isOpen ? {
+    scope: 'transcription', modal: true,
+    state: {enabled, asrModel, status: status.kind, completedSegments: state.completedSegments,
+      bufferedUntilSeconds: state.bufferedUntilSeconds},
+    actions: {
+      close: {label: 'Keep watching', run: onClose},
+      model: !enabled && {label: 'Choose a transcription model',
+        args: {id: {type: 'string', enum: asrModelOptions.map(m => m.id)}},
+        confirm: 'Change the transcription model used for future paid requests?', run: ({id}) => setAsrModel(id)},
+      start: !enabled && hasApiKey && {label: 'Start paid transcription', run: onStart,
+        confirm: 'Replace the main subtitles and start transcription? ' + cost},
+      stop: enabled && {label: 'Stop transcription', run: onStop},
+      retry: enabled && !!state.error && {label: 'Retry transcription', run: onRetry, confirm: cost},
+    },
+  } : null);
+  if (!isOpen) return null;
   return <ModalShell title="Subtitles from the audio" onClose={onClose} maxWidthClassName="max-w-lg" footer={
     <div className="flex flex-wrap justify-end gap-2">
       <Button type="secondary" onPress={onClose}>Keep watching</Button>

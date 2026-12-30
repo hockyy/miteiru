@@ -2,6 +2,7 @@
 import React, {useState, useEffect} from 'react';
 import {Search, Download, Music, Folder, X, Clock, User} from 'lucide-react';
 import useLRCLib from '../../hooks/useLRCLib';
+import {useAppControls} from '../../hooks/useAppControls';
 
 const LyricsSearchModal = ({
                              isOpen,
@@ -65,6 +66,23 @@ const LyricsSearchModal = ({
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  // Show the same search metadata. Downloads can overwrite sidecar files, so the learner
+  // chooses those directly in Miteiru.
+  useAppControls(isOpen ? {
+    scope: 'lyrics', modal: true,
+    state: {
+      queryLength: searchQuery.length, isSearching, isResolvingQuery, hasSearched, isDownloading,
+      results: searchResults.slice(0, 50).map(({trackName, artistName, albumName, duration, syncedLyrics}) =>
+        ({trackName, artistName, albumName, duration, synced: !!syncedLyrics})),
+    },
+    actions: {
+      close: !isDownloading && {label: 'Close lyrics search', run: onClose},
+      query: !isSearching && {label: 'Set lyrics search text', args: {query: {type: 'string', maxLength: 250}},
+        run: ({query}) => setSearchQuery(query)},
+      search: !isSearching && !!searchQuery.trim() && {label: 'Search LRCLIB',
+        confirm: 'Send the displayed lyrics search text to LRCLIB?', run: () => searchLyrics()},
+    },
+  } : null);
   if (!isOpen) return null;
 
   return (

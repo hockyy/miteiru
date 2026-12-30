@@ -197,6 +197,7 @@ export class NativePlayer {
     if (!source) return;
     this.source = source.src;
     this.props.delete("duration");
+    this.props.delete("time-pos");
     setVideoAspect();
     this.lastTime = 0;
     this.lastTimeAt = 0;
@@ -213,6 +214,12 @@ export class NativePlayer {
       }
     }
     this.run("player_command", {args: ["loadfile", nativeMediaPath(source.path), "replace"]});
+  }
+
+  /** The last time reported by mpv, excluding interpolation and an unconfirmed seek target. */
+  observedTime(): number | null {
+    const position = this.props.get("time-pos");
+    return position == null ? null : Number(position);
   }
 
   /** Smooth between mpv's per-frame time-pos updates, so subtitles change on time. */

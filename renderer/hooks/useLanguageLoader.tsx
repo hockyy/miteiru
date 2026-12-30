@@ -69,7 +69,7 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
 
   const loadLanguage = useCallback(async (
     modeId: number,
-    destination: '/video' | '/video?continue=1' | '/learn' | '/learn?live=1' | '/flash' = '/video',
+    destination: '/video' | '/video?continue=1' | '/learn' | '/learn?live=1' | '/flash' | null = '/video',
   ) => {
     if (loadingRef.current) {
       console.log('[Language Load] Language loading already in progress, ignoring request');
@@ -95,7 +95,8 @@ export const useLanguageLoader = (packStatus: LanguagePackStatus | null = null) 
       if (res.ok === 1) {
         setCheck(res);
         setLanguage(modeId);
-        await router.push(destination);
+        // The assistant can also load in place, to verify Home's selection before navigating.
+        return destination === null || await router.push(destination);
       } else {
         setCheck({ok: 0, ...languageSetupFailure(mode.englishName, res?.message)});
       }

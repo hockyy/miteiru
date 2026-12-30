@@ -11,6 +11,7 @@ import {SidebarSection, SidebarShell} from "./SidebarShell";
 import {OpenRouterSettings} from "./OpenRouterSettings";
 import {AssistantSettings} from "./AssistantSettings";
 import {useExportAllAnkiCards} from "../../hooks/useExportAllAnkiCards";
+import {useAppControls} from "../../hooks/useAppControls";
 
 export const LearningSidebar = ({
                                   showSidebar,
@@ -21,6 +22,15 @@ export const LearningSidebar = ({
                                   tokenizeMiteiru,
                                 }) => {
   const { exportAllAnkiCards, ankiExportModal } = useExportAllAnkiCards({ lang, tokenizeMiteiru });
+  useAppControls({
+    scope: 'settings',
+    state: {open: showSidebar},
+    actions: {
+      open: !showSidebar && {label: 'Open learning settings', run: () => setShowSidebar(true)},
+      close: showSidebar && {label: 'Close learning settings', run: () => setShowSidebar(false)},
+      anki: showSidebar && {label: 'Preview Anki export (learner confirms in Miteiru)', run: () => { void exportAllAnkiCards(); }},
+    },
+  });
 
   return <>
   {ankiExportModal}
