@@ -1,4 +1,4 @@
-import type {HufLine} from "./huf";
+import {ASIDE, type HufLine} from "./huf";
 import {beatsOf, HAN, type Beat, type Reading, sameSound} from "./sounds";
 
 /** What Miteiru's Japanese analysis says about a word. */
@@ -16,6 +16,8 @@ export interface LineWord {
   from: number;
   to: number;
   kind: "word" | "particle" | "filler";
+  /** A noise more than a word (えっと, はあ), so how long any part of it lasts is up to the ear. */
+  noise: boolean;
   beats: Beat[];
   /** Its reading is unknown (a name in Latin letters, say), so it is never marked right or wrong. */
   free: boolean;
@@ -150,14 +152,16 @@ const CLIPPED = /(しょう|だろう|ほんとう|ありがとう|おはよう)
 
 /** The line as words to catch, each with its beats, its place in the text and its place in the clip. */
 export async function readLine(line: HufLine, analyze: Analyze): Promise<LineWord[]> {
-  const spans = withFileReadings(line, await analyzeWords(line.text, analyze).catch(() => []));
+  const asides = [...line.text.matchAll(ASIDE)].map(match => ({from: match.index, to: match.index + match[0].length}));
+  const spans = withFileReadings(line, await analyzeWords(line.text, analyze).catch(() => []))
+    .filter(span => !asides.some(aside => span.from >= aside.from && span.to <= aside.to));
   const readings: Reading[] = spans.filter(span => span.kana && NEEDS_READING.test(line.text.slice(span.from, span.to)));
   const {beats, unread} = beatsOf(line.text, readings);
   const words = spans.map(({from, to, kind, aliases = []}): LineWord => {
     const text = line.text.slice(from, to);
     const own = beats.filter(beat => beat.from >= from && beat.from < to);
     const latin = /\p{Script=Latin}/u.test(text) && !readings.some(reading => reading.from === from);
-    return {text, from, to, kind, aliases, beats: own, startMs: 0, endMs: 0,
+    return {text, from, to, kind, aliases, beats: own, noise: kind === "filler", startMs: 0, endMs: 0,
       free: latin || !own.length || unread.some(gap => gap.from < to && gap.to > from)};
   });
   for (const word of words) {
@@ -166,7 +170,9 @@ export async function readLine(line: HufLine, analyze: Analyze): Promise<LineWor
     if (first?.sound === "ー" && first.kana !== "ー") Object.assign(first, {sound: first.also[0], also: ["ー"]});
     const kana = word.beats.map(beat => beat.kana).join("");
     if (CLIPPED.test(kana)) word.beats.at(-1)!.loose = true;
-    if (EXCLAIMED.test(kana)) word.beats.forEach(beat => { if (beat.sound === "ー") beat.loose = true; });
+    // えっと, えーと and えと are one noise. So are はあ and はあああ.
+    word.noise ||= EXCLAIMED.test(kana);
+    if (word.noise) word.beats.forEach(beat => { if (beat.sound === "ー" || (word.kind === "filler" && beat.sound === "っ")) beat.loose = true; });
     const phraseStart = !word.from || !SPOKEN.test(line.text[word.from - 1]);
     word.beats.forEach((beat, i) => {
       const written = line.text.slice(beat.from, beat.to);
@@ -177,6 +183,8 @@ export async function readLine(line: HufLine, analyze: Analyze): Promise<LineWor
       if (beat.kana === "い" && word.beats[i + 1]?.kana === "う" && /[言云謂い]う/.test(word.text)) beat.also.push("ゆ");
     });
   }
+  // Leaving out えっと is fine inside a sentence. When it is all that's said, it is the line.
+  if (words.every(word => word.kind === "filler" || word.free)) words.forEach(word => { if (word.kind === "filler") word.kind = "word"; });
   placeInTime(line, words);
   return words;
 }

@@ -24,7 +24,7 @@ import {languageCodes} from '../languages/manifest';
 import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
-import {isMissed, lineDone, nextOpenLine, toSrt, trackNames, TRACKS} from '../utils/subtitling';
+import {deskKey, isMissed, lineDone, nextOpenLine, toSrt, trackNames, TRACKS} from '../utils/subtitling';
 import {getMiteiruAppName} from '../utils/utils';
 
 /** A part of a line is hard to place without a little of what's around it. */
@@ -115,27 +115,22 @@ function Subtitling() {
   useSubtitlingControls({desk: {...desk, closeClip: leaveClip}, player, ready, watching, shown, playLine, openLine, watch, stopWatching, setShown, save,
     missed: missed.length, drilling: drill.length > 0 ? left.length : null, redo, nextLine: nextLine || undefined});
 
-  // R, E and the arrows as on the video page. While typing, the same keys work with Alt.
   useEffect(() => {
+    if (!place && !meaning) return;
+    const hear = () => watching ? resume() : playLine();
+    const run = {
+      closeWord: () => setMeaning(''), hear, toggle: () => playing ? pause() : hear(), stopWatching,
+      previous: () => { void openLine(index - 1); }, next: () => { void openLine(index + 1); },
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && meaning) { event.preventDefault(); setMeaning(''); return; }
-      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || !clip || meaning) return;
-      const typing = isTextEntryTarget(event.target);
-      if (typing !== event.altKey) return;
-      const run = {
-        KeyR: () => watching ? resume() : playLine(),
-        KeyE: () => playing ? pause() : watching ? resume() : playLine(),
-        ArrowUp: watching ? undefined : () => { void openLine(index - 1); },
-        ArrowDown: watching ? undefined : () => { void openLine(index + 1); },
-        Escape: watching ? stopWatching : undefined,
-      }[event.code];
-      if (!run) return;
+      const key = deskKey(event, {typing: isTextEntryTarget(event.target), word: !!meaning, watching});
+      if (!key) return;
       event.preventDefault();
-      run();
+      run[key]();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clip, meaning, watching, index, openLine, playLine, pause, playing, resume, stopWatching, setMeaning]);
+  }, [place, meaning, watching, index, openLine, playLine, pause, playing, resume, stopWatching, setMeaning]);
 
   const at = useLineAt(clock, lines);
   const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''})) : [{lang: track, text}];

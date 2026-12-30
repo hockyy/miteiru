@@ -38,6 +38,11 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const string = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const strings = (value: unknown) => (Array.isArray(value) ? value : [value]).map(string).filter(Boolean);
+/** Sound descriptions in brackets, （笑） or [music], are not lines to write down. Quotes 「」 are speech. */
+export const ASIDE = /（[^）]*）|\([^)]*\)|【[^】]*】|\[[^\]]*\]/g;
+/** A run of w is laughter. */
+const LAUGHTER = /(?<![\p{Script=Latin}])[wｗ]+(?![\p{Script=Latin}])/giu;
+const isSpoken = (text: string) => /[\p{L}\p{N}]/u.test(text.replace(ASIDE, "").replace(LAUGHTER, ""));
 /** HUF writes a ruby either as text or as `{content: text}`. */
 const ruby = (value: unknown) => string(value) || string(record(value).content);
 
@@ -66,15 +71,16 @@ function wordsOf(sentence: Record<string, unknown>, lineStart: number, duration:
       : Number.isFinite(word.startMs) ? Number(word.startMs) - lineStart : NaN;
     return {text: typeof word.content === "string" ? word.content : "", readings: readingsOf(word), aliases: aliasesOf(word.aliases), at};
   }).filter(word => word.text);
-  // Miteiru's own exports repeat the line's start on every word, which says nothing about the word.
+  // Speech recognition often gives several words one time, and even two times place a line better than a guess. One time
+  // for the whole line, as in Miteiru's own exports, says nothing.
   const timed = words.every((word, i) => word.at! >= 0 && word.at! < duration && (!i || word.at! >= words[i - 1].at!))
-    && new Set(words.map(word => word.at)).size > words.length / 2;
+    && new Set(words.map(word => word.at)).size > 1;
   return words.map(({at, ...word}) => timed ? {...word, at} : word);
 }
 
 /**
  * Reads a holokara-unified-format document. Lines come back in time order with `syncMs` applied.
- * A line without speech (♪, a pause) is left out, because there is nothing to write down.
+ * A line without speech (♪, ｗｗｗ, a sound description) is left out, because there is nothing to write down.
  */
 export function parseHuf(content: string): HufClip {
   let root: Record<string, unknown>;
@@ -90,7 +96,7 @@ export function parseHuf(content: string): HufClip {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
     const words = wordsOf(sentence, start, end - start);
     const text = words.map(word => word.text).join("");
-    if (!/[\p{L}\p{N}]/u.test(text) || text.length > MAX_TEXT) return [];
+    if (!isSpoken(text) || text.length > MAX_TEXT) return [];
     // Drafts are kept by line id, so two lines must never share one.
     let id = string(sentence.id) || `sentence-${String(index + 1).padStart(3, "0")}`;
     for (let copy = 2; seen.has(id); copy++) id = `${string(sentence.id) || "sentence"}-${index + 1}-${copy}`;

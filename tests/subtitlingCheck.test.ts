@@ -107,6 +107,64 @@ test('fillers and exclamations around a line are welcome', async () => {
   }
 });
 
+test('a noise that is all of the line is the line', async () => {
+  const filler: Analyze = async text => [{origin: text, hiragana: text, pos: 'フィラー'}];
+  for (const [line, right, wrong] of [
+    ['えっと', ['えっと', 'えーと', 'えと', 'etto', 'eeto'], ['ばか', 'あの', 'え', 'えっとね', 'とえ']],
+    ['あのー', ['あの', 'あのー', 'ano'], ['その', 'あ', 'あのね']],
+    ['うーん', ['うーん', 'うん', 'uun'], ['うーん、だめ', 'ふーん', 'ん']],
+  ] as [string, string[], string[]][]) {
+    const [word] = await readLine(lineOf([line]), filler);
+    assert.equal(word.kind, 'word');
+    for (const answer of right) assert.ok((await check([line], answer, filler)).done, `${answer} for ${line}`);
+    for (const answer of [...wrong, '', ' ', '！？', '…', 'ｗｗｗ']) {
+      const result = await check([line], answer, filler);
+      assert.ok(!result.done, `${answer} for ${line}`);
+      assert.equal(result.total, 1);
+    }
+  }
+  // Inside a sentence it may still be left out, and it doesn't count when it is.
+  const tokens: Analyze = async () => [{origin: 'えっと', hiragana: 'えっと', pos: 'フィラー'}, {origin: '猫', hiragana: 'ねこ', pos: '名詞-一般'}, {origin: 'が', hiragana: 'が', pos: '助詞-格助詞-一般'}, {origin: 'いる', hiragana: 'いる', pos: '動詞-自立'}];
+  const long: Word[] = ['えっと', '、', ['猫', 'ねこ'], 'が', 'いる'];
+  const left = await check(long, 'ねこがいる', tokens);
+  assert.deepEqual([left.done, left.caught, left.total, left.soft], [true, 3, 3, ['filler']]);
+  const said = await check(long, 'えっとねこがいる', tokens);
+  assert.deepEqual([said.done, said.caught, said.total], [true, 4, 4]);
+  for (const answer of ['えっと', '！？', '']) assert.ok(!(await check(long, answer, tokens)).done, answer);
+});
+
+test('a noise can’t be glued to a short word to make it another one', async () => {
+  for (const [line, ...answers] of [['ん', 'わん', 'えん', 'おん', 'はん'], ['えっ', 'うえっ', 'まえっ', 'いえっ'], ['いく', 'あいく', 'おいく', 'あのいく', 'いくあ'], ['はい', 'あはい', 'はいお'], ['ね', 'あのね', 'まね']]) {
+    for (const answer of answers) assert.ok(!(await check([line], answer)).done, `${answer} for ${line}`);
+  }
+  // Apart from the word, or drawn out before a longer one, it is what people do.
+  for (const [line, ...answers] of [['いく', 'あ、いく', 'えっと いく', 'a, iku'], ['だいじょうぶ', 'あーだいじょうぶ', 'うわーだいじょうぶ', 'えっとだいじょうぶ', 'え だいじょうぶ'], ['えっ', 'あ、えっ', 'え']]) {
+    for (const answer of answers) assert.ok((await check([line], answer)).done, `${answer} for ${line}`);
+  }
+});
+
+test('blank answers never finish a line, also a very short one or a name nobody can sound out', async () => {
+  for (const line of [['あ'], ['はい'], ['OK'], ['BTS', 'です'], [['猫', 'ねこ']]] as Word[][]) {
+    for (const answer of ['', '   ', '！？', '。。。', '♪', '\n', 'ｗｗｗ']) assert.ok(!(await check(line, answer)).done, `${JSON.stringify(answer)} for ${JSON.stringify(line)}`);
+  }
+  assert.ok((await check(['あ'], 'あ')).done);
+  assert.ok((await check(['あ'], 'a!')).done);
+  // The name has no reading, but leaving it out is noticed.
+  assert.ok((await check(['OK'], 'ok')).done);
+  const missing = await check(['BTS', 'です'], 'です');
+  assert.deepEqual([missing.done, missing.kinds, missing.notes[0].beats], [false, ['missing'], 0]);
+  assert.ok((await check(['BTS', 'です'], 'びーてぃーえすです')).done);
+  assert.ok((await check(['BTS', 'です'], 'bts desu')).done);
+});
+
+test('laughter and sound descriptions are nothing to write down', async () => {
+  const lines = (...texts: string[]) => parseHuf(JSON.stringify({format: 'holokara-unified-format', sentences: texts.map((content, i) => ({id: `${i}`, startMs: i * 100, endMs: i * 100 + 90, words: [{content}]}))})).lines.map(line => line.text);
+  assert.deepEqual(lines('ｗｗｗ', 'www', 'w', '（笑）', '(拍手)', '【ゲーム音】', '[music]', '♪〜', '……', 'ｗｗ（笑）', '草', 'wow', '「うん」', 'やばいｗ'), ['草', 'wow', '「うん」', 'やばいｗ']);
+  const read = await readLine(lineOf(['（笑）', 'やばい', 'ｗｗ', '（拍手）']), offline);
+  assert.deepEqual(read.map(word => word.text), ['やばい']);
+  assert.ok((await check(['（笑）', 'やばい', 'ｗｗ'], 'yabai www')).done);
+});
+
 test('drawn-out and clipped sounds are a matter of feeling, real stops and long vowels are not', async () => {
   const sigh: Word[] = ['はあ', 'やっぱり', 'ー', 'って', ['言って', 'いって']];
   for (const answer of ['haa yappari tte itte', 'はぁやっぱりーって言って', 'はやっぱりっていって']) assert.ok((await check(sigh, answer)).done, answer);
@@ -185,6 +243,14 @@ test('corrections point at their moment in the clip, by the file’s word times 
   assert.deepEqual(words.map(word => [word.startMs, word.endMs]), [[1000, 1900], [1900, 2267], [2267, 3000]]);
   const [note] = (await checkLine('ねこがなか', words, offline)).notes;
   assert.deepEqual([note.kind, note.startMs, note.endMs], ['vowel', 2267, 3000]);
+  // Several words can share a time. The two there are still place もう and 一回 apart.
+  const shared = await readLine(lineOf([at(['もう', 'もう'], 0), at(['一', 'いっ'], 280), at(['回', 'かい'], 280), at(['。', ''], 280)], {startMs: 1000, endMs: 2000}), offline);
+  assert.deepEqual(shared.map(word => [word.text, word.startMs, word.endMs]), [['もう', 1000, 1280], ['一', 1280, 1640], ['回', 1640, 2000]]);
+  // Out of order, outside the line or missing: no times at all is better than wrong ones.
+  for (const times of [[0, 500, 300], [0, 200, 2500], [-50, 100, 200], [0, NaN, 400]]) {
+    const three = ['もう', '一回', 'だけ'].map((text, i) => at([text, 'あい'], times[i]));
+    assert.ok(lineOf(three).words.every(word => word.at === undefined), `${times}`);
+  }
   // Miteiru's own exports repeat one time on every word. Beats are the better guess then.
   const flat = await readLine(lineOf([at(['猫', 'ねこ'], 0), at(['が', 'が'], 0), at(['鳴く', 'なく'], 0)]), offline);
   assert.deepEqual(flat.map(word => word.startMs), [1000, 1800, 2200]);

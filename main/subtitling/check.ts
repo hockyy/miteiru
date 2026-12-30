@@ -192,19 +192,27 @@ const FILLERS = /^(?:(?:えと|あの|その|なんか|ほら|うん|はい|お�
 const EXCLAMATIONS = /^(?:あ|え|お|う|ん|ま|は|へ|ほ|わ|や|ね|さ|ふん|うわ|きゃ|ぎゃ|ひゃ)$/;
 const DRAWN_VOWEL = /^(?:あ|え|お|う|ん|ま|うわ|きゃ|ぎゃ|ひゃ)$/;
 
-/** Whether everything in this stretch is a filler or an exclamation, piece by piece between pauses. */
-function isNoise(run: Beat[], first: boolean): boolean {
-  const pieces: Beat[][] = [];
-  for (const beat of run) {
-    if (pieces.length && pieces.at(-1)!.at(-1)!.to === beat.from) pieces.at(-1)!.push(beat);
-    else pieces.push([beat]);
-  }
-  return pieces.every(piece => {
+/**
+ * Whether everything in `mine[start..end)` is a filler or an exclamation, piece by piece between pauses. A noise stands
+ * apart from the words, or is drawn out: あ、いく and あーいく, but not わん for ん or うえっ for えっ.
+ */
+function isNoise(mine: Beat[], start: number, end: number, {first, short}: {first: boolean; short: boolean}): boolean {
+  for (let from = start; from < end;) {
+    let to = from + 1;
+    while (to < end && mine[to - 1].to === mine[to].from) to++;
+    const piece = mine.slice(from, to);
+    const apart = (from === 0 || mine[from - 1].to < piece[0].from) && (to === mine.length || piece.at(-1)!.to < mine[to].from);
+    from = to;
     // ううん says no. うーん is only thinking.
     if (piece.map(beat => beat.kana).join("").startsWith("うう")) return false;
     const plain = piece.filter(beat => beat.sound !== "ー" && beat.sound !== "っ").map(beat => beat.sound).join("");
-    return !plain || FILLERS.test(plain) || (first && EXCLAMATIONS.test(plain)) || (piece.length > 1 && DRAWN_VOWEL.test(plain));
-  });
+    if (!plain) continue;
+    const drawn = piece.length > 1 && DRAWN_VOWEL.test(plain);
+    const noise = FILLERS.test(plain) || drawn || (first && EXCLAMATIONS.test(plain));
+    // Beside a word of a beat or two, anything attached makes another word.
+    if (!noise || (!apart && (short || !(FILLERS.test(plain) || drawn)))) return false;
+  }
+  return true;
 }
 
 const SPECIAL: Record<string, [NoteKind, NoteKind]> = {ー: ["hold", "noHold"], っ: ["stop", "noStop"], ん: ["n", "noN"]};
@@ -263,7 +271,7 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
       && sameSound(mine[ops[at].mine], theirs[ops[at].theirs].beat));
     const own = group.ops.filter(at => ops[at].mine >= 0).map(at => mine[ops[at].mine]);
     // うわー can be written うわあああ just as well.
-    const drawn = word.beats.some(beat => beat.loose && beat.sound === "ー");
+    const drawn = word.noise || word.beats.some(beat => beat.loose && beat.sound === "ー");
     const wrong = group.ops.filter(at => {
       const {mine: a, theirs: b} = ops[at];
       if (a >= 0 && b >= 0) return !sameSound(mine[a], theirs[b].beat);
@@ -303,6 +311,8 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
 
   // だいじょうぶじゃない is not だいじょうぶ. Anything added holds the line back, except the noises that subtitles leave out.
   const unread = words.filter(word => word.free && !attempt.toLowerCase().includes(word.text.toLowerCase()));
+  const guessed = new Set<LineWord>();
+  const short = theirs.length <= 2;
   for (let i = 0; i < loose.length;) {
     let end = i + 1;
     while (end < loose.length && loose[end].op === loose[end - 1].op + 1) end++;
@@ -310,9 +320,18 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
     // A word nobody can sound out (OK) may be spelled by ear, within reason. It can't swallow a sentence.
     const name = [words[loose[i].after + 1], words[loose[i].after]].find(word => word && unread.includes(word));
     const spelled = name && run.length <= name.text.length * 2.5 + 1 && !NEGATED.test(run.map(beat => beat.kana).join(""));
-    if (!spelled && run.some(beat => !beat.loose) && !isNoise(run, loose[i].after < 0)) note("extra", run[0].from, run.at(-1)!.to, 0, []);
+    const start = ops[loose[i].op].mine;
+    if (spelled) guessed.add(name);
+    else if (run.some(beat => !beat.loose) && !isNoise(mine, start, start + run.length, {first: loose[i].after < 0, short})) note("extra", run[0].from, run.at(-1)!.to, 0, []);
     i = end;
   }
+  // Nobody can say how a name without a reading sounds, but writing nothing for it is not hearing it.
+  words.forEach((word, index) => {
+    if (!unread.includes(word) || guessed.has(word) || [words[index - 1], words[index + 1]].some(beside => beside && guessed.has(beside))) return;
+    const before = ops.findLastIndex(op => op.theirs >= 0 && theirs[op.theirs].index < index);
+    const at = before < 0 ? 0 : place(before + 1);
+    note("missing", at, at, 0, [index]);
+  });
 
   function spelling(index: number, group: number[]) {
     const word = words[index];
@@ -354,7 +373,8 @@ export async function checkLine(attempt: string, words: LineWord[], analyze: Ana
 
   const counted = tiles.filter(tile => tile.state !== "free" && (tile.kind !== "filler" || tile.state === "caught"));
   const caught = counted.filter(tile => tile.state === "caught").length;
-  const answered = mine.length > 0 || (attempt.trim() !== "" && !theirs.length);
+  // A mark or a space is no answer, even to a line that is only a name.
+  const answered = caught > 0 || (!counted.length && /[\p{L}\p{N}]/u.test(attempt));
   return {
     notes: notes.sort((a, b) => Number(a.soft) - Number(b.soft) || a.from - b.from || a.to - b.to),
     tiles, caught, total: counted.length, done: answered && caught === counted.length && !notes.some(item => !item.soft),

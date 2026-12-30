@@ -11,7 +11,7 @@ import {WatchPanel} from '../renderer/components/Subtitling/WatchPanel';
 import {subtitlingScope, type SubtitlingPage} from '../renderer/hooks/useSubtitlingControls';
 import {AppControls, type AppControl} from '../renderer/utils/appControls';
 import {PlaybackClock} from '../renderer/utils/playbackClock';
-import {kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt} from '../renderer/utils/subtitling';
+import {deskKey, kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt} from '../renderer/utils/subtitling';
 
 const nothing = () => {};
 const note = (kind: NoteKind, from: number, to: number, extra: Partial<Note> = {}): Note => ({kind, from, to, beats: 1, words: [0], startMs: 0, endMs: 500, soft: false, ...extra});
@@ -88,6 +88,28 @@ test('Enter checks an answer, but never while an input method is choosing kanji'
   assert.deepEqual([ran, prevented], [0, 0]);
   press({}); press({repeat: true});
   assert.deepEqual([ran, prevented], [1, 2]);
+});
+
+test('page shortcuts wait for the input method, and typing keeps its letters', () => {
+  const press = (key: string, extra: object = {}, at: object = {}) => deskKey({key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, altKey: false, ctrlKey: false, metaKey: false,
+    isComposing: false, keyCode: 0, defaultPrevented: false, ...extra}, {typing: false, word: false, watching: false, ...at});
+  const typing = {typing: true};
+  // Choosing kanji uses the arrows, Escape and Enter. None of them may move the page or close the dictionary.
+  for (const composing of [{isComposing: true}, {keyCode: 229}]) {
+    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'r', 'e']) {
+      for (const at of [{}, typing, {word: true}, {word: true, ...typing}, {watching: true}]) assert.equal(press(key, {...composing, altKey: true}, at), null, `${key} ${JSON.stringify(at)}`);
+      assert.equal(press(key, composing, {word: true}), null);
+    }
+  }
+  assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown', 'Escape', 'x'].map(key => press(key)), ['hear', 'toggle', 'previous', 'next', null, null]);
+  assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown', 'Escape'].map(key => press(key, {}, typing)), [null, null, null, null, null]);
+  assert.deepEqual(['r', 'e', 'ArrowUp', 'ArrowDown'].map(key => press(key, {altKey: true}, typing)), ['hear', 'toggle', 'previous', 'next']);
+  assert.equal(press('r', {altKey: true}), null);
+  // Reloading, copying and other browser shortcuts stay what they are.
+  assert.equal(press('r', {ctrlKey: true}), null);
+  assert.equal(press('r', {metaKey: true}), null);
+  assert.deepEqual([press('Escape', {}, {word: true, ...typing}), press('r', {}, {word: true}), press('Escape', {defaultPrevented: true}, {word: true})], ['closeWord', null, null]);
+  assert.deepEqual([press('Escape', {}, {watching: true}), press('ArrowUp', {}, {watching: true}), press('e', {}, {watching: true})], ['stopWatching', null, 'toggle']);
 });
 
 test('an open line shows blanks, marks and advice without a covered word in the page', () => {

@@ -16,7 +16,7 @@ export function noteAdvice(kind: NoteKind, heard: string, beats: number): [title
   const kana = toHiragana(heard, {convertLongVowelMark: false});
   const own = `“${heard}”`;
   switch (kind) {
-    case 'missing': return [`${count(beats)} missing`, 'There’s something here you haven’t written yet.'];
+    case 'missing': return [beats ? `${count(beats)} missing` : 'A word is missing', 'There’s something here you haven’t written yet.'];
     case 'particleMissing': return ['A small word is missing', `${count(beats)}, like は, が, を, に or って.`];
     case 'different': return ['This part sounds different', `The clip has ${count(beats)} here.`];
     case 'particle': return ['A different particle', `You wrote ${own}. Listen for what links the words here.`];
@@ -98,6 +98,26 @@ export const isMissed = (line: LineSummary) => line.ending !== null && line.endi
 /** The next line that still wants work in this track, after `from` and then from the top. */
 export function nextOpenLine(lines: LineSummary[], from: number, wanted: (line: LineSummary) => boolean): LineSummary | undefined {
   return [...lines.slice(from + 1), ...lines.slice(0, from)].find(wanted);
+}
+
+type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'isComposing' | 'keyCode' | 'defaultPrevented'>;
+export type DeskKey = 'closeWord' | 'hear' | 'toggle' | 'previous' | 'next' | 'stopWatching';
+
+/**
+ * What a key does on the whole page. R, E and the arrows are the video page's keys. While typing they need Alt.
+ * Until an input method has settled on the kanji, every key is its own, Escape and the arrows included. WebKit reports
+ * those as key 229.
+ */
+export function deskKey(event: KeyPress, {typing, word, watching}: {typing: boolean; word: boolean; watching: boolean}): DeskKey | null {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return null;
+  if (word) return event.key === 'Escape' ? 'closeWord' : null;
+  if (event.ctrlKey || event.metaKey) return null;
+  if (event.key === 'Escape') return watching && !typing ? 'stopWatching' : null;
+  if (typing !== event.altKey) return null;
+  if (event.code === 'KeyR') return 'hear';
+  if (event.code === 'KeyE') return 'toggle';
+  if (watching) return null;
+  return event.code === 'ArrowUp' ? 'previous' : event.code === 'ArrowDown' ? 'next' : null;
 }
 
 export const clockTime = (ms: number) => {
