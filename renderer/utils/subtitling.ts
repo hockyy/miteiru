@@ -4,6 +4,17 @@ import {toHiragana} from '../../main/language/wanakana';
 export const TRACKS: Track[] = ['ja', 'en', 'id'];
 export const trackNames: Record<Track, string> = {ja: 'Japanese', en: 'English', id: 'Indonesian'};
 
+/** A first subtitle can still be waiting for the autosave timer. */
+export function writtenTracks(lines: LineSummary[], editing?: Track, text = ''): Track[] {
+  return TRACKS.filter(key => (key === editing && text.trim()) || lines.some(line => line.drafts[key].subtitle));
+}
+
+/** Start with at most two tracks, keeping the translation the learner was working on. */
+export function watchTracks(lines: LineSummary[], language: Translation): Track[] {
+  const written = writtenTracks(lines);
+  return written.length > 2 ? ['ja', language] : written;
+}
+
 const voicePairs = ['かが', 'きぎ', 'くぐ', 'けげ', 'こご', 'さざ', 'しじ', 'すず', 'せぜ', 'そぞ', 'ただ', 'ちぢ', 'つづ', 'てで', 'とど',
   'はばぱ', 'ひびぴ', 'ふぶぷ', 'へべぺ', 'ほぼぽ'];
 /** か or が, from the learner's own kana. */

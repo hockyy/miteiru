@@ -57,7 +57,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     return value;
   };
   const wordsOf = (line: HufLine) => remember(lineWords, JSON.stringify([line.startMs, line.endMs, line.words]), () => readLine(line, analyze));
-  const check = (line: HufLine, attempt: string) => remember(checks, JSON.stringify([line.startMs, line.words, attempt]),
+  const check = (line: HufLine, attempt: string) => remember(checks, JSON.stringify([line.startMs, line.endMs, line.words, attempt]),
     async () => checkLine(attempt, await wordsOf(line), analyze));
 
   const isFolder = (path: string) => disk.stat(path).then(info => info.isDirectory(), () => false);

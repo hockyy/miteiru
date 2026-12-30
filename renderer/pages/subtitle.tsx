@@ -24,7 +24,7 @@ import {languageCodes} from '../languages/manifest';
 import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
-import {deskKey, isMissed, nextOpenLine, toSrt, trackNames, TRACKS, translationLanguage, unfinishedTrack} from '../utils/subtitling';
+import {deskKey, isMissed, nextOpenLine, toSrt, trackNames, TRACKS, translationLanguage, unfinishedTrack, watchTracks, writtenTracks} from '../utils/subtitling';
 import {withSubtitlingReadings} from '../utils/subtitlingReadings';
 import {getMiteiruAppName} from '../utils/utils';
 
@@ -38,7 +38,7 @@ function Subtitling() {
   const {lang, tokenizeMiteiru, tokenizerModeLoaded} = useMiteiruTokenizer();
   const ready = tokenizerModeLoaded && lang === languageCodes.japanese;
   const desk = useSubtitling();
-  const {shelf, clip, text, busy, error, edit, act, go, flush, closeClip} = desk;
+  const {shelf, clip, text, busy, error, edit, act, go, savedClip, closeClip} = desk;
   const player = useClipPlayer(clip?.video ?? null);
   const {clock, phase, playing, speed, playRange, playFrom, pause, resume, onEnded} = player;
   const {meaning, setMeaning, undo} = useMeaning();
@@ -107,14 +107,20 @@ function Subtitling() {
     };
   }, [left, drillFrom, following, lines, nextTrack, openLine]);
 
-  const watch = useCallback((from = 0) => {
+  const watch = useCallback(async (from = 0) => {
+    if (!watching) {
+      const saved = await savedClip();
+      if (!saved) return false;
+      const tracks = watchTracks(saved.lines, language);
+      if (!tracks.length) return false;
+      setShown(tracks);
+    }
     setMeaning('');
     setEnded(false);
-    if (!watching) setShown(TRACKS.filter(key => lines.some(item => item.drafts[key].subtitle)).slice(0, 2));
     setWatching(true);
-    void flush();
     playFrom(from, 1);
-  }, [flush, lines, playFrom, setMeaning, watching]);
+    return true;
+  }, [savedClip, language, playFrom, setMeaning, watching]);
   const stopWatching = useCallback(() => { pause(); setWatching(false); setEnded(false); }, [pause]);
   const redo = useCallback(async () => {
     const update = await drillFrom(missed);
@@ -125,9 +131,12 @@ function Subtitling() {
     return update;
   }, [drillFrom, missed, stopWatching, watching]);
   const save = useCallback(async (which: Track) => {
-    if (!clip || !await flush()) return false;
-    return window.backend.invoke('saveFile', ['srt'], toSrt(clip.lines, which), `${clip.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles'}.${which}.srt`);
-  }, [clip, flush]);
+    const saved = await savedClip();
+    if (!saved) return false;
+    const srt = toSrt(saved.lines, which);
+    if (!srt) return false;
+    return window.backend.invoke('saveFile', ['srt'], srt, `${saved.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'subtitles'}.${which}.srt`);
+  }, [savedClip]);
   const leaveClip = useCallback(async () => { stopWatching(); setDrill([]); setMeaning(''); return closeClip(); }, [closeClip, setMeaning, stopWatching]);
 
   useSubtitlingControls({desk: {...desk, closeClip: leaveClip}, player, ready, watching, shown, playLine, playPart, openLine, watch, stopWatching, setShown, save,
@@ -193,7 +202,7 @@ function Subtitling() {
         <span role="status" className={`hidden text-xs font-semibold min-[720px]:inline ${desk.saveState === 'failed' ? 'text-red-800' : 'text-blue-800'}`}>
           {{saved: 'Saved', saving: 'Saving…', failed: 'Not saved'}[desk.saveState]}
         </span>
-        <button type="button" aria-label={watching ? 'Back to the lines' : 'Watch with my subtitles'} disabled={phase !== 'ready' || !lines.some(item => TRACKS.some(key => item.drafts[key].subtitle))}
+        <button type="button" aria-label={watching ? 'Back to the lines' : 'Watch with my subtitles'} disabled={!watching && (phase !== 'ready' || !!busy || !writtenTracks(lines, track, text).length)}
           onClick={() => watching ? stopWatching() : watch()} aria-pressed={watching}
           className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-blue-700 px-3 text-sm font-extrabold text-white shadow-[0_2px_0_0_#1e3a8a] hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800 disabled:cursor-default disabled:opacity-45">
           <Clapperboard size={17} aria-hidden="true"/> <span className="hidden min-[620px]:inline">{watching ? 'Back to the lines' : 'Watch with my subtitles'}</span>

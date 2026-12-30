@@ -107,6 +107,13 @@ export function useSubtitling() {
     return current.writing;
   }, [apply]);
 
+  /** Watch and Save need the timeline returned by the last write, even before React renders it. */
+  const savedClip = useCallback(async () => {
+    const current = draft.current;
+    if (moving.current || !await flush() || moving.current || draft.current !== current) return null;
+    return open.current;
+  }, [flush]);
+
   const edit = useCallback((value: string) => {
     setText(value);
     clearTimeout(draft.current.timer);
@@ -197,7 +204,7 @@ export function useSubtitling() {
 
   return {
     shelf, clip, text, busy, error, saveState, arrived, dismissArrived: () => setArrived(null), dismissError: () => setError(''),
-    refresh, chooseFolder, useStandardFolder, openClip, closeClip, go, edit, act, flush,
+    refresh, chooseFolder, useStandardFolder, openClip, closeClip, go, edit, act, flush, savedClip,
   };
 }
 export type SubtitlingDesk = ReturnType<typeof useSubtitling>;

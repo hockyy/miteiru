@@ -213,6 +213,22 @@ test('drafts follow a clip’s own id through renames, and a corrected line keep
   assert.deepEqual([checked.line.changed, checked.line.ja.ending], [false, 'caught'], 'a hint for the old wording is forgotten');
 });
 
+test('a correction replays the retimed word when only the HUF line end changes', async () => {
+  const {service, id, line, put} = await opened();
+  const before = await service.check(id, line, 'neko ga');
+  assert.equal(before.line.ja.check!.notes[0].endMs, 2250);
+
+  // The in-memory disk uses byte length for its modification time.
+  put(`${CLIPS}/cat.huf`, huf([{...lines[0], endMs: 2400}, ...lines.slice(1)]) + '\n');
+  await service.shelf();
+  const {line: updated} = await service.open(id);
+  assert.equal(updated.endMs, 2650);
+  const {tiles, notes} = updated.ja.check!;
+  const last = tiles.at(-1)!;
+  assert.equal(last.endMs, updated.endMs);
+  assert.deepEqual([notes[0].startMs, notes[0].endMs], [last.startMs, last.endMs]);
+});
+
 test('a failed save changes nothing, and unreadable work is set aside instead of overwritten', async () => {
   const app = await opened();
   await app.service.write(app.id, app.line, 'ja', 'first');

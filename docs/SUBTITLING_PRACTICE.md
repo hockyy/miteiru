@@ -34,6 +34,11 @@ The clip list shows where you stopped, the language you were writing in and how 
 
 One translation per line is enough. If you start the other language or choose **Not quite**, the line stays on your list to finish. The progress bars keep credit for earlier work while you retry.
 
+You can keep English and Indonesian versions of the same line. When all three tracks have text,
+**Watch with my subtitles** starts with Japanese and the translation you were working on. Turn
+either translation on or off during playback. Replaying keeps those choices. Watch and Save wait
+for your latest edit to finish saving.
+
 ### How the check decides
 
 It compares sounds, beat by beat, so 聞いた, きいた and *kiita* are the same answer. The particle は may be written わ or *wa*. If the sound is right but the spelling or kanji differs from the clip, you get a note and the line still counts.
@@ -108,6 +113,9 @@ The `.huf` file is a `holokara-unified-format` 0.1.0 document. Lyrics files in t
 
 If you correct a line later, the learner's drafts stay and the line says that it changed.
 
+When just the listening times change, keep the same clip and line IDs. Go back to **Clips**,
+choose **Look for new clips** and reopen the clip to use the new times in playback and SRT files.
+
 Give each clip a unique top-level `id`. Different clips can reuse line IDs such as `sentence-001`. If two files in the folder claim the same clip ID, Miteiru keeps known progress with the original filename and marks the copy on the shelf. Keep the original name, give the copy a new ID or remove it, then choose **Look for new clips**. If neither file can be identified as the original, both stay unavailable until the conflict is resolved.
 
 ## With a connected assistant
@@ -141,3 +149,8 @@ To exercise two finished Kairos exports, supply two titled HUFs with distinct cl
 ```powershell
 node scripts/testSubtitlingMcp.mjs --installed <pack-directory> --pairs <first.huf> <second.huf>
 ```
+
+For two clips with kana readings and both translation references, replace `--pairs` with
+`--finish`. This checks an incorrect Japanese attempt, replays the missed part and completes
+every line with the supplied kana and separate test subtitles. It verifies all three tracks
+again after restarting the isolated app.

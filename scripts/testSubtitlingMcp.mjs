@@ -3,6 +3,7 @@
 //   node scripts/testSubtitlingMcp.mjs --release <pack directory>      the checkout's release build
 //   node scripts/testSubtitlingMcp.mjs --installed <pack directory>    the installed Windows build (docs/LOCAL_API.md)
 //   Append --pairs <first.huf> <second.huf> to test two Kairos exports on copies in the isolated profile.
+//   Or use --finish <first.huf> <second.huf> to complete every line on all three tracks in that profile.
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -14,8 +15,9 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const installed = process.argv[2] === '--installed';
 const release = process.argv[2] === '--release';
-const pairs = process.argv[4] === '--pairs' ? process.argv.slice(5) : null;
-assert.ok(!process.argv[4] || pairs?.length === 2, 'Use --pairs <first.huf> <second.huf> after the pack directory');
+const finish = process.argv[4] === '--finish';
+const pairs = finish || process.argv[4] === '--pairs' ? process.argv.slice(5) : null;
+assert.ok(!process.argv[4] || pairs?.length === 2, 'Use --pairs or --finish with two HUFs after the pack directory');
 assert.ok(!process.argv[2] || ((installed || release) && process.platform === 'win32' && process.argv[3]),
   'Usage: node scripts/testSubtitlingMcp.mjs [--installed|--release <verified pack directory>]');
 const exe = installed ? join(process.env.LOCALAPPDATA, 'Miteiru', 'miteiru.exe')
@@ -255,9 +257,10 @@ async function checkTranslation() {
 async function checkWatching() {
   await go('watch', {line: 4});
   await waitFor(() => state().view === 'watch' && state().player.seconds > 5.2, 'the clip with the learner’s subtitles');
-  assert.deepEqual(state().subtitles, ['ja', 'en']);
+  assert.deepEqual(state().subtitles, ['ja', 'id']);
   await go('subtitles', {track: 'ja', on: false});
-  assert.deepEqual(state().subtitles, ['en']);
+  await go('watch', {line: 4});
+  assert.deepEqual(state().subtitles, ['id']);
   await stopsAt(6, 'watching ends with the clip');
   await go('lines');
   assert.ok(control('subtitling.save').requiresDecision, 'Only the learner saves a file');
@@ -325,6 +328,68 @@ async function checkResume() {
   for (const name of readdirSync(folder)) assert.ok(['fixture', 'plain', 'broken', 'alone'].includes(name.split('.')[0]), 'Miteiru wrote into the clips folder: ' + name);
 }
 
+/** In a fresh profile, finish all three tracks, check playback and reopen the saved work. */
+async function finishPairs(clips) {
+  const sample = (index, number, track) => `isolated-practice-${index}-${number}-${track}`;
+  secrets.push('isolated-practice-');
+  for (const [index, pair] of clips.entries()) {
+    const {title, sentences} = pair.data;
+    pair.key = clip(title);
+    await go('open', {clip: pair.key});
+    await waitFor(() => state().player?.ready, 'the practice video');
+    for (const [i, line] of sentences.entries()) {
+      const number = i + 1;
+      await go('line', {number, track: 'ja'});
+      assert.deepEqual([state().line.startSeconds, state().line.endSeconds], [line.startMs / 1000, line.endMs / 1000]);
+      const answer = line.words.map(w => w.rubyMap?.hiragana || w.content).join('');
+      if (number === 2) {
+        await go('write', {text: answer + 'じゃない'});
+        await go('check');
+        assert.ok(state().japanese.open && state().japanese.listenFor.length > 0, 'An added negation needs correction');
+        await go('hear', {issue: 1});
+        await waitFor(() => !state().player.playing, 'slow replay of the correction');
+        assert.ok(state().player.seconds <= line.endMs / 1000 + 0.12);
+      }
+      await go('write', {text: answer});
+      await go('check');
+      assert.equal(state().japanese.ending, 'caught', `clip ${index + 1}, line ${number} in kana`);
+      for (const track of ['en', 'id']) {
+        await go('track', {track});
+        assert.ok(state().translation.offered && !state().translation.compared && !state().hasText);
+        await go('write', {text: sample(index, number, track)});
+        await go('compare');
+        await go('judge', {verdict: 'works'});
+      }
+      assert.deepEqual(state().clip.done, {ja: number, en: number, id: number});
+    }
+    await go('watch', {line: sentences.length});
+    for (const track of ['en', 'id']) await go('subtitles', {track, on: true});
+    assert.deepEqual(state().subtitles, ['ja', 'en', 'id']);
+    await go('lines');
+    assert.ok(control('subtitling.save').requiresDecision);
+    await go('clips');
+    console.log(`Finished ${sentences.length} lines on all three tracks in clip ${index + 1}.`);
+  }
+  await closeTestWindow();
+  await start();
+  await openShelf(2);
+  const {clips: saved} = JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8'));
+  for (const [index, {data, key}] of clips.entries()) {
+    const card = state().clips.find(item => item.id === key);
+    const count = data.sentences.length;
+    assert.deepEqual([card.complete, card.done, card.missed], [count, {ja: count, en: count, id: count}, 0]);
+    for (const [i, line] of data.sentences.entries()) {
+      const row = saved[key].lines[line.id];
+      assert.equal(row.ja.ending, 'caught');
+      for (const track of ['en', 'id']) {
+        const own = row.translations[track];
+        assert.deepEqual([own.text, own.compared, own.verdict], [sample(index, i + 1, track), true, 'works']);
+      }
+    }
+  }
+  console.log('Both complete clips kept every Japanese check and both sets of translations after restart.');
+}
+
 /** Real Kairos files use the same sentence numbers in different clips. Never touch the source folder or the learner's drafts. */
 async function checkPairs(paths) {
   mkdirSync(folder);
@@ -346,6 +411,7 @@ async function checkPairs(paths) {
   await connect();
   await openShelf(2);
   await go('refresh');
+  if (finish) return finishPairs(clips);
   for (const pair of clips) {
     const {data, track, text} = pair;
     const id = clip(data.title);

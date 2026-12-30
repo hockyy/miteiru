@@ -11,7 +11,7 @@ import {WatchPanel} from '../renderer/components/Subtitling/WatchPanel';
 import {subtitlingScope, type SubtitlingPage} from '../renderer/hooks/useSubtitlingControls';
 import {AppControls, type AppControl} from '../renderer/utils/appControls';
 import {PlaybackClock} from '../renderer/utils/playbackClock';
-import {deskKey, kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt, translationLanguage, unfinishedTrack} from '../renderer/utils/subtitling';
+import {deskKey, kanaPreview, lineDone, markAnswer, nextOpenLine, noteAdvice, readingSpeed, toSrt, translationLanguage, unfinishedTrack, watchTracks} from '../renderer/utils/subtitling';
 
 const nothing = () => {};
 const note = (kind: NoteKind, from: number, to: number, extra: Partial<Note> = {}): Note => ({kind, from, to, beats: 1, words: [0], startMs: 0, endMs: 500, soft: false, ...extra});
@@ -69,6 +69,18 @@ test('subtitles export as SRT on the file’s own times, finished versions first
   const lines = [summary(1, {startMs: 61_005, endMs: 3_723_050}, {en: draft('One\n\ntwo')}), summary(2), summary(3, {}, {en: draft('', true, 'Kept')})];
   assert.equal(toSrt(lines, 'en'), '1\n00:01:01,005 --> 01:02:03,050\nOne\ntwo\n\n2\n00:00:03,000 --> 00:00:03,800\nKept\n');
   assert.equal(toSrt(lines, 'id'), '');
+});
+
+test('Watch keeps the active translation beside Japanese and uses only populated tracks', () => {
+  const ja = summary(1, {}, {ja: draft('', true, 'ねこ')});
+  const en = summary(2, {}, {en: draft('Cat')});
+  const id = summary(3, {}, {id: draft('Kucing')});
+  assert.deepEqual(watchTracks([ja, en, id], 'id'), ['ja', 'id']);
+  assert.deepEqual(watchTracks([ja, en, id], 'en'), ['ja', 'en']);
+  assert.deepEqual(watchTracks([ja, id], 'en'), ['ja', 'id']);
+  assert.deepEqual(watchTracks([en, id], 'id'), ['en', 'id']);
+  assert.deepEqual(watchTracks([id], 'en'), ['id']);
+  assert.deepEqual(watchTracks([summary(1)], 'id'), []);
 });
 
 test('the next line is the next unfinished one, from the end back to the start', () => {
@@ -251,6 +263,19 @@ test('an assistant sees scores and states, never the line, the learner’s words
   assert.equal(shelf.has('folder')!.requiresDecision, true);
   // No control on either screen takes a file or a folder.
   for (const {inputs, id} of [...snapshot.controls, ...shelf.snapshot.controls]) for (const key of Object.keys(inputs)) assert.doesNotMatch(key, /path|file|folder|url/i, id);
+});
+
+test('Watch and Save include a pending first subtitle and report a failed write', async () => {
+  const {page: target} = page({text: '', saveState: 'saving'});
+  target.desk.clip = {...target.desk.clip!, track: 'id', lines: [summary(1)]};
+  const empty = register(target);
+  assert.ok(!empty.has('watch') && !empty.has('save'));
+  target.desk.text = 'Tunggu!';
+  target.watch = async () => false;
+  const pending = register(target);
+  assert.deepEqual((pending.has('save')!.inputs as any).track.enum, ['id']);
+  assert.equal(pending.has('save')!.requiresDecision, true);
+  await assert.rejects(pending.act('watch'), /could not do that/);
 });
 
 test('an assistant can work the line, but replacing or sharing what the learner typed is theirs to allow', async () => {

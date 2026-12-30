@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test, type TestContext} from 'node:test';
 import type {Track} from '../main/subtitling/types';
+import {toSrt, watchTracks} from '../renderer/utils/subtitling';
 import {deferred, flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
 
 /** Hold individual IPC replies after the backend has received them, without opening a window or a profile. */
@@ -18,14 +19,18 @@ async function editor(t: TestContext) {
   let reviewed = false;
   const row = (id: string) => ({
     id, ja: {text: saved.get(id + ':ja') ?? ''},
-    translations: {en: {text: saved.get(id + ':en') ?? '', covered: reviewed ? 1 : 0}, id: {text: ''}},
+    translations: {en: {text: saved.get(id + ':en') ?? '', covered: reviewed ? 1 : 0}, id: {text: saved.get(id + ':id') ?? ''}},
   });
+  const summary = (id: string) => {
+    const draft = (track: Track) => ({subtitle: saved.get(id + ':' + track) ?? ''});
+    return {id, startMs: 0, endMs: 850, drafts: {ja: draft('ja'), en: draft('en'), id: draft('id')}};
+  };
   globals.window = Object.assign(new EventTarget(), {backend: {
     on: (_channel: string, listener: typeof notify) => { notify = listener; },
     async invoke(channel: string, clip: string, line: string, track: Track, ...args: unknown[]) {
       if (channel === 'subtitling:shelf') return {clips: []};
       if (channel === 'subtitling:open') {
-        const view = {id: clip, line: row(place.line), track: place.track, lines: [row('one'), row('two')]};
+        const view = {id: clip, line: row(place.line), track: place.track, lines: [summary('one'), summary('two')]};
         await holds.open.shift();
         return view;
       }
@@ -40,7 +45,7 @@ async function editor(t: TestContext) {
         place = {line, track};
         if (args[0]) saved.set(line + ':ja', '');
       }
-      const update = {line: row(line), summary: row(line)};
+      const update = {line: row(line), summary: summary(line)};
       if (channel === 'subtitling:go') await holds.go.shift();
       return update;
     },
@@ -122,6 +127,43 @@ test('a failed follow-up save keeps the latest attempt open for another try', as
   await e.read().go('two', 'ja');
   assert.equal(e.saved.get('one:ja'), 'あいう');
   assert.equal(e.read().clip?.line.id, 'two');
+});
+
+test('Watch and SRT see the last key before a rerender and keep both translations separate', async t => {
+  const e = await editor(t);
+  await e.read().go('one', 'en');
+  e.read().edit('Wait!');
+  await e.read().go('one', 'id');
+  const desk = e.read();
+  const first = e.hold('write');
+  desk.edit('Tunggu');
+  const watching = desk.savedClip();
+  const exporting = desk.savedClip();
+  desk.edit('Tunggu!');
+  first.resolve();
+  const [watch, save] = await Promise.all([watching, exporting]);
+  assert.ok(watch && save);
+  assert.deepEqual(watchTracks(watch.lines, 'id'), ['ja', 'id']);
+  assert.deepEqual(watchTracks(watch.lines, 'en'), ['ja', 'en']);
+  assert.equal(toSrt(save.lines, 'id'), '1\n00:00:00,000 --> 00:00:00,850\nTunggu!\n');
+  assert.equal(toSrt(save.lines, 'en'), '1\n00:00:00,000 --> 00:00:00,850\nWait!\n');
+  assert.equal(toSrt(desk.clip!.lines, 'id'), '', 'the rendered timeline is still stale');
+});
+
+test('a failed save or closing clip cancels pending playback and export', async t => {
+  const e = await editor(t);
+  const first = e.hold('write');
+  e.read().edit('あい');
+  const failed = e.read().savedClip();
+  first.reject(new Error('Disk full'));
+  assert.equal(await failed, null);
+  assert.equal(e.read().saveState, 'failed');
+  const second = e.hold('write');
+  const pending = e.read().savedClip();
+  const closing = e.read().closeClip();
+  second.resolve();
+  assert.equal(await pending, null);
+  assert.equal(await closing, true);
 });
 
 test('a review for the previous line cannot change the saved location during navigation', async t => {

@@ -2,7 +2,7 @@ import {useRef} from 'react';
 import type {Track, Translation} from '../../main/subtitling/types';
 import type {AppScope} from '../utils/appControls';
 import type {ClipRange} from '../utils/linePlayback';
-import {TRACKS, unfinishedTrack} from '../utils/subtitling';
+import {TRACKS, unfinishedTrack, writtenTracks} from '../utils/subtitling';
 import {waitForPlayer} from '../utils/videoAppControls';
 import {useAppControls} from './useAppControls';
 import type {ClipPlayer} from './useClipPlayer';
@@ -17,7 +17,7 @@ export interface SubtitlingPage {
   playLine: () => void;
   playPart: (range: ClipRange) => void;
   openLine: (index: number, track?: Track) => Promise<unknown>;
-  watch: (fromMs?: number) => void;
+  watch: (fromMs?: number) => Promise<boolean>;
   stopWatching: () => void;
   setShown: (tracks: Track[]) => void;
   save: (track: Track) => Promise<unknown>;
@@ -59,6 +59,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
   };
 
   const {line, lines, track} = clip;
+  const available = writtenTracks(lines, track, text);
   const index = lines.findIndex(item => item.id === line.id);
   const own = track === 'ja' ? null : line.translations[track];
   const {ja} = line;
@@ -164,18 +165,18 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         run: () => did(act('ask', track, text)),
       },
       withdraw: editing && !!own?.waiting && {label: 'Take back the subtitle waiting for a review.', confirm: 'Take back the subtitle waiting for a review?', run: () => did(act('withdraw', track))},
-      watch: playable && idle && lines.some(item => TRACKS.some(key => item.drafts[key].subtitle)) && {
+      watch: playable && idle && available.length > 0 && {
         label: 'Watch the clip with the learner’s own subtitles, from the start or a line.',
-        args: {line: {type: 'integer', minimum: 1, maximum: lines.length, optional: true}}, run: args => watch(args.line ? lines[args.line - 1].startMs : 0),
+        args: {line: {type: 'integer', minimum: 1, maximum: lines.length, optional: true}}, run: args => did(watch(args.line ? lines[args.line - 1].startMs : 0)),
       },
       subtitles: watching && {
         label: 'Show or hide one of the learner’s tracks on the video.', args: {track: {type: 'string', enum: TRACKS}, on: {type: 'boolean'}},
         run: args => setShown(TRACKS.filter(key => key === args.track ? args.on : shown.includes(key))),
       },
       lines: watching && {label: 'Stop watching and go back to the line.', run: stopWatching},
-      save: idle && {
+      save: idle && available.length > 0 && {
         label: 'Ask the learner where to save one of their tracks as an .srt file.', nativeDecision: 'always',
-        args: {track: {type: 'string', enum: TRACKS.filter(key => lines.some(item => item.drafts[key].subtitle))}}, run: args => did(save(args.track as Track)),
+        args: {track: {type: 'string', enum: available}}, run: args => did(save(args.track as Track)),
       },
     },
   };
