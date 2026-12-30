@@ -1,8 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Clock, Ear, Eye, EyeOff, PencilLine, Plus } from 'lucide-react';
+import { CheckCircle2, Clock, Ear, Eye, EyeOff, PencilLine, Plus, WholeWord } from 'lucide-react';
 import type { PracticeAttempt, PracticeTry } from '../../../main/mcp/practiceInbox';
 import type { PracticeFeedback, PracticeLanguages } from '../../utils/translationPractice';
-import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION } from '../UI';
+import { UI_ACTION_BTN, UI_HINT_TEXT, UI_SECTION, UI_SELECT } from '../UI';
 import { Button } from '../Utils/Button';
 import { CopyButton } from '../Utils/CopyButton';
 import { AnswerHeading, categories, MarkedLine, practiceLine } from './PracticeReview';
@@ -83,8 +83,10 @@ export function WaitingTry({languages, sourceLang, targetLang, number, disabled,
 }
 
 /** The last review without its fix. Nothing here may contain the translation, a reading or an explanation. */
-export function CoveredTry({languages, sourceLang, targetLang, number, disabled, previous, spoken, onPeek, onEditSentence}: CardProps & {
+export function CoveredTry({languages, sourceLang, targetLang, number, disabled, previous, spoken, onPeek, onMap, onEditSentence}: CardProps & {
   previous: PracticeFeedback; spoken?: boolean; onPeek: () => void; onEditSentence: () => void;
+  /** Present when a word map is saved with this sentence. */
+  onMap?: () => void;
 }) {
   // An accepted answer is itself the translation, so it is covered too.
   const {sentence, attempt, correct} = previous;
@@ -117,6 +119,10 @@ export function CoveredTry({languages, sourceLang, targetLang, number, disabled,
           <Button type="secondary" size="small" aria-label="Peek at the last review" disabled={disabled} onPress={onPeek}>
             <Eye size={15} aria-hidden="true" /> Peek
           </Button>
+          {onMap && <Button type="secondary" size="small" disabled={disabled} onPress={onMap}
+            title="Open the word map saved with this sentence. It’s free, and your answer stays here.">
+            <WholeWord size={15} aria-hidden="true" /> Show word map
+          </Button>}
         </div>
       </section>
     </div>
@@ -155,7 +161,30 @@ export function ReplacedAnswers({answers, lang}: { answers: PracticeAttempt[]; l
   );
 }
 
-const tryButton = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-bold tabular-nums transition-colors aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100 aria-pressed:ring-1 aria-pressed:ring-yellow-300';
+const numberButton = 'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-bold tabular-nums transition-colors aria-pressed:border-yellow-300 aria-pressed:bg-yellow-100 aria-pressed:ring-1 aria-pressed:ring-yellow-300';
+const plainNumber = 'border-blue-200 bg-white text-blue-900 hover:bg-yellow-100';
+
+/** Every word map saved for this sentence, oldest first. There is no limit, so a long list becomes a menu. */
+export function MapPicker({count, shown, onShow}: {
+  count: number;
+  /** Counting from 1, like onShow. */
+  shown: number; onShow: (number: number) => void;
+}) {
+  const numbers = Array.from({ length: count }, (_, index) => index + 1);
+  return (
+    <div role="group" aria-label="Word maps of this sentence" className="flex flex-wrap items-center gap-1.5 px-1">
+      <span className="mr-0.5 text-xs font-bold text-blue-800" aria-hidden="true">Word maps</span>
+      {count > 10 ? <div className="w-28">
+        <select id="practice-map" aria-label="Word map" className={UI_SELECT} value={shown} onChange={e => onShow(Number(e.target.value))}>
+          {numbers.map(number => <option key={number} value={number}>{number} of {count}</option>)}
+        </select>
+      </div> : numbers.map(number => (
+        <button key={number} type="button" aria-pressed={number === shown} aria-label={`Word map ${number}`} onClick={() => onShow(number)}
+          className={`${numberButton} ${plainNumber}`}>{number}</button>
+      ))}
+    </div>
+  );
+}
 
 /** Tries share one Inbox row. Each review stays here, next to an answer that is still waiting for one. */
 export function TryPicker({tries, waiting, ready, shown, onShow}: {
@@ -165,7 +194,6 @@ export function TryPicker({tries, waiting, ready, shown, onShow}: {
   /** Zero-based, or -1 while an answer is being edited. */
   shown: number; onShow: (index: number) => void;
 }) {
-  const plain = 'border-blue-200 bg-white text-blue-900 hover:bg-yellow-100';
   return (
     <div role="group" aria-label="Tries at this sentence" className="flex flex-wrap items-center gap-1.5 px-1">
       <span className="mr-0.5 text-xs font-bold text-blue-800" aria-hidden="true">Tries</span>
@@ -174,13 +202,13 @@ export function TryPicker({tries, waiting, ready, shown, onShow}: {
         return (
           <button key={id} type="button" aria-pressed={index === shown} onClick={() => onShow(index)}
             aria-label={`Try ${index + 1}${landed ? ' ready' : ''}${feedback.correct ? ', works' : ''}`}
-            className={`${tryButton} ${landed ? 'border-emerald-300 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-300 hover:bg-emerald-100' : plain}`}>
+            className={`${numberButton} ${landed ? 'border-emerald-300 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-300 hover:bg-emerald-100' : plainNumber}`}>
             {landed ? `Try ${index + 1} ready` : index + 1}{feedback.correct && <CheckCircle2 size={14} className="text-emerald-700" aria-hidden="true" />}
           </button>
         );
       })}
       {waiting && <button type="button" aria-pressed={shown === tries.length} onClick={() => onShow(tries.length)}
-        aria-label={`Try ${tries.length + 1}, waiting for review`} className={`${tryButton} ${plain}`}>
+        aria-label={`Try ${tries.length + 1}, waiting for review`} className={`${numberButton} ${plainNumber}`}>
         {tries.length + 1} <Clock size={13} aria-hidden="true" /> waiting
       </button>}
     </div>

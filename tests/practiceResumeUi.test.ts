@@ -2,113 +2,12 @@ import assert from 'node:assert/strict';
 import {test, type TestContext} from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {createPracticeInbox, type PracticeItem} from '../main/mcp/practiceInbox';
 import {PracticeReview} from '../renderer/components/Learn/PracticeReview';
-import {flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
-
-type Element = React.ReactElement<any>;
-
-function walk(node: React.ReactNode, visit: (element: Element) => void) {
-  if (!React.isValidElement<any>(node)) return;
-  visit(node);
-  const {children} = node.props as {children?: React.ReactNode};
-  React.Children.toArray(children).forEach(child => walk(child, visit));
-}
-
-/** The real component, hook and store. `rows` outlives a window, like the saved profile does. */
-function practice(t: TestContext, rows: PracticeItem[] = [], onInfographic?: (feedback: unknown) => Promise<boolean>) {
-  const host = new HookHost();
-  t.after(() => host.dispose());
-  const {appControls, TranslationPractice, PracticeInbox} = loadHooks<typeof import('./helpers/studyControlsFixture')>(
-    'tests/helpers/studyControlsFixture.ts', host);
-  appControls.register(Symbol(), {scope: 'app', state: {view: 'learn'}, actions: {}});
-  const {instance} = appControls.inspect();
-  const queue = createPracticeInbox(() => {}, async () => ({
-    get: () => rows, set: (_key: string, next: unknown) => { rows.splice(0, rows.length, ...structuredClone(next) as PracticeItem[]); },
-  }));
-  const prompts: string[] = [];
-  const focus: string[] = [];
-  const nothing = () => {};
-  const props: React.ComponentProps<typeof TranslationPractice> = {
-    open: true, view: 'practice', lang: 'ja', selectedLine: '', openRouterApiKey: '', openRouterModel: '', onInfographic,
-    onLookup: nothing, onView: view => { props.view = view; }, onOpenSettings: nothing, onMoveToAnalyzer: nothing,
-    inbox: {
-      items: rows, otherCount: 0, error: '', loading: false, saving: false, queuedId: '', remove: async () => true,
-      enqueue: async input => { props.inbox.queuedId = (await queue.enqueue(input)).id; return true; },
-      queueTry: async (input, id, requestId) => id ? queue.retry(id, requestId!, input) : queue.enqueue(input),
-    },
-  };
-  // Stand-ins for the page, so focus rules run without a browser.
-  const body = {}, page = {body, activeElement: body as object};
-  const render = () => host.render(() => {
-    const tree = TranslationPractice(props);
-    let inbox: Element | undefined;
-    walk(tree, element => {
-      if (element.type === PracticeInbox) inbox = element;
-      const ref = element.props.ref;
-      if (ref && typeof ref === 'object') {
-        const name = element.props.id ?? element.props['aria-label'] ?? 'pane';
-        ref.current = {value: element.props.value, ownerDocument: page, contains: (node: object) => node !== body, focus: () => focus.push(name)};
-      }
-    });
-    PracticeInbox(inbox?.props ?? {visible: false, inbox: props.inbox, busy: false, onOpen: nothing, onOpenSettings: nothing});
-    return tree;
-  });
-  const html = () => {
-    const markup = renderToStaticMarkup(React.createElement(React.Fragment, null, render()));
-    Reflect.get(host, 'effects').length = 0;
-    return markup;
-  };
-  const text = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const find = (match: (element: Element) => boolean) => {
-    let hit: Element | undefined;
-    // Cards without hooks are plain functions of their props.
-    const search = (node: React.ReactNode) => walk(node, element => {
-      if (!hit && match(element)) hit = element;
-      if (typeof element.type === 'function' && ['WaitingTry', 'TryPicker', 'FixedSentence', 'CoveredTry', 'SentenceHeading'].includes(element.type.name)) {
-        search((element.type as (props: unknown) => React.ReactNode)(element.props));
-      }
-    });
-    search(render());
-    return hit;
-  };
-  const button = (label: string) => find(({type, props}) => (type === 'button' || props.onPress)
-    && (props['aria-label'] ?? renderToStaticMarkup(React.createElement('i', null, props.children)).replace(/<[^>]+>/g, '')).includes(label));
-  const press = async (label: string) => {
-    const target = button(label);
-    assert.ok(target && !target.props.disabled, `No usable button: ${label}`);
-    await (target.props.onPress ?? target.props.onClick)();
-    await flushPromises();
-    render();
-  };
-  const type = (value: string) => {
-    find(element => element.props.id === 'practice-attempt')!.props.onChange({target: {value}});
-    render();
-  };
-  const act = (id: string, inputs = {}, approve = false) => appControls.handle(
-    {ticket: 1, action: {instance, id, inputs}, expires: Date.now() + 5000},
-    prompt => { prompts.push(prompt); return approve; }, async () => { render(); });
-  const inspect = () => { render(); return appControls.inspect(); };
-  const state = () => inspect().state.practice as Record<string, any>;
-  const has = (id: string) => inspect().controls.some(control => control.id === id);
-  const inputs = (id: string) => inspect().controls.find(control => control.id === id)?.inputs as Record<string, any>;
-  const say = (attempt: string, approve = false) => act('practice.try', {card: state().card, attempt, spoken: true}, approve);
-  const reply = async (requestId: string, translation: string, note: string, correct = false) => {
-    const row = rows.find(item => (item.requestId ?? item.id) === requestId)!;
-    await queue.answer(requestId, JSON.stringify({
-      correct, translation, explanation: `${note} summary`,
-      changes: correct ? [] : [{original: row.attempt.slice(-3), replacement: translation.slice(-3), explanation: note}],
-      words: [{source: 'book', replacement: '本', gloss: `${note} link`, reading: 'ほん'}],
-    }));
-    render();
-  };
-  render();
-  return {rows, props, prompts, focus, page, render, text, find, button, press, type, act, inspect, state, has, inputs, say, reply, queue};
-}
+import {practice} from './helpers/practiceUi';
 
 /** One reviewed try and a second answer still waiting. */
 async function waiting(t: TestContext, onInfographic?: (feedback: unknown) => Promise<boolean>) {
-  const app = practice(t, [], onInfographic);
+  const app = practice(t, {onInfographic});
   await app.act('practice.draft', {sentence: 'I bought a book.'});
   await app.say('本を買う。');
   await app.reply(app.state().requestId, '本を買った。', 'First note');
@@ -123,7 +22,7 @@ const shownReview = (app: ReturnType<typeof practice>) => app.find(element => !!
 test('after a restart a waiting check resumes, shows its earlier review with word links, and takes its reply', async t => {
   const before = await waiting(t);
   const saved = structuredClone(before.rows);
-  const app = practice(t, saved);
+  const app = practice(t, {rows: saved});
   app.props.view = 'inbox';
   const [row] = (app.inspect().state.inbox as any).items;
   assert.deepEqual([row.ready, row.tries], [false, 2]);
@@ -228,7 +127,7 @@ test('leaving reconnects an untouched card, and only the learner can give up an 
   app.render();
   await assert.rejects(app.act('inbox.open', {id: app.rows[0].id}), /approve/);
   assert.match(app.prompts.at(-1)!, /may replace an unsaved draft/);
-  await app.find(element => typeof element.props.onOpen === 'function')!.props.onOpen(app.rows[0]);
+  await app.press('Resume');
   assert.deepEqual([app.props.view, app.state().phase, answerField(app)], ['practice', 'edit', '続きの答え']);
   app.props.view = 'inbox';
   app.render();

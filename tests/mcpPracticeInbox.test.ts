@@ -169,6 +169,25 @@ test("racing retries, replacements and replies cannot overwrite a newer request 
   await assert.rejects(inbox.retry(id, next.requestId, submission), /removed/);
 });
 
+test("history never fills the pending queue and a retry cannot exceed the pending limit", async () => {
+  const store = memoryStore();
+  const inbox = createPracticeInbox(() => {}, async () => store);
+  const {id} = await inbox.enqueue(submission);
+  await inbox.answer(id, reply);
+  const completed = structuredClone((await inbox.list())[0]);
+  const queued = await Promise.all(Array.from({length: 50}, () => inbox.enqueue(submission)));
+  assert.equal((await inbox.list()).length, 51);
+  await assert.rejects(inbox.enqueue(submission), /full/);
+  await assert.rejects(inbox.retry(id, id, {attempt: "new"}), /full/);
+  await inbox.retry(queued[0].id, queued[0].id, {attempt: "replace one"});
+  assert.equal((await inbox.pending(1)).total, 50);
+  assert.deepEqual((await inbox.list()).find(item => item.id === id), completed);
+  await inbox.answer(queued[1].id, reply);
+  const next = await inbox.retry(id, id, {attempt: "another"});
+  assert.deepEqual(next.earlier[0].feedback, completed.feedback);
+  assert.equal((await inbox.pending(1)).total, 50);
+});
+
 test("a failed retry flush and the ten-review cap both preserve every saved field", async () => {
   const store = memoryStore();
   let fail = false;

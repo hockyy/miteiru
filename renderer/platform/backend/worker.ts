@@ -191,6 +191,8 @@ const boot = async () => {
   registerStartupHandlers(setTokenizer, appDataDirectory);
   registerAnalyzerHandlers({getTokenizer, getToneType});
   const practice = registerAssistantHandlers();
+  const {registerPracticeHistory} = await import('../../../main/practice/history');
+  const privatePractice = registerPracticeHistory();
   Japanese.registerHandlers();
   Chinese.registerHandlers();
   Vietnamese.registerHandlers();
@@ -217,8 +219,8 @@ const boot = async () => {
   });
   const infographics = registerInfographicHandlers(language);
   ipcMain.handle('app:prepare-quit', async () => {
-    // Wait for both ordered writers before draining any remaining settings.
-    await Promise.all([practice.list(), infographics.list()]);
+    // Wait for submitted Practice and study sheet writes before draining settings.
+    await Promise.all([practice.list(), infographics.list(), privatePractice.drain()]);
     await (await settings).flushForQuit();
     return true;
   });

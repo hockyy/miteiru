@@ -37,6 +37,7 @@ const dialog = (scope: AppScope) => scope.modal === true ? scope.scope : scope.m
 /** Only committed React state is registered. No DOM, arbitrary IPC channels or dynamic method calls. */
 export class AppControls {
   private readonly mounted = new Map<symbol, AppScope>();
+  private readonly draftListeners = new Set<() => void>();
   private running: string | null = null;
   private instance?: string;
 
@@ -44,6 +45,19 @@ export class AppControls {
     const prior = this.mounted.get(key);
     if (!scope || (prior && dialog(prior) !== dialog(scope))) this.mounted.delete(key);
     if (scope) this.mounted.set(key, scope);
+    // An edit can change without changing its redacted description. A
+    // close decision taken before this commit must not cover the new text.
+    if (prior?.dirty || scope?.dirty) this.draftListeners.forEach(listener => listener());
+  }
+
+  hasUnsavedWork() {
+    for (const item of this.mounted.values()) if (item.dirty) return true;
+    return false;
+  }
+
+  onDraftChange(listener: () => void) {
+    this.draftListeners.add(listener);
+    return () => this.draftListeners.delete(listener);
   }
 
   private current() {

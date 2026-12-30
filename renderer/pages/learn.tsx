@@ -25,6 +25,7 @@ import useRubyCopy from "../hooks/useRubyCopy";
 import {SentenceList} from "../components/Meaning/SentenceList";
 import {LearnStudyPanel} from "../components/Learn/LearnStudyPanel";
 import {TranslationPractice} from "../components/Learn/TranslationPractice";
+import {isWaiting} from "../components/Learn/PracticeInbox";
 import {LearnLiveCaptionControl} from "../components/Learn/LearnLiveCaptionControl";
 import {usePracticeInbox} from "../hooks/usePracticeInbox";
 import {useAppControls} from "../hooks/useAppControls";
@@ -310,7 +311,7 @@ function Learn() {
   };
   const reading = panels.document && readOpen;
   const selected = reading && !!directInput.trim();
-  const views = ['read', 'practice', 'inbox'];
+  const views = ['read', 'practice', 'inbox', 'history'];
   if (liveCaptions.supported) views.push('live');
   const tools = ['translate'];
   if (isJapanese) tools.push('grammar');
@@ -332,7 +333,7 @@ function Learn() {
     },
     actions: {
       view: !inbox.saving && {
-        label: 'Show Read, Practice, Inbox or supported caption history. This does not start capture.',
+        label: 'Show Read, Practice, Inbox, saved Practice history or Live captions. This does not start capture.',
         args: {view: {type: 'string', enum: views}},
         confirm: args => studyViewDecision(args.view, view, isAutoTranslating, liveCaptions.history.available),
         run: args => showView(args.view === 'read' ? 'closed' : args.view),
@@ -426,7 +427,7 @@ function Learn() {
             liveStatus={liveCaptions.error && liveCaptions.supported ? 'error' : liveCaptions.state}
             micActive={liveCaptions.running && liveCaptions.source?.options.kind === 'mic'}
             saving={inbox.saving} lineCount={sentences.length}
-            inboxCount={inbox.items.length + (canMakeSheets ? studio.drafts.filter(draft => draft.shared).length : 0)}
+            inboxCount={inbox.items.filter(isWaiting).length + (canMakeSheets ? studio.drafts.filter(draft => draft.shared && draft.requestId).length : 0)}
             onHome={() => router.push('/home')} onVideo={() => router.push('/video?continue=1')}
             onSettings={openSettings} tool={activeTool} onTool={chooseTool} canExplore={canExplore} japanese={isJapanese}
             reference={<>

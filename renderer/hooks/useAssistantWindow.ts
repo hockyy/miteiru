@@ -1,34 +1,75 @@
-import {useEffect, useLayoutEffect, useState} from 'react';
+import {useEffect, useLayoutEffect, useState, useSyncExternalStore} from 'react';
 import Router, {useRouter} from 'next/router';
 import {getCurrentWindow} from '@tauri-apps/api/window';
 import type {AppRequest} from '../../main/mcp/appRequests';
 import {getUpdateState} from '../platform/updates';
 import {appControls, useAppControls} from './useAppControls';
 import {useStoreData} from './useStoreData';
+import {practiceWorkPending, subscribePracticeWork} from '../utils/privatePractice';
+import {captionCloseState, guardPracticeClose, type CaptionCloseState} from '../utils/practiceCloseGuard';
 
 export const ASSISTANT_OPEN_VIDEO_EVENT = 'assistant:open-video';
 const ask = (question: string) => window.confirm(question);
 const updating = () => ['downloading', 'installing'].includes(getUpdateState().kind);
+const captionIdle = async () => captionCloseState(await window.miteiru.liveCaptions.getState()) === 'idle';
 
 /** One listener above the router survives page changes. The reply reads the next committed tree,
  * including a newly mounted page, even when the app is in the background (no animation frames). */
 export function useAssistantWindow() {
   const router = useRouter();
   const view = router.pathname.slice(1);
+  const pending = useSyncExternalStore(subscribePracticeWork, practiceWorkPending, () => false);
+  const [captions, setCaptions] = useState<CaptionCloseState>('unknown');
+  useEffect(() => {
+    if (window.miteiru?.platform !== 'win32' || !window.backend) return;
+    const app = getCurrentWindow();
+    let session: CaptionCloseState = 'unknown';
+    return guardPracticeClose({
+      listen: handler => app.listen('tauri://close-requested', handler),
+      pending: () => practiceWorkPending() || appControls.hasUnsavedWork() || session === 'active' || session === 'history',
+      subscribe: changed => {
+        const work = subscribePracticeWork(changed);
+        const drafts = appControls.onDraftChange(changed);
+        let disposed = false;
+        const read = (state: Parameters<typeof captionCloseState>[0]) => {
+          if (disposed) return;
+          session = captionCloseState(state);
+          setCaptions(session);
+          changed();
+        };
+        const live = window.miteiru.liveCaptions;
+        const stop = live.onState(read);
+        void live.getState().then(state => {
+          if (session === 'unknown') read(state);
+        }, () => { /* No safe quit until the next known state. */ });
+        return () => { disposed = true; stop(); work(); drafts(); };
+      },
+      ask: () => ask('Closing Miteiru can lose unsaved work.'
+        + (session === 'active' ? ' Live captions will stop and their session history will disappear.' : '')
+        + (session === 'history' ? ' Caption history is only in memory and will disappear.' : '')
+        + (practiceWorkPending() ? ' An OpenRouter exercise is unfinished or waiting to save. A request already sent may still cost money.' : '')
+        + ' Close anyway?'),
+      flush: async () => {
+        if (!await window.backend.invoke('app:prepare-quit')) throw new Error('Could not verify saved data.');
+      },
+      close: () => app.close(),
+      failed: () => window.alert('Could not verify safe closing. Keep Miteiru open until your work is saved.'),
+    });
+  }, []);
   const [tips, , tipsReady, tipsFailed] = useStoreData('forecast.boxTips', false);
   const [dictionary, , dictionaryReady, dictionaryFailed] = useStoreData('userDictionary.enabled', false);
   useAppControls({
-    scope: 'app', state: {view},
+    scope: 'app', state: {view, practicePending: pending, captionSession: captions},
     playbackWarning: tips || dictionary || !tipsReady || !dictionaryReady || tipsFailed || dictionaryFailed
       ? 'Opening media may send subtitles to paid AI study tools. Continue?' : undefined,
     actions: {
-      quit: typeof window !== 'undefined' && window.miteiru?.platform === 'win32' && {
+      quit: !pending && captions === 'idle' && typeof window !== 'undefined' && window.miteiru?.platform === 'win32' && {
         label: 'Close idle Miteiru only when the learner asks. Never discards work. Verify disconnection after the reply.',
         idleOnly: true,
         run: async () => {
           if (updating()) throw new Error('An app update is in progress.');
           try {
-            if (!await window.backend.invoke('app:prepare-quit')) throw new Error();
+            if (!await captionIdle() || !await window.backend.invoke('app:prepare-quit')) throw new Error();
           } catch {
             throw new Error('Could not verify saved data. Miteiru will stay open.');
           }
@@ -65,9 +106,9 @@ export function useAssistantWindow() {
         // Let the worker return the MCP reply before requesting the normal, cancellable window close.
         // An intervening edit, navigation, dialog, active save or new action cancels shutdown.
         if (quit) closeTimer = setTimeout(async () => {
-          if (updating() || Date.now() >= payload.expires || before !== appControls.idleWindow()) return;
+          if (updating() || practiceWorkPending() || Date.now() >= payload.expires || before !== appControls.idleWindow()) return;
           try {
-            if (await window.backend.invoke('app:prepare-quit') && !updating()
+            if (await window.backend.invoke('app:prepare-quit') && await captionIdle() && !updating() && !practiceWorkPending()
               && Date.now() < payload.expires && before === appControls.idleWindow()) {
               await getCurrentWindow().close();
             }

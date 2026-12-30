@@ -40,10 +40,15 @@ export interface PracticeItem extends PracticeSubmission {
 }
 
 const KEY = "practice.inbox";
-const MAX_ITEMS = 50;
+const MAX_PENDING = 50;
 const MAX_TRIES = 10;
 const MAX_SUPERSEDED = 10;
 const isPending = (item: PracticeItem) => !item.feedback && !item.generated;
+function requireQueueSpace(items: PracticeItem[]) {
+  if (items.filter(isPending).length >= MAX_PENDING) {
+    throw new Error("The practice inbox is full. Wait for a reply or remove a pending request.");
+  }
+}
 const requestId = (item: PracticeItem) => item.requestId ?? item.id;
 
 function newItem(input: PracticeSubmission): PracticeItem {
@@ -113,7 +118,7 @@ export function createPracticeInbox(onChange: () => void, openStore = getStore) 
     return operation;
   }
   const enqueue = (input: PracticeSubmission) => update(items => {
-    if (items.length >= MAX_ITEMS) throw new Error("The practice inbox is full. Remove an item before adding another.");
+    requireQueueSpace(items);
     const item = newItem(input);
     items.unshift(item);
     return item;
@@ -134,6 +139,8 @@ export function createPracticeInbox(onChange: () => void, openStore = getStore) 
       throw new Error("This sentence already has 10 replaced answers. Wait for the current review or start a new sentence.");
     }
     if (earlier.length >= MAX_TRIES) throw new Error("This sentence already has 10 reviews. Start a new sentence.");
+    // Replacing a pending try reuses its slot, retrying a completed check needs a new one.
+    if (feedback) requireQueueSpace(items);
     // The backend owns the sentence, direction and history. Only the new answer comes from the renderer.
     const next = newItem({...prior, attempt: input?.attempt, spoken: input?.spoken});
     const item: PracticeItem = {...prior, ...next, id: rowId, requestId: next.id, earlier, superseded};

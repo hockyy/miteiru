@@ -28,7 +28,15 @@ Choose **Resume** in Inbox to see an answer that is still waiting, even after re
 
 With MCP, use `inbox.open` with the **row** ID of a waiting check. Waiting sentence and word-map requests cannot be opened until a reply arrives. In `state.practice`, `tries` includes the waiting answer. Use `practice.showTry` with `{"number":1}` to select the first review, then `review.tab` with `{"tab":"Word by word"}` to see word links. The tab stays selected when switching between reviews. `shownTry` is one-based and `feedback` describes only the visible review. A covered answer has no visible feedback. Watch `waiting` and `reviewReady` for a reply while editing or reading an earlier try. Match the current **request** ID before replying.
 
-Miteiru refuses new work at the limits of 50 rows, ten reviews per check and ten replaced pending answers per check. It never removes an older review to make room. Removing a row in the app removes its history after the learner's decision. Draft edits that haven't been submitted are separate from saved history.
+Up to 50 requests can wait in the Assistant inbox at once. A reply frees its slot. Each check holds up to ten reviews and ten replaced pending answers. Miteiru never removes an older review to make room. Removing a row in the app removes its history after the learner's decision. Draft edits that haven't been submitted are separate from saved history.
+
+### Practice history and private reviews
+
+Choose **History** in Practice or Inbox to browse all saved work for this study language. **Practiced** shows reviews and word maps. **Assistant** shows saved Inbox work. **Private** shows completed OpenRouter work. **Unanswered** helps you find a generated exercise you haven't tried yet. Choose a review to compare attempts or turn a Japanese correction into an editable study sheet. **Show word map** opens a saved map for free when one exists. **New word map** asks OpenRouter for another paid translation. History is also [available through local MCP](LOCAL_API.md#open-saved-practice-work).
+
+OpenRouter receives the text of a paid request. Miteiru keeps the resulting sentences, reviews and word maps locally in `practice-history.json` in your app profile. Each distinct word map of the same sentence stays available. Choose **Word map**, then select a map number to see earlier word links. This file is separate from the Assistant inbox. Earlier versions kept OpenRouter results in memory, so the new file can only include work saved from this update onward. Existing Inbox records remain available. Switching providers starts a separate record.
+
+You can leave Practice while a paid request runs. Return to History for the result. **Cancel** stops waiting for it, although a provider may still charge for a request already sent. If a write fails, keep the app open and use **Save again** to retry the local save without another paid request. Miteiru checks space before requesting new work at 32 MiB and reserves space up to 40 MiB for existing records. If the file is unreadable, paid requests pause until you restore the file or explicitly choose to set it aside. Keep private backups outside the project.
 
 ### Try it over MCP
 

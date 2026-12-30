@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {test, type TestContext} from 'node:test';
-import type {streamOpenRouterCompletion} from '../renderer/utils/openRouterClient';
-import {deferred, flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
+import {test} from 'node:test';
+import {deferred, flushPromises} from './helpers/reactHookHost';
+import {practice} from './helpers/privatePractice';
 
 const sentence = 'I bought a book.';
 const attempt = '昨日、bookを買いました。';
@@ -18,22 +18,6 @@ const feedback = {
   }],
 };
 const accepted = JSON.stringify({correct: true, translation: feedback.translation, explanation: 'Natural and accurate.', changes: []});
-
-function practice(t: TestContext, ...replies: (string | Promise<string>)[]) {
-  const host = new HookHost();
-  t.after(() => host.dispose());
-  const {useTranslationPractice} = loadHooks<typeof import('../renderer/hooks/useTranslationPractice')>(
-    'renderer/hooks/useTranslationPractice.ts', host,
-  );
-  const options = {lang: 'ja', open: true, openRouterApiKey: 'test', openRouterModel: 'test-model'};
-  const calls: Parameters<typeof streamOpenRouterCompletion>[] = [];
-  const complete: typeof streamOpenRouterCompletion = async (...args) => {
-    calls.push(args);
-    return replies.shift() ?? '';
-  };
-  const read = () => host.render(() => useTranslationPractice(options, complete));
-  return {read, calls, options, host};
-}
 
 test('checks a mixed-language draft, lets the learner revise it, and clears feedback on edits', async t => {
   const {read, calls} = practice(t, correction, accepted);
@@ -73,6 +57,7 @@ test('only a successful new sentence replaces a checked draft and generation sen
 
   const pending = read().generate();
   assert.equal(read().busy, 'generating');
+  await flushPromises();
   const request = calls[2][2][1].content;
   assert.equal(JSON.parse(request).level, 'Advanced');
   assert.ok(!request.includes(sentence) && !request.includes(attempt));
@@ -139,6 +124,7 @@ test('a cancelled sentence arriving during a check cannot replace the draft or s
   const checked = deferred<string>();
   const {read} = practice(t, generated.promise, checked.promise);
   const first = read().generate();
+  await flushPromises();
   read().cancel();
   read().setSentence(sentence);
   read().setAttempt(attempt);
@@ -155,7 +141,7 @@ test('a cancelled sentence arriving during a check cannot replace the draft or s
 for (const action of ['edit', 'cancel', 'reset', 'close', 'unmount']) {
   test(`a late check cannot restore feedback after ${action}`, async t => {
     const reply = deferred<string>();
-    const {read, calls, options, host} = practice(t, reply.promise);
+    const {read, calls, options, host, reopen} = practice(t, reply.promise);
     read().setSentence(sentence);
     read().setAttempt(attempt);
     const pending = read().check();
@@ -169,9 +155,10 @@ for (const action of ['edit', 'cancel', 'reset', 'close', 'unmount']) {
       read();
     }
     if (action === 'unmount') host.dispose();
-    assert.ok(calls[0][3]?.signal?.aborted);
+    assert.equal(calls[0][3]?.signal?.aborted, action === 'cancel');
     reply.resolve(correction);
     await pending;
+    assert.equal((await reopen().list('ja')).length, action === 'cancel' ? 0 : 1);
     if (action === 'unmount') return;
     assert.equal(read().feedback, null);
     assert.equal(read().busy, null);

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Clock, Ear, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Ear, History, Trash2 } from 'lucide-react';
 import type { PracticeItem } from '../../../main/mcp/practiceInbox';
 import type { usePracticeInbox } from '../../hooks/usePracticeInbox';
 import { useAppControls } from '../../hooks/useAppControls';
@@ -12,23 +12,32 @@ import { SentAnswers } from './PracticeTryCard';
 
 export type InboxState = ReturnType<typeof usePracticeInbox>;
 const assistantRequest = 'Please check my Miteiru practice inbox. Call list_practice_requests, then use answer_practice_request for each pending exercise. Include the word mappings and explain the edits.';
+export const isWaiting = (item: PracticeItem) => !item.generated && !item.feedback;
+// Replies are kept until the learner removes them. Only the newest stay here, and History pages through the rest.
+const RECENT_REPLIES = 50;
 
-export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = true, hasDraft}: {
-  inbox: InboxState; busy: boolean; onOpenSettings: () => void;
+export function PracticeInbox({inbox, onOpen, onRemoved, onOpenSettings, onHistory, visible = true, hasDraft}: {
+  inbox: InboxState; onOpenSettings: () => void; onHistory: () => void;
   /** `approved` when the learner has already agreed that this may replace an unsaved draft. */
   onOpen: (item: PracticeItem, approved?: boolean) => void;
+  /** The card behind this view may still show what was removed. */
+  onRemoved: (id: string) => void;
   visible?: boolean; hasDraft?: (direction: boolean) => boolean;
 }) {
   const [removing, setRemoving] = useState('');
-  const locked = busy || inbox.saving;
+  const locked = inbox.saving;
+  const replies = inbox.items.filter(item => !isWaiting(item));
+  const older = new Set(replies.slice(RECENT_REPLIES));
+  const rows = inbox.items.filter(item => !older.has(item));
   // Counts and ids only. The request id finds one waiting reply, even after the assistant reconnects.
-  const items = inbox.items.map(({id, requestId = id, type, toEnglish, generated, feedback, earlier = []}) => {
+  const items = rows.map(({id, requestId = id, type, toEnglish, generated, feedback, earlier = []}) => {
     const ready = !!(generated || feedback);
     return { id, type, toEnglish, ready, tries: type === 'check' ? earlier.length + 1 : 0, ...(!ready && { requestId }) };
   });
   // A waiting check holds an answer and its earlier reviews. A waiting sentence or word map has nothing to show yet.
-  const openable = inbox.items.filter(canOpenPracticeItem).map(item => item.id);
+  const openable = rows.filter(canOpenPracticeItem).map(item => item.id);
   const removalPending = items.some(item => item.id === removing);
+  const remove = async (id: string) => { if (await inbox.remove(id)) onRemoved(id); };
   useAppControls(!visible ? null : {
     scope: 'inbox',
     state: {
@@ -43,7 +52,7 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
           if (item && hasDraft(item.toEnglish)) return 'Open this card? It may replace an unsaved draft in Practice.';
         } : undefined,
         run: ({id}) => {
-          const item = inbox.items.find(row => row.id === id);
+          const item = rows.find(row => row.id === id);
           if (!item || !canOpenPracticeItem(item)) throw new Error('The practice reply is not ready.');
           onOpen(item, true);
         },
@@ -67,6 +76,7 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
           <CopyButton text={assistantRequest} label="Copy request for assistant"
             className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />
           <Button size="small" type="secondary" onPress={onOpenSettings}>Connection settings</Button>
+          <Button size="small" type="secondary" disabled={locked} onPress={onHistory}><History size={15} aria-hidden="true" /> History</Button>
         </div>
         {inbox.otherCount > 0 && <p className={`${UI_HINT_TEXT} px-3 @min-[540px]:px-5`}>
           {inbox.otherCount} more in other languages. Switch languages on Home to review or remove them.
@@ -75,7 +85,7 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
       {!inbox.items.length && <p role="status" className="p-5 text-sm text-blue-800">
         {inbox.loading ? 'Loading inbox…' : 'No requests for this language yet. Choose Assistant inbox in Practice to add one.'}
       </p>}
-      {inbox.items.map(item => {
+      {rows.map(item => {
         const pair = getPracticeLanguages(item.lang, item.toEnglish);
         const ready = item.generated || item.feedback;
         const tries = (item.earlier?.length ?? 0) + 1;
@@ -112,7 +122,7 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
             {removing === item.id ? <>
               <span className="text-xs font-bold text-red-800">{sent.length ? `Remove this sentence and all ${sent.length + 1} answers?` : 'Remove request?'}</span>
               <button type="button" className={UI_ACTION_BTN} disabled={locked} onClick={() => setRemoving('')}>Keep</button>
-              <Button type="danger" size="small" disabled={locked} onPress={() => void inbox.remove(item.id)}>Remove</Button>
+              <Button type="danger" size="small" disabled={locked} onPress={() => void remove(item.id)}>Remove</Button>
             </> : <>
               {canOpenPracticeItem(item) && <Button size="small" type={ready ? 'primary' : 'secondary'} disabled={locked} onPress={() => onOpen(item)}>
                 {item.feedback ? 'Review' : item.generated ? 'Translate' : 'Resume'}
@@ -124,6 +134,10 @@ export function PracticeInbox({inbox, busy, onOpen, onOpenSettings, visible = tr
           </div>
         </div>;
       })}
+      {older.size > 0 && <div className="flex flex-wrap items-center gap-2 bg-blue-50 p-3 text-sm text-blue-900 @min-[540px]:px-5">
+        <p className="min-w-0 flex-1 basis-60">This shows your {RECENT_REPLIES} newest replies. {older.size} older {older.size === 1 ? 'one is' : 'ones are'} in History.</p>
+        <Button size="small" type="secondary" disabled={locked} onPress={onHistory}>Open History</Button>
+      </div>}
     </section>
   );
 }

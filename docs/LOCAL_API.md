@@ -226,6 +226,8 @@ The [paired SSE viewer](CAPTION_SHARING.md) is separate from the local MCP serve
 
 Use this only when the learner explicitly asks to close Miteiru. Call `inspect_app` first. At an idle Home or Study Inbox, check for an empty `unsaved` list, no running action or modal, and the `app.quit` control. Stop if a save or another operation is in progress. Never navigate away from a draft to make the control appear.
 
+On Windows, also check `state.app.practicePending` and `state.app.captionSession`. An unfinished paid exercise, running captions or session-only caption history keeps `app.quit` unavailable, even after switching to Home. Only the learner can decide to close with unsaved work in the app. Stopped captions can still have history. No caption text is included in these checks.
+
 ```json
 {"instance":"<from inspect_app>","id":"app.quit"}
 ```
@@ -266,7 +268,17 @@ For a particular request, use `list_practice_requests` with `{"id":"<request id>
 
 Use `inbox.open` to [resume a waiting check](TRANSLATION_PRACTICE.md#resume-a-waiting-check) by row ID. Earlier tries and word links remain available while a new answer is pending. Reading a previous review keeps it on screen when the new reply arrives.
 
-The inbox stores up to 50 items in the local app profile, including completed work. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The tools cannot read unsubmitted drafts, replaced answers or completed reviews.
+The pending queue has 50 slots. Completed work frees a slot and stays in the local profile. Inbox shows all pending requests and up to 50 recent replies. Use History to browse older ones. A check can hold up to 10 reviewed tries and 10 replaced pending attempts in one row. Each submitted sentence and attempt can contain up to 5,000 characters. The learner can remove items in the app. The request tools cannot read unsubmitted drafts, replaced answers or completed reviews.
+
+#### Open saved Practice work
+
+1. From Study use `study.view` with `{"view":"history"}` or run `practice.history` from a Practice card. Wait for `state.history.loading` to clear. A failed load leaves the file intact.
+2. Use `history.filter` with `{"show":"private"}` for OpenRouter, `assistant` for Inbox, `practiced` for reviews and word maps, or `unanswered` for unused exercises. `history.page` takes a one-based `page`. At most 25 visible rows appear in `state.history.items`, each with an opaque ID, the learner's row number and a private flag. Choose the ID corresponding to the number the learner requested.
+3. Call `history.open` with `{"id":"<visible row ID>"}`. Include `"map":true` to open a private word map alongside saved checks. Inspect `state.practice.saved` for `private` or `inbox`. Check `shownTry`, then use `practice.showTry` to select an earlier review. The learner can see its corrections, explanations and word links. A Japanese review can be copied with `practice.infographic`. The copy stays private until shared. To go back without opening a row, use `history.close`.
+
+4. Use `practice.openMap` from a saved private review to read its word map without a provider call. If the row has several maps, `state.practice.maps` gives the count. Use `practice.showMap` with `{"number":1}` for the oldest and check `shownMap`. Use `practice.revise` to close the map and return to that review. From a covered answer, use `practice.peek` to cover it again. Requesting a **New word map** is a separate paid action.
+
+Opening a record starts no provider request. The assistant cannot remove records or recover an unreadable file. `list_practice_requests` only lists pending Assistant requests. Never send private work to the Assistant inbox or OpenRouter without the learner's decision. `state.app.practicePending` guards a paid exercise or unsaved result across page changes. Keep the app open while it is true. If `practice.saveAgain` appears, it retries only the local write, free of charge. Verify that the save finishes before closing the app.
 
 ### Languages
 

@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
+import {seedPrivateHistory} from './testPrivatePracticeMcp.mjs';
 
 const installed = process.argv[2] === '--installed';
 assert.ok(!process.argv[2] || (installed && process.platform === 'win32' && process.argv[3]),
@@ -511,6 +512,7 @@ try {
     video: {last: {path, title: 'fixture', position: 0, subtitles: {primary}, savedAt: Date.now()}},
   }));
 
+  const checkPrivateHistory = seedPrivateHistory(profile);
   // Refuse a build without the new tools before launching its window.
   await connect();
   await assert.rejects(tool('inspect_app'), /isn't open/);
@@ -561,6 +563,7 @@ try {
   const spokenRow = await checkSpokenPractice();
   const sheets = process.platform === 'win32' && await import('./testInfographicMcp.mjs');
   const helpers = {act, tool, waitFor, control, profile, getSnapshot: () => snapshot};
+  await checkPrivateHistory(helpers);
   const examples = sheets && await sheets.checkInfographics(helpers);
 
   // A long-lived bridge must rediscover a new port/token. Never restart anything outside this test.
@@ -588,6 +591,7 @@ try {
   await act('study.view', {view: 'inbox'});
   assert.deepEqual(savedInbox(), allReviews);
   assert.ok(snapshot.state.inbox.items.some(row => row.id === spokenRow && row.tries === 3 && row.ready));
+  await checkPrivateHistory(helpers);
   if (sheets) await sheets.checkReopenedInfographics(helpers, examples);
   await act('inbox.open', {id: spokenRow});
   assert.equal(snapshot.state.practice.tries, 3);

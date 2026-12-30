@@ -1,0 +1,100 @@
+// A versioned synthetic profile for installed-app verification without provider calls.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+
+export function seedPrivateHistory(profile) {
+  const file = join(profile, 'practice-history.json');
+  const sentence = 'A small lamp shines.';
+  const translation = '小さなランプが光る。';
+  const explanation = 'The subject of shining takes が.';
+  const words = [{source: [{start: 8, end: 12}], replacement: [{start: 3, end: 6}], reading: 'ランプ', gloss: 'lamp'}];
+  const original = '小さなランプを光る。';
+  const map = {sentence, translation, attempt: '', explanation: '', words, changes: [], correct: false};
+  const change = {
+    source: [{start: 8, end: 12}], original: [{start: 6, end: 7}], replacement: [{start: 6, end: 7}],
+    kind: 'grammar', mark: 'underline', explanation, reading: '', pattern: '', example: '', exampleMeaning: '',
+  };
+  const tries = [original, translation].map((attempt, index) => ({
+    id: randomUUID(), createdAt: 100 + index, attempt,
+    feedback: {...map, attempt, correct: index === 1, explanation: index ? 'Good choice of particle.' : explanation,
+      changes: index ? [] : [change]},
+  }));
+  const row = {
+    id: randomUUID(), createdAt: 100, updatedAt: 101, lang: 'ja', toEnglish: false,
+    level: 'Beginner', generated: true, sentence, map, tries,
+    earlierMaps: [{...map, explanation: 'Read lamp as a loanword.'}],
+  };
+  const unanswered = Array.from({length: 25}, (_, index) => ({
+    id: randomUUID(), createdAt: 10 + index, updatedAt: 10 + index, lang: 'ja', toEnglish: false,
+    level: 'Beginner', generated: true, sentence: 'Another lamp ' + index, tries: [],
+  }));
+  const contents = JSON.stringify({version: 1, records: [row, ...unanswered]});
+  writeFileSync(file, contents, {flag: 'wx'});
+
+  return async ({act, tool, waitFor, control, getSnapshot}) => {
+    const {id} = row;
+    const redacted = value => {
+      const encoded = JSON.stringify(value);
+      for (const text of [sentence, original, translation, explanation, 'Another lamp', 'ランプ']) {
+        assert.ok(!encoded.includes(text), 'Private History text escaped into an MCP result');
+      }
+    };
+    const perform = async (action, args) => { await act(action, args); redacted(getSnapshot()); };
+    const browse = async () => {
+      await perform('practice.history');
+      await waitFor(s => s.state.history && !s.state.history.loading, 'loaded private practice history');
+      const {state} = getSnapshot();
+      assert.equal(state.study.view, 'history');
+      assert.equal(state.history.failed, false);
+      assert.ok(!control('history.remove') && !control('history.recover'));
+      await perform('history.filter', {show: 'private'});
+      const {items, pages} = getSnapshot().state.history;
+      assert.equal(pages, 2);
+      assert.equal(items.length, 25);
+      assert.deepEqual(items[0], {id, number: 1, private: true});
+    };
+    await perform('study.view', {view: 'practice'});
+    await browse();
+    await perform('history.page', {page: 2});
+    assert.equal(getSnapshot().state.history.items[0].number, 26);
+    await perform('history.page', {page: 1});
+    await perform('history.open', {id});
+    const {practice} = getSnapshot().state;
+    assert.equal(practice.saved, 'private');
+    assert.equal(practice.inboxId, null);
+    assert.equal(practice.provider, 'openrouter');
+    assert.equal(practice.shownTry, 2);
+    assert.equal(practice.feedback.correct, true);
+    assert.equal(practice.feedback.words, 1);
+    await perform('practice.showTry', {number: 1});
+    assert.equal(getSnapshot().state.practice.feedback.correct, false);
+    assert.equal(getSnapshot().state.practice.feedback.words, 1);
+    await perform('review.tab', {tab: 'Word by word'});
+    assert.equal(getSnapshot().state.review.tab, 'Word by word');
+    await perform('practice.openMap');
+    assert.equal(getSnapshot().state.practice.shownMap, 2);
+    await perform('practice.revise');
+    assert.equal(getSnapshot().state.practice.shownTry, 1);
+    assert.equal(getSnapshot().state.practice.feedback.correct, false);
+    assert.equal(getSnapshot().state.app.practicePending, false);
+    assert.equal(getSnapshot().state.app.captionSession, 'idle');
+    redacted(await tool('list_practice_requests'));
+    assert.deepEqual(await tool('list_practice_requests', {id}), {total: 0, requests: []});
+    await browse();
+    await perform('history.open', {id, map: true});
+    assert.equal(getSnapshot().state.review.mapOnly, true);
+    assert.equal(getSnapshot().state.practice.feedback.words, 1);
+    assert.equal(getSnapshot().state.practice.maps, 2);
+    assert.equal(getSnapshot().state.practice.shownMap, 2);
+    await perform('practice.showMap', {number: 1});
+    assert.equal(getSnapshot().state.practice.shownMap, 1);
+    assert.equal(getSnapshot().state.practice.feedback.hasExplanation, true);
+    await perform('practice.showMap', {number: 2});
+    assert.equal(getSnapshot().state.practice.feedback.hasExplanation, false);
+    await perform('study.view', {view: 'inbox'});
+    assert.ok(!JSON.stringify(getSnapshot().state.inbox).includes(id));
+    assert.equal(readFileSync(file, 'utf8'), contents);
+  };
+}
