@@ -21,6 +21,7 @@ export interface InfographicStudio {
   canGenerate: boolean;
   canvas: HTMLCanvasElement | null;
   previewError: string;
+  omitted?: string[];
   rendering: boolean;
   file: InfographicExport | null;
   dirty: boolean;

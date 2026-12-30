@@ -4,6 +4,7 @@ import type { Draft } from '../../../main/infographic/store';
 import type { InfographicStudio } from '../../types/infographic';
 import { UI_FIELD_INPUT, UI_HINT_TEXT, UI_SECTION, UI_SECTION_LABEL } from '../UI';
 import { Button } from '../Utils/Button';
+import { describePath } from './InfographicFormState';
 
 export interface SheetProps {
   studio: InfographicStudio;
@@ -27,6 +28,11 @@ export function InfographicPreview({ studio, draft }: SheetProps) {
     <div className="flex min-h-full flex-col">
       <div className="flex-1 space-y-3 p-3 @min-[860px]:p-4">
         <h3 className="text-sm font-extrabold text-blue-900">Preview at phone size</h3>
+        {!!canvas && !!studio.omitted?.length && <details className={UI_HINT_TEXT}>
+          <summary className="cursor-pointer font-semibold">Unverified items left off the picture ({studio.omitted.length})</summary>
+          <p>They’re still in your draft. Check the exact wording, meaning and reading, or leave them out.</p>
+          <ul className="list-inside list-disc">{studio.omitted.map(path => <li key={path}>{describePath(path)}</li>)}</ul>
+        </details>}
         {/* React leaves this element alone. The studio draws a new canvas for every saved version. */}
         <div ref={frame} hidden={!canvas} role="img" aria-label={`Study sheet for ${draft.source}`}
           className="mx-auto w-full max-w-[360px] overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-[0_3px_0_0_#bfdbfe] [&>canvas]:block [&>canvas]:h-auto [&>canvas]:w-full" />

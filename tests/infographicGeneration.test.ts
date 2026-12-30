@@ -60,7 +60,8 @@ test('requested edits preserve phrase comparisons and filter out unknown fields 
   await generateInfographic(row, 'Shorten the meaning.', 'test-only', 'test-model', new AbortController().signal,
     async (_key, _model, messages) => {
       const prompt = messages[1].content;
-      assert.match(prompt, /Preserve existing comparisons/);
+      assert.match(prompt, /Keep reliable comparisons/);
+      assert.match(prompt, /Shared glyphs.*do not establish word equivalence/);
       assert.match(prompt, /房间.*fángjiān.*căn phòng/);
       assert.doesNotMatch(prompt, /hidden\.png|file:\/\/\/private/);
       return bytes;

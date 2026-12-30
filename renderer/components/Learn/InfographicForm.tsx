@@ -81,7 +81,7 @@ function Review({form}: {form: SheetForm}) {
 function Comparisons({form}: {form: SheetForm}) {
   return (
     <Rows form={form} path={['comparisons']} label="Across languages" noun="comparison"
-      empty="Compare a word or a whole phrase with expressions in one or more languages.">
+      empty="Compare a whole word or phrase by meaning. Only locally supported matches appear on the picture.">
       {at => <>
         <div className={pair}>
           <TextField form={form} path={[...at, 'text']} label="Exact Japanese phrase" lang="ja" long/>
@@ -119,8 +119,8 @@ function CharacterFields({form, at}: {form: SheetForm; at: Path}) {
       <TextField form={form} path={[...at, 'meaning']} label="Meaning" inputClass="@min-[460px]:h-[46px]"/>
     </div>
     <div className={pair}>
-      <Texts form={form} path={[...at, 'kun']} label="Kun readings" lang="ja"/>
-      <Texts form={form} path={[...at, 'on']} label="On readings" lang="ja"/>
+      <Texts form={form} path={[...at, 'kun']} label="Japanese kun readings" lang="ja"/>
+      <Texts form={form} path={[...at, 'on']} label="Japanese on readings" lang="ja"/>
       <Texts form={form} path={[...at, 'mandarin']} label="Mandarin, in pinyin"/>
       <Texts form={form} path={[...at, 'jyutping']} label="Cantonese, in Jyutping"/>
       <TextField form={form} path={[...at, 'reading']} label="Reading here" lang="ja"/>

@@ -298,8 +298,8 @@ test('rows can be added, moved, removed and brought back, and focus follows', t 
 
 test('short lists keep a blank entry until it is removed, and stop at their limit', async t => {
   const form = mount(t, {...sheet, characters: [{text: '狐', meaning: 'fox'}]});
-  for (let i = 0; i < 6; i++) form.press('Add to Kun readings');
-  assert.equal(form.button('Add to Kun readings').props.disabled, true);
+  for (let i = 0; i < 6; i++) form.press('Add to Japanese kun readings');
+  assert.equal(form.button('Add to Japanese kun readings').props.disabled, true);
   assert.equal(form.focused.at(-1), '/characters/0/kun/5');
   for (let i = 5; i > 0; i--) form.press(`Remove Kanji 1 · Kun reading ${i + 1}`);
   form.type('/characters/0/kun/0', 'きつね');

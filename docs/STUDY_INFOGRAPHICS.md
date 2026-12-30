@@ -28,7 +28,17 @@ For MCP, see `comparisons` in `infographic_schema`. Here is one group for the ro
 }
 ```
 
-Each sheet accepts up to eight groups with one to eight entries each, including `ja` for Japanese alternatives. For a single repair, target a field such as `/comparisons/0/entries/2/reading`. The app checks the source match, language and reading format. The author checks the sense. Use `lookup_word` and `analyze_text` with an explicit language for available dictionary evidence. Leave uncertain links out, including particles without a natural counterpart. Editing, preview and export work locally without requesting translations or switching language packs.
+Each sheet accepts up to eight groups with one to eight entries each, including `ja` for Japanese alternatives. For a single repair, target a field such as `/comparisons/0/entries/2/reading`. Editing, preview and export work locally without requesting translations, downloading packs or changing the learner’s language.
+
+### Which matches appear
+
+The author chooses the intended sense. Use `lookup_word` and `lookup_character` with an explicit language to check it. The picture includes proposed expressions supported by reviewed phrase records or by exact headwords with the same English gloss in local dictionaries. Choose one precise meaning. Matching a glyph, converting its script or joining its individual sounds cannot establish an equivalent. Mandarin 房間 (*fángjiān*) and Cantonese 房間 (*fong4 gaan1*) have separate evidence. Neither is a reading of Japanese 部屋.
+
+Kun and on are Japanese only. For a character with several meanings, **Sense** identifies the one supported by the other languages. On 屋, “house” is shared, while “shop” belongs to the Japanese note. For 散 meaning “scatter”, Mandarin *sàn* and Cantonese *saan3* match the verb. Other tones apply to different senses.
+
+The preview keeps a supported expression even when a reading cannot be confirmed. It skips unsupported entries and empty groups. **Unverified items left off the picture** lists the fields still available for editing. A missing local dictionary or a different gloss can hide a correct proposal. The check cannot resolve every ambiguity in a sentence. Omit doubtful links and unrelated particles. Format errors still need repair before preview.
+
+After `infographic.preview`, inspect `state.infographic.omitted` on shared sheets for JSON Pointer paths into the saved draft. A path can point to a whole comparison, a single expression or one reading. Private sheets keep these paths inside the editor. Preview and AVIF use the same filtered canvas. Neither rewrites the draft.
 
 ## Read a kanji tree
 

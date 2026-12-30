@@ -57,10 +57,10 @@ export const infographicSchema = {
     comparisons: list(8, fields({
       text: text(80, "One exact, unique Japanese excerpt. It may span several word links. Include context for repeated words."),
       reading: reading(112),
-      meaning: text(64, "The shared sense in this context."),
+      meaning: text(64, "One shared sense in context. Use the exact English gloss common to the two entries or a reviewed phrase sense."),
       entries: {...list(8, fields({
         language: {type: "string", enum: [...TOOL_LANGUAGES]},
-        text: text(64, "A verified equivalent word or natural phrase. Keep Vietnamese tone marks."),
+        text: text(64, "A whole verified expression in this language and script. A glyph or variant alone is insufficient. Keep Vietnamese tone marks."),
         reading: text(96, "Optional kana (ja), toned pinyin (zh-Hans, zh-Hant) or numbered Jyutping (yue). Omit for vi."),
         explanation: text(108, "Short usage or grammar note about this expression.")
       }, "language", "text")), minItems: 1}
@@ -77,8 +77,8 @@ export const infographicSchema = {
       text: text(2, "One ideograph from the source, optionally with a variation selector."),
       meaning: text(64),
       reading: reading(32),
-      kun: readings("A kun reading in hiragana", /^-?[\p{Script=Hiragana}ー\u3099\u309a]+(?:\.[\p{Script=Hiragana}ー\u3099\u309a]+)?-?$/u),
-      on: readings("An on reading in katakana", /^-?[\p{Script=Katakana}ー\u3099\u309a]+-?$/u),
+      kun: readings("A Japanese kun reading in hiragana", /^-?[\p{Script=Hiragana}ー\u3099\u309a]+(?:\.[\p{Script=Hiragana}ー\u3099\u309a]+)?-?$/u),
+      on: readings("A Japanese on reading in katakana", /^-?[\p{Script=Katakana}ー\u3099\u309a]+-?$/u),
       mandarin: readings("A pinyin syllable with a tone mark or number (1–5)", pinyin),
       jyutping: readings("A Jyutping syllable with a tone number (1–6)", /^[a-zA-Z]+[1-6]$/u),
       radical: text(20, "Canonical dictionary radical, e.g. 邑 for 部. A verified Japanese layout can supply the tree when parts are omitted."),

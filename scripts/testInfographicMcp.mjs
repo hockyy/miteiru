@@ -295,6 +295,7 @@ async function illustrate(api, ui) {
   const roof = characters.find(row => row.text === '屋');
   assert.ok(roof.kun.includes('や') && roof.on.includes('オク'));
   assert.ok(roof.mandarin.includes('wū') && roof.jyutping.includes('uk1'));
+  assert.deepEqual(characters.find(row => row.text === '散').mandarin, ['sàn']);
   await waitFor(s => s.state.infographic?.importDirectory, 'staging folder');
   const {source, invalid, image} = stageArt(profile, ui.state().importDirectory);
   await assert.rejects(act('infographic.attach', {...guard(initial), source: invalid}), /could not finish|invalid|valid.*image/i);
@@ -415,6 +416,9 @@ export async function checkInfographics(api) {
   const broken = await assistantRoundTrip(api, ui, attached);
   const repaired = await repairRoom(api, ui, broken);
   const records = {room: await ui.verifyExport('room', repaired)};
+  // The older editable draft lists both noun/adjective and verb readings. Only the verb fits here.
+  const skipped = ['/characters/2/mandarin/1', '/characters/2/jyutping/1'];
+  assert.deepEqual(ui.state().omitted, skipped);
   const copy = await ui.edit('attach', await ui.create(room), {source});
   const base = await ui.edit('candidate', copy, {raw: JSON.stringify(room)});
   const groups = structuredClone(multilingual.comparisons);
@@ -423,9 +427,27 @@ export async function checkInfographics(api) {
   const invalid = await ui.patch(base, {op: 'add', path: '/comparisons', value: groups});
   assert.deepEqual(invalid.issues.map(issue => issue.path), [path]);
   await ui.invalid(invalid);
-  const linked = await ui.patch(invalid, {op: 'replace', path, value: multilingual.comparisons[1].entries[2].reading});
+  // Unsupported readings and same-glyph guesses remain editable without blocking the rest.
+  const kanaPath = '/comparisons/0/reading';
+  const pinyinPath = '/comparisons/0/entries/0/reading';
+  const guess = await ui.edit('patch', invalid, {patches: JSON.stringify([
+    {op: 'replace', path, value: 'hou2 lyun3'},
+    {op: 'replace', path: kanaPath, value: 'へya'},
+    {op: 'replace', path: pinyinPath, value: 'fán gjiān'},
+    {op: 'add', path: '/comparisons/0/entries/-', value: {language: 'zh-Hant', text: '部屋'}},
+  ])});
+  await ui.preview(guess);
+  assert.deepEqual(ui.state().omitted, [kanaPath, pinyinPath, '/comparisons/0/entries/4', path, ...skipped]);
+  assert.deepEqual(await ui.get(guess.id), guess);
+  const linked = await ui.edit('patch', guess, {patches: JSON.stringify([
+    {op: 'replace', path, value: multilingual.comparisons[1].entries[2].reading},
+    {op: 'replace', path: kanaPath, value: multilingual.comparisons[0].reading},
+    {op: 'replace', path: pinyinPath, value: multilingual.comparisons[0].entries[0].reading},
+    {op: 'remove', path: '/comparisons/0/entries/4'},
+  ])});
   assert.deepEqual(linked.image, attached.image);
   records.multilingual = await ui.verifyExport('multilingual', linked);
+  assert.deepEqual(ui.state().omitted, skipped);
   assert.ok(records.multilingual.preview.height > records.room.preview.height);
   for (const [name, content] of Object.entries({compact, long, dense, review})) {
     const initial = await ui.create(content);

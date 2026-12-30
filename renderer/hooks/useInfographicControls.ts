@@ -37,6 +37,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         issues: draft.issues.length, hasImage: !!draft.image, rendering: studio.rendering,
         requestId: draft.requestId ?? null, previewFailed: !!studio.previewError,
         preview: canvas && {width: canvas.width, height: canvas.height},
+        ...(draft.shared && canvas && {omitted: studio.omitted ?? []}),
         file: !file ? null : draft.shared ? file : {width: file.width, height: file.height},
         ...(draft.shared && importDirectory && {importDirectory}),
       }),
@@ -113,7 +114,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         },
       },
       preview: ready && valid && {
-        label: 'Preview the saved revision with phrase comparisons, local kanji component trees and verified radical labels. Check pixel width and height.', args: guard,
+        label: 'Preview matched phrases, language-specific readings and local kanji component trees with verified radical labels. Check dimensions and omitted field paths on shared sheets.', args: guard,
         run: () => done(studio.preview()),
       },
       export: ready && valid && !!canvas && {

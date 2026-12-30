@@ -1,6 +1,8 @@
 import {BrowserWindow, ipcMain} from "../../renderer/platform/backend/shims/desktop";
 import {enrichInfographic, type InfographicDictionaryDeps} from "./dictionary";
 import {createInfographicStore} from "./store";
+import {matchInfographic} from "./matches";
+import type {InfographicContent} from "./model";
 
 /** Register once in the backend worker. The local assistant uses this same ordered writer. */
 export function registerInfographicHandlers(language: InfographicDictionaryDeps) {
@@ -12,6 +14,16 @@ export function registerInfographicHandlers(language: InfographicDictionaryDeps)
   ipcMain.handle("infographic:create", (_event, input) => drafts.create(input));
   ipcMain.handle("infographic:commit", (_event, id, revision, change) => drafts.commit(id, revision, change));
   ipcMain.handle("infographic:remove", (_event, id, revision) => drafts.remove(id, revision));
-  ipcMain.handle("infographic:enrich", (_event, source) => enrichInfographic(source, language));
+  ipcMain.handle("infographic:enrich", async (_event, source) => {
+    const facts = await enrichInfographic(source, language);
+    return (await matchInfographic(facts, language)).content;
+  });
+  ipcMain.handle("infographic:matches", async (_event, id, revision) => {
+    const draft = await drafts.get(id);
+    if (!draft || draft.revision !== revision || draft.raw !== undefined || draft.issues.length) {
+      throw new Error("Reopen the current valid revision before previewing.");
+    }
+    return matchInfographic(draft.candidate as InfographicContent, language);
+  });
   return drafts;
 }

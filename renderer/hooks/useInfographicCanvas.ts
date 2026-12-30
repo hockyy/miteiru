@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {Draft} from '../../main/infographic/store';
+import type {MatchedSheet} from '../../main/infographic/matches';
 import {validateInfographic, type InfographicContent} from '../../main/infographic/model';
 import {readInfographicImage} from '../platform/infographicMedia';
 import {INFOGRAPHIC_DICTIONARY_CREDIT} from '../utils/infographicDictionary';
@@ -8,6 +9,7 @@ import {paintInfographic} from '../utils/paintInfographic';
 interface Preview {
   key: string;
   canvas?: HTMLCanvasElement;
+  omitted?: string[];
   error?: string;
 }
 
@@ -30,9 +32,14 @@ async function paint(draft: Draft) {
       throw new Error('The picture could not be opened. Replace or remove it before exporting.');
     }
   }
-  return paintInfographic(content, {
+  const matched: MatchedSheet = content.characters?.length || content.comparisons?.length
+    ? await window.backend.invoke('infographic:matches', draft.id, draft.revision)
+    : {content, omitted: [], characterSenses: {}};
+  const canvas = await paintInfographic(matched.content, {
+    characterSenses: matched.characterSenses,
     image, credits: [INFOGRAPHIC_DICTIONARY_CREDIT, 'https://creativecommons.org/licenses/by-sa/4.0/'],
   });
+  return {canvas, omitted: matched.omitted};
 }
 
 export function useInfographicCanvas(draft: Draft | null) {
@@ -43,9 +50,9 @@ export function useInfographicCanvas(draft: Draft | null) {
     const key = identity(record);
     setPreview(null);
     try {
-      const canvas = await paint(record);
+      const result = await paint(record);
       if (ticket !== generation.current) return false;
-      setPreview({key, canvas});
+      setPreview({key, ...result});
       return true;
     } catch (cause) {
       if (ticket === generation.current) {
@@ -61,6 +68,7 @@ export function useInfographicCanvas(draft: Draft | null) {
   }, [draft, draw]);
   const current = draft && preview?.key === identity(draft) ? preview : null;
   return {
+    omitted: current?.omitted ?? [],
     canvas: current?.canvas ?? null, previewError: current?.error ?? '', rendering: !!draft && !current,
     preview: async () => !!draft && draw(draft),
   };

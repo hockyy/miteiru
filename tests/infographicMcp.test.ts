@@ -42,7 +42,7 @@ function backend(t: TestContext) {
   });
   t.after(() => {
     setEventSink(() => undefined);
-    for (const name of ["list", "get", "create", "commit", "remove", "enrich"]) ipcMain.removeHandler("infographic:" + name);
+    for (const name of ["list", "get", "create", "commit", "remove", "enrich", "matches"]) ipcMain.removeHandler("infographic:" + name);
   });
   const tools = createMiteiruTools({...deps, infographics});
   const call = async (name: string, args = {}) => {
@@ -124,6 +124,23 @@ test("MCP reveals only shared drafts, with dimensions but no image handles, prio
   assert.equal(await dispatchInvoke("infographic:remove", [id, revision]), true);
   assert.deepEqual(await call("get_infographic", {id}), missing);
   assert.deepEqual(events, Array(6).fill(["infographic:changed"]));
+});
+
+test("preview matches use only the current valid revision and never replace stored fields", async t => {
+  const {create, commit, call} = backend(t);
+  const row = await create("部屋", false);
+  const candidate = {kind: "word", source: row.source, meaning: "room", comparisons: [
+    {text: "部屋", meaning: "room", entries: [{language: "yue", text: "房", reading: "fong4"}]},
+  ]};
+  const before = await commit(row, {op: "candidate", raw: JSON.stringify(candidate)});
+  await assert.rejects(dispatchInvoke("infographic:matches", [row.id, row.revision]), /current valid revision/);
+  const matched = await dispatchInvoke("infographic:matches", [row.id, before.revision]) as any;
+  assert.deepEqual(matched.omitted, ["/comparisons/0/entries/0/reading"]);
+  assert.deepEqual(matched.content.comparisons[0].entries, [{language: "yue", text: "房"}]);
+  assert.deepEqual(await dispatchInvoke("infographic:get", [row.id]), before);
+  assert.ok((await call("get_infographic", {id: row.id})).isError);
+  const invalid = await commit(before, {op: "candidate", raw: "{"});
+  await assert.rejects(dispatchInvoke("infographic:matches", [row.id, invalid.revision]), /current valid revision/);
 });
 
 test("a malformed response consumes one request, preserves the exact text and gives a bounded repair summary", async t => {

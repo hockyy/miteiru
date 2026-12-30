@@ -35,6 +35,7 @@ interface Sheet {
   rubies: Ruby[];
   showReadings: boolean;
   trees: Map<InfographicCharacter, ReturnType<typeof breakdown>>;
+  characterSenses: Record<string, string>;
   /** The full reading, when furigana cannot carry all of it. */
   reading?: string;
 }
@@ -338,7 +339,7 @@ function contextReading({pen, theme, content, rubies, showReadings}: Sheet, {tex
 }
 
 type Fact = [title: string, values: string[]];
-function dictionaryFacts({pen, trees}: Sheet, row: InfographicCharacter, width: number) {
+function dictionaryFacts({pen, trees, content, characterSenses}: Sheet, row: InfographicCharacter, width: number) {
   const info = trees.get(row);
   const tree = info?.glyphs.length && !undrawable(info.glyphs.join('') + (info.radical ?? '')).length
     ? characterTreeBlock(pen, info, width) : undefined;
@@ -346,14 +347,15 @@ function dictionaryFacts({pen, trees}: Sheet, row: InfographicCharacter, width: 
   const parts = !tree && row.components?.length && !undrawable(row.components.join('')).length ? row.components : undefined;
   const radical = row.radical && !undrawable(row.radical).length && !(tree && info.radical) ? [row.radical] : undefined;
   const notes = [...(parts ?? []), ...(radical && !info?.radical ? radical : [])];
+  const sense = characterSenses[content.characters.indexOf(row)];
   const given = (facts: [string, string[] | undefined][]) => facts.filter((fact): fact is Fact => fact[1]?.length > 0);
   return {
     tree,
     japanese: given([
-      ['Kun', row.kun?.map(reading => reading.replace('.', '·'))], ['On', row.on],
+      ['Kun (JP)', row.kun?.map(reading => reading.replace('.', '·'))], ['On (JP)', row.on],
       ['Notes', notes], ['Radical', info?.radical && radical],
     ]),
-    other: given([['Mandarin', row.mandarin], ['Cantonese', row.jyutping]]),
+    other: given([['Sense', sense ? [sense] : undefined], ['Mandarin', row.mandarin], ['Cantonese', row.jyutping]]),
   };
 }
 
@@ -505,7 +507,9 @@ async function loadFonts(content: InfographicContent, credits: string[], trees: 
 }
 
 export async function paintInfographic(
-  original: InfographicContent, {image, credits}: {image?: CanvasImageSource; credits: string[]},
+  original: InfographicContent, {image, credits, characterSenses = {}}: {
+    image?: CanvasImageSource; credits: string[]; characterSenses?: Record<string, string>;
+  },
   loadData = loadRadicals,
 ): Promise<HTMLCanvasElement> {
   const content: InfographicContent = JSON.parse(compose(JSON.stringify(original)));
@@ -532,7 +536,7 @@ export async function paintInfographic(
   const found = showReadings ? furigana(content, words) : {rubies: [], complete: true};
   const rubies = found.rubies.filter(placeable);
   const covered = found.complete && rubies.length === found.rubies.length;
-  const sheet: Sheet = {pen, content, theme, words, rubies, showReadings, trees, ...(!covered && {reading: content.reading})};
+  const sheet: Sheet = {pen, content, theme, words, rubies, showReadings, trees, characterSenses, ...(!covered && {reading: content.reading})};
   const own = kind === 'kanji' && content.characters?.find(row => row.text === content.source);
   const characters = (content.characters ?? []).filter(row => row !== own);
   const titled = (title: string, block: Block) => stack(44, pen.text(title, heading, INK, INNER), block);

@@ -157,6 +157,18 @@ test('rows in Read are numbered as assistants count them, and the shared list is
   assert.doesNotMatch(inbox, /number \d|tabular-nums/);
 });
 
+test('omitted readings are visible in the editor but only shared sheets expose their paths to MCP', t => {
+  const app = study(t, six());
+  const [privateSheet, sharedSheet] = app.studio.drafts;
+  app.edit(privateSheet);
+  app.studio.omitted = ['/comparisons/0/entries/1/reading'];
+  assert.ok(find(app.preview(privateSheet), props =>
+    React.Children.toArray(props.children).join('') === 'Unverified items left off the picture (1)'));
+  assert.ok(!('omitted' in (app.inspect().state.infographic as object)));
+  app.edit(sharedSheet);
+  assert.deepEqual((app.inspect().state.infographic as any).omitted, app.studio.omitted);
+});
+
 test('an assistant exports a private sheet only after the learner says yes', async t => {
   const app = study(t, six());
   app.edit(app.studio.drafts[0]);
