@@ -2,10 +2,11 @@
 //   node scripts/testSubtitlingMcp.mjs                                 the checkout's debug build
 //   node scripts/testSubtitlingMcp.mjs --release <pack directory>      the checkout's release build
 //   node scripts/testSubtitlingMcp.mjs --installed <pack directory>    the installed Windows build (docs/LOCAL_API.md)
+//   Append --pairs <first.huf> <second.huf> to test two Kairos exports on copies in the isolated profile.
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -13,6 +14,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const installed = process.argv[2] === '--installed';
 const release = process.argv[2] === '--release';
+const pairs = process.argv[4] === '--pairs' ? process.argv.slice(5) : null;
+assert.ok(!process.argv[4] || pairs?.length === 2, 'Use --pairs <first.huf> <second.huf> after the pack directory');
 assert.ok(!process.argv[2] || ((installed || release) && process.platform === 'win32' && process.argv[3]),
   'Usage: node scripts/testSubtitlingMcp.mjs [--installed|--release <verified pack directory>]');
 const exe = installed ? join(process.env.LOCALAPPDATA, 'Miteiru', 'miteiru.exe')
@@ -127,12 +130,12 @@ async function stopsAt(seconds, what) {
   await waitFor(() => !state().player.playing, what);
   near(state().player.seconds, seconds, 0.12, what);
 }
-async function openShelf() {
+async function openShelf(count = 3) {
   await waitFor(() => snapshot.state.home, 'Home');
   await act('home.selectLanguage', {language: 'ja'});
   assert.ok(snapshot.state.home.selected.available, 'Japanese is not available to the isolated app');
   await act('home.subtitle');
-  await waitFor(() => state()?.view === 'clips' && state().ready && state().clips.length === 3, 'the list of clips');
+  await waitFor(() => state()?.view === 'clips' && state().ready && state().clips.length === count, 'the list of clips');
 }
 const clip = title => state().clips.find(item => item.title === title).id;
 
@@ -283,6 +286,14 @@ async function checkMissedLines() {
   assert.deepEqual([state().line.number, state().track, state().hasText], [2, 'id', true]);
 }
 
+async function closeTestWindow() {
+  await act('app.home');
+  if (process.platform !== 'win32') return stop(app);
+  await act('app.quit');
+  for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
+  assert.equal(app.exitCode, 0, 'Miteiru closes normally with subtitles saved');
+}
+
 async function checkResume() {
   // Leave on the last line, visit another clip, then close Miteiru.
   await go('line', {number: 4, track: 'ja'});
@@ -300,12 +311,7 @@ async function checkResume() {
   assert.equal(state().japanese.ending, 'caught', 'A plain file is read by Miteiru’s own analysis');
   await go('clips');
   const saved = readFileSync(join(profile, 'subtitling.json'), 'utf8');
-  await act('app.home');
-  if (process.platform === 'win32') {
-    await act('app.quit');
-    for (let i = 0; i < 100 && app.exitCode === null; i++) await delay(100);
-    assert.equal(app.exitCode, 0, 'Miteiru closes normally with subtitles saved');
-  } else await stop(app);
+  await closeTestWindow();
   await start();
   await openShelf();
   const card = state().clips.find(item => item.title === 'Hat trick');
@@ -319,11 +325,72 @@ async function checkResume() {
   for (const name of readdirSync(folder)) assert.ok(['fixture', 'plain', 'broken', 'alone'].includes(name.split('.')[0]), 'Miteiru wrote into the clips folder: ' + name);
 }
 
-try {
-  if (installed || release) {
-    const {prepareTestPacks} = await import('./testAppMcpPacks.mjs');
-    await prepareTestPacks(profile, exe, resolve(process.argv[3]));
-  } else copyPacks();
+/** Real Kairos files use the same sentence numbers in different clips. Never touch the source folder or the learner's drafts. */
+async function checkPairs(paths) {
+  mkdirSync(folder);
+  const clips = paths.map((path, i) => {
+    assert.match(path, /\.huf$/i);
+    for (const ext of ['.mp4', '.huf']) copyFileSync(path.slice(0, -4) + ext, join(folder, `pair-${i}${ext}`));
+    const data = JSON.parse(readFileSync(join(folder, `pair-${i}.huf`), 'utf8'));
+    assert.ok(data.id && data.title && data.sentences.length >= 3 && !data.syncMs, 'Use timed, titled Kairos exports');
+    const track = i === 0 ? 'id' : 'en';
+    const text = `isolated-draft-${i}`;
+    secrets.push(text);
+    return {data, track, text};
+  });
+  assert.notEqual(clips[0].data.id, clips[1].data.id);
+  assert.notEqual(clips[0].data.title, clips[1].data.title);
+  const shared = clips[0].data.sentences.find(line => line.id && clips[1].data.sentences.some(other => other.id === line.id));
+  assert.ok(shared, 'Expected at least one sentence ID in common');
+  await start();
+  await connect();
+  await openShelf(2);
+  await go('refresh');
+  for (const pair of clips) {
+    const {data, track, text} = pair;
+    const id = clip(data.title);
+    pair.key = id;
+    await go('open', {clip: id});
+    await waitFor(() => state().player?.ready, 'pair ready');
+    const lines = data.sentences;
+    assert.equal(state().clip.lines, lines.length);
+    const shortest = lines.reduce((a, b) => a.endMs - a.startMs < b.endMs - b.startMs ? a : b);
+    for (const line of new Set([lines.at(-1), shortest, lines[Math.floor(lines.length / 2)], lines[0]])) {
+      const number = lines.indexOf(line) + 1;
+      await go('line', {number});
+      const {startSeconds, endSeconds} = state().line;
+      assert.deepEqual([startSeconds, endSeconds], [line.startMs / 1000, line.endMs / 1000]);
+      await waitFor(() => state().player.playing && state().player.seconds >= startSeconds - 0.08 && state().player.seconds < endSeconds, 'the requested part');
+      await stopsAt(endSeconds, 'the requested part ends');
+    }
+    pair.number = lines.findIndex(line => line.id === shared.id) + 1;
+    await go('line', {number: pair.number, track});
+    assert.equal(state().hasText, false);
+    await go('write', {text});
+    await go('clips');
+  }
+  await closeTestWindow();
+  // Changing the names and their order must not move any progress.
+  for (const i of [0, 1]) for (const ext of ['.mp4', '.huf']) {
+    renameSync(join(folder, `pair-${i}${ext}`), join(folder, `reopened-${1 - i}${ext}`));
+  }
+  await start();
+  await openShelf(2);
+  for (const {data, key, track, number, text} of clips.reverse()) {
+    assert.equal(clip(data.title), key);
+    await go('open', {clip: key});
+    await waitFor(() => state().player?.ready, 'renamed pair ready');
+    assert.deepEqual([state().line.number, state().track, state().hasText], [number, track, true]);
+    await go('track', {track: track === 'id' ? 'en' : 'id'});
+    assert.equal(state().hasText, false, 'The other clip’s subtitle appeared here');
+    await go('clips');
+    const {clips: saved} = JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8'));
+    assert.equal(saved[key].lines[shared.id].translations[track].text, text);
+  }
+  console.log('Both Kairos pairs passed seeks, shelf refresh, restart, rename and isolated drafts.');
+}
+
+async function checkGeneratedClips() {
   writeClips();
   await start();
   await connect();
@@ -334,6 +401,15 @@ try {
     await step();
     console.log(`${name} ✓ ${((Date.now() - from) / 1000).toFixed(1)} s`);
   }
+}
+
+try {
+  if (installed || release) {
+    const {prepareTestPacks} = await import('./testAppMcpPacks.mjs');
+    await prepareTestPacks(profile, exe, resolve(process.argv[3]));
+  } else copyPacks();
+  if (pairs) await checkPairs(pairs);
+  else await checkGeneratedClips();
   console.log('Subtitling practice works in the ' + (installed ? 'installed' : release ? 'release' : 'debug') + ' app.');
 } finally {
   await stop(bridge);

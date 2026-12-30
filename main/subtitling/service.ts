@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import {basename, join} from "node:path";
 import {ToolError} from "../mcp/protocol";
 import {type Check, checkLine} from "./check";
-import {type Clip, type ClipFiles, createClipReader, shortHash} from "./clips";
+import {type Clip, type ClipFiles, createClipReader, distinguishClips, shortHash} from "./clips";
 import {type HufLine, type Translation, TRANSLATIONS} from "./huf";
 import {lineDone, unfinishedTrack} from "./progress";
 import {type Analyze, type LineWord, readLine} from "./reference";
@@ -93,9 +93,14 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     let unpaired: string[] = [];
     let found: Clip[] = [];
     if (path && !missing) ({clips: found, unpaired} = await reader.scan(path));
-    clips = new Map(found.map(clip => [clip.key, clip]));
+    const resolved = await store.read(saved => distinguishClips(found, saved));
+    // A copy must not inherit the original's drafts or pending reviews when the original drive disappears.
+    if (resolved.pins.size) await store.update(saved => {
+      for (const [key, stemKey] of resolved.pins) Object.assign(saved[key], {conflict: true, stemKey});
+    });
+    clips = new Map(resolved.clips.map(clip => [clip.key, clip]));
     return store.read(saved => ({
-      folder: path ? basename(path) : null, missing, standard: path === standard, unpaired, clips: found.map(clip => card(clip, saved[clip.key])),
+      folder: path ? basename(path) : null, missing, standard: path === standard, unpaired, clips: resolved.clips.map(clip => card(clip, saved[clip.key])),
     }));
   }
 
@@ -196,6 +201,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
       const row = own.lines[lineId] ??= {ref: fingerprint(line)};
       await change(row, line, all);
       own.title = clip.title;
+      own.stemKey = clip.stemKey;
       own.updatedAt = Date.now();
       return row;
     });
@@ -239,7 +245,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     if (retry && track !== "ja") throw new Error("Choose Japanese to replay a missed line.");
     const saved = await store.update(all => {
       const own = all[clipId] ??= {title: clip.title, updatedAt: Date.now(), lines: {}};
-      Object.assign(own, {line: lineId, track});
+      Object.assign(own, {line: lineId, track, stemKey: clip.stemKey});
       const ja = own.lines[lineId]?.ja;
       if (retry && ja) retryJapanese(ja);
       return own.lines[lineId];

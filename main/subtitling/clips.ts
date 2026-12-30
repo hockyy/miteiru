@@ -3,9 +3,12 @@ import * as fs from "node:fs/promises";
 import {basename, join} from "node:path";
 import {decodeText} from "../helpers/textEncoding";
 import {type HufClip, parseHuf} from "./huf";
+import type {Saved} from "./store";
 
 export interface Clip extends HufClip {
   key: string;
+  /** The file stem, kept separately so two files claiming the same ID never trade progress. */
+  stemKey: string;
   title: string;
   video: string;
   problem?: string;
@@ -57,19 +60,50 @@ export function createClipReader(disk: ClipFiles = fs) {
     }
     const sorted = [...pairs.values()].sort((a, b) => a.stem.localeCompare(b.stem, undefined, {numeric: true, sensitivity: "base"}));
     const clips: Clip[] = [];
-    const keys = new Set<string>();
     for (const {stem, huf, video} of sorted.filter(pair => pair.huf && pair.video).slice(0, MAX_CLIPS)) {
       const {clip, problem} = await read(join(folder, huf!));
       // Drafts follow the clip's own id. Otherwise they follow the folder's name and the file's, wherever that folder moves.
       const own = shortHash(`${basename(folder)}/${stem}`.toLowerCase());
-      let key = clip?.id ? shortHash(`id ${clip.id}`) : own;
-      if (keys.has(key)) key = own;
-      keys.add(key);
+      const key = clip?.id ? shortHash(`id ${clip.id}`) : own;
       clips.push({
-        people: [], lines: [], ...clip, key, title: clip?.title || titleOf(stem), video: join(folder, video!), ...(problem ? {problem} : {}),
+        people: [], lines: [], ...clip, key, stemKey: shortHash(stem.toLowerCase()),
+        title: clip?.title || titleOf(stem), video: join(folder, video!), ...(problem ? {problem} : {}),
       });
     }
     return {clips, unpaired: sorted.filter(pair => !pair.huf || !pair.video).map(pair => (pair.huf ?? pair.video)!)};
   }
   return {scan};
+}
+
+/** Ordinary IDs survive renames. Only a demonstrated collision needs to bind saved work to its original file. */
+export function distinguishClips(found: Clip[], saved: Saved) {
+  const groups = new Map<string, Clip[]>();
+  for (const clip of found) {
+    const group = groups.get(clip.key);
+    if (group) group.push(clip);
+    else groups.set(clip.key, [clip]);
+  }
+  const pins = new Map<string, string | undefined>();
+  const blocked = new Set<Clip>();
+  for (const [key, group] of groups) {
+    const work = saved[key];
+    if (group.length === 1 && !work?.conflict) continue;
+    let owner = work?.stemKey;
+    if (work && !owner) {
+      // Older profiles didn't store a stem. Match saved Japanese lines only when they identify exactly one copy.
+      const refs = Object.entries(work.lines);
+      const matches = refs.length ? group.filter(clip => {
+        const byId = new Map(clip.lines.map(line => [line.id, line.text]));
+        return refs.every(([id, row]) => byId.has(id) && row.ref === shortHash(byId.get(id)!));
+      }) : [];
+      if (matches.length === 1) owner = matches[0].stemKey;
+    }
+    if (work && (!work.conflict || work.stemKey !== owner)) pins.set(key, owner);
+    for (const clip of group) if (clip.stemKey !== owner) blocked.add(clip);
+  }
+  const clips = found.map(clip => blocked.has(clip) ? {
+    ...clip, key: shortHash(`duplicate ${clip.key} ${clip.stemKey}`),
+    problem: `Another clip uses the same HUF ID. Give the copy paired with “${basename(clip.video)}” a unique ID or remove the extra copy.`,
+  } : clip);
+  return {clips, pins};
 }

@@ -108,6 +108,8 @@ The `.huf` file is a `holokara-unified-format` 0.1.0 document. Lyrics files in t
 
 If you correct a line later, the learner's drafts stay and the line says that it changed.
 
+Give each clip a unique top-level `id`. Different clips can reuse line IDs such as `sentence-001`. If two files in the folder claim the same clip ID, Miteiru keeps known progress with the original filename and marks the copy on the shelf. Keep the original name, give the copy a new ID or remove it, then choose **Look for new clips**. If neither file can be identified as the original, both stay unavailable until the conflict is resolved.
+
 ## With a connected assistant
 
 The page has [app controls](LOCAL_API.md#subtitling-practice) for opening clips, moving between lines, playing, writing, checking and watching. An assistant sees scores and states only. The clip's lines, its translations and the learner's words stay in the window. No control accepts a file or folder path.
@@ -125,7 +127,7 @@ Reviews use the same two tools as Translation practice. `list_practice_requests`
 | [`renderer/pages/subtitle.tsx`](../renderer/pages/subtitle.tsx) | The page. |
 
 ```bash
-bun test tests/subtitling*.test.ts tests/linePlayback.test.ts
+bun test subtitling linePlayback
 node scripts/testSubtitlingMcp.mjs
 ```
 
@@ -133,3 +135,9 @@ The second command opens a hidden Miteiru with a temporary profile and generated
 
 Use `--release` with the same pack folder to check a Windows release build before installing it.
 A profile with its own `Subtitling` folder uses it instead of the one in Documents. That is how the tests keep to their own clips.
+
+To exercise two finished Kairos exports, supply two titled HUFs with distinct clip IDs, a shared sentence ID and matching MP4s. This Windows test copies only those two pairs to a temporary profile. It checks video seeks, writes dummy translations on the shared line, restarts the test app, and verifies each draft after reversing the filenames of the copies.
+
+```powershell
+node scripts/testSubtitlingMcp.mjs --installed <pack-directory> --pairs <first.huf> <second.huf>
+```

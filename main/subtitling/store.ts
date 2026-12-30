@@ -38,6 +38,9 @@ export interface SavedLine {
 
 export interface SavedClip {
   title: string;
+  /** The last file used. Only pinned when two HUF files have claimed this clip's ID. */
+  stemKey?: string;
+  conflict?: boolean;
   updatedAt: number;
   line?: string;
   track?: Track;
