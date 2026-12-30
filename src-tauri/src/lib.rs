@@ -69,6 +69,8 @@ pub fn run() {
       #[cfg(windows)]
       caption_share::caption_share_addresses,
       #[cfg(windows)]
+      caption_share::caption_share_discovery,
+      #[cfg(windows)]
       caption_share::caption_share_status,
       #[cfg(windows)]
       caption_share::caption_share_start,

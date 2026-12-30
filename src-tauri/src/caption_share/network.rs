@@ -41,6 +41,19 @@ fn ipv4(row: &MIB_UNICASTIPADDRESS_ROW) -> Ipv4Addr {
 }
 
 pub(super) fn interfaces() -> Result<Vec<Interface>, &'static str> {
+    let mut result = Vec::new();
+    adapters(|ip, adapter| {
+        if is_tailnet(ip) && is_tailscale(adapter) {
+            result.push(Interface {
+                ip,
+                luid: unsafe { adapter.InterfaceLuid.Value },
+            });
+        }
+    })?;
+    Ok(result)
+}
+
+fn adapters(mut visit: impl FnMut(Ipv4Addr, &MIB_IF_ROW2)) -> Result<(), &'static str> {
     let mut table = ptr::null_mut();
     // IP Helper owns the variable-length array until FreeMibTable.
     unsafe {
@@ -51,25 +64,55 @@ pub(super) fn interfaces() -> Result<Vec<Interface>, &'static str> {
             ptr::addr_of!((*table).Table).cast::<MIB_UNICASTIPADDRESS_ROW>(),
             (*table).NumEntries as usize,
         );
-        let mut available = Vec::new();
         for row in rows {
             let ip = ipv4(row);
-            if !is_tailnet(ip) || row.DadState != IpDadStatePreferred || row.ValidLifetime == 0 {
+            if (!is_tailnet(ip) && !ip.is_private()) || row.DadState != IpDadStatePreferred || row.ValidLifetime == 0 {
                 continue;
             }
             let mut adapter = MIB_IF_ROW2 {
                 InterfaceLuid: row.InterfaceLuid,
                 ..Default::default()
             };
-            if GetIfEntry2(&mut adapter) == 0 && is_tailscale(&adapter) {
-                available.push(Interface {
-                    ip,
-                    luid: row.InterfaceLuid.Value,
-                });
+            if GetIfEntry2(&mut adapter) == 0 {
+                visit(ip, &adapter);
             }
         }
         FreeMibTable(table.cast());
-        Ok(available)
+        Ok(())
+    }
+}
+
+fn eligible_lan(ip: Ipv4Addr, row: &MIB_IF_ROW2) -> bool {
+    ip.is_private()
+        && row.InterfaceIndex != 0
+        && row.OperStatus == IfOperStatusUp
+        && row.AdminStatus == NET_IF_ADMIN_STATUS_UP
+        && matches!(row.Type, IF_TYPE_ETHERNET_CSMACD | IF_TYPE_IEEE80211)
+        && row.InterfaceAndOperStatusFlags._bitfield & 1 != 0 // HardwareInterface
+}
+
+/// Never pass 0 (every interface) to DNS-SD. Ambiguous LANs use manual pairing.
+pub(super) fn discovery_interface() -> Option<u32> {
+    let mut choices = std::collections::HashSet::new();
+    adapters(|ip, row| {
+        if eligible_lan(ip, row) {
+            choices.insert(row.InterfaceIndex);
+        }
+    })
+    .ok()?;
+    if choices.len() == 1 {
+        choices.into_iter().next()
+    } else {
+        None
+    }
+}
+
+/// The Tailscale listener already owns these notifications. End the short
+/// discovery window on a network change rather than roaming to another LAN.
+pub(super) fn network_change() -> impl std::future::Future<Output = ()> {
+    let mut changes = CHANGES.subscribe();
+    async move {
+        let _ = changes.recv().await;
     }
 }
 
@@ -226,6 +269,25 @@ pub(super) fn bind(ip: Ipv4Addr, port: u16) -> std::io::Result<TcpListener> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovery_requires_one_specific_physical_lan() {
+        let mut row = MIB_IF_ROW2 {
+            InterfaceIndex: 3,
+            OperStatus: IfOperStatusUp,
+            AdminStatus: NET_IF_ADMIN_STATUS_UP,
+            Type: IF_TYPE_IEEE80211,
+            ..Default::default()
+        };
+        let ip = Ipv4Addr::new(192, 168, 1, 2);
+        assert!(!eligible_lan(ip, &row));
+        row.InterfaceAndOperStatusFlags._bitfield = 1;
+        assert!(eligible_lan(ip, &row));
+        assert!(!eligible_lan(Ipv4Addr::new(100, 80, 0, 1), &row));
+        assert!(!eligible_lan(Ipv4Addr::LOCALHOST, &row));
+        row.InterfaceIndex = 0;
+        assert!(!eligible_lan(ip, &row));
+    }
 
     #[test]
     fn requires_an_active_tailscale_adapter_and_the_original_luid() {

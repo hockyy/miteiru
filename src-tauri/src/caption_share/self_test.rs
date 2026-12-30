@@ -32,6 +32,7 @@ pub(crate) struct Report {
     lines: usize,
     reconnect: bool,
     revoked: bool,
+    discovery_record: bool,
     p50_us: u64,
     p95_us: u64,
 }
@@ -106,6 +107,7 @@ pub(super) async fn receive(reader: &mut Reader) -> io::Result<Value> {
 }
 
 async fn exercise(share: &Share, window: Option<&WebviewWindow>) -> io::Result<Report> {
+    check(super::discovery::diagnostic())?;
     let status = share.start_on(None, Features::default(), 0).map_err(|_| invalid())?;
     let addr = status
         .local_url
@@ -194,6 +196,7 @@ async fn exercise(share: &Share, window: Option<&WebviewWindow>) -> io::Result<R
         lines: SAMPLES,
         reconnect: true,
         revoked: true,
+        discovery_record: true,
         p50_us: samples[SAMPLES / 2 - 1],
         p95_us: samples[SAMPLES * 95 / 100 - 1],
     })

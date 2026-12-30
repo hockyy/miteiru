@@ -1,5 +1,6 @@
 //! Windows live caption sharing. This service can receive caption deltas from
 //! the main webview. It has no capture, translation, filesystem or MCP APIs.
+mod discovery;
 mod feed;
 mod http;
 mod network;
@@ -44,6 +45,7 @@ pub(crate) struct Status {
     phone_url: Option<String>,
     obs_url: Option<String>,
     tailscale_ip: Option<Ipv4Addr>,
+    discovery: discovery::State,
     #[serde(flatten)]
     features: Features,
     subscribers: Counts,
@@ -86,6 +88,8 @@ struct Hub {
     feed: Feed,
     clients: HashMap<u64, Subscriber>,
     next_id: u64,
+    discovery_stop: Option<oneshot::Sender<()>>,
+    discovery_generation: u64,
 }
 
 impl Hub {
@@ -97,6 +101,8 @@ impl Hub {
             feed: Feed::default(),
             clients: HashMap::new(),
             next_id: 0,
+            discovery_stop: None,
+            discovery_generation: 0,
         }))
     }
 
@@ -179,6 +185,7 @@ impl Hub {
     }
 
     fn clear(&mut self) {
+        self.hide();
         self.clients.clear();
         self.pairing = Pairing::default();
         self.feed = Feed::default();
@@ -351,6 +358,15 @@ fn main_window(window: &WebviewWindow) -> Result<tauri::State<'_, Share>, &'stat
 pub async fn caption_share_addresses(window: WebviewWindow) -> Result<Vec<Ipv4Addr>, &'static str> {
     main_window(&window)?;
     Ok(network::interfaces()?.into_iter().map(|item| item.ip).collect())
+}
+
+#[tauri::command]
+pub async fn caption_share_discovery(
+    window: WebviewWindow,
+    session_id: String,
+    enabled: bool,
+) -> Result<Status, &'static str> {
+    discovery::set(&main_window(&window)?.hub()?, &session_id, enabled)
 }
 
 #[tauri::command]

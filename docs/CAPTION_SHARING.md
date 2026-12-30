@@ -13,7 +13,19 @@ To follow a voice assistant speaking on this PC, choose a supported Windows outp
 
 Choose **Show a pairing code** for each new browser profile or client. The six digits work once, expire after two minutes and become invalid after five wrong guesses across all clients. **New code** replaces the previous code.
 
-### Phone
+### Miteiru for iPhone
+
+1. Start a Tailscale share on the PC. Check the **On your phone** address. Open **Captions** in Miteiru on the iPhone. Both devices need Tailscale, even on the same Wi-Fi.
+2. On a trusted local network, choose **Make discoverable for 2 minutes** on Windows, then **Find Nearby** on iPhone. Allow Local Network access if you want to browse. Select the PC by its address and port. Discovery is off by default. **Stop discovery** hides the announcement and leaves paired viewers connected.
+3. Away from home, or if discovery is unavailable, enter the displayed phone address directly, including its current port. You can remember one address on this iPhone. **Forget address** removes it. Check the address against the PC before each pairing. A nearby announcement is only a hint.
+4. Choose **Show a pairing code** on the PC, type the six digits on the phone, then **Pair and watch**. Translation defaults to off. To request the existing PC translation, choose the exact language permitted on the PC and confirm the paid option. The phone makes no translation requests of its own to a provider.
+5. Changing tabs or leaving the app clears the text and disconnects. Returning resumes with a fresh snapshot if the pairing is valid. **End** clears the in-memory key. After revocation or a new share, pair again. Only **Stop sharing** on Windows ends the broadcast for everyone.
+
+When Local Network access is denied, enable it in **iPhone Settings → Apps → Miteiru**, or enter the phone address. If the port changed, use the address currently shown. The native client requires a direct IPv4 route with a Tailscale-range source address. A different VPN, unavailable route or unavailable Wi-Fi can prevent connection.
+
+Windows uses DNS-SD on one eligible physical Wi-Fi or Ethernet interface with a private IPv4 address. With several eligible adapters or none, use manual entry. The temporary `_miteiru-cap._tcp.local` service uses a random name, the actual port and TXT fields `v=1`, `ip` and `port`. Devices on the LAN can see the Tailscale address and port. There is no LAN caption listener. No pairing data, computer name, captions or session identifier are put in the announcement. A network change, timeout, revocation or share stop withdraws it. Cached hints can linger. The phone ignores LAN hostnames and does not pair automatically.
+
+### Phone browser
 
 Open the **On your phone** address in the phone browser and enter the code. Use **あA** to change text size, enable **Readings** or choose a **Translation**. **Play a demo** uses sample text without audio. If the address fails, check Tailscale connectivity, access rules and Windows firewall permissions. Losing the selected Tailscale interface stops sharing.
 

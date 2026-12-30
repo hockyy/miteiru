@@ -16,6 +16,7 @@ export type CaptionTarget = keyof typeof CAPTION_TARGETS;
 /** Reported by the local server. It never contains caption text, a pairing code or a credential. */
 export interface CaptionShareStatus {
   active: boolean;
+  discovery: 'off' | 'starting' | 'visible' | 'unavailable';
   sessionId: string | null;
   localUrl: string | null;
   phoneUrl: string | null;
@@ -39,7 +40,7 @@ export interface CaptionShareOptions {
 export interface CaptionSharing {
   status: CaptionShareStatus;
   ready: boolean;
-  busy: 'start' | 'stop' | 'revoke' | 'pair' | null;
+  busy: 'start' | 'stop' | 'revoke' | 'pair' | 'discovery' | null;
   error: string;
   /** Choices for the next start. They reset to this PC only, without extras, whenever Miteiru opens. */
   options: CaptionShareOptions;
@@ -55,6 +56,7 @@ export interface CaptionSharing {
   stop: () => Promise<boolean>;
   revoke: () => Promise<boolean>;
   pair: () => Promise<boolean>;
+  discovery: (enabled: boolean, sessionId: string | null) => Promise<boolean>;
   /** For the screen only. Never put it in a log, snapshot or address. */
   code: {value: string; expiresAtMs: number} | null;
 }
@@ -63,7 +65,7 @@ type State = Pick<CaptionSharing, 'status' | 'ready' | 'busy' | 'error' | 'optio
 
 const initial: State = {
   status: {
-    active: false, sessionId: null, localUrl: null, phoneUrl: null, obsUrl: null, tailscaleIp: null, translationTarget: null,
+    active: false, discovery: 'off', sessionId: null, localUrl: null, phoneUrl: null, obsUrl: null, tailscaleIp: null, translationTarget: null,
     analysis: false, subscribers: {transcript: 0, analysis: 0, translations: {}}, audience: 0, reason: null,
   },
   ready: false, busy: null, error: '', addresses: [], open: false, code: null,
@@ -211,6 +213,12 @@ const revoke = () => run('revoke', async () => {
   return true;
 });
 
+const discovery = (enabled: boolean, sessionId: string | null) => run('discovery', async () => {
+  if (!sessionId || sessionId !== state.status.sessionId || !state.status.active || !state.status.phoneUrl) return false;
+  await request('caption_share_discovery', {sessionId, enabled});
+  return true;
+});
+
 const pair = () => run('pair', async () => {
   clearCode();
   const {sessionId} = state.status;
@@ -249,6 +257,6 @@ export function useCaptionSharing(): CaptionSharing | undefined {
   }, [enabled]);
   const canTranslate = !!apiKey?.trim() && !!model?.trim();
   return useMemo(() => enabled ? {
-    ...current, canTranslate, setOptions, setOpen, refresh, startPrompt, start, stop, revoke, pair,
+    ...current, canTranslate, setOptions, setOpen, refresh, startPrompt, start, stop, revoke, pair, discovery,
   } : undefined, [enabled, current, canTranslate]);
 }

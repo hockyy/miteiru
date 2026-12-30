@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "speech_synthesize",
     "set_caption_window",
     "caption_share_addresses",
+    "caption_share_discovery",
     "caption_share_status",
     "caption_share_start",
     "caption_share_stop",

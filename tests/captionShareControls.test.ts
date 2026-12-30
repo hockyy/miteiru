@@ -4,7 +4,7 @@ import {AppControls} from '../renderer/utils/appControls';
 import {captionShareScope} from '../renderer/hooks/useCaptionShareControls';
 import type {CaptionSharing} from '../renderer/hooks/useCaptionSharing';
 
-function fixture(active = false) {
+function fixture(active = false, remote = false, discovery: CaptionSharing['status']['discovery'] = 'off') {
   const calls: unknown[] = [];
   const state = {
     ready: true, open: true, busy: null,
@@ -14,7 +14,8 @@ function fixture(active = false) {
     options: {analysis: true, translationTarget: 'en', tailscaleIp: '100.88.1.8'},
     status: {
       active, sessionId: 'private-session', audience: 1, analysis: false,
-      localUrl: null, phoneUrl: null, obsUrl: null, translationTarget: null, tailscaleIp: null,
+      localUrl: null, phoneUrl: remote ? 'http://100.88.1.8:51234/viewer' : null, obsUrl: null, translationTarget: null,
+      tailscaleIp: remote ? '100.88.1.8' : null, discovery,
       subscribers: {transcript: 0, analysis: 0, translations: {}}, reason: null,
     },
     startPrompt: (value: unknown) => JSON.stringify(value),
@@ -22,6 +23,7 @@ function fixture(active = false) {
     stop: async () => { calls.push('stop'); return true; },
     pair: async () => { throw new Error('Pairing stays in Miteiru'); },
     revoke: async () => { calls.push('revoke'); return true; },
+    discovery: async (enabled, id) => { calls.push([enabled, id]); return true; },
     setOpen: (open: boolean) => calls.push(open),
     setOptions: () => {}, refresh: async () => {},
   } satisfies CaptionSharing;
@@ -66,6 +68,22 @@ test('start needs a decision, defaults to no extras regardless of UI choices and
     {tailscaleIp:null, translationTarget:null, analysis:false},
     {tailscaleIp:full.address, translationTarget:'en', analysis:true},
   ]);
+});
+
+test('only Tailscale shares can ask to advertise, the learner must confirm and hiding keeps viewers', async () => {
+  await assert.rejects(fixture(true).run('discover', {}, true), /unavailable/);
+  const {app, calls, run, install} = fixture(true, true);
+  assert.equal(app.inspect().controls.find(c => c.id === 'captionShare.discover')?.requiresDecision, true);
+  await assert.rejects(run('discover'), /did not approve/);
+  assert.deepEqual(calls, []);
+  await run('discover', {}, true);
+  assert.deepEqual(calls, [[true, 'private-session']]);
+  install(false);
+  await assert.rejects(run('discover', {}, true), /unavailable/);
+  const visible = fixture(true, true, 'visible');
+  await visible.run('hide');
+  assert.deepEqual(visible.calls, [[false, 'private-session']]);
+  assert.doesNotMatch(JSON.stringify(visible.app.inspect()), /private-session|039846/);
 });
 
 test('revoke and stop keep learner control, active sharing prevents an idle app quit even outside settings', async () => {

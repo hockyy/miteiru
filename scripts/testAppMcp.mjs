@@ -129,6 +129,8 @@ async function checkCaptionShare() {
     assert.equal(state.active, false);
     assert.equal(state.localUrl, null);
     assert.equal(state.phoneUrl, null);
+    assert.equal(state.discovery, 'off');
+    assert.ok(!control('captionShare.discover') && !control('captionShare.hide'));
     assert.equal(state.obsUrl, null);
     assert.equal(state.subscribers.transcript, 0);
     assert.equal(snapshot.state.captions.status, 'stopped');
@@ -147,7 +149,8 @@ async function checkCaptionShare() {
     instance: snapshot.instance, id: 'captionShare.start', inputs: {address: '0.0.0.0'},
   }), /must be one of/);
   await act('captionShare.test');
-  const {ok, reconnect, revoked, lines, p50Us, p95Us} = snapshot.state.captionShare.test;
+  const {ok, reconnect, revoked, lines, p50Us, p95Us, discoveryRecord} = snapshot.state.captionShare.test;
+  assert.equal(discoveryRecord, true);
   assert.ok(ok && reconnect && revoked && lines === 100 && p50Us >= 0 && p95Us >= p50Us);
   console.log('Synthetic caption loopback', {lines, p50Us, p95Us, tailscaleAddresses: addresses.length});
   privateState();

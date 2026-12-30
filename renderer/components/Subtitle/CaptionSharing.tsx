@@ -141,6 +141,26 @@ function PairingCode({sharing}: Props) {
   );
 }
 
+function PhoneDiscovery({sharing}: Props) {
+  const {status: {discovery, sessionId}, busy} = sharing;
+  const advertising = discovery === 'visible' || discovery === 'starting';
+  return (
+    <div className="space-y-2 border-t border-white/15 pt-3">
+      <h4 className="font-bold">Miteiru for iPhone</h4>
+      <p className={hint}>Open Captions and enter the address above, or choose Find Nearby on the same Wi-Fi. Check the address before entering your code.</p>
+      <p role="status" className={advertising ? 'text-sm font-bold text-emerald-200' : hint}>
+        {discovery === 'visible' ? 'Discoverable nearby for up to two minutes.' :
+          discovery === 'starting' ? 'Starting nearby discovery…' :
+          discovery === 'unavailable' ? 'Nearby discovery unavailable. Enter the address above instead.' :
+          'On a trusted network only. Nearby devices can see your Tailscale address and port for two minutes. Captions still require Tailscale and pairing.'}
+      </p>
+      <Button type="secondary" size="small" disabled={!!busy} onPress={() => void sharing.discovery(!advertising, sessionId)}>
+        {advertising ? 'Stop discovery' : 'Make discoverable for 2 minutes'}
+      </Button>
+    </div>
+  );
+}
+
 function Live({sharing}: Props) {
   const {status, busy, revoke, stop} = sharing;
   const {subscribers, phoneUrl, localUrl, obsUrl, translationTarget, analysis} = status;
@@ -160,8 +180,9 @@ function Live({sharing}: Props) {
       <PairingCode sharing={sharing}/>
       {phoneUrl && <section aria-label="Phone" className={`${card} space-y-2`}>
         <h3 className="font-bold">On your phone</h3>
-        <p className={hint}>Open this address in the phone’s browser, then type a pairing code.</p>
+        <p className={hint}>Use this address in Miteiru or a browser, then type a pairing code.</p>
         <Address label="Copy phone address" url={phoneUrl}/>
+        <PhoneDiscovery sharing={sharing}/>
       </section>}
       {localUrl && obsUrl && <section aria-label="OBS" className={`${card} space-y-2`}>
         <h3 className="font-bold">In OBS</h3>
@@ -237,6 +258,7 @@ export function CaptionShareStatusBar({raised = false}: {raised?: boolean}) {
         <p role="status" className="flex items-center gap-2 font-bold">
           <Radio size={15} className="shrink-0 text-emerald-300 motion-safe:animate-pulse" aria-hidden="true"/>
           Sharing captions · {people(subscribers.transcript)}{translating && ` · Paid ${targetName(translationTarget)} translation`}
+          {(status.discovery === 'visible' || status.discovery === 'starting') && ' · Nearby discovery on'}
         </p>
         {error && !open && <p role="alert" className="basis-full text-red-200">{error}</p>}
         {!open && <button type="button" className={`${small} bg-white/10 hover:bg-white/20`} onClick={() => setOpen(true)}>Manage</button>}

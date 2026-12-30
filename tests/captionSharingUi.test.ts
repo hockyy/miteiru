@@ -6,6 +6,7 @@ import type {CaptionShareStatus} from '../renderer/hooks/useCaptionSharing';
 import {deferred, flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
 
 const off: CaptionShareStatus = {
+  discovery: 'off',
   active: false, sessionId: null, localUrl: null, phoneUrl: null, obsUrl: null, tailscaleIp: null, translationTarget: null,
   analysis: false, subscribers: {transcript: 0, analysis: 0, translations: {}}, audience: 0, reason: null,
 };
@@ -86,6 +87,22 @@ test('opening Miteiru only reads the status, and extras never carry into another
   host.dispose();
   await flushPromises();
   assert.equal(unlistened(), 1);
+});
+
+test('discovery stays off until explicitly requested for the same Tailscale session', async t => {
+  const {read, replies, calls, emit} = await hook(t);
+  emit(on());
+  assert.equal(await read().discovery(true, 's1'), false);
+  const remote = on({phoneUrl: 'http://100.65.2.1:51234/viewer', tailscaleIp: '100.65.2.1'});
+  emit(remote);
+  replies.caption_share_discovery = ({enabled}) => ({...remote, discovery: enabled ? 'visible' : 'off'});
+  assert.equal(await read().discovery(true, 'old'), false);
+  assert.equal(await read().discovery(true, 's1'), true);
+  assert.deepEqual(calls.at(-1), ['caption_share_discovery', {enabled: true, sessionId: 's1'}]);
+  assert.equal(read().status.discovery, 'visible');
+  assert.equal(await read().discovery(false, 's1'), true);
+  assert.equal(read().status.active, true);
+  assert.equal(read().status.discovery, 'off');
 });
 
 test('the prompt names the address, the paid service and the microphone, and matches what starts', async t => {
@@ -278,10 +295,15 @@ test('the window starts private, explains paid translation and puts OBS setup of
   assert.match(shown, /Do this off air/);
   assert.match(shown, /Pairing ends when you stop sharing/);
   assert.doesNotMatch(shown, /On your phone/);
+  assert.doesNotMatch(shown, /Make discoverable/);
   assert.ok(!commands().includes('caption_share_pair_code'), 'a code must be asked for');
   assert.doesNotMatch(page(), /(?:code|token|key)=/i);
   emit(on({tailscaleIp: '100.64.0.7', phoneUrl: 'http://100.64.0.7:4100/viewer'}));
   assert.match(text(), /On your phone.*http:\/\/100\.64\.0\.7:4100\/viewer/);
+  assert.match(text(), /Miteiru for iPhone.*Find Nearby.*Make discoverable/);
+  emit(on({tailscaleIp: '100.64.0.7', phoneUrl: 'http://100.64.0.7:4100/viewer', discovery: 'visible'}));
+  assert.match(text(), /Stop discovery/);
+  assert.match(text(), /Nearby discovery on/);
   emit(off);
   shown = text();
   assert.match(shown, /Sharing is off until you start it here/);
