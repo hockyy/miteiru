@@ -15,7 +15,7 @@ interface Options {
   /** What OpenRouter answers, in order. Each one taken is a paid request. */
   replies?: (string | Promise<string>)[];
   openRouterApiKey?: string;
-  onInfographic?: (feedback: unknown) => Promise<boolean>;
+  onInfographic?: (feedback: unknown, toEnglish: boolean) => Promise<boolean>;
   /** Voices installed in Windows. Naming any, even none, also runs the review card itself, with a speaker that is never real. */
   voices?: {id: string; name: string}[];
   /** The offline analysis of each sentence, short meanings, and saved levels. Giving it also runs the review card itself. */

@@ -24,7 +24,15 @@ export function seedPrivateHistory(profile) {
   const row = {
     id: randomUUID(), createdAt: 100, updatedAt: 101, lang: 'ja', toEnglish: false,
     level: 'Beginner', generated: true, sentence, map, tries,
-    earlierMaps: [{...map, explanation: 'Read lamp as a loanword.'}],
+    earlierMaps: [{...map, explanation: 'Read lamp as a loanword.', words: [{...words[0], gloss: 'small electric lamp'}]}],
+  };
+  const english = {
+    id: randomUUID(), createdAt: 90, updatedAt: 90, lang: 'ja', toEnglish: true,
+    level: 'Beginner', generated: false, sentence: translation,
+    tries: [{id: randomUUID(), createdAt: 90, attempt: sentence, feedback: {
+      ...map, sentence: translation, translation: sentence, attempt: sentence, correct: true, explanation: 'Good translation.',
+      words: [{...words[0], source: words[0].replacement, replacement: words[0].source, gloss: 'electric lamp'}],
+    }}],
   };
   const unanswered = Array.from({length: 25}, (_, index) => ({
     id: randomUUID(), createdAt: 10 + index, updatedAt: 10 + index, lang: 'ja', toEnglish: false,
@@ -40,18 +48,43 @@ export function seedPrivateHistory(profile) {
       tries: [{id: randomUUID(), createdAt: at, attempt: original, feedback: {...tries[0].feedback, sentence: prompt}}],
     };
   });
-  const contents = JSON.stringify({version: 1, records: [row, ...unanswered, ...retry]});
+  const contents = JSON.stringify({version: 1, records: [row, english, ...unanswered, ...retry]});
   writeFileSync(file, contents, {flag: 'wx'});
+  const copies = new Set();
 
   return async ({act, tool, waitFor, control, getSnapshot}) => {
     const {id} = row;
     const redacted = value => {
       const encoded = JSON.stringify(value);
-      for (const text of [sentence, original, translation, explanation, 'Another lamp', 'ランプ']) {
+      for (const text of [sentence, original, translation, explanation, 'Another lamp', 'ランプ', 'electric lamp']) {
         assert.ok(!encoded.includes(text), 'Private History text escaped into an MCP result');
       }
     };
     const perform = async (action, args) => { await act(action, args); redacted(getSnapshot()); };
+    const copySheet = async (number, gloss, selected) => {
+      const {card} = getSnapshot().state.practice;
+      const request = inputs => tool('app_action', {instance: getSnapshot().instance, id: 'practice.infographic', inputs});
+      await assert.rejects(request({card, number: number + 1}));
+      await assert.rejects(request({card: 'stale', number}));
+      await perform('practice.infographic', {card, number});
+      await waitFor(s => s.state.infographic?.valid && control('infographic.export'), 'private Practice preview');
+      const sheet = getSnapshot().state.infographic;
+      assert.equal(sheet.shared, false);
+      assert.ok(!copies.has(sheet.id) && control('infographic.export').requiresDecision);
+      const drafts = JSON.parse(readFileSync(join(profile, 'config.json'), 'utf8')).infographic.drafts;
+      assert.ok([...copies].every(id => drafts.some(d => d.id === id && !d.shared)), 'earlier copies survive restart');
+      copies.add(sheet.id);
+      const {candidate} = drafts.find(d => d.id === sheet.id);
+      assert.equal(candidate.source, translation);
+      assert.equal(candidate.meaning, sentence);
+      assert.ok(!candidate.review, 'maps and English answers are never Japanese correction panels');
+      assert.ok(candidate.words.some(w => w.text === 'ランプ' && w.meaning === gloss));
+      await assert.rejects(tool('get_infographic', {id: sheet.id}));
+      redacted(await tool('list_infographics'));
+      await perform('infographic.close');
+      assert.equal(getSnapshot().state.practice[selected], number);
+      assert.equal(readFileSync(file, 'utf8'), contents);
+    };
     const checkListening = async () => {
       if (process.platform !== 'win32') return;
       await waitFor(s => s.state.review?.speech?.available || s.state.review?.speech?.failed, 'private voice status');
@@ -122,8 +155,15 @@ export function seedPrivateHistory(profile) {
     await perform('practice.showMap', {number: 1});
     assert.equal(getSnapshot().state.practice.shownMap, 1);
     assert.equal(getSnapshot().state.practice.feedback.hasExplanation, true);
+    if (process.platform === 'win32') await copySheet(1, 'small electric lamp', 'shownMap');
     await perform('practice.showMap', {number: 2});
     assert.equal(getSnapshot().state.practice.feedback.hasExplanation, false);
+    if (process.platform === 'win32') {
+      await copySheet(2, 'lamp', 'shownMap');
+      await browse();
+      await perform('history.open', {id: english.id});
+      await copySheet(1, 'electric lamp', 'shownTry');
+    }
     await checkRetryHistory({perform, getSnapshot, waitFor, control, tool});
     await perform('study.view', {view: 'inbox'});
     assert.ok(!JSON.stringify(getSnapshot().state.inbox).includes(id));

@@ -5,7 +5,7 @@ import type {Draft, DraftChange} from '../../main/infographic/store';
 import type {InfographicOptions, InfographicStudio} from '../types/infographic';
 import {exportInfographic, importInfographicImage, type InfographicExport} from '../platform/infographicMedia';
 import {generateInfographic} from '../utils/infographicGeneration';
-import {infographicFromReview} from '../utils/infographicReview';
+import {infographicFromPractice, practiceSheetText} from '../utils/infographicReview';
 import type {PracticeFeedback} from '../utils/translationPractice';
 import {useInfographicCanvas} from './useInfographicCanvas';
 import {useInfographicControls} from './useInfographicControls';
@@ -98,14 +98,17 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
     show(next, true);
     void refresh();
   }
-  const create = (source: string, kind?: InfographicContent['kind'], shared = false, review?: PracticeFeedback) => run('create', async () => {
+  const create = (source: string, kind?: InfographicContent['kind'], shared = false,
+    practice?: {feedback: PracticeFeedback; toEnglish: boolean}) => run('create', async () => {
+    if (practice && !source) throw new Error('Select a word map or reviewed translation first.');
     if (unsaved.current) consent(discard);
     const row: Draft = await window.backend.invoke('infographic:create', {source, kind, shared});
     show(row, true);
     // An absent optional pack should never prevent creating a draft.
     const facts = await window.backend.invoke('infographic:enrich', row.source).catch(() => null);
-    if (review || (facts && Object.keys(facts).length)) {
-      const content = review ? infographicFromReview(review, facts ?? {}) : {...facts, kind: row.kind, source: row.source};
+    if (practice || (facts && Object.keys(facts).length)) {
+      const content = practice ? infographicFromPractice(practice.feedback, practice.toEnglish, facts ?? {})
+        : {...facts, kind: row.kind, source: row.source};
       await save(row, {op: 'candidate', raw: JSON.stringify(content)});
     }
   });
@@ -178,7 +181,7 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
       return true;
     },
     create: (source, kind) => create(source, kind), select, commit,
-    fromReview: review => create(review.translation, 'sentence', false, review),
+    fromPractice: (feedback, toEnglish) => create(practiceSheetText(feedback, toEnglish), 'sentence', false, {feedback, toEnglish}),
     request: instruction => commit({op: 'request', instruction}), generate,
     cancel: () => { if (busy === 'generate') request.current?.abort(); },
     attach: source => picture(source), detach: () => picture(), exportAvif, remove,
