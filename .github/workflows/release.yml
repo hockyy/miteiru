@@ -99,7 +99,8 @@ jobs:
           # Windows and macOS have separate verification and publication jobs.
           jobs = [
             {"os": "windows-latest", "key": "windows", "bundles": "nsis", "assets": ""},
-            {"os": "macos-latest", "key": "macos", "bundles": "app,dmg", "assets": ""},
+            # Keep both DMG smoke checks on the same ARM64 image while we investigate #215.
+            {"os": "macos-15", "key": "macos", "bundles": "app,dmg", "assets": ""},
             {"os": "ubuntu-22.04", "key": "linux", "bundles": "deb,appimage",
              "assets": f"{bundle}/deb/*.deb {bundle}/appimage/*.AppImage {bundle}/appimage/*.AppImage.sig"},
           ]

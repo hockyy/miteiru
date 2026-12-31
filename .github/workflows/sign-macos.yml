@@ -229,7 +229,8 @@ jobs:
       !cancelled() && needs.sign.result == 'success' &&
       ((!inputs.developer_id_only && needs.notarize.result == 'success') ||
        (inputs.developer_id_only && inputs.tag == 'v8.6.0' && needs.notarize.result == 'skipped'))
-    runs-on: macos-latest
+    # Match the unsigned DMG smoke runner in release.yml (see #215).
+    runs-on: macos-15
     timeout-minutes: 20
     permissions:
       contents: write
