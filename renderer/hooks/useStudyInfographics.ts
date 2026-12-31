@@ -132,7 +132,7 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
     const raw = await generateInfographic({...draft, includeFixes}, instruction, openRouterApiKey, openRouterModel, signal);
     if (signal.aborted) return;
     setBusy('save');
-    await save(draft, {op: 'candidate', raw});
+    await save(draft, {op: 'candidate', raw, generated: true});
   });
   const picture = (source?: string) => run('picture', async () => {
     ensureSaved();

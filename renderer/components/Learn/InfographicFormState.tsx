@@ -357,6 +357,8 @@ export function revealPath(root: HTMLElement | null, path: string) {
     target = targets.find(element => element.dataset.path === at) ?? (at ? undefined : root);
   }
   // Rows and headings take focus only when something leads there, never from a click beside a field.
+  const disclosure = target.closest?.('details');
+  if (disclosure) disclosure.open = true;
   if (target.tabIndex < 0) {
     target.tabIndex = -1;
     target.addEventListener('blur', () => target.removeAttribute('tabindex'), {once: true});

@@ -7,7 +7,7 @@ import type {AppControl, AppScope} from '../utils/appControls';
 import {sheetTree} from '../utils/infographicTree';
 import type {RadicalData} from '../utils/radicals/data';
 import {useAppControls} from './useAppControls';
-import {useInfographicTrees} from './useInfographicTrees';
+import {useInfographicTrees, useSheetDictionary} from './useInfographicTrees';
 
 const instruction = {type: 'string', optional: true, maxLength: 2000} as const;
 const includeFixes = {type: 'boolean', optional: true} as const;
@@ -17,7 +17,7 @@ const done = async (operation: Promise<boolean>) => {
 };
 
 export function infographicScope(studio: InfographicStudio, selectedLine: string, importDirectory: string,
-  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>, data?: RadicalData): AppScope {
+  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>, data?: RadicalData, filled?: unknown): AppScope {
   const {draft, drafts, open, dirty, busy, canvas, file} = studio;
   const shared = drafts.filter(item => item.shared).map(item => item.id);
   const editable = !busy && !dirty && !studio.loading;
@@ -87,6 +87,11 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
           }
           return done(studio.commit({op: 'patch', patches}));
         },
+      },
+      fillDictionary: modify && draft.raw === undefined && filled !== undefined && {
+        label: 'Fill missing readings, meanings, word roles and kanji facts from local dictionaries. Keep existing values.',
+        args: guard, nativeDecision: replacement,
+        run: () => done(studio.commit({op: 'candidate', raw: JSON.stringify(filled)})),
       },
       useTree: modify && available.length > 0 && {
         label: 'Use the built-in Japanese radical and parts for one kanji card numbered in state.infographic.treeRows.',
@@ -158,6 +163,8 @@ export function useInfographicControls(studio: InfographicStudio, enabled: boole
   useEffect(() => {
     if (needFolder) void getInfographicImportDirectory().then(setFolder, () => undefined);
   }, [needFolder]);
-  const data = useInfographicTrees(enabled && studio.open && studio.draft?.shared ? studio.draft.candidate : undefined);
-  useAppControls(enabled ? infographicScope(studio, selectedLine, folder, createShared, data) : null);
+  const candidate = enabled && studio.open && studio.draft?.shared && studio.draft.raw === undefined ? studio.draft.candidate : undefined;
+  const data = useInfographicTrees(candidate);
+  const {filled} = useSheetDictionary(candidate);
+  useAppControls(enabled ? infographicScope(studio, selectedLine, folder, createShared, data, filled) : null);
 }

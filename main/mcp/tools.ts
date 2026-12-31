@@ -590,7 +590,7 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
         operations: ["add", "replace", "remove"],
         path: "Use the issue's JSON Pointer path. An empty path targets the whole candidate. Escape ~ as ~0 and / as ~1. Array indices start at 0. Use /- to append.",
         example: [{op: "replace", path: "/meaning", value: "cat"}],
-        instructions: "Read get_infographic and inspect_app. Use app_action with infographic.patch at the current revision. Supply value for add and replace. Omit it for remove. For local radical and parts corrections use infographic.useTree with a card number from state.infographic.treeRows. If raw is present, correct that text with infographic.candidate. Set includeFixes to true on infographic.request or infographic.generate for a requested retry. Check issues again after saving."
+        instructions: "Read get_infographic and inspect_app. Use app_action with infographic.patch at the current revision. Supply value for add and replace. Omit it for remove. Use infographic.fillDictionary for missing local facts or infographic.useTree with a card number from state.infographic.treeRows to correct its radical and parts. If raw is present, correct that text with infographic.candidate. Set includeFixes to true on infographic.request or infographic.generate for a requested retry. Check issues again after saving."
       }
     }),
     list_infographics: () => withInfographics(async store => ({

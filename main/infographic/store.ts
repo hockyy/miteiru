@@ -7,6 +7,8 @@ import {
   type InfographicContent, type Issue, type Patch
 } from "./model";
 import {generationInstructions, isStudyText} from "./prompts";
+import {fillDictionary, type SheetFacts} from "./fill";
+import {isRecord} from "./validationJson";
 
 type Kind = InfographicContent["kind"];
 type Image = {id: string; width: number; height: number};
@@ -30,7 +32,7 @@ export type Draft = {
 };
 
 export type DraftChange =
-  | {op: "candidate"; raw: string}
+  | {op: "candidate"; raw: string; generated?: boolean}
   | {op: "patch"; patches: Patch[]}
   | {op: "image"; image?: Image}
   | {op: "request"; instruction?: string; includeFixes?: boolean}
@@ -163,7 +165,7 @@ function edit(draft: Draft, change: DraftChange) {
 }
 
 /** One writer for the editor and local tools, including the atomic settings flush. */
-export function createInfographicStore(onChange: () => void, openStore = getStore) {
+export function createInfographicStore(onChange: () => void, openStore = getStore, enrich?: (source: string) => Promise<SheetFacts>) {
   let writing = Promise.resolve();
   const read = (store: Awaited<ReturnType<typeof openStore>>): Draft[] => {
     const rows = store.get(KEY, []);
@@ -180,11 +182,11 @@ export function createInfographicStore(onChange: () => void, openStore = getStor
     if (!row) throw new ToolError("Infographic draft not found.", 404);
     return structuredClone(readDraft(row));
   };
-  function update<T>(change: (rows: Draft[]) => T): Promise<T> {
+  function update<T>(change: (rows: Draft[]) => T | Promise<T>): Promise<T> {
     const operation = writing.then(async () => {
       const store = await openStore();
       const rows = [...read(store)];
-      const result = change(rows);
+      const result = await change(rows);
       if (store.setAndFlush) await store.setAndFlush(KEY, rows);
       else await store.set(KEY, rows);
       try { onChange(); } catch (error) { console.warn("[infographic] Could not refresh the drafts:", error); }
@@ -216,8 +218,25 @@ export function createInfographicStore(onChange: () => void, openStore = getStor
     }
     return rows.splice(index, 1)[0];
   };
-  const commit = (id: string, revision: number, change: DraftChange) => update(rows => {
-    const draft = edit(readDraft(take(rows, id, revision)), change);
+  // Both providers use the same guarded write. A manual save, including an
+  // intentional field removal, never repopulates the sheet in the background.
+  const apply = async (draft: Draft, change: DraftChange) => {
+    const source = draft.source;
+    const previous = draft.candidate;
+    const result = edit(draft, change);
+    if (!enrich || change.op !== "candidate" || !change.generated || result.raw !== undefined
+      || !isRecord(result.candidate) || result.candidate.source !== source) return result;
+    const facts = await enrich(source).catch(() => undefined);
+    if (!facts) return result;
+    const filled = fillDictionary(result.candidate, facts, previous);
+    const issues = validateInfographic(filled);
+    if (JSON.stringify(filled).length <= MAX_CANDIDATE_LENGTH && !issues.some(issue => issue.code === "limit")) {
+      setContent(result, filled, issues);
+    }
+    return result;
+  };
+  const commit = (id: string, revision: number, change: DraftChange) => update(async rows => {
+    const draft = await apply(readDraft(take(rows, id, revision)), change);
     rows.unshift(draft);
     return draft;
   });
@@ -236,10 +255,10 @@ export function createInfographicStore(onChange: () => void, openStore = getStor
       }))
     };
   };
-  const answer = (requestId: string, response: string) => update(rows => {
+  const answer = (requestId: string, response: string) => update(async rows => {
     const index = rows.findIndex(row => isQueued(row) && row.requestId === requestId);
     if (index < 0) throw new ToolError("This infographic request is no longer pending.", 409);
-    const draft = edit(readDraft(rows.splice(index, 1)[0]), {op: "candidate", raw: response});
+    const draft = await apply(readDraft(rows.splice(index, 1)[0]), {op: "candidate", raw: response, generated: true});
     rows.unshift(draft);
     return draft;
   });

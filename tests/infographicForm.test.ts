@@ -99,6 +99,39 @@ function mount(t: TestContext, content: unknown, options: Partial<Props> = {}) {
 
 const has = (elements: Element[], path: string) => elements.some(item => item.props['data-path'] === path);
 
+test('one offline fill is undoable and a newly added character includes readings without changing a custom meaning', async t => {
+  const globals = globalThis as Record<string, unknown>;
+  const before = globals.window;
+  t.after(() => { if (before === undefined) delete globals.window; else globals.window = before; });
+  const calls: string[] = [];
+  const house = {text: '屋', meaning: 'house', kun: ['や'], on: ['オク'], radical: '尸', components: ['尸', '至']};
+  const facts = {reading: 'へや', characters: [{text: '部', meaning: 'section', on: ['ブ']}, house]};
+  globals.window = {backend: {invoke: async (name: string, source: string) => {
+    calls.push(name + ' ' + source);
+    return facts;
+  }}};
+  const part = {text: '部', meaning: 'My wording'};
+  const form = mount(t, {source: '部屋', kind: 'word', meaning: 'room', characters: [part]});
+  await flushPromises();
+  form.render();
+  assert.equal(form.dirty.includes(true), false);
+  form.press('Fill from dictionary');
+  assert.equal(form.at('/reading').props.value, 'へや');
+  assert.equal(form.at('/characters/0/on/0').props.value, 'ブ');
+  assert.equal(form.at('/characters/0/meaning').props.value, part.meaning);
+  assert.equal(form.at('/characters/0/reading').props.value, '');
+  form.press('Undo');
+  assert.equal(form.at('/reading').props.value, '');
+  form.press('Add 屋');
+  assert.equal(form.at('/characters/1/kun/0').props.value, 'や');
+  assert.equal(form.at('/characters/1/meaning').props.value, 'house');
+  assert.deepEqual(calls, ['infographic:enrich 部屋']);
+  form.type('/source', '雨');
+  assert.throws(() => form.button('Fill from dictionary'), /no button/);
+  form.press('Add 雨');
+  assert.equal(form.at('/characters/2/meaning').props.value, '');
+});
+
 test('the built-in tree fixes 自 without touching notes, follows edits, supports Undo and fills new kanji', async t => {
   const original = globalThis.fetch;
   const paths: string[] = [];

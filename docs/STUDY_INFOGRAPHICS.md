@@ -10,6 +10,14 @@ If a saved sheet has errors, **Include pending fixes** starts checked. Leave it 
 
 The prompt includes the current field locations and validation rules. Unknown field names, rejected raw replies and pictures stay out of the prompt. A broken JSON reply prompts a fresh attempt from the saved fields. Turning off the checkbox omits the diagnostic list. Sharing with an assistant still allows it to inspect the shared draft, including raw replies. Save any unsaved changes first.
 
+## Use the built-in dictionary
+
+Miteiru looks up the source when creating a sheet. Adding a detected kanji also brings in its local facts when available. Expand **Edit readings and parts** to change the short reading summary. On an older sheet, use **Fill from dictionary** to fill blank fields together. You can undo the change before choosing **Save edits**. Opening a sheet alone changes nothing.
+
+After an OpenRouter or assistant reply, Miteiru fills missing local facts before it checks the sheet for export. Leave dictionary readings and components to Miteiru. Ask for contextual explanations, grammar or memory cues. An omitted kanji section keeps the previous valid cards for that source. An explicit empty list removes them. Manual saves remain exact.
+
+The Japanese tokenizer, JMdict and KANJIDIC2 supply supported readings, word roles and meanings. Only unique word links are filled on existing sheets. A compound like 部屋 keeps へや on the word. A character reading in context needs a clear boundary. Mandarin and Cantonese readings need evidence for the same sense. A missing pack or uncertain match can leave a field blank. No paid call is needed for dictionary filling.
+
 ## Compare words and phrases across languages
 
 In **Across languages**, choose **Add comparison**. Copy the exact Japanese expression, include enough context to identify it once, and give its meaning here. Use **Add expression** for each equivalent. Choose a language and add a short usage or grammar note if it helps. One match makes a pair with the Japanese. Add more for other languages, scripts or alternative ways to say it. The preview places short expressions side by side and gives longer ones the full width.

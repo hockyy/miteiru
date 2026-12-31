@@ -65,7 +65,8 @@ test("discovery publishes the content schema, safe repair operations and the win
   for (const name of ["infographic_schema", ...dataTools]) {
     assert.equal((definition(name).annotations as any).readOnlyHint, name !== answer);
   }
-  for (const name of ["create", "open", "patch", "candidate", "request", "preview", "attach", "export"]) {
+  assert.match(repair.instructions, /includeFixes/);
+  for (const name of ["create", "open", "patch", "candidate", "request", "preview", "attach", "export", "fillDictionary", "useTree"]) {
     assert.ok(definition("app_action").description.includes("infographic." + name));
   }
   assert.deepEqual(validateToolArguments(pending, {}), {limit: 5});

@@ -91,7 +91,7 @@ export function Assist({ studio, draft }: SheetProps) {
         </h3>
         <div className="space-y-2.5 p-3 text-sm leading-relaxed text-blue-950">
           {draft.instruction && <p>You asked for: <q>{draft.instruction}</q></p>}
-          {draft.includeFixes && <p>Your assistant also received the list of pending fixes.</p>}
+          {draft.includeFixes && <p>This request includes the pending fixes.</p>}
           <p>The reply will replace the text on this sheet. Saving an edit first withdraws the request.</p>
           <CopyButton text={requestText(draft.requestId)} label="Copy request for assistant"
             className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />

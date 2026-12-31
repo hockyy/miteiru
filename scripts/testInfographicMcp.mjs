@@ -336,7 +336,14 @@ async function assistantRoundTrip({tool, control}, ui, draft) {
   await assert.rejects(tool('answer_infographic_request', reply), /no longer pending/);
   assert.deepEqual(await tool('list_infographic_requests', {id}), {total: 0, requests: []});
   const broken = await ui.ready(draft.id, result.revision);
-  assert.deepEqual(broken.candidate, partial);
+  const expected = structuredClone(partial);
+  for (const card of expected.characters) {
+    const prior = draft.candidate.characters.find(row => row.text === card.text);
+    for (const key of ['kun', 'on', 'components', 'reading']) {
+      if (!card[key] && prior[key]) card[key] = prior[key];
+    }
+  }
+  assert.deepEqual(broken.candidate, expected);
   assert.deepEqual(broken.image, draft.image);
   assert.deepEqual(broken.issues, result.issues);
   assert.deepEqual(broken.issues.map(issue => [issue.path, issue.code]).sort(),
@@ -350,10 +357,14 @@ async function assistantRoundTrip({tool, control}, ui, draft) {
   const context = JSON.parse(repair.instructions.split('\n').at(-1));
   assert.deepEqual(context.fixes, broken.issues);
   assert.doesNotMatch(repair.instructions, /messy-room\.png|infographic-imports|data:image/);
-  const answer = await tool('answer_infographic_request', {id: retry.requestId, response: JSON.stringify(room)});
+  const revised = structuredClone(room);
+  delete revised.characters[1].on;
+  delete revised.characters[1].kun;
+  delete revised.characters[1].radical;
+  const answer = await tool('answer_infographic_request', {id: retry.requestId, response: JSON.stringify(revised)});
   const valid = await ui.ready(broken.id, answer.revision);
   assert.deepEqual(valid.issues, []);
-  assert.deepEqual(valid.candidate, room);
+  assert.deepEqual(valid.candidate, {...room, characters: expected.characters});
   assert.deepEqual(valid.image, draft.image);
   return ui.edit('candidate', valid, {raw: reply.response});
 }
@@ -469,7 +480,17 @@ export async function checkInfographics(api) {
   assert.deepEqual(ui.state().treeRows, [1]);
   const fixed = await ui.edit('useTree', wrong, {number: 1});
   assert.ok(!api.control('infographic.useTree'));
-  records.oneself = await ui.verifyExport('oneself', fixed);
+  assert.deepEqual(fixed.candidate, oneself);
+  await api.waitFor(() => api.control('infographic.fillDictionary'), 'missing local readings');
+  const filled = await ui.edit('fillDictionary', fixed, {});
+  const card = filled.candidate.characters[0];
+  assert.ok(card.on.includes('ジ') && card.kun.includes('みずか.ら'));
+  assert.equal(card.memory, 'My cue.');
+  assert.equal(card.meaning, 'self');
+  assert.deepEqual(card.components, ['㇒', '目']);
+  assert.ok(!api.control('infographic.fillDictionary'));
+  const restored = await ui.edit('candidate', filled, {raw: JSON.stringify(oneself)});
+  records.oneself = await ui.verifyExport('oneself', restored);
   for (const [name, content] of Object.entries({compact, long, dense, review})) {
     const initial = await ui.create(content);
     const draft = await ui.edit('candidate', initial, {raw: JSON.stringify(content)});

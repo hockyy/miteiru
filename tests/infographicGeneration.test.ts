@@ -1,12 +1,55 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createInfographicStore, type Draft} from '../main/infographic/store';
+import {fillDictionary} from '../main/infographic/fill';
 import {generateInfographic} from '../renderer/utils/infographicGeneration';
 import {flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
 
 const lesson = {kind: 'word', source: '部屋', reading: 'へや', meaning: 'room', layout: {theme: 'sky'}};
 const bytes = JSON.stringify(lesson);
 const image = {id: '2f'.repeat(16), width: 400, height: 240};
+
+test('local facts fill either AI reply once, preserve edits, and stay out of subsequent manual saves', async () => {
+  let rows: unknown = [];
+  let lookups = 0;
+  const store = createInfographicStore(() => {}, async () => ({
+    get: () => rows, set: (_key, next) => { rows = next; },
+  }), async source => {
+    lookups++;
+    assert.equal(source, '自分');
+    return {reading: 'じぶん', meaning: 'oneself', characters: [
+      {text: '自', meaning: 'self', kun: ['みずか.ら'], on: ['ジ', 'シ'], radical: '自', components: ['㇒', '目']},
+    ]};
+  });
+  const first = await store.create({source: '自分', shared: false});
+  const original = {kind: 'word', source: '自分', meaning: 'my own self',
+    characters: [{text: '自', meaning: 'self', on: ['ジ'], memory: 'My cue.'}]};
+  const saved = await store.commit(first.id, first.revision, {op: 'candidate', raw: JSON.stringify(original)});
+  assert.equal(lookups, 0);
+  const raw = JSON.stringify({kind: 'word', source: '自分', meaning: original.meaning, characters: [{text: '自', components: ['自']}]});
+  const paid = await store.commit(saved.id, saved.revision, {op: 'candidate', raw, generated: true});
+  const expected = {...original, reading: 'じぶん', characters: [
+    {...original.characters[0], kun: ['みずか.ら'], radical: '自', components: ['㇒', '目']},
+  ]};
+  assert.deepEqual(paid.good, expected);
+  const queued = await store.commit(paid.id, paid.revision, {op: 'request'});
+  const answered = await store.answer(queued.requestId, JSON.stringify({kind: 'word', source: '自分', meaning: original.meaning}));
+  assert.deepEqual(answered.good, expected);
+  assert.equal(lookups, 2);
+  await assert.rejects(store.answer(queued.requestId, raw), /no longer pending/);
+  const edited = await store.commit(answered.id, answered.revision, {op: 'candidate', raw: JSON.stringify(original)});
+  assert.deepEqual(edited.good, original);
+  assert.equal(lookups, 2);
+});
+
+test('dictionary filling does not guess compound readings, repeated word senses or readings for another meaning', () => {
+  const base = {source: '部屋と部屋', words: [{text: '部屋'}, {text: '部屋'}], characters: [{text: '屋', meaning: 'shop'}]};
+  const facts = {words: [{text: '部屋', reading: 'へや', meaning: 'room', role: 'noun'}],
+    characters: [{text: '屋', meaning: 'house', on: ['オク'], mandarin: ['wū'], jyutping: ['uk1']}]};
+  assert.deepEqual(fillDictionary(base, facts), {...base, characters: [{...base.characters[0], on: ['オク']}]});
+  const one = {source: '部屋', words: [{text: '部屋', meaning: 'my room'}]};
+  assert.deepEqual(fillDictionary(one, facts), {...one, words: [{...one.words[0], reading: 'へや', role: 'noun'}]});
+});
 async function session() {
   let data: unknown = [];
   const settings = {get: () => data, set: (_: string, value: unknown) => { data = value; }};
