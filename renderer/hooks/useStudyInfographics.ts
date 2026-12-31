@@ -125,11 +125,11 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
     if (change.op === 'restore') consent('Restore the last valid draft and replace the current candidate?');
     await save(draft, change);
   });
-  const generate = (instruction = '') => run('generate', async signal => {
+  const generate = (instruction = '', includeFixes = false) => run('generate', async signal => {
     ensureSaved();
     if (!draft) throw new Error('Choose a draft.');
-    consent([paid, draft.requestId && pending].filter(Boolean).join('\n'));
-    const raw = await generateInfographic(draft, instruction, openRouterApiKey, openRouterModel, signal);
+    consent([paid, includeFixes && draft.issues.length && 'Include the current validation issues.', draft.requestId && pending].filter(Boolean).join('\n'));
+    const raw = await generateInfographic({...draft, includeFixes}, instruction, openRouterApiKey, openRouterModel, signal);
     if (signal.aborted) return;
     setBusy('save');
     await save(draft, {op: 'candidate', raw});
@@ -182,7 +182,7 @@ export function useStudyInfographics(options: InfographicOptions): InfographicSt
     },
     create: (source, kind) => create(source, kind), select, commit,
     fromPractice: (feedback, toEnglish) => create(practiceSheetText(feedback, toEnglish), 'sentence', false, {feedback, toEnglish}),
-    request: instruction => commit({op: 'request', instruction}), generate,
+    request: (instruction, includeFixes) => commit({op: 'request', instruction, includeFixes}), generate,
     cancel: () => { if (busy === 'generate') request.current?.abort(); },
     attach: source => picture(source), detach: () => picture(), exportAvif, remove,
     close: () => {

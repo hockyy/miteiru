@@ -4,6 +4,12 @@ Open Japanese **Study** on Windows. In **Read**, select a sentence or start a bl
 
 Miteiru fills in available dictionary facts locally. Enter the natural English meaning, edit sections and choose **Save edits**. A sheet can be saved while incomplete. Follow the issue links to fix one field at a time. Check the preview and select **Save AVIF**. The image is 1080 pixels wide with room for the populated sections. If the result would exceed the encoder limit, shorten it or split the lesson. Text is never silently cut to fit a paper size.
 
+## Ask for pending fixes
+
+If a saved sheet has errors, **Include pending fixes** starts checked. Leave it on and click **Generate with OpenRouter** again or **Ask assistant**. You can leave the instruction blank or add another edit. The choice lasts while this sheet stays open. Each click makes one request. OpenRouter still requires approval for each paid call. Miteiru checks the reply before allowing export.
+
+The prompt includes the current field locations and validation rules. Unknown field names, rejected raw replies and pictures stay out of the prompt. A broken JSON reply prompts a fresh attempt from the saved fields. Turning off the checkbox omits the diagnostic list. Sharing with an assistant still allows it to inspect the shared draft, including raw replies. Save any unsaved changes first.
+
 ## Compare words and phrases across languages
 
 In **Across languages**, choose **Add comparison**. Copy the exact Japanese expression, include enough context to identify it once, and give its meaning here. Use **Add expression** for each equivalent. Choose a language and add a short usage or grammar note if it helps. One match makes a pair with the Japanese. Add more for other languages, scripts or alternative ways to say it. The preview places short expressions side by side and gives longer ones the full width.

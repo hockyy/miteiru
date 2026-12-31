@@ -6,6 +6,7 @@ import type {AppControl, AppScope} from '../utils/appControls';
 import {useAppControls} from './useAppControls';
 
 const instruction = {type: 'string', optional: true, maxLength: 2000} as const;
+const includeFixes = {type: 'boolean', optional: true} as const;
 const json = {type: 'string', minLength: 1, maxLength: MAX_CANDIDATE_LENGTH} as const;
 const done = async (operation: Promise<boolean>) => {
   if (!await operation) throw new Error('The infographic action was cancelled or could not finish. Check the editor and inspect again.');
@@ -83,13 +84,13 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         args: guard, run: () => done(studio.commit({op: 'restore'})),
       },
       request: ready && {
-        label: 'Request generation or editing in the assistant Inbox. Sharing a private draft requires approval.',
-        args: {...guard, instruction}, nativeDecision: draft.shared ? replacement : 'always',
-        run: args => done(studio.request(args.instruction)),
+        label: 'Request an assistant edit. Set includeFixes to send current validation issues too. Sharing a private draft requires approval.',
+        args: {...guard, instruction, includeFixes}, nativeDecision: draft.shared ? replacement : 'always',
+        run: args => done(studio.request(args.instruction, args.includeFixes)),
       },
       generate: ready && studio.canGenerate && {
-        label: 'Ask the learner to approve paid OpenRouter generation or editing.', nativeDecision: 'always',
-        args: {...guard, instruction}, run: args => { void studio.generate(args.instruction); },
+        label: 'Ask the learner to approve paid OpenRouter editing. Set includeFixes to include current validation issues.', nativeDecision: 'always',
+        args: {...guard, instruction, includeFixes}, run: args => { void studio.generate(args.instruction, args.includeFixes); },
       },
       cancel: open && busy === 'generate' && {
         label: 'Cancel an OpenRouter request.', confirm: 'Cancel infographic generation? Charges may already apply.',

@@ -74,12 +74,14 @@ function NewSheet({ studio }: { studio: InfographicStudio }) {
   );
 }
 
-function Assist({ studio, draft }: SheetProps) {
+export function Assist({ studio, draft }: SheetProps) {
   const { busy, dirty, canGenerate } = studio;
   const [instruction, setInstruction] = useState('');
+  const [includeFixes, setIncludeFixes] = useState(true);
+  const count = draft.issues.length;
   const disabled = !!busy || dirty;
-  const send = async (work: (text?: string) => Promise<boolean>) => {
-    if (await work(instruction.trim() || undefined)) setInstruction('');
+  const send = async (work: InfographicStudio['request']) => {
+    if (await work(instruction.trim() || undefined, count > 0 && includeFixes)) setInstruction('');
   };
   if (draft.requestId) {
     return (
@@ -89,6 +91,7 @@ function Assist({ studio, draft }: SheetProps) {
         </h3>
         <div className="space-y-2.5 p-3 text-sm leading-relaxed text-blue-950">
           {draft.instruction && <p>You asked for: <q>{draft.instruction}</q></p>}
+          {draft.includeFixes && <p>Your assistant also received the list of pending fixes.</p>}
           <p>The reply will replace the text on this sheet. Saving an edit first withdraws the request.</p>
           <CopyButton text={requestText(draft.requestId)} label="Copy request for assistant"
             className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />
@@ -107,6 +110,15 @@ function Assist({ studio, draft }: SheetProps) {
           <textarea rows={2} maxLength={2000} className={`${UI_FIELD_INPUT} mt-1 block resize-y`} value={instruction} disabled={disabled}
             placeholder="Explain the て form and keep the notes short." onChange={event => setInstruction(event.target.value)} />
         </label>
+        {count > 0 && <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-950">
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-blue-700" checked={includeFixes}
+            disabled={disabled} onChange={event => setIncludeFixes(event.target.checked)} />
+          <span><strong>Include pending fixes ({count})</strong>
+            <span className="block text-xs leading-relaxed">{draft.raw !== undefined
+              ? 'Ask for valid JSON from the saved fields. The broken reply stays out of the prompt.'
+              : 'Ask AI to fix the highlighted fields along with any changes you enter above.'}</span>
+          </span>
+        </label>}
         <div className="flex flex-wrap gap-2">
           <Button size="small" className="py-1.5" disabled={disabled} onPress={() => void send(studio.request)}>Ask assistant</Button>
           {canGenerate && <Button type="secondary" size="small" className="py-1.5" disabled={disabled} onPress={() => void send(studio.generate)}>Generate with OpenRouter</Button>}

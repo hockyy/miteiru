@@ -342,7 +342,18 @@ async function assistantRoundTrip({tool, control}, ui, draft) {
   assert.ok(broken.issues.every(issue => issue.message && issue.expected === 'string'));
   assert.ok(!broken.pending && !ui.state().requestId);
   await ui.invalid(broken);
-  return broken;
+  // A second click includes the saved issues without retyping the edits.
+  const retry = await ui.edit('request', broken, {includeFixes: true});
+  const [repair] = (await tool('list_infographic_requests', {id: retry.requestId})).requests;
+  const context = JSON.parse(repair.instructions.split('\n').at(-1));
+  assert.deepEqual(context.fixes, broken.issues);
+  assert.doesNotMatch(repair.instructions, /messy-room\.png|infographic-imports|data:image/);
+  const answer = await tool('answer_infographic_request', {id: retry.requestId, response: JSON.stringify(room)});
+  const valid = await ui.ready(broken.id, answer.revision);
+  assert.deepEqual(valid.issues, []);
+  assert.deepEqual(valid.candidate, room);
+  assert.deepEqual(valid.image, draft.image);
+  return ui.edit('candidate', valid, {raw: reply.response});
 }
 
 async function repairRoom({act}, ui, broken) {

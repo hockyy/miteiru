@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createInfographicStore, type Draft} from '../main/infographic/store';
 import {generateInfographic} from '../renderer/utils/infographicGeneration';
+import {flushPromises, HookHost, loadHooks} from './helpers/reactHookHost';
 
 const lesson = {kind: 'word', source: '部屋', reading: 'へや', meaning: 'room', layout: {theme: 'sky'}};
 const bytes = JSON.stringify(lesson);
@@ -16,6 +17,74 @@ async function session() {
     store.commit(previous.id, previous.revision, {op: 'candidate', raw});
   return {store, draft, accept};
 }
+
+test('the editor includes current fixes with either button, allows opting out and never auto-sends', async t => {
+  const host = new HookHost();
+  t.after(() => host.dispose());
+  const {Assist} = loadHooks('renderer/components/Learn/InfographicPanel.tsx', host);
+  const {draft} = await session();
+  const calls: unknown[] = [];
+  const invoke = (name: string) => async (...args: unknown[]) => { calls.push([name, ...args]); return true; };
+  const studio = {canGenerate: true, request: invoke('assistant'), generate: invoke('openrouter'), dirty: false};
+  const render = () => {
+    const tree = host.render(() => Assist({studio, draft}));
+    const nodes: any[] = [];
+    const walk = (node: any) => {
+      if (Array.isArray(node)) node.forEach(walk);
+      else if (node?.props) { nodes.push(node); walk(node.props.children); }
+    };
+    walk(tree);
+    return {
+      toggle: nodes.find(n => n.props.type === 'checkbox')?.props,
+      edit: nodes.find(n => n.type === 'textarea').props,
+      buttons: nodes.filter(n => n.props.onPress).map(n => n.props),
+    };
+  };
+  assert.equal(render().toggle.checked, true);
+  render().edit.onChange({target: {value: 'Keep it short.'}});
+  assert.deepEqual(calls, []);
+  render().buttons[1].onPress();
+  await flushPromises();
+  render().buttons[0].onPress();
+  await flushPromises();
+  render().toggle.onChange({target: {checked: false}});
+  render().buttons[1].onPress();
+  await flushPromises();
+  assert.deepEqual(calls, [['openrouter', 'Keep it short.', true], ['assistant', undefined, true], ['openrouter', undefined, false]]);
+  studio.dirty = true;
+  assert.ok(render().toggle.disabled && render().buttons.every(button => button.disabled));
+  draft.issues = [];
+  assert.equal(render().toggle, undefined);
+});
+
+test('both providers get the same revision-specific, sanitized fixes with stable array positions', async () => {
+  const {draft, store, accept} = await session();
+  const row = await accept(draft, JSON.stringify({...lesson, words: [7, {text: '部屋', meaning: 2}],
+    'unknown/sk-private-secret': 'file:///private', characters: [{text: '部', meaning: 'part', kun: ['bu', 'ぶ']}]}));
+  const instruction = 'Keep the colors.';
+  const queued = await store.commit(row.id, row.revision, {op: 'request', instruction, includeFixes: true});
+  assert.equal((await store.get(row.id)).includeFixes, true);
+  const [task] = (await store.pending(1)).requests;
+  const prompt = async (includeFixes: boolean) => generateInfographic(
+    {...row, issues: [{path: '/fake', message: 'private', code: 'fake', expected: 'secret'}], includeFixes},
+    instruction, 'test', 'model', new AbortController().signal, async (_k, _m, messages) => messages[1].content);
+  assert.equal(task.instructions, await prompt(true));
+  const context = JSON.parse(task.instructions.split('\n').at(-1));
+  assert.equal(context.edit, instruction);
+  assert.deepEqual(context.current.words, [null, {text: '部屋'}]);
+  assert.deepEqual(context.current.characters[0].kun, [null, 'ぶ']);
+  assert.deepEqual(context.fixes.map(issue => issue.path), ['/words/0', '/words/1/meaning', '', '/characters/0/kun/0']);
+  assert.equal(context.fixes[1].expected, 'string');
+  assert.doesNotMatch(task.instructions, /private|\/fake|file:\/\/\/|sk-private/);
+  assert.equal(JSON.parse((await prompt(false)).split('\n').at(-1)).fixes, undefined);
+  const valid = await store.answer(queued.requestId, bytes);
+  assert.equal(valid.includeFixes, undefined);
+  const broken = await accept(valid, '{"raw-private":');
+  await store.commit(row.id, broken.revision, {op: 'request', includeFixes: true});
+  const [again] = (await store.pending(1)).requests;
+  assert.match(again.instructions, /not usable JSON/);
+  assert.doesNotMatch(again.instructions, /raw-private|\/words\/1\/meaning/);
+});
 
 test('OpenRouter generation and editing use only the study fields, never the local picture or rejected raw reply', async () => {
   const {store, draft, accept} = await session();

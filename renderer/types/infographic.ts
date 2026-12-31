@@ -34,8 +34,8 @@ export interface InfographicStudio {
   select(id: string): Promise<boolean>;
   /** Save a candidate, patches, restore or change sharing. The UI never supplies image IDs. */
   commit(change: DraftChange): Promise<boolean>;
-  request(instruction?: string): Promise<boolean>;
-  generate(instruction?: string): Promise<boolean>;
+  request(instruction?: string, includeFixes?: boolean): Promise<boolean>;
+  generate(instruction?: string, includeFixes?: boolean): Promise<boolean>;
   cancel(): void;
   attach(source: string): Promise<boolean>;
   detach(): Promise<boolean>;

@@ -26,13 +26,14 @@ export type Draft = {
   image?: Image;
   requestId?: string;
   instruction?: string;
+  includeFixes?: boolean;
 };
 
 export type DraftChange =
   | {op: "candidate"; raw: string}
   | {op: "patch"; patches: Patch[]}
   | {op: "image"; image?: Image}
-  | {op: "request"; instruction?: string}
+  | {op: "request"; instruction?: string; includeFixes?: boolean}
   | {op: "share"; shared: boolean}
   | {op: "restore"};
 
@@ -76,6 +77,7 @@ function readDraft(row: Draft): Draft {
   if (isQueued(row)) {
     draft.requestId = row.requestId;
     if (isStudyText(row.instruction)) draft.instruction = row.instruction;
+    if (row.includeFixes === true) draft.includeFixes = true;
   }
   return draft;
 }
@@ -102,6 +104,7 @@ function edit(draft: Draft, change: DraftChange) {
   // Each request authorizes one reply against exactly this revision.
   delete draft.requestId;
   delete draft.instruction;
+  delete draft.includeFixes;
   switch (change?.op) {
     case "candidate": {
       const {value, issues} = parseCandidate(change.raw);
@@ -149,6 +152,7 @@ function edit(draft: Draft, change: DraftChange) {
       draft.shared = true;
       draft.requestId = randomUUID();
       if (change.instruction?.trim()) draft.instruction = change.instruction.trim();
+      if (change.includeFixes === true && draft.issues.length) draft.includeFixes = true;
       break;
     default:
       throw new ToolError("Choose a supported infographic edit.");
