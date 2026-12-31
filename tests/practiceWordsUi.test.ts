@@ -39,6 +39,23 @@ async function reviewed(t: TestContext, inputs: PrivatePracticeInput[], levels: 
 const words = (app: App) => app.state('review').words;
 const secret = /雨|あめ|wet weather|美術館|びじゅつかん|art gallery|行く|Quiet|Zebra/;
 const redacted = (app: App) => assert.doesNotMatch(JSON.stringify(app.inspect()), secret);
+
+test('scrolling the feedback cannot carry its last line over the next row of suggested words', async t => {
+  const input = checked('rainでmuseumに行った。');
+  input.feedback.explanation = 'Here is a longer explanation that wraps onto another line. '.repeat(6);
+  const app = await reviewed(t, [input]);
+  const grid = app.find(el => el.props.className?.includes('grid-cols-[minmax(0,1.05fr)'));
+  assert.ok(grid);
+  const [feedback, details, vocabulary] = grid.props.children;
+  assert.equal(details.type, 'aside');
+  assert.ok(vocabulary);
+  // A sticky grid item is clipped to the grid, which also contains the next row.
+  // The first row needs its own containing block to bound any sticky descendants.
+  assert.doesNotMatch(feedback.props.className, /sticky/);
+  assert.match(feedback.props.className, /self-stretch/);
+  assert.match(feedback.props.children.props.className, /sticky/);
+  assert.match(app.text(), /wraps onto another line\..*Words in the suggestion/);
+});
 const saveFirst = 'Save word 1 to Learning';
 
 test('words the answer lacked are listed by number, and an assistant sees only their status', async t => {

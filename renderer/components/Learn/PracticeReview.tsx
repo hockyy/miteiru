@@ -272,45 +272,47 @@ export function PracticeReview({
     onListen={listen} onCheck={() => void checkVoices()} />;
   return (
     <div className="grid grid-cols-1 items-start gap-3 @min-[780px]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] @min-[780px]:gap-4">
-      <div className="min-w-0 space-y-3 @min-[780px]:sticky @min-[780px]:top-4">
-        <article className={`${UI_SECTION} divide-y divide-blue-200`}>
-          <section className="p-3 @min-[440px]:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-blue-900">{getLanguageDisplayName(sourceLang)} sentence</h2>
-              {!!changes.length && <div className="flex rounded-lg bg-blue-50 p-1" role="group" aria-label="Show corrections">
-                {(['Edits', 'Patterns', 'Plain'] as const).map(mode => (
-                  <button type="button" key={mode} onClick={() => setView(mode)} aria-pressed={view === mode}
-                    className="rounded-md px-2 py-1 text-xs font-bold text-blue-800 hover:bg-white aria-pressed:bg-yellow-100 aria-pressed:text-blue-900 aria-pressed:ring-1 aria-pressed:ring-yellow-200">
-                    {mode}
-                  </button>
-                ))}
-              </div>}
-            </div>
-            {line(sentence, 'source')}
-            {toEnglish && readAloud}
-          </section>
-          {!correct && !mapOnly && <section className="p-3 @min-[440px]:p-4">
-            <AnswerHeading spoken={spoken} />
-            {line(attempt, 'original')}
-          </section>}
-          <section className={`p-3 @min-[440px]:p-4 ${correct ? 'bg-emerald-50' : 'bg-blue-50'}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className={`flex items-center gap-1.5 text-sm font-extrabold ${correct ? 'text-emerald-800' : 'text-blue-900'}`}>
-                <CheckCircle2 size={16} aria-hidden="true" /> {mapOnly ? getLanguageDisplayName(targetLang) : correct ? 'Your translation works' : 'Suggested translation'}
-              </h2>
-              <div className="flex flex-wrap gap-1.5">
-                <CopyButton text={translation} className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />
-                <button type="button" className={UI_ACTION_BTN} onClick={onMoveToAnalyzer}
-                  title={`Study the ${getLanguageDisplayName(studyLang)} sentence in Read`}>Open in Read <ArrowRight size={13} aria-hidden="true" /></button>
+      <div className="min-w-0 self-stretch">
+        <div className="space-y-3 @min-[780px]:sticky @min-[780px]:top-4">
+          <article className={`${UI_SECTION} divide-y divide-blue-200`}>
+            <section className="p-3 @min-[440px]:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-blue-900">{getLanguageDisplayName(sourceLang)} sentence</h2>
+                {!!changes.length && <div className="flex rounded-lg bg-blue-50 p-1" role="group" aria-label="Show corrections">
+                  {(['Edits', 'Patterns', 'Plain'] as const).map(mode => (
+                    <button type="button" key={mode} onClick={() => setView(mode)} aria-pressed={view === mode}
+                      className="rounded-md px-2 py-1 text-xs font-bold text-blue-800 hover:bg-white aria-pressed:bg-yellow-100 aria-pressed:text-blue-900 aria-pressed:ring-1 aria-pressed:ring-yellow-200">
+                      {mode}
+                    </button>
+                  ))}
+                </div>}
               </div>
-            </div>
-            {line(translation, 'replacement')}
-            {!toEnglish && readAloud}
-          </section>
-        </article>
-        {feedback.explanation && <p role="status" className="flex items-start gap-2 px-1 text-sm leading-relaxed text-blue-950 [overflow-wrap:anywhere]">
-          <Lightbulb className="mt-0.5 shrink-0 fill-yellow-200 text-blue-800" size={18} aria-hidden="true" /> {feedback.explanation}
-        </p>}
+              {line(sentence, 'source')}
+              {toEnglish && readAloud}
+            </section>
+            {!correct && !mapOnly && <section className="p-3 @min-[440px]:p-4">
+              <AnswerHeading spoken={spoken} />
+              {line(attempt, 'original')}
+            </section>}
+            <section className={`p-3 @min-[440px]:p-4 ${correct ? 'bg-emerald-50' : 'bg-blue-50'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={`flex items-center gap-1.5 text-sm font-extrabold ${correct ? 'text-emerald-800' : 'text-blue-900'}`}>
+                  <CheckCircle2 size={16} aria-hidden="true" /> {mapOnly ? getLanguageDisplayName(targetLang) : correct ? 'Your translation works' : 'Suggested translation'}
+                </h2>
+                <div className="flex flex-wrap gap-1.5">
+                  <CopyButton text={translation} className="border-blue-200 bg-white font-semibold text-blue-800 hover:bg-yellow-100" />
+                  <button type="button" className={UI_ACTION_BTN} onClick={onMoveToAnalyzer}
+                    title={`Study the ${getLanguageDisplayName(studyLang)} sentence in Read`}>Open in Read <ArrowRight size={13} aria-hidden="true" /></button>
+                </div>
+              </div>
+              {line(translation, 'replacement')}
+              {!toEnglish && readAloud}
+            </section>
+          </article>
+          {feedback.explanation && <p role="status" className="flex items-start gap-2 px-1 text-sm leading-relaxed text-blue-950 [overflow-wrap:anywhere]">
+            <Lightbulb className="mt-0.5 shrink-0 fill-yellow-200 text-blue-800" size={18} aria-hidden="true" /> {feedback.explanation}
+          </p>}
+        </div>
       </div>
       <aside className={`${UI_SECTION} @container`} aria-label="Translation details">
         <div className="flex flex-wrap gap-1 border-b border-blue-200 bg-blue-50 p-2" role="group" aria-label="Feedback tools">
