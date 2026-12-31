@@ -99,7 +99,7 @@ function Home() {
   }));
   const selected = languages[languageModes.findIndex(mode => mode.id === tokenizerMode)];
   const ready = ableToProceedToVideo && selected?.available;
-  // Subtitling checks Japanese by ear. The other languages have no such check yet.
+  // The source lines use the Japanese tokenizer and dictionary.
   const canSubtitle = selected?.code === languageCodes.japanese;
   const open = (destination: Parameters<typeof loadLanguage>[1]) => async () => {
     if (!await loadLanguage(tokenizerMode, destination)) {
@@ -126,7 +126,7 @@ function Home() {
       watch: ready && {label: 'Watch a video', run: open('/video')},
       continue: ready && !!lastVideo && {label: 'Continue watching', resumesVideo: true, run: open('/video?continue=1')},
       flash: ready && {label: 'Flashcards', run: open('/flash')},
-      subtitle: ready && canSubtitle && {label: 'Subtitle a clip: write down Japanese by ear, then translate it', run: open('/subtitle')},
+      subtitle: ready && canSubtitle && {label: 'Translate a clip’s Japanese subtitles into English or Indonesian', run: open('/subtitle')},
       live: ready && liveCaptionsSupported && {
         label: 'Open Live captions without starting capture', confirm: 'Show your caption history in Miteiru?', run: open('/learn?live=1')
       },

@@ -35,10 +35,7 @@ const better = (a: Ending | undefined, b: Ending): Ending => a && RANK[a] > RANK
 const fingerprint = (line: HufLine) => shortHash(line.text);
 const kanaOf = (word: LineWord) => word.free ? "" : word.beats.map(beat => beat.kana).join("");
 
-/**
- * Subtitling practice. The clips' text stays on this side: the window gets a line only after the learner caught it or
- * asked to see it, and a translation only after they wrote their own.
- */
+/** Japanese is supplied by default. Reference translations stay here until the learner compares their own. */
 export function createSubtitling({userData, documents, analyze, settings, notify, disk = fs}: SubtitlingDeps) {
   const reader = createClipReader(disk);
   const store = createDraftStore(userData, disk);
@@ -70,21 +67,34 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     return {path: "", missing: false};
   }
 
-  function card(clip: Clip, saved?: SavedClip): ClipCard {
+  const preferredLanguage = async (): Promise<Translation> => (await settings()).get("subtitling.language") === "id" ? "id" : "en";
+
+  /** The shelf and the editor must agree, including for older clips last opened on Japanese. */
+  function resume(clip: Clip, preferred: Translation, saved?: SavedClip): {index: number; track: Track} {
+    const index = Math.max(0, clip.lines.findIndex(line => line.id === saved?.line));
+    const track = saved?.track && TRACKS.includes(saved.track) ? saved.track : "ja";
+    if (!clip.translationOnly || track !== "ja") return {index, track};
+    const line = clip.lines[index];
+    if (!line) return {index, track: preferred};
+    const row = summary(clip, index, saved?.lines[line.id]);
+    return {index, track: unfinishedTrack(row, preferred) ?? preferred};
+  }
+
+  function card(clip: Clip, preferred: Translation, saved?: SavedClip): ClipCard {
+    const {index, track} = resume(clip, preferred, saved);
     const done: Record<Track, number> = {ja: 0, en: 0, id: 0};
     const result: ClipCard = {
       id: clip.key, title: clip.title, people: clip.people, lines: clip.lines.length, seconds: Math.ceil((clip.lines.at(-1)?.endMs ?? 0) / 1000),
-      done, complete: 0, remaining: 0, missed: 0, next: 1, track: saved?.track && TRACKS.includes(saved.track) ? saved.track : "ja",
+      translationOnly: clip.translationOnly, done, complete: 0, remaining: 0, missed: 0, next: index + 1, track,
       updatedAt: saved?.updatedAt ?? null, ...(clip.problem ? {problem: clip.problem} : {}),
     };
     for (const [index, line] of clip.lines.entries()) {
-      const row = summary(line, index, saved?.lines[line.id]);
-      for (const track of TRACKS) if (row.drafts[track].done) done[track]++;
+      const row = summary(clip, index, saved?.lines[line.id]);
+      for (const track of clip.translationOnly ? TRANSLATIONS : TRACKS) if (row.drafts[track].done) done[track]++;
       if (row.ending && row.ending !== "caught") result.missed++;
       if (lineDone(row)) result.complete++;
       if (unfinishedTrack(row, "en")) result.remaining++;
     }
-    result.next = Math.max(0, clip.lines.findIndex(line => line.id === saved?.line)) + 1;
     return result;
   }
 
@@ -99,8 +109,9 @@ export function createSubtitling({userData, documents, analyze, settings, notify
       for (const [key, stemKey] of resolved.pins) Object.assign(saved[key], {conflict: true, stemKey});
     });
     clips = new Map(resolved.clips.map(clip => [clip.key, clip]));
+    const preferred = await preferredLanguage();
     return store.read(saved => ({
-      folder: path ? basename(path) : null, missing, standard: path === standard, unpaired, clips: resolved.clips.map(clip => card(clip, saved[clip.key])),
+      folder: path ? basename(path) : null, missing, standard: path === standard, unpaired, clips: resolved.clips.map(clip => card(clip, preferred, saved[clip.key])),
     }));
   }
 
@@ -130,11 +141,13 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     text: value?.text ?? "", subtitle: (value?.text.trim() || !value?.kept ? value?.text : value.kept)?.trim() ?? "", done: finished,
     ...(value && ("open" in value ? value.open && finished : value.retry || value.verdict === "again") ? {retry: true} : {}),
   });
-  function summary(line: HufLine, index: number, saved?: SavedLine): LineSummary {
+  function summary(clip: Clip, index: number, saved?: SavedLine): LineSummary {
+    const line = clip.lines[index];
     const {ja, translations} = saved ?? {};
+    const source = clip.translationOnly ? {text: line.text, subtitle: line.text, done: true} : draft(ja, !!ja?.ending);
     return {
-      id: line.id, number: index + 1, startMs: line.startMs, endMs: line.endMs, ending: ja?.ending ?? null,
-      drafts: {ja: draft(ja, !!ja?.ending), en: draft(translations?.en, !!translations?.en?.done), id: draft(translations?.id, !!translations?.id?.done)},
+      id: line.id, number: index + 1, startMs: line.startMs, endMs: line.endMs, ending: clip.translationOnly ? null : ja?.ending ?? null,
+      drafts: {ja: source, en: draft(translations?.en, !!translations?.en?.done), id: draft(translations?.id, !!translations?.id?.done)},
     };
   }
 
@@ -152,8 +165,10 @@ export function createSubtitling({userData, documents, analyze, settings, notify
   }
 
   /** Everything the window may know about one line. The one place that decides it. */
-  async function view(line: HufLine, index: number, saved?: SavedLine): Promise<LineView> {
-    const ja = saved?.ja ?? newJapanese();
+  async function view(clip: Clip, index: number, saved?: SavedLine): Promise<LineView> {
+    const line = clip.lines[index];
+    // Keep old dictation work untouched. The source always follows the current HUF, even after a correction.
+    const ja: JapaneseDraft = clip.translationOnly ? {...newJapanese(), text: line.text, open: false} : saved?.ja ?? newJapanese();
     const translations = Object.fromEntries(TRANSLATIONS.map(lang => [lang, translation(line, lang, ja.open, saved?.translations?.[lang])])) as LineView["translations"];
     const result: LineView = {
       id: line.id, number: index + 1, startMs: line.startMs, endMs: line.endMs, changed: !!saved && saved.ref !== fingerprint(line), translations,
@@ -190,22 +205,29 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     return lang as Translation;
   };
 
-  const updated = async (line: HufLine, index: number, saved?: SavedLine): Promise<LineUpdate> =>
-    ({line: await view(line, index, saved), summary: summary(line, index, saved)});
+  const updated = async (clip: Clip, index: number, saved?: SavedLine): Promise<LineUpdate> =>
+    ({line: await view(clip, index, saved), summary: summary(clip, index, saved)});
+
+  function requireEditableTrack(clip: Clip, track: Track) {
+    if (clip.translationOnly && track === "ja") throw new Error("Japanese is provided. Choose English or Indonesian.");
+  }
 
   /** Change one saved line and return what the window may see of it. */
-  async function edit(clipId: string, lineId: string, change: (saved: SavedLine, line: HufLine, all: Saved) => void | Promise<void>) {
+  async function edit(clipId: string, lineId: string, track: Track, change: (saved: SavedLine, line: HufLine, all: Saved, clip: Clip) => void | Promise<void>) {
     const {clip, line, index} = await findLine(clipId, lineId);
+    requireEditableTrack(clip, track);
     const saved = await store.update(async all => {
       const own = all[clipId] ??= {title: clip.title, updatedAt: 0, lines: {}};
       const row = own.lines[lineId] ??= {ref: fingerprint(line)};
-      await change(row, line, all);
+      await change(row, line, all, clip);
+      // The first edit can come before go(), including when resuming a legacy Japanese exercise.
+      if (clip.translationOnly && (!own.line || (own.line === lineId && own.track === "ja"))) Object.assign(own, {line: lineId, track});
       own.title = clip.title;
       own.stemKey = clip.stemKey;
       own.updatedAt = Date.now();
       return row;
     });
-    return updated(line, index, saved);
+    return updated(clip, index, saved);
   }
   const japanese = (saved: SavedLine) => saved.ja ??= newJapanese();
   const translationOf = (saved: SavedLine, lang: Translation) => (saved.translations ??= {})[lang] ??= {text: "", reviews: []};
@@ -221,12 +243,13 @@ export function createSubtitling({userData, documents, analyze, settings, notify
 
   async function open(clipId: string): Promise<ClipView> {
     const clip = await find(clipId);
+    const preferred = await preferredLanguage();
     return store.read(async all => {
       const saved = all[clipId];
-      const index = Math.max(0, clip.lines.findIndex(line => line.id === saved?.line));
+      const {index, track} = resume(clip, preferred, saved);
       return {
-        id: clipId, title: clip.title, people: clip.people, video: clip.video, track: saved?.track && TRACKS.includes(saved.track) ? saved.track : "ja",
-        lines: clip.lines.map((line, i) => summary(line, i, saved?.lines[line.id])), line: await view(clip.lines[index], index, saved?.lines[clip.lines[index].id]),
+        id: clipId, title: clip.title, people: clip.people, video: clip.video, translationOnly: clip.translationOnly, track,
+        lines: clip.lines.map((line, i) => summary(clip, i, saved?.lines[line.id])), line: await view(clip, index, saved?.lines[clip.lines[index].id]),
       };
     });
   }
@@ -240,8 +263,9 @@ export function createSubtitling({userData, documents, analyze, settings, notify
 
   /** Cover a missed line before it ever reaches the new screen. */
   async function go(clipId: string, lineId: string, track: Track, retry = false) {
-    const {clip, line, index} = await findLine(clipId, lineId);
+    const {clip, index} = await findLine(clipId, lineId);
     if (!TRACKS.includes(track)) throw new Error("Choose a subtitle track.");
+    requireEditableTrack(clip, track);
     if (retry && track !== "ja") throw new Error("Choose Japanese to replay a missed line.");
     const saved = await store.update(all => {
       const own = all[clipId] ??= {title: clip.title, updatedAt: Date.now(), lines: {}};
@@ -250,16 +274,16 @@ export function createSubtitling({userData, documents, analyze, settings, notify
       if (retry && ja) retryJapanese(ja);
       return own.lines[lineId];
     });
-    return updated(line, index, saved);
+    return updated(clip, index, saved);
   }
 
-  const write = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, saved => {
+  const write = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, track, saved => {
     const text = editable(value);
     if (track === "ja") japanese(saved).text = text;
     else putTranslation(translationOf(saved, languageOf(track)), text);
   });
 
-  const checkAnswer = (clipId: string, lineId: string, value: string) => edit(clipId, lineId, async (saved, line) => {
+  const checkAnswer = (clipId: string, lineId: string, value: string) => edit(clipId, lineId, "ja", async (saved, line) => {
     const ja = japanese(saved);
     if (!ja.open) throw new Error("This line is already finished. Try it again to check a new answer.");
     const text = editable(value);
@@ -273,26 +297,26 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     if (result.done) finish(ja, Object.values(ja.opened).includes(2) ? "helped" : "caught");
   });
 
-  const hint = (clipId: string, lineId: string, word: number) => edit(clipId, lineId, async (saved, line) => {
+  const hint = (clipId: string, lineId: string, word: number) => edit(clipId, lineId, "ja", async (saved, line) => {
     const ja = japanese(saved);
     const words = await wordsOf(line);
     if (!ja.open || ja.checked === undefined || !Number.isInteger(word) || !words[word]) throw new Error("Check your answer before asking for a word.");
     ja.opened[word] = ja.opened[word] ? 2 : 1;
   });
 
-  const reveal = (clipId: string, lineId: string) => edit(clipId, lineId, saved => {
+  const reveal = (clipId: string, lineId: string) => edit(clipId, lineId, "ja", saved => {
     const ja = japanese(saved);
     if (ja.open) finish(ja, "shown");
   });
 
   /** The file can be wrong, and so can the check. The learner has the last word on what they heard. */
-  const accept = (clipId: string, lineId: string) => edit(clipId, lineId, saved => {
+  const accept = (clipId: string, lineId: string) => edit(clipId, lineId, "ja", saved => {
     const ja = japanese(saved);
     if (ja.open || !ja.text.trim()) throw new Error("Look at the line before counting it as caught.");
     ja.ending = "caught";
   });
 
-  const again = (clipId: string, lineId: string, track: Track) => edit(clipId, lineId, saved => {
+  const again = (clipId: string, lineId: string, track: Track) => edit(clipId, lineId, track, saved => {
     if (track === "ja") {
       retryJapanese(japanese(saved));
       return;
@@ -306,7 +330,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
   });
 
   /** Finish a translation and, when the clip has one, bring its version out from under the cover. */
-  const compare = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, saved => {
+  const compare = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, track, saved => {
     const own = translationOf(saved, languageOf(track));
     const text = editable(value);
     if (!text.trim()) throw new Error("Write your own version first.");
@@ -315,18 +339,18 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     delete own.retry;
   });
 
-  const judge = (clipId: string, lineId: string, track: Track, verdict: "works" | "again") => edit(clipId, lineId, saved => {
+  const judge = (clipId: string, lineId: string, track: Track, verdict: "works" | "again") => edit(clipId, lineId, track, saved => {
     const own = translationOf(saved, languageOf(track));
     if (!own.compared || !["works", "again"].includes(verdict)) throw new Error("Compare your version first.");
     own.verdict = verdict;
   });
 
   /** Queue the learner's subtitle for a connected assistant. Nothing is shared before this. */
-  const ask = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, (saved, _line, all) => {
+  const ask = (clipId: string, lineId: string, track: Track, value: string) => edit(clipId, lineId, track, (saved, _line, all, clip) => {
     const text = editable(value).trim();
     if (!text) throw new Error("Write your own version first.");
     // A review quotes the Japanese, so an unfinished line would be given away.
-    if (japanese(saved).open) throw new Error("Finish the Japanese line before asking for a review.");
+    if (!clip.translationOnly && saved.ja?.open !== false) throw new Error("Finish the Japanese line before asking for a review.");
     const own = translationOf(saved, languageOf(track));
     if (own.reviews.length >= MAX_REVIEWS) throw new Error(`This subtitle already has ${MAX_REVIEWS} reviews.`);
     if (!own.request && waitingIn(all).length >= MAX_WAITING) throw new Error("Too many subtitles are waiting for a review.");
@@ -334,7 +358,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     Object.assign(own, {done: true, kept: text, request: {id: randomUUID(), at: Date.now(), attempt: text}});
   });
 
-  const withdraw = (clipId: string, lineId: string, track: Track) => edit(clipId, lineId, saved => {
+  const withdraw = (clipId: string, lineId: string, track: Track) => edit(clipId, lineId, track, saved => {
     delete translationOf(saved, languageOf(track)).request;
   });
 
@@ -350,14 +374,18 @@ export function createSubtitling({userData, documents, analyze, settings, notify
     if (waiting.length && !clips.size) await shelf().catch(() => undefined);
     const requests = await store.read(all => waiting.flatMap(({clipId, lineId, lang, request}) => {
       const clip = clips.get(clipId);
-      const index = clip?.lines.findIndex(line => line.id === lineId) ?? -1;
+      if (!clip) return [];
+      const index = clip.lines.findIndex(line => line.id === lineId);
       if (index < 0) return [];
-      const finished = (line: HufLine) => all[clipId]?.lines[line.id]?.ja?.open === false;
-      const before = clip!.lines.slice(Math.max(0, index - 2), index).filter(finished).map(line => line.text);
-      const reference = all[clipId]?.lines[lineId]?.translations?.[lang]?.compared && clip!.lines[index].translations[lang];
+      const finished = (line: HufLine) => {
+        const row = all[clipId]?.lines[line.id];
+        return clip.translationOnly ? TRANSLATIONS.some(lang => row?.translations?.[lang]?.done) : row?.ja?.open === false;
+      };
+      const before = clip.lines.slice(Math.max(0, index - 2), index).filter(finished).map(line => line.text);
+      const reference = all[clipId]?.lines[lineId]?.translations?.[lang]?.compared && clip.lines[index].translations[lang];
       return [{
         id: request.id, createdAt: request.at, type: "check", source: "Japanese", target: TRANSLATION_NAMES[lang],
-        sentence: clip!.lines[index].text, attempt: request.attempt, ...(before.length ? {before} : {}),
+        sentence: clip.lines[index].text, attempt: request.attempt, ...(before.length ? {before} : {}),
         ...(reference ? {clipTranslation: reference} : {}), instructions: subtitleInstructions(lang),
       }];
     }));
@@ -368,7 +396,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
   async function answer(id: string, response: string) {
     const item = (await store.read(waitingIn)).find(({request}) => request.id === id);
     if (!item) return null;
-    const {line} = await findLine(item.clipId, item.lineId).catch(() => { throw new ToolError("This clip is no longer in the learner's folder.", 409); });
+    const {clip, line} = await findLine(item.clipId, item.lineId).catch(() => { throw new ToolError("This clip is no longer in the learner's folder.", 409); });
     const feedback = parseSubtitleFeedback(response, line.text, item.request.attempt);
     if (!feedback || Array.from(feedback.translation).length > MAX_TEXT) {
       throw new ToolError("Return JSON with a boolean correct, a translation, an explanation and changes.");
@@ -380,7 +408,7 @@ export function createSubtitling({userData, documents, analyze, settings, notify
       own.reviews.push({id, at: Date.now(), attempt: item.request.attempt, feedback});
       if (own.retry?.waiting === id) own.retry.reviews = own.reviews.length;
       delete own.request;
-      return row.ja?.open !== false || own.retry?.waiting === id;
+      return (!clip.translationOnly && row.ja?.open !== false) || own.retry?.waiting === id;
     });
     try { notify(item.clipId, item.lineId, item.lang, covered); } catch { /* A closed window can't undo a saved review. */ }
     return {id, answered: true};

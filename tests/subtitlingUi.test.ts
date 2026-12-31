@@ -258,7 +258,7 @@ test('the timeline names every block and the shelf says where to go on', () => {
   const blind = render(React.createElement(Timeline, {lines: [summary(1, {}, {en: draft('Secret wording', true), id: draft('Kucing')})],
     current: 'l1', track: 'id', clock, disabled: false, blind: true, onGo: nothing}));
   assert.ok(blind.includes('Kucing') && !blind.includes('Secret wording'));
-  const card = {id: 'a', title: 'Clip', people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, remaining: 1, missed: 1, next: 2, track: 'id' as const, updatedAt: 1};
+  const card = {id: 'a', title: 'Clip', translationOnly: false, people: ['Mela'], lines: 2, seconds: 65, done: {ja: 2, en: 1, id: 1}, complete: 1, remaining: 1, missed: 1, next: 2, track: 'id' as const, updatedAt: 1};
   const shelf = {folder: 'Subtitling', missing: false, standard: true, unpaired: ['x.huf'], clips: [card, {...card, id: 'b', complete: 2, remaining: 0}, {...card, id: 'c', updatedAt: null}, {...card, id: 'd', problem: 'Broken.'}]};
   const page = text(render(React.createElement(ClipShelf, {shelf, busy: '', error: '', onHome: nothing, onOpen: nothing, onChoose: nothing, onStandard: nothing, onRefresh: nothing})));
   // One line in both languages is one line. The other still has no translation.
@@ -302,6 +302,45 @@ test('an assistant sees scores and states, never the line, the learner’s words
   assert.equal(shelf.has('folder')!.requiresDecision, true);
   // No control on either screen takes a file or a folder.
   for (const {inputs, id} of [...snapshot.controls, ...shelf.snapshot.controls]) for (const key of Object.keys(inputs)) assert.doesNotMatch(key, /path|file|folder|url/i, id);
+});
+
+test('Japanese stays visible above one translation input, including the optional second language', () => {
+  const answer = {text: '猫が飛んだ', words: []};
+  const line = view({open: false, text: answer.text}, {answer, translations: {
+    en: translation({text: 'A private draft', compared: true, reference: 'The cat jumped'}), id: translation(),
+  }});
+  const html = render(React.createElement(TranslationPanel, {...panel, lang: 'id', line, text: '',
+    onCompare: nothing, onAgain: nothing, onJudge: nothing, onAsk: nothing, onWithdraw: nothing, onJapanese: nothing}));
+  assert.match(html, /猫が飛んだ[\s\S]*<textarea[^>]*lang="id"/);
+  assert.equal(html.match(/<textarea/g)?.length, 1);
+  assert.doesNotMatch(html, /still covered|by ear|A private draft|The cat jumped/);
+  const clock = new PlaybackClock(() => 0);
+  const lines = [summary(1, {}, {ja: draft(answer.text, true), en: draft('A private draft', true)}), summary(2, {}, {ja: draft('空まで', true)})];
+  const timeline = render(React.createElement(Timeline, {translationOnly: true, lines, current: 'l1', track: 'id', clock, disabled: false, blind: true, coverPending: true, onGo: nothing}));
+  assert.match(timeline, /aria-label="Line 1, Japanese source, 猫が飛んだ"/);
+  assert.match(timeline, /aria-label="Line 2, Japanese source, 空まで"/);
+  assert.doesNotMatch(timeline, /A private draft/);
+  const watch = text(render(React.createElement(WatchPanel, {translationOnly: true, title: 'Clip', lines, clock, shown: ['ja', 'en'], ended: true,
+    onShown: nothing, onPlay: nothing, onEdit: nothing, onSave: nothing, onClose: nothing})));
+  assert.match(watch, /1 of 2 lines translated/);
+  assert.doesNotMatch(watch, /caught by ear|opened with help/);
+});
+
+test('native controls provide the Japanese source privately and allow only translation edits', async () => {
+  const answer = {text: '猫が飛んだ', words: []};
+  const {page: target, calls} = page({text: 'A private draft'}, view({open: false, text: answer.text}, {answer}));
+  target.desk.clip = {...target.desk.clip!, translationOnly: true, track: 'en',
+    lines: [summary(1, {}, {ja: draft(answer.text, true), en: draft('A private draft')})]};
+  const {state, has, act, snapshot} = register(target);
+  assert.deepEqual([state.translationOnly, state.japanese.provided, state.japanese.tries, state.clip.done.ja, state.clip.remaining], [true, true, 0, 0, 1]);
+  assert.ok(has('compare') && has('ask') && has('watch'));
+  for (const id of ['hint', 'hear', 'check', 'reveal', 'again', 'redo']) assert.ok(!has(id), id);
+  for (const id of ['line', 'track']) assert.deepEqual((has(id)!.inputs as any).track.enum, ['en', 'id']);
+  assert.deepEqual((has('save')!.inputs as any).track.enum, ['ja', 'en']);
+  await assert.rejects(act('track', {track: 'ja'}));
+  await assert.rejects(act('line', {number: 1, track: 'ja'}));
+  assert.deepEqual(calls, []);
+  for (const item of secret) assert.ok(!JSON.stringify(snapshot).includes(item), item);
 });
 
 test('an optional second pass has a separate count and uses the same native Next control', async () => {

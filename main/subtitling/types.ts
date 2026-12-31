@@ -15,13 +15,14 @@ export type Ending = "caught" | "helped" | "shown";
 /** One clip on the shelf. */
 export interface ClipCard {
   id: string;
+  translationOnly: boolean;
   title: string;
   people: string[];
   lines: number;
   seconds: number;
-  /** Lines finished in each track. */
+  /** Lines the learner finished in each track. Supplied Japanese earns no credit. */
   done: Record<Track, number>;
-  /** Lines finished in Japanese and in at least one translation. A line in both languages still counts once. */
+  /** Lines with Japanese ready and at least one finished translation. Both languages still count once. */
   complete: number;
   /** Lines whose Japanese was opened or shown rather than caught. */
   missed: number;
@@ -55,7 +56,7 @@ export interface Draft {
   retry?: boolean;
 }
 
-/** A line as the timeline needs it. Only the learner's own words, never the clip's. */
+/** The timeline shows the supplied Japanese or a dictation attempt, and only the learner's translations. */
 export interface LineSummary {
   id: string;
   number: number;
@@ -87,7 +88,7 @@ export interface JapaneseView {
 }
 
 export interface AnswerWord {text: string; reading: string; romaji?: string; startMs: number; endMs: number; caught: boolean}
-/** The clip's own line. Sent to the window only when the learner has caught it or asked to see it. */
+/** The Japanese source. In dictation this stays hidden until the learner catches it or asks to see it. */
 export interface Answer {text: string; words: AnswerWord[]}
 
 export interface SubtitleReview {id: string; at: number; attempt: string; feedback: PracticeFeedback}
@@ -123,6 +124,7 @@ export interface LineUpdate {line: LineView; summary: LineSummary}
 
 export interface ClipView {
   id: string;
+  translationOnly: boolean;
   title: string;
   people: string[];
   /** For the player only. */

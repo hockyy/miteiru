@@ -43,7 +43,7 @@ interface MainMenuProps {
   onOpenLearn: () => void;
   onOpenCaptions?: () => void;
   onOpenFlash: () => void;
-  /** Absent for languages without a check by ear. */
+  /** Available for Japanese source clips. */
   onOpenSubtitling?: () => void;
   /** The video watched last, if it can still be opened, and the action that opens it. */
   lastVideo?: LastVideo | null;
@@ -338,7 +338,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </Button>
               {onOpenSubtitling && (
                 <Button type="secondary" className={blockedForLanguage ? 'buttonDisabled' : ''} disabled={blockedForLanguage}
-                        title={needsDownloadTitle ?? 'Write down what you hear in a short clip, then translate it'} onPress={onOpenSubtitling}>
+                        title={needsDownloadTitle ?? 'Translate Japanese subtitles into English or Indonesian'} onPress={onOpenSubtitling}>
                   <span aria-hidden="true">🎬</span> Subtitle a clip
                 </Button>
               )}

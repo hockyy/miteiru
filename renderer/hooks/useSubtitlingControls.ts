@@ -2,7 +2,7 @@ import {useRef} from 'react';
 import type {Track, Translation} from '../../main/subtitling/types';
 import type {AppScope} from '../utils/appControls';
 import type {ClipRange} from '../utils/linePlayback';
-import {type OptionalTranslation, TRACKS, trackNames, unfinishedTrack, writtenTracks} from '../utils/subtitling';
+import {editableTracks, type OptionalTranslation, TRACKS, trackNames, unfinishedTrack, writtenTracks} from '../utils/subtitling';
 import {waitForPlayer} from '../utils/videoAppControls';
 import {useAppControls} from './useAppControls';
 import type {ClipPlayer} from './useClipPlayer';
@@ -46,7 +46,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
     scope: 'subtitling',
     state: {
       view: 'clips', ready, busy: !!busy, failed: !!error, folder: shelf?.folder ?? null, folderMissing: !!shelf?.missing, unpaired: shelf?.unpaired.length ?? 0,
-      clips: (shelf?.clips ?? []).map(({id, title, lines, seconds, done, complete, remaining, missed, next, track, problem}) => ({id, title, lines, seconds, done, complete, remaining, missed, next, track, playable: !problem})),
+      clips: (shelf?.clips ?? []).map(({id, title, lines, seconds, done, complete, remaining, missed, next, track, translationOnly, problem}) =>
+        ({id, title, lines, seconds, done, complete, remaining, missed, next, track, translationOnly, playable: !problem})),
     },
     actions: {
       refresh: idle && {label: 'Look for new clips in the folder.', run: () => did(desk.refresh())},
@@ -59,7 +60,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
     },
   };
 
-  const {line, lines, track} = clip;
+  const {line, lines, track, translationOnly} = clip;
+  const targets = editableTracks(translationOnly);
   const available = writtenTracks(lines, track, text);
   const index = lines.findIndex(item => item.id === line.id);
   const own = track === 'ja' ? null : line.translations[track];
@@ -81,13 +83,14 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
     scope: 'subtitling',
     dirty: saveState === 'saved' ? undefined : 'a subtitle that is still being saved',
     state: {
-      view: watching ? 'watch' : 'line', ready, busy: !!busy, failed: !!error || saveState === 'failed',
+      view: watching ? 'watch' : 'line', translationOnly, ready, busy: !!busy, failed: !!error || saveState === 'failed',
       clip: {id: clip.id, title: clip.title, lines: lines.length, remaining: lines.filter(item => unfinishedTrack(item, 'en')).length,
-        done: Object.fromEntries(TRACKS.map(key => [key, lines.filter(item => item.drafts[key].done).length]))},
+        done: Object.fromEntries(TRACKS.map(key => [key, targets.includes(key) ? lines.filter(item => item.drafts[key].done).length : 0]))},
       line: {number: line.number, startSeconds: line.startMs / 1000, endSeconds: line.endMs / 1000, changed: line.changed},
       track, hasText: !!text.trim(), saved: saveState === 'saved', missed, missedLeft: drilling,
       ...(optional ? {optional} : {}),
       japanese: {
+        ...(translationOnly ? {provided: !!line.answer?.text} : {}),
         open: ja.open, ending: ja.ending, tries: ja.tries.length, checked: ja.checked !== undefined,
         ...(check ? {caught: check.caught, total: check.total, blanks, listenFor: misses.map(note => note.kind)} : {}),
       },
@@ -103,7 +106,7 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       clips: idle && {label: 'Save and go back to the list of clips.', run: () => did(desk.closeClip())},
       line: editing && {
         label: 'Go to a line, counting from 1, and play it.',
-        args: {number: {type: 'integer', minimum: 1, maximum: lines.length}, track: {type: 'string', enum: TRACKS, optional: true}},
+        args: {number: {type: 'integer', minimum: 1, maximum: lines.length}, track: {type: 'string', enum: targets, optional: true}},
         run: args => did(openLine(args.number - 1, args.track === track ? undefined : args.track as Track | undefined)),
       },
       next: editing && !!nextLine && {
@@ -113,8 +116,9 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       },
       redo: idle && missed > 0 && {label: 'Cover the lines the learner had to open and go through them again.', run: () => did(redo())},
       track: editing && {
-        label: 'Switch between the Japanese (ja), English (en) and Indonesian (id) subtitles of this line.',
-        args: {track: {type: 'string', enum: TRACKS}}, run: args => did(openLine(index, args.track as Track)),
+        label: translationOnly ? 'Choose English (en) or Indonesian (id) to translate the displayed Japanese line.'
+          : 'Switch between the Japanese (ja), English (en) and Indonesian (id) subtitles of this line.',
+        args: {track: {type: 'string', enum: targets}}, run: args => did(openLine(index, args.track as Track)),
       },
       play: playable && {
         label: watching ? 'Play the clip with the learner’s subtitles from here.' : 'Play this line.',
@@ -135,7 +139,8 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
       },
       loop: playable && {label: 'Keep repeating the line, or stop.', args: {on: {type: 'boolean'}}, run: args => player.setLoop(args.on)},
       write: editing && {
-        label: 'Write in the current track. Pass the learner’s exact words, mistakes included. Checking is separate.',
+        label: translationOnly ? 'Write the learner’s exact translation. Compare separately.'
+          : 'Write in the current track. Pass the learner’s exact words, mistakes included. Checking is separate.',
         args: {text: {type: 'string', maxLength: 1000}},
         confirm: theirs ? 'Replace the subtitle you wrote?' : undefined,
         run: async args => { written.current = args.text; edit(args.text); await did(desk.flush()); },
@@ -176,12 +181,12 @@ export function subtitlingScope(page: SubtitlingPage, written: {current: string}
         args: {line: {type: 'integer', minimum: 1, maximum: lines.length, optional: true}}, run: args => did(watch(args.line ? lines[args.line - 1].startMs : 0)),
       },
       subtitles: watching && {
-        label: 'Show or hide one of the learner’s tracks on the video.', args: {track: {type: 'string', enum: TRACKS}, on: {type: 'boolean'}},
+        label: 'Show or hide a subtitle track on the video.', args: {track: {type: 'string', enum: TRACKS}, on: {type: 'boolean'}},
         run: args => setShown(TRACKS.filter(key => key === args.track ? args.on : shown.includes(key))),
       },
       lines: watching && {label: 'Stop watching and go back to the line.', run: stopWatching},
       save: idle && available.length > 0 && {
-        label: 'Ask the learner where to save one of their tracks as an .srt file.', nativeDecision: 'always',
+        label: 'Ask the learner where to save a subtitle track as an .srt file.', nativeDecision: 'always',
         args: {track: {type: 'string', enum: available}}, run: args => did(save(args.track as Track)),
       },
     },

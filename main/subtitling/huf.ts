@@ -27,6 +27,8 @@ export interface HufLine {
 }
 
 export interface HufClip {
+  /** Japanese is the source unless the file explicitly requests a listening drill. */
+  translationOnly: boolean;
   /** Optional. Keeps the learner's drafts when the files are renamed. */
   id?: string;
   title?: string;
@@ -111,6 +113,6 @@ export function parseHuf(content: string): HufClip {
   }).filter(line => line.endMs > line.startMs).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
   return {
     ...(string(root.id) ? {id: string(root.id)} : {}), ...(string(root.title) ? {title: string(root.title)} : {}),
-    people: strings(root.singer), lines,
+    translationOnly: root.practice !== "dictation", people: strings(root.singer), lines,
   };
 }

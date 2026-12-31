@@ -47,7 +47,7 @@ test('an earlier-sorting duplicate HUF ID cannot take over a draft or a pending 
   pair('M', '猫');
   let service = restart();
   const [original] = (await service.shelf()).clips;
-  await service.reveal(original.id, line);
+  assert.equal((await service.open(original.id)).line.answer?.text, '猫');
   const asked = await service.ask(original.id, line, 'id', 'Kucing');
   const request = asked.line.translations.id.waiting!.id;
   const checkOriginal = async () => {

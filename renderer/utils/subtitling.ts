@@ -2,7 +2,10 @@ import type {LineSummary, Note, NoteKind, Track, Translation} from '../../main/s
 import {lineDone, unfinishedTrack} from '../../main/subtitling/progress';
 import {toHiragana} from '../../main/language/wanakana';
 
-export const TRACKS: Track[] = ['ja', 'en', 'id'];
+const TARGETS: Translation[] = ['en', 'id'];
+export const TRACKS: Track[] = ['ja', ...TARGETS];
+/** The Japanese source can be watched or saved even when only the translations are editable. */
+export const editableTracks = (translationOnly: boolean): Track[] => translationOnly ? TARGETS : TRACKS;
 export const trackNames: Record<Track, string> = {ja: 'Japanese', en: 'English', id: 'Indonesian'};
 
 /** A first subtitle can still be waiting for the autosave timer. */
@@ -98,7 +101,7 @@ const srtTime = (ms: number) => {
   return `${hours}:${minutes}:${seconds},${String(ms % 1000).padStart(3, '0')}`;
 };
 
-/** The learner's own subtitles as an .srt file. Unwritten lines are left out. */
+/** The Japanese track or the learner's translation as an .srt file. Unwritten lines are left out. */
 export function toSrt(lines: LineSummary[], track: Track): string {
   return lines.map(line => ({...line, text: line.drafts[track].subtitle})).filter(line => line.text).map((line, index) =>
     `${index + 1}\n${srtTime(line.startMs)} --> ${srtTime(line.endMs)}\n${line.text.replace(/\n{2,}/g, '\n')}\n`).join('\n');

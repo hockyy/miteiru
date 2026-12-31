@@ -27,8 +27,9 @@ function Playhead({clock, scale}: {clock: PlaybackClock; scale: number}) {
   </div>;
 }
 
-/** Three subtitle tracks on the clip's own time. Each block is the learner's writing, so the clip fills up as they work. */
-export function Timeline({lines, current, track, clock, disabled, blind, coverPending, onGo}: {
+/** The Japanese source sets the timing. In dictation practice the learner fills that track too. */
+export function Timeline({lines, current, track, clock, disabled, translationOnly, blind, coverPending, onGo}: {
+  translationOnly?: boolean;
   blind?: boolean;
   coverPending?: boolean;
   lines: LineSummary[]; current: string; track: Track; clock: PlaybackClock; disabled: boolean; onGo: (line: string, track: Track) => void;
@@ -61,6 +62,10 @@ export function Timeline({lines, current, track, clock, disabled, blind, coverPe
   return <section aria-label="Subtitle tracks" className="flex shrink-0 border-t border-blue-200 bg-white [@media(max-height:470px)]:hidden" style={{height: RULER + ROW * 3 + 14}}>
     <div className="shrink-0 border-r border-blue-200 bg-blue-50" style={{width: GUTTER, paddingTop: RULER}}>
       {TRACKS.map(key => {
+        if (translationOnly && key === 'ja') return <div key={key}
+          className="flex items-center gap-2 px-3 text-xs leading-tight font-bold text-blue-900" style={{height: ROW}}>
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${trackColors.ja.dot}`}/> Japanese source
+        </div>;
         const done = lines.filter(line => line.drafts[key].done).length;
         return <button key={key} type="button" disabled={disabled} aria-pressed={track === key} onClick={() => onGo(current, key)}
           className="flex w-full cursor-pointer items-center gap-2 px-3 text-left text-xs font-bold text-blue-900 hover:bg-yellow-100 aria-pressed:bg-yellow-100" style={{height: ROW}}>
@@ -81,7 +86,9 @@ export function Timeline({lines, current, track, clock, disabled, blind, coverPe
           style={{left: x(active.startMs) - 3, width: x(active.endMs - active.startMs) + 6}}/>}
         {TRACKS.map((key, row) => <div key={key} role="group" aria-label={`${trackNames[key]} track`}>
           {lines.map(line => {
-            const {text, subtitle, done} = line.drafts[key];
+            const {text, subtitle} = line.drafts[key];
+            const source = translationOnly && key === 'ja';
+            const done = !source && line.drafts[key].done;
             const colors = trackColors[key];
             // Trying a finished line again: the earlier answer is right there in the learner's own words.
             // The next line's earlier translation would give away its meaning, even in a hover title.
@@ -91,9 +98,10 @@ export function Timeline({lines, current, track, clock, disabled, blind, coverPe
             const own = otherTranslation ? '' : text.trim();
             const covered = !own && !!subtitle;
             const here = line.id === current && key === track;
-            const missed = key === 'ja' && isMissed(line);
-            return <button key={line.id} type="button" disabled={disabled} onClick={() => onGo(line.id, key)} aria-current={here || undefined}
-              aria-label={`Line ${line.number}, ${trackNames[key]}, ${covered ? 'covered while you try again' : done ? missed ? 'opened' : 'done' : own ? 'draft' : 'empty'}`}
+            const missed = !source && key === 'ja' && isMissed(line);
+            return <button key={line.id} type="button" disabled={disabled} onClick={() => onGo(line.id, source ? track : key)} aria-current={here || undefined}
+              aria-label={source ? `Line ${line.number}, Japanese source, ${own}`
+                : `Line ${line.number}, ${trackNames[key]}, ${covered ? 'covered while you try again' : done ? missed ? 'opened' : 'done' : own ? 'draft' : 'empty'}`}
               title={own || `Line ${line.number}`}
               className={`absolute z-[1] flex cursor-pointer items-center gap-1 overflow-hidden rounded-md border px-1.5 text-left text-[11px] font-semibold leading-none
                 ${done ? colors.done : own ? colors.draft : `${colors.empty} border-dashed`} ${here ? 'z-[2] outline-2 outline-offset-1 outline-blue-900' : ''}`}

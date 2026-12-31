@@ -42,7 +42,7 @@ test('the revealed furigana, romaji and copied ruby agree with the reading used 
 test('the spelling shown after a check can be typed back, even for a small vowel', async () => {
   const raw = token('ファンサ', 'ファンサ');
   const folder = '/profile/Subtitling';
-  const file = {format: 'holokara-unified-format', sentences: [
+  const file = {format: 'holokara-unified-format', practice: 'dictation', sentences: [
     {startMs: 0, endMs: 500, words: [{content: 'ファンサ', rubyMap: {hiragana: 'ふぁんさ', romaji: 'fansa'}}]},
     {startMs: 500, endMs: 900, words: [{content: 'ファンサ', rubyMap: {hiragana: 'ふぁんさ', romaji: 'mistake'}}]},
   ]};

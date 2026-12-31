@@ -17,7 +17,8 @@ const lines = [
 const huf = (sentences: object[] = lines, extra = {}) => JSON.stringify({format: 'holokara-unified-format', version: '0.1.0', syncMs: 250, title: '猫の事件', singer: 'Mela', sentences, ...extra});
 const PROFILE = '/profile', DOCS = '/docs', CLIPS = '/docs/Miteiru/Subtitling';
 
-function desk(files: Record<string, string> = {[`${CLIPS}/cat.mp4`]: 'video', [`${CLIPS}/cat.huf`]: huf()}, saved = memoryDisk(files)) {
+const pair = (content: string) => ({[`${CLIPS}/cat.mp4`]: 'video', [`${CLIPS}/cat.huf`]: content});
+function desk(files: Record<string, string> = pair(huf(lines, {practice: 'dictation'})), saved = memoryDisk(files)) {
   const settings: Record<string, unknown> = {};
   const arrived: string[] = [];
   const notices: [string, boolean][] = [];
@@ -82,7 +83,81 @@ test('the learner’s folder comes first, then the profile’s own, then Documen
   assert.deepEqual(await desk({}).service.shelf(), {folder: null, missing: false, standard: false, clips: [], unpaired: []});
 });
 
-test('nothing of the line or its translations reaches the window before the learner is done', async () => {
+test('Japanese is ready on every line by default, while each translation stays covered until compared', async () => {
+  const {service, id, clip, line, saved} = await opened(desk(pair(huf())));
+  const [card] = (await service.shelf()).clips;
+  assert.deepEqual([card.translationOnly, card.track, card.complete, card.remaining, card.missed, card.done],
+    [true, 'en', 0, 2, 0, {ja: 0, en: 0, id: 0}]);
+  assert.deepEqual([clip.translationOnly, clip.track, clip.line.answer?.text], [true, 'en', '猫が飛んだ']);
+  assert.deepEqual(clip.line.ja, {text: '猫が飛んだ', open: false, ending: null, tries: []});
+  assert.equal(clip.line.answer?.words[0].reading, 'ねこ');
+  assert.ok(clip.line.answer?.words.every(word => !word.caught));
+  assert.deepEqual(clip.lines.map(row => row.drafts.ja), ['猫が飛んだ', '屋根にいる'].map(text => ({text, subtitle: text, done: true})));
+  assert.doesNotMatch(JSON.stringify(clip), /The cat|Kucingnya|roof|Cat Name/);
+  for (const action of [
+    () => service.write(id, line, 'ja', 'guess'), () => service.check(id, line, 'guess'), () => service.reveal(id, line),
+    () => service.hint(id, line, 0), () => service.accept(id, line), () => service.again(id, line, 'ja'),
+    () => service.go(id, line, 'ja'), () => service.go(id, line, 'ja', true),
+  ]) await assert.rejects(action(), /Japanese is provided/);
+  assert.equal(saved.writes, 0);
+  const first = await service.compare(id, line, 'en', 'The kitty leapt.');
+  assert.deepEqual([first.line.answer?.text, first.line.translations.en.reference, first.line.translations.id.reference],
+    ['猫が飛んだ', 'The cat jumped.', undefined]);
+  await service.compare(id, line, 'id', 'Si kucing loncat!');
+  const next = await service.go(id, 'l2', 'id');
+  assert.deepEqual([next.line.answer?.text, next.line.ja.open, next.line.translations.id.text], ['屋根にいる', false, '']);
+  await service.write(id, 'l2', 'id', 'Di atas');
+  const restart = desk({}, saved).service;
+  const [progress] = (await restart.shelf()).clips;
+  assert.deepEqual([progress.track, progress.next, progress.complete, progress.remaining, progress.done], ['id', 2, 1, 1, {ja: 0, en: 1, id: 1}]);
+  const back = await restart.open(id);
+  assert.deepEqual([back.track, back.line.answer?.text, back.line.translations.id.text], ['id', '屋根にいる', 'Di atas']);
+  assert.doesNotMatch(saved.text(`${PROFILE}/subtitling.json`), /"ja":|飛んだ|屋根/);
+});
+
+test('a supplied source can be reviewed immediately, with finished context and private retries', async () => {
+  const app = desk(pair(huf(lines, {id: 'kairos:cat'})));
+  app.settings['subtitling.language'] = 'id';
+  const {service, id, clip, line, notices} = await opened(app);
+  assert.equal(clip.track, 'id');
+  const request = async () => (await service.ask(id, 'l2', 'en', 'Up on the roof!')).line.translations.en.waiting!.id;
+  const reply = JSON.stringify({correct: true, explanation: 'The location is clear.', changes: []});
+  const first = await request();
+  const [pending] = (await service.pending(1, first)).requests;
+  assert.deepEqual([pending.sentence, pending.before, pending.clipTranslation], ['屋根にいる', undefined, undefined]);
+  await service.answer(first, reply);
+  const reviewed = (await service.open(id)).line;
+  assert.deepEqual([reviewed.translations.en.reviews.length, reviewed.translations.en.reference, notices], [1, undefined, [['en', false]]]);
+  await service.compare(id, line, 'id', 'Si kucing loncat!');
+  const second = await request();
+  assert.deepEqual((await service.pending(1, second)).requests[0].before, ['猫が飛んだ']);
+  await service.again(id, 'l2', 'en');
+  await service.answer(second, reply);
+  const retry = (await service.open(id)).line;
+  assert.deepEqual([retry.answer?.text, retry.translations.en.covered, retry.translations.en.reviews, notices.at(-1)],
+    ['屋根にいる', 2, [], ['en', true]]);
+  assert.doesNotMatch(app.saved.text(`${PROFILE}/subtitling.json`), /"ja":/);
+});
+
+test('opening old work in translation mode keeps the original dictation draft and resumes the translation', async () => {
+  const {service, id, line, put, saved} = await opened();
+  await service.go(id, line, 'ja');
+  await service.check(id, line, 'neko ga');
+  await service.write(id, line, 'id', 'Si kucing');
+  put(`${CLIPS}/cat.huf`, huf());
+  const [card] = (await service.shelf()).clips;
+  const clip = await service.open(id);
+  assert.deepEqual([card.track, clip.track, clip.line.ja.text, clip.line.ja.tries, clip.line.translations.id.text],
+    ['id', 'id', '猫が飛んだ', [], 'Si kucing']);
+  await service.compare(id, line, 'id', 'Si kucing loncat!');
+  assert.equal((await desk({}, saved).service.open(id)).track, 'id');
+  put(`${CLIPS}/cat.huf`, huf(lines, {practice: 'dictation'}));
+  const restored = await desk({}, saved).service.open(id);
+  assert.deepEqual([restored.translationOnly, restored.line.ja.text, restored.line.ja.tries.length, restored.line.answer],
+    [false, 'neko ga', 1, undefined]);
+});
+
+test('in dictation nothing of the line or its translations reaches the window before the learner is done', async () => {
   const {service, id, clip, line} = await opened();
   assert.deepEqual([clip.lines.length, clip.line.startMs, clip.line.endMs], [2, 1250, 2250]);
   const title = {...clip, title: ''};
@@ -199,12 +274,12 @@ test('a missed-line drill covers the target in the move itself, including after 
 });
 
 test('drafts follow a clip’s own id through renames, and a corrected line keeps the learner’s words', async () => {
-  const app = await opened(desk({[`${CLIPS}/cat.mp4`]: 'v', [`${CLIPS}/cat.huf`]: huf(lines, {id: 'kairos:cat'})}));
+  const app = await opened(desk(pair(huf(lines, {id: 'kairos:cat', practice: 'dictation'}))));
   await app.service.check(app.id, app.line, 'neko ga');
   await app.service.hint(app.id, app.line, 2);
   app.contents.clear();
   app.put(`${CLIPS}/renamed.mp4`, 'v');
-  app.put(`${CLIPS}/renamed.huf`, huf([{...lines[0], words: [...lines[0].words, word('よ', 'よ')]}, lines[1]], {id: 'kairos:cat'}));
+  app.put(`${CLIPS}/renamed.huf`, huf([{...lines[0], words: [...lines[0].words, word('よ', 'よ')]}, lines[1]], {id: 'kairos:cat', practice: 'dictation'}));
   const {clips: [card]} = await app.service.shelf();
   assert.equal(card.id, app.id);
   const {line} = await app.service.open(card.id);
@@ -219,7 +294,7 @@ test('a correction replays the retimed word when only the HUF line end changes',
   assert.equal(before.line.ja.check!.notes[0].endMs, 2250);
 
   // The in-memory disk uses byte length for its modification time.
-  put(`${CLIPS}/cat.huf`, huf([{...lines[0], endMs: 2400}, ...lines.slice(1)]) + '\n');
+  put(`${CLIPS}/cat.huf`, huf([{...lines[0], endMs: 2400}, ...lines.slice(1)], {practice: 'dictation'}) + '\n');
   await service.shelf();
   const {line: updated} = await service.open(id);
   assert.equal(updated.endMs, 2650);

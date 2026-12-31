@@ -87,14 +87,14 @@ export function TranslationPanel({line, lang, text, busy, input, onText, onCompa
   const reviewed = !own.waiting && reviews[0]?.attempt === text.trim();
   return <>
     <section className={UI_SECTION}>
+      {line.answer && <div role="group" aria-label="Japanese source" lang="ja" className="border-b border-blue-100">{renderLine(line.answer.text)}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-yellow-200 bg-yellow-100 px-4 py-2 text-blue-900">
         <label htmlFor="subtitling-translation" className="flex items-center gap-2 text-sm font-extrabold"><Languages size={17} aria-hidden="true"/> Your {name} subtitle</label>
         {!retry && (finished || reviews.length > 0) && <Button type="secondary" size="small" disabled={busy} onPress={onAgain}><Repeat2 size={15} aria-hidden="true"/> Start over</Button>}
       </div>
-      {line.answer ? <div className="border-b border-blue-100">{renderLine(line.answer.text)}</div>
-        : <p className="border-b border-blue-100 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-900">
-          The Japanese is still covered. Translate by ear, or <button type="button" className="cursor-pointer font-extrabold text-blue-700 underline underline-offset-2 hover:text-blue-900" onClick={onJapanese}>finish it first</button>.
-        </p>}
+      {!line.answer && <p className="border-b border-blue-100 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-900">
+        The Japanese is still covered. Translate by ear, or <button type="button" className="cursor-pointer font-extrabold text-blue-700 underline underline-offset-2 hover:text-blue-900" onClick={onJapanese}>finish it first</button>.
+      </p>}
       <div className="space-y-2 p-4">
         <textarea id="subtitling-translation" ref={input} lang={lang} rows={1} maxLength={1000} spellCheck={false} className={field} value={text}
           onChange={event => onText(event.target.value)} onKeyDown={onEnter(submit)}

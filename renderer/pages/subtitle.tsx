@@ -24,7 +24,7 @@ import {languageCodes} from '../languages/manifest';
 import {defaultLearningStyling} from '../utils/CJKStyling';
 import {withCurrentDefaultFont} from '../utils/fonts';
 import {isTextEntryTarget} from '../utils/keyboardTargets';
-import {deskKey, isMissed, optionalTranslation, practiceProgress, toSrt, trackNames, TRACKS, translationLanguage, watchTracks, writtenTracks} from '../utils/subtitling';
+import {deskKey, editableTracks, isMissed, optionalTranslation, practiceProgress, toSrt, trackNames, translationLanguage, watchTracks, writtenTracks} from '../utils/subtitling';
 import {withSubtitlingReadings} from '../utils/subtitlingReadings';
 import {getMiteiruAppName} from '../utils/utils';
 
@@ -80,7 +80,10 @@ function Subtitling() {
     setMeaning('');
     const update = await go(target.id, next ?? track, retry);
     // Pressing the line that's already open is asking to hear it.
-    if (update && target.id === line?.id && !watching && (next === undefined || retry)) playLine();
+    if (update && target.id === line?.id && !watching && (next === undefined || retry)) {
+      playLine();
+      input.current?.focus({preventScroll: true});
+    }
     return update;
   }, [lines, go, track, line?.id, playLine, setMeaning, watching]);
   const translate = useCallback((next: Translation) => { void setPreferred(next); void openLine(index, next); }, [openLine, index, setPreferred]);
@@ -165,9 +168,10 @@ function Subtitling() {
   }, [place, meaning, watching, index, openLine, playLine, playPart, firstMiss, pause, playing, resume, stopWatching, setMeaning, busy, nextLine]);
 
   const at = useLineAt(clock, lines);
-  const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''})) : [{lang: track, text}];
+  const subtitles: StageSubtitle[] = watching ? shown.map(key => ({lang: key, text: lines[at]?.drafts[key].subtitle ?? ''}))
+    : clip?.translationOnly && line?.answer ? [{lang: 'ja', text: line.answer.text}, {lang: track, text}] : [{lang: track, text}];
   const translated = !!line && (track === 'ja' ? line.translations.en.compared || line.translations.id.compared : line.translations[track].compared);
-  // A speaker can use a different reading from the dictionary. Only the revealed line gets the clip's readings.
+  // A speaker can use a different reading from the dictionary. Prefer the clip's own readings.
   const tokenizeAnswer = useCallback(async (value: string) =>
     withSubtitlingReadings(await tokenizeMiteiru(value), line?.answer), [tokenizeMiteiru, line?.answer]);
   const renderLine = (value: string) => <MiteiruSubtitleSlot className="overflow-x-auto px-2 py-3"><LiveCaptionOverlay caption={value} lang={languageCodes.japanese} tokenizeMiteiru={tokenizeAnswer} setMeaning={setMeaning}
@@ -228,7 +232,7 @@ function Subtitling() {
         </div>
         <main className="flex min-w-0 flex-1 flex-col border-l border-blue-200 bg-blue-50">
           {watching ? <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col p-3 sm:p-4">
-            <WatchPanel title={clip.title} lines={lines} clock={clock} shown={shown} ended={ended} onShown={setShown} onPlay={watch} onClose={stopWatching} onSave={save}
+            <WatchPanel translationOnly={clip.translationOnly} title={clip.title} lines={lines} clock={clock} shown={shown} ended={ended} onShown={setShown} onPlay={watch} onClose={stopWatching} onSave={save}
               onRedo={missed.length ? () => void redo() : undefined} onEdit={id => { stopWatching(); void openLine(lines.findIndex(item => item.id === id)); }}/>
           </div> : <>
             <nav aria-label="Subtitle tracks" className="shrink-0 px-3 pt-3 sm:px-5"><div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
@@ -246,7 +250,7 @@ function Subtitling() {
               </span>}
               <span className="mr-auto"/>
               <div className="flex gap-1 rounded-xl border border-blue-200 bg-white p-1 shadow-[0_2px_0_0_#bfdbfe]">
-                {TRACKS.map(key => {
+                {editableTracks(clip.translationOnly).map(key => {
                   const draft = lines[index]?.drafts[key];
                   const done = draft?.done && !draft.retry;
                   return <button key={key} type="button" aria-pressed={track === key} disabled={!!busy} onClick={() => key === 'ja' ? void openLine(index, 'ja') : translate(key)}
@@ -275,7 +279,7 @@ function Subtitling() {
           </>}
         </main>
       </div>
-      <Timeline lines={lines} current={watching ? lines[at]?.id ?? '' : line.id} track={track} clock={clock} disabled={!!busy}
+      <Timeline translationOnly={clip.translationOnly} lines={lines} current={watching ? lines[at]?.id ?? '' : line.id} track={track} clock={clock} disabled={!!busy}
         blind={!watching && (track === 'ja' ? line.ja.open : !translated)} coverPending={!watching && track !== 'ja'} onGo={(id, key) => {
         // While watching, the gutter still belongs to the line that was open before.
         const target = id ? lines.findIndex(item => item.id === id) : index;

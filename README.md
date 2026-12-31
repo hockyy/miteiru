@@ -134,7 +134,7 @@ For corrections, select **Practice** at the top of Study, write a sentence or re
 
 ### Subtitle a clip
 
-Choose Japanese and open **Subtitle a clip**. Write down what you hear in a short clip, in kana, kanji or romaji. Miteiru shows which words you caught and what to listen for in the rest, without giving the line away. Then put it in English or Indonesian, compare, and watch the clip with your own subtitles. [How it works, and how to add clips](docs/SUBTITLING_PRACTICE.md).
+Choose Japanese and open **Subtitle a clip**. Each line plays with its Japanese subtitle already visible. Translate it into English or Indonesian, compare your version with the clip’s, then watch with your own subtitles. [How it works, and how to add clips](docs/SUBTITLING_PRACTICE.md).
 
 ### Study a word offline
 

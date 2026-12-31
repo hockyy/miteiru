@@ -3,7 +3,7 @@
 //   node scripts/testSubtitlingMcp.mjs --release <pack directory>      the checkout's release build
 //   node scripts/testSubtitlingMcp.mjs --installed <pack directory>    the installed Windows build (docs/LOCAL_API.md)
 //   Append --pairs <first.huf> <second.huf> to test two Kairos exports on copies in the isolated profile.
-//   Or use --finish <first.huf> <second.huf> to complete every line on all three tracks in that profile.
+//   Or use --finish <first.huf> <second.huf> to translate every supplied Japanese line into both languages.
 import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -49,9 +49,11 @@ function writeClips() {
     '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest', join(folder, name)], {windowsHide: true});
   const huf = (name, sentences, extra = {}) => writeFileSync(join(folder, name), JSON.stringify({format: 'holokara-unified-format', version: '0.1.0', syncMs: 0, sentences, ...extra}));
   video('fixture.mp4', 6, '180x320');
-  huf('fixture.huf', lines, {id: 'test:fixture', title: 'Hat trick', singer: 'Tester'});
+  huf('fixture.huf', lines, {id: 'test:fixture', title: 'Hat trick', singer: 'Tester', practice: 'dictation'});
   video('plain.mp4', 3, '320x180');
-  huf('plain.huf', [{startMs: 200, endMs: 1200, words: [{content: 'お腹すいた'}]}]);
+  huf('plain.huf', [{startMs: 200, endMs: 1200, words: [{content: 'お腹すいた'}]}], {practice: 'dictation'});
+  copyFileSync(join(folder, 'fixture.mp4'), join(folder, 'source.mp4'));
+  huf('source.huf', [lines[0], {...lines[1], translations: undefined}]);
   video('broken.mp4', 1, '64x64');
   writeFileSync(join(folder, 'broken.huf'), '{');
   huf('alone.huf', lines);
@@ -132,7 +134,7 @@ async function stopsAt(seconds, what) {
   await waitFor(() => !state().player.playing, what);
   near(state().player.seconds, seconds, 0.12, what);
 }
-async function openShelf(count = 3) {
+async function openShelf(count = 4) {
   await waitFor(() => snapshot.state.home, 'Home');
   await act('home.selectLanguage', {language: 'ja'});
   assert.ok(snapshot.state.home.selected.available, 'Japanese is not available to the isolated app');
@@ -145,10 +147,50 @@ const clip = title => state().clips.find(item => item.title === title).id;
 
 async function checkShelf() {
   assert.deepEqual([state().folder, state().folderMissing, state().unpaired], ['Subtitling', false, 1]);
-  assert.deepEqual(state().clips.map(item => [item.title, item.lines, item.playable]), [['broken', 0, false], ['Hat trick', 4, true], ['plain', 1, true]]);
+  assert.deepEqual(state().clips.map(item => [item.title, item.lines, item.playable]), [['broken', 0, false], ['Hat trick', 4, true], ['plain', 1, true], ['source', 2, true]]);
   assert.ok(control('subtitling.folder').requiresDecision, 'Only the learner chooses a folder');
   for (const {id, inputs} of snapshot.controls) assert.ok(!Object.keys(inputs).some(key => /path|file|folder/i.test(key)), id + ' takes a path');
   await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'subtitling.open', inputs: {clip: 'C:/Windows'}}), /must be one of/);
+}
+
+function checkSource() {
+  const {translationOnly, track, japanese, clip} = state();
+  assert.deepEqual([translationOnly, japanese.provided, japanese.open, japanese.ending, japanese.tries, japanese.checked, clip.done.ja],
+    [true, true, false, null, 0, false, 0], 'Supplied Japanese is ready without a dictation score');
+  assert.ok(['en', 'id'].includes(track));
+  for (const action of ['line', 'track']) assert.deepEqual(control('subtitling.' + action).inputs.track.enum, ['en', 'id']);
+  for (const action of ['check', 'hint', 'hear', 'reveal', 'accept', 'redo']) assert.ok(!control('subtitling.' + action), action);
+}
+
+async function checkSuppliedJapanese() {
+  const card = state().clips.find(item => item.title === 'source');
+  assert.deepEqual([card.translationOnly, card.track, card.complete, card.remaining], [true, 'en', 0, 2]);
+  await go('open', {clip: card.id});
+  await waitFor(() => state().player?.ready, 'the clip with supplied Japanese');
+  checkSource();
+  assert.ok(!state().hasText && !control('subtitling.compare') && !control('subtitling.ask'));
+  for (const [action, inputs] of [['track', {track: 'ja'}], ['line', {number: 2, track: 'ja'}]]) {
+    await assert.rejects(tool('app_action', {instance: snapshot.instance, id: 'subtitling.' + action, inputs}), /must be one of/);
+  }
+  // A learner can ask about their translation before uncovering the clip's version.
+  await go('write', {text: 'Wait a second'});
+  await go('ask');
+  const id = state().translation.waiting;
+  const {requests} = await tool('list_practice_requests', {id});
+  assert.deepEqual([requests[0].sentence, requests[0].attempt, requests[0].clipTranslation], ['ちょっと待って', 'Wait a second', undefined]);
+  await tool('answer_practice_request', {id, response: JSON.stringify({correct: true, explanation: 'Same meaning.', changes: []})});
+  await waitFor(() => state().translation.reviews === 1, 'the review with supplied Japanese');
+  assert.equal(state().translation.compared, false);
+  await go('compare');
+  await go('next');
+  checkSource();
+  assert.deepEqual([state().line.number, state().track, state().translation.offered, state().hasText], [2, 'en', false, false]);
+  await go('write', {text: 'My hat flew off!'});
+  await go('compare');
+  assert.equal(state().clip.remaining, 0, 'A translation without a reference can be finished');
+  await go('clips');
+  const {clips} = JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8'));
+  assert.ok(Object.values(clips[card.id].lines).every(row => !row.ja), 'No Japanese drafts were created');
 }
 
 async function checkPlayback() {
@@ -330,10 +372,10 @@ async function checkResume() {
   await go('line', {number: 1, track: 'en'});
   assert.deepEqual([state().translation.reviews, state().translation.verdict], [1, 'works']);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8')).clips), Object.keys(JSON.parse(saved).clips));
-  for (const name of readdirSync(folder)) assert.ok(['fixture', 'plain', 'broken', 'alone'].includes(name.split('.')[0]), 'Miteiru wrote into the clips folder: ' + name);
+  for (const name of readdirSync(folder)) assert.ok(['fixture', 'plain', 'source', 'broken', 'alone'].includes(name.split('.')[0]), 'Miteiru wrote into the clips folder: ' + name);
 }
 
-/** In a fresh profile, finish all three tracks, check playback and reopen the saved work. */
+/** Translate each Japanese line twice in a fresh profile, check playback and reopen the saved work. */
 async function finishPairs(clips) {
   const sample = (index, number, track) => `isolated-practice-${index}-${number}-${track}`;
   secrets.push('isolated-practice-');
@@ -342,42 +384,43 @@ async function finishPairs(clips) {
     pair.key = clip(title);
     await go('open', {clip: pair.key});
     await waitFor(() => state().player?.ready, 'the practice video');
+    checkSource();
     const [first, second] = index === 0 ? ['en', 'id'] : ['id', 'en'];
+    const count = sentences.length;
+    assert.deepEqual([state().line.number, state().clip.remaining], [1, count]);
+    if (state().track !== first) await go('track', {track: first});
     const translate = async (track, number) => {
+      checkSource();
       assert.deepEqual([state().track, state().line.number], [track, number]);
       assert.ok(state().translation.offered && !state().translation.compared && !state().hasText);
+      if (number === 2 && track === first) {
+        await go('write', {text: 'isolated-practice-first-try'});
+        await go('compare');
+        await go('judge', {verdict: 'again'});
+        await go('again');
+        checkSource();
+        assert.deepEqual([state().track, state().line.number, state().clip.remaining], [track, number, count - 1]);
+        assert.ok(!state().hasText && !state().translation.compared && !control('subtitling.judge'));
+      }
       await go('write', {text: sample(index, number, track)});
       await go('compare');
       await go('judge', {verdict: 'works'});
     };
     for (const [i, line] of sentences.entries()) {
       const number = i + 1;
-      await go('line', {number, track: 'ja'});
       assert.deepEqual([state().line.startSeconds, state().line.endSeconds], [line.startMs / 1000, line.endMs / 1000]);
-      const answer = line.words.map(w => w.rubyMap?.hiragana || w.content).join('');
-      if (number === 2) {
-        await go('write', {text: answer + 'じゃない'});
-        await go('check');
-        assert.ok(state().japanese.open && state().japanese.listenFor.length > 0, 'An added negation needs correction');
-        await go('hear', {issue: 1});
-        await waitFor(() => !state().player.playing, 'slow replay of the correction');
-        assert.ok(state().player.seconds <= line.endMs / 1000 + 0.12);
-      }
-      await go('write', {text: answer});
-      await go('check');
-      assert.equal(state().japanese.ending, 'caught', `clip ${index + 1}, line ${number} in kana`);
-      await go('track', {track: first});
       await translate(first, number);
-      assert.deepEqual(state().clip.done, {ja: number, [first]: number, [second]: 0});
+      assert.deepEqual(state().clip.done, {ja: 0, [first]: number, [second]: 0});
+      assert.equal(state().clip.remaining, count - number);
+      if (number < count) await go('next');
     }
-    const count = sentences.length;
     assert.equal(state().clip.remaining, 0, 'One language completes the clip');
     assert.deepEqual(state().optional, {track: second, remaining: count, next: 1});
     assert.ok(!control('subtitling.next'), 'The other translation is opt-in');
     await go('line', {number: state().optional.next, track: state().optional.track});
     for (let number = 1; number <= count; number++) {
       await translate(second, number);
-      assert.deepEqual(state().clip.done, {ja: count, [first]: count, [second]: number});
+      assert.deepEqual(state().clip.done, {ja: 0, [first]: count, [second]: number});
       if (number < count) {
         assert.deepEqual(state().optional, {track: second, remaining: count - number, next: number + 1});
         await go('next');
@@ -390,8 +433,9 @@ async function finishPairs(clips) {
     assert.deepEqual(state().subtitles, ['ja', 'en', 'id']);
     await go('lines');
     assert.ok(control('subtitling.save').requiresDecision);
+    assert.deepEqual(control('subtitling.save').inputs.track.enum, ['ja', 'en', 'id']);
     await go('clips');
-    console.log(`Finished ${sentences.length} lines on all three tracks in clip ${index + 1}.`);
+    console.log(`Translated ${count} supplied Japanese lines into ${first} and ${second} in clip ${index + 1}.`);
   }
   await closeTestWindow();
   await start();
@@ -400,17 +444,23 @@ async function finishPairs(clips) {
   for (const [index, {data, key}] of clips.entries()) {
     const card = state().clips.find(item => item.id === key);
     const count = data.sentences.length;
-    assert.deepEqual([card.complete, card.done, card.missed], [count, {ja: count, en: count, id: count}, 0]);
+    const lastTrack = index === 0 ? 'id' : 'en';
+    assert.deepEqual([card.translationOnly, card.complete, card.done, card.missed], [true, count, {ja: 0, en: count, id: count}, 0]);
+    await go('open', {clip: key});
+    await waitFor(() => state().player?.ready, 'the completed clip');
+    checkSource();
+    assert.deepEqual([state().line.number, state().track, state().translation.compared, state().clip.remaining], [count, lastTrack, true, 0]);
+    await go('clips');
     for (const [i, line] of data.sentences.entries()) {
       const row = saved[key].lines[line.id];
-      assert.equal(row.ja.ending, 'caught');
+      assert.equal(row.ja, undefined, 'The clip’s Japanese must not become a saved learner attempt');
       for (const track of ['en', 'id']) {
         const own = row.translations[track];
         assert.deepEqual([own.text, own.compared, own.verdict], [sample(index, i + 1, track), true, 'works']);
       }
     }
   }
-  console.log('Both complete clips kept every Japanese check and both sets of translations after restart.');
+  console.log('Both clips reopened with supplied Japanese and both sets of translations after restart.');
 }
 
 /** Real Kairos files use the same sentence numbers in different clips. Never touch the source folder or the learner's drafts. */
@@ -434,6 +484,7 @@ async function checkPairs(paths) {
   await connect();
   await openShelf(2);
   await go('refresh');
+  assert.ok(state().clips.every(item => item.translationOnly && item.track !== 'ja' && item.complete === 0));
   if (finish) return finishPairs(clips);
   for (const pair of clips) {
     const {data, track, text} = pair;
@@ -441,12 +492,14 @@ async function checkPairs(paths) {
     pair.key = id;
     await go('open', {clip: id});
     await waitFor(() => state().player?.ready, 'pair ready');
+    checkSource();
     const lines = data.sentences;
     assert.equal(state().clip.lines, lines.length);
     const shortest = lines.reduce((a, b) => a.endMs - a.startMs < b.endMs - b.startMs ? a : b);
     for (const line of new Set([lines.at(-1), shortest, lines[Math.floor(lines.length / 2)], lines[0]])) {
       const number = lines.indexOf(line) + 1;
       await go('line', {number});
+      checkSource();
       const {startSeconds, endSeconds} = state().line;
       assert.deepEqual([startSeconds, endSeconds], [line.startMs / 1000, line.endMs / 1000]);
       await waitFor(() => state().player.playing && state().player.seconds >= startSeconds - 0.08 && state().player.seconds < endSeconds, 'the requested part');
@@ -469,11 +522,13 @@ async function checkPairs(paths) {
     assert.equal(clip(data.title), key);
     await go('open', {clip: key});
     await waitFor(() => state().player?.ready, 'renamed pair ready');
+    checkSource();
     assert.deepEqual([state().line.number, state().track, state().hasText], [number, track, true]);
     await go('track', {track: track === 'id' ? 'en' : 'id'});
     assert.equal(state().hasText, false, 'The other clip’s subtitle appeared here');
     await go('clips');
     const {clips: saved} = JSON.parse(readFileSync(join(profile, 'subtitling.json'), 'utf8'));
+    assert.equal(saved[key].lines[shared.id].ja, undefined);
     assert.equal(saved[key].lines[shared.id].translations[track].text, text);
   }
   console.log('Both Kairos pairs passed seeks, shelf refresh, restart, rename and isolated drafts.');
@@ -484,7 +539,7 @@ async function checkGeneratedClips() {
   await start();
   await connect();
   await openShelf();
-  for (const [name, step] of Object.entries({checkShelf, open: async () => { await go('open', {clip: clip('Hat trick')}); await waitFor(() => state().player?.ready, 'the player'); },
+  for (const [name, step] of Object.entries({checkShelf, checkSuppliedJapanese, open: async () => { await go('open', {clip: clip('Hat trick')}); await waitFor(() => state().player?.ready, 'the player'); },
     checkPlayback, checkJapanese, checkTranslation, checkWatching, checkMissedLines, checkResume})) {
     const from = Date.now();
     await step();

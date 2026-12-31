@@ -66,7 +66,7 @@ export function createClipReader(disk: ClipFiles = fs) {
       const own = shortHash(`${basename(folder)}/${stem}`.toLowerCase());
       const key = clip?.id ? shortHash(`id ${clip.id}`) : own;
       clips.push({
-        people: [], lines: [], ...clip, key, stemKey: shortHash(stem.toLowerCase()),
+        people: [], lines: [], translationOnly: true, ...clip, key, stemKey: shortHash(stem.toLowerCase()),
         title: clip?.title || titleOf(stem), video: join(folder, video!), ...(problem ? {problem} : {}),
       });
     }

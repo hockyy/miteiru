@@ -1,7 +1,7 @@
 import React from 'react';
-import {ArrowLeft, Ear, FolderOpen, Play, RefreshCw, TriangleAlert} from 'lucide-react';
+import {ArrowLeft, Check, FolderOpen, Play, RefreshCw, TriangleAlert} from 'lucide-react';
 import type {ClipCard, Shelf} from '../../../main/subtitling/types';
-import {clockTime, trackNames, TRACKS} from '../../utils/subtitling';
+import {clockTime, editableTracks, trackNames} from '../../utils/subtitling';
 import {UI_HEADER_COLORS, UI_HINT_TEXT, UI_PAGE_BG, UI_SECTION} from '../UI';
 import {Button} from '../Utils/Button';
 import {trackColors} from './Timeline';
@@ -10,7 +10,7 @@ const headerButton = 'inline-flex h-9 cursor-pointer items-center gap-1.5 rounde
 
 function Progress({card}: {card: ClipCard}) {
   return <dl className="space-y-1.5">
-    {TRACKS.map(track => <div key={track} className="flex items-center gap-2 text-xs font-semibold text-blue-900">
+    {editableTracks(card.translationOnly).map(track => <div key={track} className="flex items-center gap-2 text-xs font-semibold text-blue-900">
       <dt className="w-20">{trackNames[track]}</dt>
       <dd className="flex flex-1 items-center gap-2">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-blue-100"><span className={`block h-full rounded-full ${trackColors[track].dot}`} style={{width: `${card.done[track] / Math.max(1, card.lines) * 100}%`}}/></span>
@@ -23,6 +23,12 @@ function Progress({card}: {card: ClipCard}) {
 function Card({card, busy, onOpen}: {card: ClipCard; busy: boolean; onOpen: () => void}) {
   const started = card.updatedAt !== null;
   const finished = card.lines > 0 && !card.remaining;
+  const action = () => {
+    if (!started) return card.translationOnly ? 'Start translating' : 'Start dictation';
+    if (!finished) return `Continue at line ${card.next} · ${trackNames[card.track]} · ${card.remaining} left`;
+    if (card.translationOnly) return 'All lines translated';
+    return card.missed ? `Finished. ${card.missed} ${card.missed === 1 ? 'line' : 'lines'} to hear again` : 'Finished, all by ear';
+  };
   if (card.problem) return <li className={`${UI_SECTION} space-y-2 p-4`}>
     <h2 className="font-extrabold text-blue-950 [overflow-wrap:anywhere]">{card.title}</h2>
     <p className="flex items-start gap-2 text-sm text-blue-900"><TriangleAlert size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true"/> {card.problem}</p>
@@ -32,7 +38,7 @@ function Card({card, busy, onOpen}: {card: ClipCard; busy: boolean; onOpen: () =
       className="group flex h-full w-full cursor-pointer flex-col gap-3 rounded-2xl border border-blue-200 bg-white p-4 text-left shadow-[0_3px_0_0_#bfdbfe] transition-transform enabled:hover:-translate-y-0.5 enabled:hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60">
       <span className="flex items-start gap-3">
         <span aria-hidden="true" className={`flex size-11 shrink-0 items-center justify-center rounded-full transition-colors ${finished ? 'bg-emerald-600 text-white' : started ? 'bg-yellow-200 text-blue-950' : 'bg-blue-700 text-white'} group-hover:bg-blue-800 group-hover:text-white`}>
-          {finished ? <Ear size={20}/> : <Play size={18} className="translate-x-px fill-current"/>}
+          {finished ? <Check size={20}/> : <Play size={18} className="translate-x-px fill-current"/>}
         </span>
         <span className="min-w-0 flex-1">
           <span lang="ja" className="line-clamp-2 text-base font-extrabold leading-snug text-blue-950 [overflow-wrap:anywhere]">{card.title}</span>
@@ -40,10 +46,7 @@ function Card({card, busy, onOpen}: {card: ClipCard; busy: boolean; onOpen: () =
         </span>
       </span>
       {started ? <Progress card={card}/> : <span className={UI_HINT_TEXT}>Not started</span>}
-      <span className="mt-auto text-sm font-extrabold text-blue-700">
-        {finished ? card.missed ? `Finished. ${card.missed} ${card.missed === 1 ? 'line' : 'lines'} to hear again` : 'Finished, all by ear'
-          : started ? `Continue at line ${card.next} · ${trackNames[card.track]} · ${card.remaining} left` : 'Start'}
-      </span>
+      <span className="mt-auto text-sm font-extrabold text-blue-700">{action()}</span>
     </button>
   </li>;
 }
@@ -65,7 +68,7 @@ export function ClipShelf({shelf, busy, error, blocked, onHome, onOpen, onChoose
     <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-black tracking-tight text-blue-950">Subtitle a clip</h1>
-        <p className="max-w-[60ch] text-base font-medium text-blue-900">Write down the Japanese you hear, then put it in English or Indonesian. When you’re done, watch the clip with your own subtitles.</p>
+        <p className="max-w-[60ch] text-base font-medium text-blue-900">Translate the Japanese into English or Indonesian, one line at a time. Then watch the clip with your own subtitles.</p>
       </div>
       {(error || blocked) && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-900">{error || blocked}</p>}
       {!shelf && !error && <p role="status" className="text-sm font-semibold text-blue-800">Looking for clips…</p>}

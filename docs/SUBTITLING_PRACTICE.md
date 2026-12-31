@@ -1,65 +1,60 @@
 # Subtitling practice
 
-Write down the Japanese you hear in a short clip, translate it into English or Indonesian, then watch the clip with your own subtitles.
+Choose Japanese on **Home** and open **Subtitle a clip**. Pick a clip to start translating.
+The Japanese is already on the video and above your translation box. Its words are clickable.
+Use the readings to follow fast speech, or click a word to look it up.
 
-Open it from **Home → Subtitle a clip** with Japanese selected.
+## Translate a line
 
-## Practice a line
+1. The line plays as it opens. Choose **English** or **Indonesian** and type your subtitle. It appears on the video as you write.
+2. Press **Enter** to compare. The clip's reference in that language stays hidden until you do. If the clip has no reference, **Enter** finishes the line.
+3. Decide whether the meaning works. A different wording is fine. **Not quite** lets you try again. **Ask for a review** sends your translation and its Japanese source to your assistant inbox.
+4. Press **Enter** again for the next unfinished line. One translation per line finishes the clip. Choose **Watch with my subtitles** or try the other language.
 
-1. Each line plays when you open it. Press **Play line**, slow it down to 0.75× or 0.5×, or keep it repeating.
-2. Write what you hear in kana, kanji or romaji and press **Enter**. Your words appear on the clip as you type.
-3. Miteiru shows the words you caught. The rest stay blank, with a dot for every beat. The notes say what to listen for, such as a small っ, a held vowel or a different particle. **Hear it** plays just that part, slowly.
-4. Change your answer and check again. If you're stuck, press a blank for its first sound, and again for the word. **Show the line** opens all of it.
-5. Choose **Put it in English** or **Indonesian**. The clip's own translation stays covered until you've written yours. Then compare them and decide whether they mean the same.
-
-If you can't catch anything yet, **Show me the blanks** tells you how many words there are and how long each one is.
-
-| Key | While typing | Anywhere else |
+| Action | While typing | Anywhere else |
 | --- | --- | --- |
-| Check or compare | Enter | |
+| Compare or continue | Enter | |
 | Hear the line | Alt + R | R |
-| Hear the first missed part slowly | Alt + H | H |
 | Play or pause | Alt + E | E |
 | Previous or next line | Alt + ↑ / ↓ | ↑ / ↓ |
 | Next unfinished line | Alt + N | N |
 
-With a Japanese input method, the first Enter chooses the kanji and the next one checks. Empty Enter leaves the hints covered. Once the Japanese is finished, Enter opens the translation you started on this line or the language you have been using in this clip.
-After a check, **Alt + H** plays the missed part once at 0.75× or your slower speed. Your cursor stays
-in the answer box and the answer stays covered. Use **Hear it** on another note to replay that part.
-If you added a word, the replay plays the words around that spot so you can hear how they join.
-In your marked answer, two dots in one gap mean two missing beats at that spot.
-When you open the line, the readings above the words follow the clip where they can be matched to the dictionary words.
+Use **Play line**, slow it down to 0.75× or 0.5×, or keep it repeating. Clicking a Japanese
+block on the timeline plays that line and keeps your translation language. The source follows
+the clip's own readings where they can be matched to the dictionary words.
 
-**Try it again** covers a finished line and keeps your earlier result and your finished subtitle. **Watch with my subtitles** plays the whole clip with what you wrote. At the end, **Practice the ones you opened** covers those lines again and takes you through them. Save any track as an `.srt` file from there.
-
-The clip list shows where you stopped, the language you were writing in and how many lines still need work. Open a clip to return to that exact line and language. **Next unfinished** skips lines you finished and wraps around to the start. It takes you straight to a translation you started once you have finished the Japanese.
-
-One translation per line is enough. A draft or **Not quite** keeps that line on your list to finish.
-The progress bars keep credit for earlier work while you retry.
-
-When you finish a language, choose **Watch with my subtitles** or try the other language.
-The second option takes you to its first blank line. After each comparison, press **Enter**
-to continue in that language. **Alt + N** visits drafts and retries first, skips lines you
-already translated and wraps around once. The timeline covers your other translation on
-lines you still have to try. You can switch back to it whenever you want.
+The clip list shows where you stopped, your language and how many lines still need work.
+Open the clip again to resume. **Next unfinished** visits drafts and retries first, skips
+finished lines and wraps around. Earlier completions stay on your progress bars during retries.
+The optional second language starts at its first blank line. The timeline covers your earlier
+translation while you work on the other one.
 
 You can keep English and Indonesian versions of the same line. When all three tracks have text,
 **Watch with my subtitles** starts with Japanese and the translation you were working on. Turn
 either translation on or off during playback. Replaying keeps those choices. Watch and Save wait
 for your latest edit to finish saving.
 
-### How the check decides
-
-It compares sounds, beat by beat, so 聞いた, きいた and *kiita* are the same answer. The particle は may be written わ or *wa*. If the sound is right but the spelling or kanji differs from the clip, you get a note and the line still counts.
-
-- Extra words hold a line back, because だいじょうぶじゃない is not だいじょうぶ. Fillers such as えっと and あの are fine to add or leave out, unless the filler is all that's said.
-- A name in Latin letters without a reading can be spelled as you like, but it can't be left out.
-- Drawing out a sound for effect (やばーい) is optional. Real long vowels and stops are not: おばさん and おばあさん are different people.
-- Files can be wrong. After you've seen the line, **Mine was right** counts your answer.
+## Comparing your translation
 
 The comparison is yours to judge. A shorter line or a different way to say the same thing is fine. **Easy to read in time** only compares the length of your subtitle with its time on screen.
 
 Choose **Not quite** and **Try again** to hear the line and write a fresh version. You can also choose **Start over** after a review. Previous reviews, including replies that arrive late, stay covered until you finish the new version. A review you request for the new wording can still arrive before you compare. English and Indonesian have separate attempts. Comparing one keeps the other covered while you work on it.
+
+## Optional dictation clips
+
+A clip author can explicitly set `"practice": "dictation"` at the top level of the HUF for a listening drill.
+Regular clips, including existing Kairos pairs, open directly in translation practice.
+Any older Japanese attempts are preserved separately from the supplied source.
+
+In a dictation clip, type the Japanese in kana, kanji or romaji and press **Enter**. With an
+input method, the first Enter confirms your text. **Show me the blanks** gives the number of
+words and beats. Press a blank for its first sound and again for the word. **Alt + H** replays
+the first missed part slowly. **Show the line** reveals the whole line. Select a translation
+language to continue. After watching, **Practice the ones you opened** revisits missed lines.
+
+The check compares sounds beat by beat. 聞いた, きいた and *kiita* count alike, and the particle
+は can be わ or *wa*. It distinguishes おばさん from おばあさん, and tolerates emphasis,
+fillers and reviewed spellings of names. **Mine was right** lets you correct a mistaken judgment.
 
 ## Your subtitles stay with you
 
@@ -159,7 +154,7 @@ To exercise two finished Kairos exports, supply two titled HUFs with distinct cl
 node scripts/testSubtitlingMcp.mjs --installed <pack-directory> --pairs <first.huf> <second.huf>
 ```
 
-For two clips with kana readings and both translation references, replace `--pairs` with
-`--finish`. This checks an incorrect Japanese attempt and replays the missed part. It finishes
-one translation, then follows the optional second language through the whole clip. The second
-clip uses the opposite language order. All three tracks are checked after a restart.
+For two clips with both translation references, replace `--pairs` with `--finish`.
+It verifies that Japanese is supplied on every line, completes one translation and then the
+other, tests retries and checks that no Japanese attempts were recorded. The second clip
+uses the opposite language order. Both translations are checked after a restart.
