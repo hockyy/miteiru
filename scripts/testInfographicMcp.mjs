@@ -132,7 +132,9 @@ const review = {
     edits: [{before: 'しています', after: 'していました', explanation: '子どもの頃 sets the habit in childhood. Use the past form していました.'}],
   },
 };
-const fixtures = {room, multilingual, compact, long, dense, review};
+const oneself = {source: '自分', kind: 'word', meaning: 'oneself',
+  characters: [{text: '自', meaning: 'self', radical: '自', components: ['㇒', '目'], memory: 'My cue.'}]};
+const fixtures = {room, multilingual, oneself, compact, long, dense, review};
 const samePath = (expected, actual) => assert.equal(relative(expected, actual), '', 'Unexpected fixture path: ' + actual);
 
 function outputDirectory(names = Object.keys(fixtures)) {
@@ -460,6 +462,14 @@ export async function checkInfographics(api) {
   records.multilingual = await ui.verifyExport('multilingual', linked);
   assert.deepEqual(ui.state().omitted, skipped);
   assert.ok(records.multilingual.preview.height > records.room.preview.height);
+  const repeated = structuredClone(oneself);
+  repeated.characters[0].components = ['自'];
+  const wrong = await ui.edit('candidate', await ui.create(oneself), {raw: JSON.stringify(repeated)});
+  await api.waitFor(() => api.control('infographic.useTree'), 'bundled character tree');
+  assert.deepEqual(ui.state().treeRows, [1]);
+  const fixed = await ui.edit('useTree', wrong, {number: 1});
+  assert.ok(!api.control('infographic.useTree'));
+  records.oneself = await ui.verifyExport('oneself', fixed);
   for (const [name, content] of Object.entries({compact, long, dense, review})) {
     const initial = await ui.create(content);
     const draft = await ui.edit('candidate', initial, {raw: JSON.stringify(content)});

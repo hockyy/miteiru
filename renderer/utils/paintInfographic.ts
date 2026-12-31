@@ -9,6 +9,7 @@ import {
 } from './paintInfographicText';
 import {breakdown, characterTreeBlock} from './paintInfographicTree';
 import {loadRadicals} from './radicals/data';
+import {sheetRadicals} from './infographicTree';
 
 const WIDTH = 1080;
 const MARGIN = 60;
@@ -514,7 +515,7 @@ export async function paintInfographic(
 ): Promise<HTMLCanvasElement> {
   const content: InfographicContent = JSON.parse(compose(JSON.stringify(original)));
   const rows = content.characters ?? [];
-  const data = rows.some(row => row.radical || row.components?.length) ? await loadData().catch(() => undefined) : undefined;
+  const data = await sheetRadicals(rows.filter(row => row.radical || row.components?.length).map(row => row.text).join(''), loadData);
   const trees = new Map(rows.map(row => [row, breakdown(row, data)]));
   await loadFonts(content, credits, trees);
   const unknown = undrawable(JSON.stringify([{...content, characters: content.characters?.map(row =>

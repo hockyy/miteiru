@@ -283,6 +283,7 @@ test("the Japanese tree checks position, alternate forms, repeated parts and the
   assert.equal(tree("部", "阜", ["咅", "阝"]).marked, -1);
   assert.deepEqual(tree("散", "攴"), {glyphs: ["龷", "⺝", "攵"], marked: 2, radical: "攴", groups: [2, 0]});
   assert.deepEqual(tree("林", "木", ["木", "木"]), {glyphs: ["木", "木"], marked: -1, radical: "木", groups: [0, 0]});
+  assert.deepEqual(tree("自", "自", ["㇒", "目"]), {glyphs: ["㇒", "目"], marked: -1, radical: "自", groups: [0, 0]});
   assert.equal(tree("部", "邑", ["阝", "咅"]), undefined);
   assert.equal(tree("屋", "尸", ["尸"]), undefined);
   assert.equal(tree("雨", "雨"), undefined);

@@ -1,9 +1,13 @@
 import {useEffect, useState} from 'react';
 import {applyPatches, MAX_CANDIDATE_LENGTH, validateInfographic, type InfographicContent} from '../../main/infographic/model';
+import {isRecord} from '../../main/infographic/validationJson';
 import {getInfographicImportDirectory} from '../platform/infographicMedia';
 import type {InfographicStudio} from '../types/infographic';
 import type {AppControl, AppScope} from '../utils/appControls';
+import {sheetTree} from '../utils/infographicTree';
+import type {RadicalData} from '../utils/radicals/data';
 import {useAppControls} from './useAppControls';
+import {useInfographicTrees} from './useInfographicTrees';
 
 const instruction = {type: 'string', optional: true, maxLength: 2000} as const;
 const includeFixes = {type: 'boolean', optional: true} as const;
@@ -13,13 +17,17 @@ const done = async (operation: Promise<boolean>) => {
 };
 
 export function infographicScope(studio: InfographicStudio, selectedLine: string, importDirectory: string,
-  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>): AppScope {
+  createShared: (source: string, kind?: InfographicContent['kind']) => Promise<boolean>, data?: RadicalData): AppScope {
   const {draft, drafts, open, dirty, busy, canvas, file} = studio;
   const shared = drafts.filter(item => item.shared).map(item => item.id);
   const editable = !busy && !dirty && !studio.loading;
   const current = open && draft && drafts.some(item => item.id === draft.id && item.revision === draft.revision);
   const ready = current && editable;
   const modify = ready && draft.shared;
+  const rows = modify && draft.raw === undefined && isRecord(draft.candidate) && Array.isArray(draft.candidate.characters)
+    ? draft.candidate.characters : [];
+  const trees = rows.map(row => sheetTree(data, row));
+  const available = trees.flatMap((tree, i) => tree?.changes.length ? [i + 1] : []);
   const guard: AppControl['args'] = draft ? {
     id: {type: 'string', enum: [draft.id]},
     revision: {type: 'integer', minimum: draft.revision, maximum: draft.revision},
@@ -39,6 +47,7 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
         requestId: draft.requestId ?? null, previewFailed: !!studio.previewError,
         preview: canvas && {width: canvas.width, height: canvas.height},
         ...(draft.shared && canvas && {omitted: studio.omitted ?? []}),
+        ...(available.length > 0 && {treeRows: available}),
         file: !file ? null : draft.shared ? file : {width: file.width, height: file.height},
         ...(draft.shared && importDirectory && {importDirectory}),
       }),
@@ -77,6 +86,17 @@ export function infographicScope(studio: InfographicStudio, selectedLine: string
             throw new Error(`${issue.path || 'Document'}: ${issue.message} Expected ${issue.expected}.`);
           }
           return done(studio.commit({op: 'patch', patches}));
+        },
+      },
+      useTree: modify && available.length > 0 && {
+        label: 'Use the built-in Japanese radical and parts for one kanji card numbered in state.infographic.treeRows.',
+        args: {...guard, number: {type: 'integer', minimum: 1, maximum: rows.length}}, nativeDecision: replacement,
+        run: ({number}) => {
+          const tree = trees[number - 1];
+          if (!tree?.changes.length) throw new Error('Choose a kanji card with a local correction.');
+          return done(studio.commit({op: 'patch', patches: tree.changes.map(([field, value]) => ({
+            op: 'add', path: `/characters/${number - 1}/${field}`, value,
+          }))}));
         },
       },
       restore: modify && (!!draft.good || draft.raw !== undefined) && {
@@ -138,5 +158,6 @@ export function useInfographicControls(studio: InfographicStudio, enabled: boole
   useEffect(() => {
     if (needFolder) void getInfographicImportDirectory().then(setFolder, () => undefined);
   }, [needFolder]);
-  useAppControls(enabled ? infographicScope(studio, selectedLine, folder, createShared) : null);
+  const data = useInfographicTrees(enabled && studio.open && studio.draft?.shared ? studio.draft.candidate : undefined);
+  useAppControls(enabled ? infographicScope(studio, selectedLine, folder, createShared, data) : null);
 }

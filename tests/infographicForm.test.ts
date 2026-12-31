@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test, type TestContext} from 'node:test';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -97,6 +98,47 @@ function mount(t: TestContext, content: unknown, options: Partial<Props> = {}) {
 }
 
 const has = (elements: Element[], path: string) => elements.some(item => item.props['data-path'] === path);
+
+test('the built-in tree fixes 自 without touching notes, follows edits, supports Undo and fills new kanji', async t => {
+  const original = globalThis.fetch;
+  const paths: string[] = [];
+  globalThis.fetch = (async (path: string) => {
+    paths.push(path);
+    assert.match(path, /^\/study-data\/miteiru-radicals\/(index|structures)\.json$/);
+    return {ok: true, json: async () => JSON.parse(readFileSync('renderer/public' + path, 'utf8'))};
+  }) as typeof fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const row = {text: '自', meaning: 'self', radical: '自', components: ['自'], on: ['ジ', 'シ'], memory: 'My own cue.'};
+  const content = {kind: 'sentence', source: '自分の林', meaning: 'My own forest', characters: [row]};
+  const form = mount(t, content);
+  await flushPromises();
+  form.render();
+  assert.match(form.text(), /Character tree.*Radical 自 · 132.*Parts ㇒ \+ 目/);
+  assert.equal(form.at('/characters/0/components/0').props.value, '自');
+  assert.deepEqual(form.saves, []);
+  assert.ok(!form.dirty.includes(true));
+  form.press('Use built-in data');
+  assert.equal(form.at('/characters/0/components/0').props.value, '㇒');
+  assert.equal(form.at('/characters/0/components/1').props.value, '目');
+  assert.throws(() => form.button('Use built-in data'), /no button/);
+  form.press('Undo');
+  assert.equal(form.at('/characters/0/components/0').props.value, '自');
+  form.type('/characters/0/text', '分');
+  assert.match(form.text(), /Radical 刀 · 18.*Parts 八 \+ 刀/);
+  form.type('/characters/0/text', 'abc');
+  assert.doesNotMatch(form.text(), /Character tree/);
+  form.type('/characters/0/text', '自');
+  form.press('Use built-in data');
+  form.press('Add 林');
+  form.type('/characters/1/meaning', 'forest');
+  assert.match(form.text(), /Parts 木 \+ 木/);
+  assert.doesNotMatch(form.text(), /Radical 75/);
+  await form.save();
+  assert.deepEqual(form.saves, [{...content, characters: [
+    {...row, components: ['㇒', '目']}, {text: '林', meaning: 'forest', radical: '木', components: ['木', '木']},
+  ]}]);
+  assert.equal(paths.length, 2);
+});
 
 test('adding and editing a phrase keeps other fields and exposes a stale reading after changing languages', async t => {
   const form = mount(t, sheet);

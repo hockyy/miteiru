@@ -48,6 +48,12 @@ After `infographic.preview`, inspect `state.infographic.omitted` on shared sheet
 
 ## Read a kanji tree
 
+In the editor, expand **Character tree** on a kanji card to compare its fields with the local Japanese character explorer. **Use built-in data** fills or corrects the radical and available parts together. Choose **Undo** to revert, or **Save edits** to keep the change. Your other notes and readings stay in place. Adding a kanji from the Japanese sentence also fills available tree data. You can still edit the fields manually.
+
+For 自, the dictionary radical is 自 (132). Its drawn parts are ㇒ and 目. Listing 自 as its own part would just repeat the parent. If no reliable breakdown exists, Miteiru leaves the parts alone.
+
+On an open, shared sheet, `state.infographic.treeRows` lists the one-based card numbers with available corrections. Use `infographic.useTree` with the current `id`, `revision` and a listed `number`. This saves just those fields. Unsaved edits and malformed JSON must be handled first.
+
 The preview and AVIF use the same drawing. Start at the whole kanji and follow the branches to its visible parts. The blue part marked **Radical** is the dictionary radical. For example, the right-hand 阝 in 部 is the form of 邑 used there. The left-hand 阝 in 降 stands for 阜. If more than one part matches, as in 林, the label sits under the entire tree. A fork can group smaller shapes, as on the left of 散. Longer trees run from left to right.
 
 For an assistant, `infographic_schema` describes `characters[].radical` and `characters[].components`. Keep the full dictionary form in **Radical** and list the visible **Parts** in Japanese layout order, including repeats. For 部, use `"radical":"邑","components":["咅","阝"]`. An omitted parts list lets a verified radical use the bundled Japanese layout. A matching list alone can use the local radical index. Leave both fields out to omit the diagram. Run `infographic.preview` after saving changes, then `infographic.export` for a new file.

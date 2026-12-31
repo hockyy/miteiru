@@ -69,7 +69,7 @@
     {
       "name": "infographic_schema",
       "title": "Study Infographics content schema",
-      "description": "Read the JSON Schema for a Japanese kanji, word or sentence infographic and the JSON Pointer repair instructions for infographic.patch. Comparisons match whole expressions by sense in ja, zh-Hans, zh-Hant, yue and vi. Only Japanese has kun and on readings. Shared glyphs alone never qualify. After infographic.preview check state.infographic.omitted on shared sheets for unsupported entries or readings kept only in the draft. The preview and AVIF show verified local kanji component trees. Keep the dictionary radical separate from visible components. Images are attached separately.",
+      "description": "Read the JSON Schema for a Japanese kanji, word or sentence infographic and the JSON Pointer repair instructions for infographic.patch. Comparisons match whole expressions by sense in ja, zh-Hans, zh-Hant, yue and vi. Only Japanese has kun and on readings. Shared glyphs alone never qualify. After infographic.preview check state.infographic.omitted on shared sheets for unsupported entries or readings kept only in the draft. The preview and AVIF show verified local kanji component trees. Use infographic.useTree with a number from state.infographic.treeRows to apply a local correction. Keep the dictionary radical separate from visible components. Images are attached separately.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "annotations": {"readOnlyHint": true, "openWorldHint": false}
     },

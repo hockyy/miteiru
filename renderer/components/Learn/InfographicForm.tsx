@@ -7,12 +7,17 @@ import React from 'react';
 import {CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Undo2} from 'lucide-react';
 import {isRecord} from '../../../main/infographic/validationJson';
 import {isToolLanguage, TOOL_LANGUAGES, toolLanguageInfo} from '../../../main/language/languages';
+import {useInfographicTrees} from '../../hooks/useInfographicTrees';
+import {sheetTree} from '../../utils/infographicTree';
+import type {RadicalData} from '../../utils/radicals/data';
 import {charactersIn} from '../../utils/radicals/ids';
+import {TreeDiagram} from '../Radicals/TreeDiagram';
 import {UI_ACTION_BTN, UI_HINT_TEXT} from '../UI';
 import {Button} from '../Utils/Button';
 import {Choice, Panel, PartOf, Rows, TextField, Texts, UnknownFields, WrongValue} from './InfographicFormFields';
 import {
-  describePath, explainIssue, inSentenceOrder, schemaAt, useInfographicForm, type InfographicFormProps, type Path, type SheetForm,
+  describePath, explainIssue, inSentenceOrder, pointer, schemaAt, useInfographicForm, withValue,
+  type InfographicFormProps, type Path, type SheetForm,
 } from './InfographicFormState';
 
 export type {InfographicFormProps} from './InfographicFormState';
@@ -112,7 +117,9 @@ function Comparisons({form}: {form: SheetForm}) {
   );
 }
 
-function CharacterFields({form, at}: {form: SheetForm; at: Path}) {
+function CharacterFields({form, at, data}: {form: SheetForm; at: Path; data?: RadicalData}) {
+  const row = form.read(at);
+  const tree = sheetTree(data, row);
   return <>
     <div className="grid gap-2.5 @min-[460px]:grid-cols-[5.5rem_minmax(0,1fr)]">
       <TextField form={form} path={[...at, 'text']} label="Character" lang="ja" inputClass="text-xl"/>
@@ -127,11 +134,28 @@ function CharacterFields({form, at}: {form: SheetForm; at: Path}) {
       <TextField form={form} path={[...at, 'radical']} label="Radical" lang="ja"/>
     </div>
     <Texts form={form} path={[...at, 'components']} label="Parts" lang="ja"/>
+    {tree && data && isRecord(row) && <div className="flex flex-wrap items-start gap-2 rounded-xl bg-blue-50 p-2.5">
+      <details className="min-w-0 flex-1 basis-52 open:basis-full">
+        <summary className="cursor-pointer text-sm font-bold text-blue-900">
+          Character tree
+          <span className="ml-2 inline-flex flex-wrap items-baseline gap-x-3 font-medium">
+            {tree.analysis.radical && <span>Radical <b lang="ja" className="text-lg">{tree.fields.radical}</b> · {tree.analysis.radical.number}</span>}
+            {tree.fields.components && <span>Parts <b lang="ja" className="text-lg">{tree.fields.components.join(' + ')}</b></span>}
+          </span>
+        </summary>
+        <div className="mtree mt-2"><TreeDiagram analysis={tree.analysis} data={data} region="ja" deep={false}/></div>
+      </details>
+      {!!tree.changes.length && <button type="button" className={UI_ACTION_BTN} disabled={form.locked}
+        onClick={() => form.repair(pointer(at), {
+          label: 'Use built-in data', done: 'Updated from the character tree.',
+          draft: withValue(form.draft, at, {...row, ...Object.fromEntries(tree.changes)}),
+        })}>Use built-in data</button>}
+    </div>}
     <TextField form={form} path={[...at, 'memory']} label="Memory hook" long/>
   </>;
 }
 
-function Characters({form}: {form: SheetForm}) {
+function Characters({form, data}: {form: SheetForm; data?: RadicalData}) {
   const source = form.read(['source']);
   const rows = form.read(['characters']);
   const schema = schemaAt(['characters']);
@@ -142,16 +166,16 @@ function Characters({form}: {form: SheetForm}) {
     <Rows form={form} path={['characters']} label="Kanji" noun="kanji" empty="No kanji cards yet."
       extra={missing.map(glyph => (
         <button key={glyph} type="button" className={`${UI_ACTION_BTN} py-1.5`} disabled={form.locked}
-          onClick={() => form.add(['characters'], {text: glyph}, 'meaning')}>
+          onClick={() => form.add(['characters'], {text: glyph, ...sheetTree(data, {text: glyph})?.fields}, 'meaning')}>
           <Plus size={14} aria-hidden="true"/><span className="sr-only">Add </span><span lang="ja" className="text-sm">{glyph}</span>
         </button>
       ))}>
-      {at => <CharacterFields form={form} at={at}/>}
+      {at => <CharacterFields form={form} at={at} data={data}/>}
     </Rows>
   );
 }
 
-function Fields({form}: {form: SheetForm}) {
+function Fields({form, data}: {form: SheetForm; data?: RadicalData}) {
   const {draft} = form;
   const root = schemaAt([]);
   const unknown = isRecord(draft) && root?.type === 'object' && Object.keys(draft).some(key => !Object.hasOwn(root.properties, key));
@@ -186,7 +210,7 @@ function Fields({form}: {form: SheetForm}) {
         <TextField form={form} path={[...at, 'explanation']} label="Explanation" long/>
       </>}
     </Rows>
-    <Characters form={form}/>
+    <Characters form={form} data={data}/>
     <Panel label="Memory hook"><TextField form={form} path={['memory']} label="Memory hook" long hideLabel/></Panel>
     {unknown && <Panel label="Not used on the sheet"><UnknownFields form={form} path={[]}/></Panel>}
   </>;
@@ -256,6 +280,7 @@ function SaveBar({form}: {form: SheetForm}) {
 export function InfographicForm(props: InfographicFormProps) {
   const form = useInfographicForm(props);
   const {draft, blocked} = form;
+  const data = useInfographicTrees(blocked ? undefined : draft);
   return (
     <section ref={form.root} aria-label="Sheet content" onKeyDown={form.onKeyDown}
       className="@container min-w-0 text-blue-950 outline-none [overflow-wrap:anywhere] [&_button:enabled]:cursor-pointer [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-blue-500">
@@ -264,7 +289,7 @@ export function InfographicForm(props: InfographicFormProps) {
         <p>{blocked.path && `${describePath(blocked.path)}: `}{blocked.message} Nothing was changed.</p>
       </div> : <>
         <div className="space-y-3">
-          {draft === undefined || isRecord(draft) ? <Fields form={form}/> : <WrongValue form={form} path={[]} label="This reply isn’t a set of fields"/>}
+          {draft === undefined || isRecord(draft) ? <Fields form={form} data={data}/> : <WrongValue form={form} path={[]} label="This reply isn’t a set of fields"/>}
         </div>
         <SaveBar form={form}/>
       </>}
