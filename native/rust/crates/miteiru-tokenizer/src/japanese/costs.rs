@@ -7,6 +7,8 @@
 use super::kuromoji::Files;
 
 pub(super) const TABLE: &str = include_str!("../../data/ipadic-costs.tsv");
+/// Entries that lose to their neighbours by hand: word, reading, what they cost more.
+pub(super) const DEARER: &str = include_str!("../../data/ja-costs.txt");
 
 /// Whether an entry's features (surface, part of speech, three details, conjugation type and form,
 /// base form, reading, pronunciation) have this part of speech and reading.
@@ -68,9 +70,53 @@ pub(super) fn apply(files: &mut Files, table: &str) -> usize {
     changed
 }
 
+/// Makes the entries of `table` dearer; returns how many changed.
+pub(super) fn raise(files: &mut Files, table: &str) -> usize {
+    let mut changed = 0;
+    for line in table.lines().filter(|line| !line.starts_with('#')) {
+        let mut fields = line.split_whitespace();
+        let (Some(surface), Some(reading), Some(Ok(more))) =
+            (fields.next(), fields.next(), fields.next().map(str::parse))
+        else {
+            continue;
+        };
+        let more: i16 = more;
+        let mut ids = Vec::new();
+        files.prefixes(surface, |length, key| {
+            if length == surface.len() {
+                ids.extend_from_slice(files.known.targets(key));
+            }
+        });
+        for id in ids {
+            if files.known.feature(id).split(',').nth(8) == Some(reading) {
+                files
+                    .known
+                    .set_cost(id, files.known.cost(id).saturating_add(more));
+                changed += 1;
+            }
+        }
+    }
+    changed
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dearer_entries_are_well_formed() {
+        for line in DEARER
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            assert_eq!(fields.len(), 3, "{line}");
+            assert!(
+                fields[2].parse::<i16>().is_ok_and(|more| more > 0),
+                "{line}"
+            );
+        }
+    }
 
     #[test]
     fn the_table_is_well_formed() {

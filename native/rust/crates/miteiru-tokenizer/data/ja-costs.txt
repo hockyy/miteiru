@@ -1,0 +1,36 @@
+# Entries of IPADIC that win too easily: word, reading, how much dearer they get (src/japanese/costs.rs).
+
+# What time, not when.
+何時 イツ 6000
+# A surname, and under the tree.
+木の下 コノシタ 6000
+# Verbs hardly anyone writes, where この曲って…, 旅行代って… and 更新料って… name a song, a price and a fee.
+曲っ マガッ 6000
+代っ カワッ 4000
+料っ リョウッ 4000
+法っ ノットッ 4000
+能っ アタッ 4000
+理っ コトワッ 4000
+由っ ヨッ 4000
+# 昨日 / 干し, 対戦 / 前.
+日干し ヒボシ 4000
+戦前 センゼン 1500
+# 英語って is about a language.
+語っ カタッ 1200
+# Rare words that ordinary phrases run into: 行く / 方, すぐ / 着いちゃう, 1 / 時間 / 半, 7時 / の / 間, 一番 / 頭, 雨の / 中 / 外, ある / 時代.
+行く方 ユクカタ 8000
+着い チャクイ 8000
+間半 マナカ 8000
+時の間 トキノマ 8000
+番頭 バンガシラ 5000
+中外 チュウガイ 4000
+ある時 アルトキ 2500
+美しくも イシクモ 8000
+美しく イシク 8000
+# 表に / 出ろ, もっと / 長ければ.
+出ろ シュツロ 8000
+長けれ タケレ 8000
+# レビューを / 通した.
+通 ドオリ 6000
+# 戦 / は, not the old 戦ふ.
+戦は タタカハ 8000

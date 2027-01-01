@@ -11,6 +11,7 @@ mod readings;
 mod snapshot;
 pub mod suffix;
 mod text;
+mod words;
 
 use crate::lexicon::{ExtraWord, WordSource};
 use dictionary::{Details, Dictionary, Entry};
@@ -21,6 +22,7 @@ use lemmas::Lemmas;
 use std::collections::BTreeMap;
 use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
+use words::Words;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Token {
@@ -59,6 +61,8 @@ enum Kind {
     Normalized,
     Unknown,
     KanaAdjective,
+    /// One of the words IPADIC lacks (words.rs).
+    Listed,
     App,
     User,
 }
@@ -75,6 +79,8 @@ struct Node {
 }
 
 const NO_NODE: usize = usize::MAX;
+/// Word ids of the listed words start here, above IPADIC's.
+const LISTED: u32 = 1_000_000_000;
 
 fn short_hiragana(surface: &str) -> bool {
     surface.len() == 2 * 'あ'.len_utf8() && surface.chars().all(|c| matches!(c, 'ぁ'..='ゖ'))
@@ -132,6 +138,7 @@ impl Candidate {
 
 pub struct Tokenizer {
     dictionary: Dictionary,
+    words: Words,
     app: ExtraLexicon,
     user: ExtraLexicon,
     lemmas: Lemmas,
@@ -148,6 +155,7 @@ impl Tokenizer {
     pub fn load_with(read: impl FnMut(&str) -> Result<Vec<u8>, String>) -> Result<Self, String> {
         let mut files = Files::load(read)?;
         costs::apply(&mut files, costs::TABLE);
+        costs::raise(&mut files, costs::DEARER);
         let dictionary = Dictionary::pack(files)?;
         let entry = |word: &str, parts_of_speech: &str| {
             dictionary
@@ -177,6 +185,7 @@ impl Tokenizer {
         adjective_template: Option<u32>,
     ) -> Self {
         Self {
+            words: Words::new(&dictionary),
             dictionary,
             app: ExtraLexicon::default(),
             user: ExtraLexicon::default(),
@@ -276,7 +285,6 @@ impl Tokenizer {
             .zip(std::mem::take(&mut self.app_readings))
             .collect();
         for (surface, reading) in words {
-            // IPADIC can know a homograph of a reaction such as すこ.
             // Keep its original analysis in the lattice, too.
             if short_hiragana(&surface) || !self.has_surface(&surface) {
                 candidates
@@ -382,6 +390,16 @@ impl Tokenizer {
                 }
             });
             let known = !candidates.is_empty();
+            self.words.prefixes(tail, |length, word| {
+                candidates.push(Candidate {
+                    id: word.index,
+                    kind: Kind::Listed,
+                    end: start + length,
+                    left: word.left,
+                    right: word.right,
+                    cost: word.cost.into(),
+                });
+            });
             if matches!(character, 'ァ'..='ヶ') {
                 if let Some(word) = self.kana_adjective(text, start, group_ends[start], &candidates)
                 {
@@ -564,18 +582,28 @@ impl Tokenizer {
                 context: "名詞,一般",
                 ..Details::default()
             }
+        } else if matches!(node.kind, Kind::Listed) {
+            let (context, base, reading) = self.words.details(node.id);
+            Details {
+                context,
+                // Above all ids of IPADIC.
+                id: LISTED + node.id,
+                base,
+                reading: Some(reading.clone()),
+                pronunciation: Some(reading),
+            }
         } else {
             self.dictionary.details(node.id)
         };
         let mut fields = details.context.split(',');
         let mut field = || fields.next().unwrap_or("*").to_string();
         let basic_form = match (node.kind, details.base) {
-            (Kind::Known | Kind::Normalized | Kind::Unknown, Some(base)) => base,
+            (Kind::Known | Kind::Normalized | Kind::Unknown | Kind::Listed, Some(base)) => base,
             (Kind::Normalized, None) => normalized_prefix(surface).0,
             _ => surface.into(),
         };
         let reading = match node.kind {
-            Kind::Known | Kind::Normalized => details.reading,
+            Kind::Known | Kind::Normalized | Kind::Listed => details.reading,
             Kind::KanaAdjective => Some(format!("{}イ", surface.strip_suffix('い').unwrap())),
             Kind::App => Some(self.app_readings[node.id as usize].to_string()),
             Kind::Unknown | Kind::User => None,
@@ -602,7 +630,7 @@ impl Tokenizer {
             conjugated_form: field(),
             basic_form,
             pronunciation: match node.kind {
-                Kind::Known | Kind::Normalized => details.pronunciation,
+                Kind::Known | Kind::Normalized | Kind::Listed => details.pronunciation,
                 _ => reading.clone(),
             },
             reading,

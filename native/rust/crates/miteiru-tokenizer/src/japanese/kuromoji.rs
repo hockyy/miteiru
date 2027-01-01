@@ -98,6 +98,10 @@ impl Entries {
         self.data[offset..offset + 2].copy_from_slice(&cost.to_le_bytes());
     }
 
+    pub fn cost(&self, id: u32) -> i16 {
+        short(&self.data, id as usize + 4)
+    }
+
     pub fn targets(&self, key: usize) -> &[u32] {
         let (start, length) = self.spans.get(key).copied().unwrap_or_default();
         &self.ids[start as usize..(start + length) as usize]

@@ -178,7 +178,9 @@ impl Tokenizer {
                     }
                 }
                 let cuts = revised
-                    .then(|| revision::cuts(language, number.div_ceil(revision::BLOCK), block.as_bytes()))
+                    .then(|| {
+                        revision::cuts(language, number.div_ceil(revision::BLOCK), block.as_bytes())
+                    })
                     .flatten();
                 revised &= cuts.is_some();
                 cuts
