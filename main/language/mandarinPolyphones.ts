@@ -344,7 +344,7 @@ const surnames: Record<string, string> = {
 /** Text around a character: what the clause has before it and behind it, simplified. */
 interface Around {before: string; after: string}
 
-const stop = /[。！？!?，,；;：:、\s…~～“”"「」『』（）()《》]/u;
+const stops = new Set("。！？!?，,；;：:、 \u3000\t\n…~～“”\"「」『』（）()《》");
 
 /**
  * The clause around the characters start…end of a line. A question or exclamation mark right behind it
@@ -352,9 +352,9 @@ const stop = /[。！？!?，,；;：:、\s…~～“”"「」『』（）()《
  */
 const clauseAround = (line: readonly string[], start: number, finish: number): Around => {
   let from = start;
-  while (from > 0 && start - from < 14 && !stop.test(line[from - 1])) from--;
+  while (from > 0 && start - from < 14 && !stops.has(line[from - 1])) from--;
   let to = finish;
-  while (to < line.length && to - finish < 14 && !stop.test(line[to])) to++;
+  while (to < line.length && to - finish < 14 && !stops.has(line[to])) to++;
   const mark = to === finish && /[？?！!]/u.test(line[to] ?? "") ? line[to] : "";
   return {before: line.slice(from, start).join(""), after: line.slice(finish, to).join("") + mark};
 };

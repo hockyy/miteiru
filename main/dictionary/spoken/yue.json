@@ -385,7 +385,7 @@
   {"surface": "機鋪", "reading": "gei1 pou2", "hint": "arcade", "meaning": "An amusement arcade, also written 機舖", "example": "放學去機鋪打兩鋪吖。"},
   {"surface": "鋪頭", "reading": "pou3 tau2", "hint": "shop", "meaning": "A shop or small business, another spelling of 舖頭", "example": "嗰間鋪頭幾點開門呀？"},
   {"surface": "百幾", "reading": "baak3 gei2", "hint": "a hundred-odd", "meaning": "Somewhere over a hundred and under two hundred", "example": "呢件衫百幾蚊咋。"},
-  {"surface": "盲盒", "reading": "maang4 hap6", "hint": "blind box", "meaning": "A sealed box containing a random item from a collectible set", "example": "我買咗兩個盲盒。"},
+  {"surface": "盲盒", "reading": "maang4 hap2", "hint": "blind box", "meaning": "A sealed box containing a random item from a collectible set", "example": "我買咗兩個盲盒。"},
   {"surface": "聲沙", "reading": "seng1 saa1", "hint": "hoarse", "meaning": "Hoarse, with a rough or raspy voice", "example": "我今日有啲聲沙。"},
   {"surface": "人話", "reading": "jan4 waa2", "hint": "plain speech", "meaning": "Human speech, or words an ordinary person can understand", "example": "講人話啦，我聽唔明呀。"},
   {"surface": "喐", "reading": "juk1", "hint": "move", "meaning": "Move or touch something, also written 郁", "example": "企定定，唔好喐。"},
@@ -1006,8 +1006,9 @@
   {"surface": "賽後", "reading": "coi3 hau6", "hint": "postgame", "meaning": "After a match, postgame", "example": "你有冇睇佢個賽後訪問呀？"},
   {"surface": "陰人", "reading": "jam1 jan4", "hint": "set someone up", "meaning": "To set someone up or catch them out with a sneaky move", "example": "你又匿埋喺轉角位陰人呀？"},
   {"surface": "啞晒", "reading": "aa2 saai3", "hint": "speechless", "meaning": "To be left speechless", "example": "佢一拎張單出嚟，成班人啞晒。"},
-  {"surface": "清袋", "reading": "cing1 doi6", "hint": "cleaned out", "meaning": "To lose or spend every last bit of your money", "example": "打咗兩圈就輸到清袋。"},
+  {"surface": "清袋", "reading": "cing1 doi2", "hint": "cleaned out", "meaning": "To lose or spend every last bit of your money", "example": "打咗兩圈就輸到清袋。"},
   {"surface": "掂晒", "reading": "dim6 saai3", "hint": "all sorted", "meaning": "All sorted, everything's good to go", "example": "車同酒店呢？一早掂晒啦。"},
   {"surface": "露餡", "reading": "lou6 haam2", "hint": "give it away", "meaning": "To give the game away, let the truth slip out", "example": "你一開口就露餡，等我講啦。"},
-  {"surface": "搶位", "reading": "coeng2 wai2", "hint": "grab a spot", "meaning": "To compete for a spot or rush to grab a seat", "example": "一開門，啲人就衝入去搶位。"}
+  {"surface": "搶位", "reading": "coeng2 wai2", "hint": "grab a spot", "meaning": "To compete for a spot or rush to grab a seat", "example": "一開門，啲人就衝入去搶位。"},
+  {"surface": "阿嬤", "reading": "aa3 maa4", "hint": "grandma", "meaning": "Grandmother, or an old lady, as people say it in Taiwan. In Hong Kong it is written 阿嫲", "example": "台灣阿嬤整嘅糉好好食。"}
 ]
