@@ -118,12 +118,15 @@ export const senseLine = (sense: JmdictSense): string => sense.gloss
 export interface JapaneseCandidateQuery {
   /** The dictionary form to look up. */
   base: string;
-  /** Its kana reading, when known (for an inflected word only the surface's reading is known). */
+  /** Its kana reading, when known. */
   reading?: string;
+  /** The reading of an inflected form instead: へたすぎる is the 下手 read へた. */
+  formReading?: string;
   context: SenseContext;
 }
 
 const spelledAs = (word: JmdictWord, text: string) => word.kanji.some((kanji) => kanji.text === text);
+const startsAs = (word: JmdictWord, form: string) => word.kana.some(({text}) => text.length > 1 && form.startsWith(kanaOf(text).slice(0, -1)));
 const readAs = (word: JmdictWord, reading: string) => word.kana.some((kana) => sameKanaReading(kana.text, reading));
 
 /**
@@ -131,13 +134,13 @@ const readAs = (word: JmdictWord, reading: string) => word.kana.some((kana) => s
  * the word and read as it is read, then with a sense that fits its part of speech, then by
  * rankJapaneseMatches (exact, common, standalone, main spelling...).
  */
-export const rankJapaneseEntries = (entries: JmdictWord[], {base, reading, context}: JapaneseCandidateQuery): JmdictWord[] => {
+export const rankJapaneseEntries = (entries: JmdictWord[], {base, reading, formReading, context}: JapaneseCandidateQuery): JmdictWord[] => {
   const ranked = rankJapaneseMatches(entries, base);
   const kanaWord = isKana(base);
   const wanted = japaneseUse({surface: base, ...context});
   const score = (word: JmdictWord, order: number): number[] => {
     const spelled = kanaWord ? word.kana.some((kana) => kana.text === base || sameKanaReading(kana.text, base)) : spelledAs(word, base);
-    const read = reading ? readAs(word, reading) : false;
+    const read = reading ? readAs(word, reading) : formReading ? startsAs(word, kanaOf(formReading)) : false;
     const fits = word.sense.some((sense) => senseFitsPos(sense, context.pos ?? "") !== false);
     return [spelled && word.sense.some((sense) => fitsUse(sense, wanted)) ? 1 : 0, spelled && read ? 1 : 0, spelled ? 1 : 0, fits ? 1 : 0, -order];
   };

@@ -485,6 +485,9 @@ impl Tokenizer {
             // 小草 and 老桥 are things.
             || "草火桥橋屋店床灯燈碗杯锅鍋刀箱桌椅门門窗湖岛島虫蟲蛇鼠锁鎖伞傘帽鞋袜襪裙裤褲树樹船车車路房"
                 .contains(given)
+            // 孩子老哭 says "always".
+            || prefix == '老'
+                && "哭笑说說看喊骂罵吃喝睡忘丢丟输輸赢贏跑玩想闹鬧吵打催问問爱愛抽咳喘迟遲等找盯躲摔掉".contains(given)
         {
             return None;
         }

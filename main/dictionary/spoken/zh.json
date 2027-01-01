@@ -1610,5 +1610,6 @@
   {"surface": "卧病在床", "traditional": "臥病在床", "reading": "wo4 bing4 zai4 chuang2", "hint": "ill in bed", "meaning": "To be ill and have to stay in bed", "example": "他卧病在床好几天了。", "traditionalExample": "他臥病在床好幾天了。"},
   {"surface": "刀子嘴", "reading": "dao1 zi5 zui3", "hint": "sharp tongue", "meaning": "A sharp tongue. Said of people who talk harshly but mean well (刀子嘴，豆腐心)", "example": "她就是刀子嘴，别往心里去。", "traditionalExample": "她就是刀子嘴，別往心裡去。"},
   {"surface": "辞旧迎新", "traditional": "辭舊迎新", "reading": "ci2 jiu4 ying2 xin1", "hint": "ring in the new year", "meaning": "To say goodbye to the old year and welcome the new one", "example": "大家一起放烟花辞旧迎新。", "traditionalExample": "大家一起放煙花辭舊迎新。"},
-  {"surface": "大年", "reading": "da4 nian2", "hint": "Lunar New Year", "meaning": "The Lunar New Year, above all its first days (大年初一)", "example": "大年初二，女儿要回娘家。", "traditionalExample": "大年初二，女兒要回孃家。"}
+  {"surface": "大年", "reading": "da4 nian2", "hint": "Lunar New Year", "meaning": "The Lunar New Year, above all its first days (大年初一)", "example": "大年初二，女儿要回娘家。", "traditionalExample": "大年初二，女兒要回孃家。"},
+  {"surface": "发色", "traditional": "髮色", "reading": "fa4 se4", "hint": "hair colour", "meaning": "The colour of somebody's hair", "example": "你这个发色好适合你。", "traditionalExample": "你這個髮色好適合你。"}
 ]

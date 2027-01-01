@@ -39,7 +39,7 @@ const han = /^[\p{Script=Han}〇]+$/u;
 const numeral = /^[第零〇一二两兩三四五六七八九十百千万萬亿億几幾半多数數]+$/u;
 const grammar = /[了着著过過的地得不一在是有个個上下里裡裏来來去这這那我你他她它们們就都也很太最更把被给給跟和与與没沒]/u;
 /** What the list's rare nouns and set phrases hold when they were cut out of a sentence: 跟我来, 唱着歌, 一切都是. */
-const clause = /[了着著的這这那我你您他她它们們被把給给跟都很太最某就]/u;
+const clause = /[了着著的這这那我你您他她它们們被把給给跟都很太最某就又]/u;
 const timeWord = /[年月日周週天夜晨晚朝春夏秋冬季時时代世旬節节午]/u;
 /** Longer headwords that are a phrase rather than a word: 早知道, 站起来, 怎么办. */
 const phrase = /[未已了着著过過的地得不一在是有个個这這那我你他她它谁誰们們就都也很太最更把被给給没沒起来來去知怎什么麼哪]/u;

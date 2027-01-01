@@ -506,5 +506,7 @@
   {"surface": "ホラゲ", "reading": "ほらげ", "hint": "horror game", "meaning": "Short for ホラーゲーム, a horror game", "example": "夜中に一人でホラゲやるの怖すぎる。"},
   {"surface": "チャイラテ", "reading": "ちゃいらて", "hint": "chai latte", "meaning": "Spiced tea with milk", "example": "寒い日はチャイラテが飲みたい。"},
   {"surface": "インスタライブ", "reading": "いんすたらいぶ", "hint": "Instagram live", "meaning": "A live stream on Instagram", "example": "今夜九時からインスタライブするよ。"},
-  {"surface": "エッホエッホ", "reading": "えっほえっほ", "hint": "huff, puff", "meaning": "The sound of running or carrying something along, and a 2025 meme of a little owl that hurries to tell its mother something", "example": "エッホエッホ、荷物を運ぼう。"}
+  {"surface": "エッホエッホ", "reading": "えっほえっほ", "hint": "huff, puff", "meaning": "The sound of running or carrying something along, and a 2025 meme of a little owl that hurries to tell its mother something", "example": "エッホエッホ、荷物を運ぼう。"},
+  {"surface": "リピ", "reading": "りぴ", "hint": "on repeat", "meaning": "Playing, buying or visiting something again and again, from リピート", "example": "この曲、朝からずっとリピしてる。"},
+  {"surface": "髪色", "reading": "かみいろ", "hint": "hair colour", "meaning": "The colour of somebody's hair", "example": "髪色変えたの？すごく似合ってる。"}
 ]
