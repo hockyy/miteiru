@@ -382,7 +382,7 @@ Without `language`, a tool uses the language the learner chose in Miteiru. Each 
 | `forms` | Mandarin words | `{simplified, traditional}`. |
 | `conjugation` | inflected Japanese verbs and adjectives | `{dictionary_form, kind, ladder}`: the steps from the inflected form back to the dictionary form. |
 | `saved` | words | `new`, `learning` or `known`, from the learner's saved words. |
-| `reading_check` | words | `dictionary` when the tokenizer's reading is one the dictionary gives the word, `mismatch` when it isn't (then `dictionary_readings` lists the dictionary's), `unknown` when the dictionary doesn't have the word. |
+| `reading_check` | words | `dictionary` when the tokenizer's reading is one the dictionary gives the word, `mismatch` when it isn't (then `dictionary_readings` lists the dictionary's), `unknown` when the dictionary doesn't have the word. The tone 一 and 不 take in a line is no mismatch: `yi4 dian3` agrees with `yi1 dian3`. |
 | `gloss.via` | resolved Mandarin and Cantonese references | `{word, entry_id, relation}` identifies the headword whose senses appear in `gloss.en`. |
 
 For Cantonese, the tools interpret a CantoDict changed tone such as `dou3*2` as `dou2`. When a spoken reading still differs from the pack, `reading_check` reports `mismatch` and `dictionary_readings` preserves the pack's reading.
@@ -428,10 +428,10 @@ When a Mandarin or Cantonese token gets its English gloss from a dictionary refe
 
 ```json
 {"language":{"code":"zh-Hans","name":"Mandarin Chinese (simplified)"},"detail":"full","format":2,"text":"一点儿","tokens":[
- {"s":"一点儿","start":0,"end":3,"word":true,"pos":"word","base":"一点儿","forms":{"simplified":"一点儿","traditional":"一點兒"},
-  "reading":{"pinyin":"yì diǎn ér","pinyin_num":"yi4 dian3 er2"},"ruby":[{"base":"一","ruby":"yì"},{"base":"点","ruby":"diǎn"},{"base":"儿","ruby":"ér"}],
+ {"s":"一点儿","start":0,"end":3,"word":true,"pos":"numeral","tag":"m","base":"一点儿","forms":{"simplified":"一点儿","traditional":"一點兒"},
+  "reading":{"pinyin":"yì diǎn r","pinyin_num":"yi4 dian3 r5"},"ruby":[{"base":"一","ruby":"yì"},{"base":"点","ruby":"diǎn"},{"base":"儿","ruby":"r"}],
   "gloss":{"en":["a bit","a little","one dot","one point"],"source":"CC-CEDICT","entry_id":"981","via":{"word":"一点","entry_id":"977","relation":"erhua"}},
-  "levels":{"hsk":1},"tones":[4,3,2],"tones_dictionary":[4,3,2],"saved":"new","reading_check":"mismatch","dictionary_readings":["yi1 dian3 r5"]}]}
+  "levels":{"hsk":1},"tones":[4,3,5],"tones_dictionary":[4,3,5],"saved":"new","reading_check":"dictionary"}]}
 ```
 
 ### `analyze_text` (basic)

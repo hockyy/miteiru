@@ -217,11 +217,17 @@ const headwordFits = (entry: ChineseEntryView, {word, script}: ChineseMatch) => 
 
 const anyHeadword = (entry: ChineseEntryView, word: string) => entry.simplifiedForms.includes(word) || entry.traditionalForms.includes(word);
 
-/** Whether the entry lists the reading. */
+/**
+ * Whether the entry lists the reading. Dictionaries write 一 as yi1 and 不 as bu4 everywhere, and a line has the
+ * tone they are said with: yi4 dian3 for 一点 and bu2 cuo4 for 不错 are the listed readings.
+ */
 export const entryHasReading = (entry: ChineseEntryView, reading: string, cantonese: boolean): boolean => {
   if (!reading) return false;
   if (cantonese) return entry.jyutping.some((candidate) => comparableJyutping(candidate) === comparableJyutping(reading));
-  return entry.pinyin.some((candidate) => comparablePinyin(candidate) === comparablePinyin(reading));
+  const chars = Array.from(entry.simplified);
+  const spoken = comparablePinyin(reading).split(" ").map((syllable, i) =>
+    chars[i] === "一" && /^yi[24]$/.test(syllable) ? "yi1" : chars[i] === "不" && syllable === "bu2" ? "bu4" : syllable).join(" ");
+  return entry.pinyin.some((candidate) => comparablePinyin(candidate) === spoken || comparablePinyin(candidate) === comparablePinyin(reading));
 };
 
 // For these frequent spoken forms the longest CantoDict entry often starts

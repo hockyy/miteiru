@@ -20,7 +20,7 @@ use napi_derive::napi;
 
 /// Bumped when a function's name or shape changes, so the JS side can refuse a stale build.
 #[napi]
-pub const ADDON_API: u32 = 7;
+pub const ADDON_API: u32 = 8;
 
 static JAPANESE: LazyLock<JapaneseStore> = LazyLock::new(JapaneseStore::default);
 static CHINESE: LazyLock<JiebaStore> = LazyLock::new(JiebaStore::default);
@@ -118,9 +118,11 @@ pub fn pinyin_batch(texts: Vec<String>, simplify: bool) -> napi::Result<String> 
   serde_json::to_string(&lines).map_err(|error| failure(error.to_string()))
 }
 
+/// With `words`, each line also names the dictionary words in it that are read another way.
 #[napi]
-pub fn pinyin_readings_batch(texts: Vec<String>, symbols: bool, simplify: bool) -> Vec<String> {
-  texts.iter().map(|text| miteiru_pinyin::readings(text, symbols, simplify)).collect()
+pub fn pinyin_readings_batch(texts: Vec<String>, symbols: bool, simplify: bool, words: Option<bool>) -> Vec<String> {
+  let read = if words == Some(true) { miteiru_pinyin::readings_and_words } else { miteiru_pinyin::readings };
+  texts.iter().map(|text| read(text, symbols, simplify)).collect()
 }
 
 #[napi]

@@ -2,7 +2,7 @@ import {hanzi, setupChineseDictionary} from "../dictionary/chineseDictionaryDb";
 import {chineseLearningGloss, glossAll, queryChineseDictionary} from "./languages/learningGlosses";
 import {ipcMain} from "../../renderer/platform/backend/shims/desktop";
 import path from "path";
-import {fullPinyinBatch, pinyinReadingsBatch} from "../language/pinyin";
+import {fullPinyinBatch, linePinyin, pinyinReadingsBatch} from "../language/pinyin";
 import {jyutpingBatch} from "../language/jyutping";
 import {Jieba} from "../../renderer/platform/backend/shims/jieba";
 import {formatJyutpingReading, formatPinyinReading} from "./pinyinTones";
@@ -79,23 +79,20 @@ export class ChineseEngine {
   /**
    * Mandarin words with their pinyin. The pinyin is read for the whole text at once, not word by
    * word, so a character's reading comes from its sentence: 了 in 我吃了饭 is le, which pinyin-pro reads
-   * as liǎo when it sees 了 alone.
+   * as liǎo when it sees 了 alone. A whole word then takes the dictionary's reading, such as 局长 jú zhǎng.
    */
   async tokenizeUsingJieba(sentence: string, toneType: string) {
     const entries = await this.updateUserWords();
     const format = toneType === "symbol" ? "symbol" : "num";
-    const [segments, inContext] = await Promise.all([
-      this.jieba.cutTagged(sentence), sentencePinyin(sentence, format),
-    ]);
+    const [segments, line] = await Promise.all([this.jieba.cutTagged(sentence), linePinyin(sentence, format)]);
     const tokens = correctChineseBoundaries(segments, "zh", entries);
     const chars = tokens.flatMap(({s}) => Array.from(s));
-    const missing = [...new Set(chars.filter((char, i) => inContext[i]?.origin !== char))];
+    const inContext = Array.from(sentence);
+    const missing = [...new Set(chars.filter((char, i) => inContext[i] !== char))];
     const fallbackRows = missing.length ? await pinyinReadingsBatch(missing, format) : [];
     const fallback = new Map(missing.map((char, i) => [char, fallbackRows[i][0] ?? ""]));
-    const formatted = chars.map((char, i) => {
-      const reading = inContext[i]?.origin === char ? inContext[i].pinyin : fallback.get(char) ?? "";
-      return format === "symbol" ? reading.replace(/[05]$/, "") : formatPinyinReading(reading, toneType);
-    });
+    const show = (reading: string) => format === "symbol" ? reading.replace(/[05]$/, "") : formatPinyinReading(reading, toneType);
+    const formatted = chars.map((char, i) => show(inContext[i] === char ? line.readings[i] : fallback.get(char) ?? ""));
     let offset = 0;
 
     const result = tokens.map(({s: word, tag}) => {
@@ -115,7 +112,8 @@ export class ChineseEngine {
         }))
       };
     });
-    return this.languageCode === "zh-CN" ? joinMandarinSpoken(result, toneType) : result;
+    if (this.languageCode !== "zh-CN") return result;
+    return joinMandarinSpoken(result, toneType, line);
   }
 
   async updateUserWords() {

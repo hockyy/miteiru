@@ -1,0 +1,9 @@
+Mandarin readings for Miteiru.
+
+dictionary.tsv.zst holds the characters and phrases of pinyin-pro 3.29.3 (MIT, see LICENSE).
+
+words.tsv.zst holds words and readings of CC-CEDICT (https://www.mdbg.net/chinese/dictionary?page=cc-cedict),
+licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(https://creativecommons.org/licenses/by-sa/4.0/). Changed for Miteiru: a selection of the words, with the
+tone sandhi of 一 and 不 and without the definitions. scripts/data/buildMandarinWords.ts makes it, and the
+file itself is available under the same licence.

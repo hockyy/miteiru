@@ -138,44 +138,66 @@ function gainContext(tokens: readonly Word[], index: number) {
     || /^[赢贏获獲取]$/.test(tokens[index - 1]?.origin ?? "");
 }
 
+// Words that take a complement with 得. The word list tags many of them as nouns (气, 画) or leaves them out.
 const mannerPredicates = new Set([
-  ..."教说說跑做唱走写寫讲講学學吃睡打玩跳看听聽笑飞飛长長忙累急快好冷疼热熱过過住拍摔站读讀花贵貴饿餓困吵聊选選练練刷卖賣穿赢贏输輸变變开開",
-  "高兴", "高興", "配合", "紧张", "緊張", "腰疼", "头疼", "頭疼", "唱歌"
+  ..."教说說跑做唱走写寫讲講学學吃睡打玩跳看听聽笑飞飛长長忙累急快好冷疼热熱過过住拍摔站读讀花贵貴饿餓困吵聊选選练練刷卖賣穿赢贏输輸变變开開",
+  ..."气氣美乐樂吓嚇逗画畫弹彈拉喊叫痛冻凍渴晒曬淋烧燒烤炒煮炸切洗擦装裝考干幹演剪修整弄搞谈談记記忘醒坐躺喝吸咬骂罵夸誇问問答买買赚賺亏虧涨漲跌降升胖瘦高矮老红紅黑白香臭甜酸辣咸鹹苦亮暗脏髒乱亂烦煩慌怕羞帅帥丑醜哭闹鬧活死背抱传傳猜抓按踢扔",
+  "高兴", "高興", "配合", "紧张", "緊張", "腰疼", "头疼", "頭疼", "唱歌", "打扮", "收拾", "准备", "準備", "表现", "表現", "发挥", "發揮",
+  "恢复", "恢復", "感动", "感動", "激动", "激動", "兴奋", "興奮", "开心", "開心", "难过", "難過", "伤心", "傷心", "生气", "生氣", "无聊", "無聊",
+  "害怕", "可爱", "可愛", "漂亮", "尴尬", "尷尬", "安排", "解释", "解釋", "形容", "描述", "设计", "設計", "相处", "相處", "保存", "保养", "保養"
 ]);
 const modalLeads = new Set([
-  ..."也都还還就非可真更又这這那咱事", "可能", "恐怕", "明天", "今天", "现在", "現在", "还是", "還是",
-  "迟早", "遲早", "早晚", "大家", "这儿", "這兒", "那儿", "那兒", "早就", "事儿", "事兒", "一下", "进去", "進去"
+  ..."也都还還就非可真更又这這那咱事总總要", "可能", "恐怕", "明天", "今天", "现在", "現在", "还是", "還是",
+  "迟早", "遲早", "早晚", "大家", "这儿", "這兒", "那儿", "那兒", "早就", "事儿", "事兒", "一下", "进去", "進去",
+  "看来", "看來", "至少", "起码", "起碼", "以后", "以後", "今晚", "下次", "必须", "必須", "估计", "估計", "反正", "到时", "到時", "到时候", "到時候",
+  "最后", "最後", "一会儿", "一會兒", "待会儿", "待會兒", "周末", "週末", "晚上", "早上", "下午", "怎么", "怎麼", "平时", "平時", "出门", "出門", "上班", "吃饭", "吃飯"
 ]);
 const modalActions = new Set("先赶趕去走来來买買卖賣说說看问問听聽找学學想回给給帮幫等做上快早再要吃喝睡离離打拿开開试試向在练練有录錄换換下跟靠由往记記谢謝叫改修歇留花出多把用穿带帶起抓");
+// A degree or a result tells of the verb before it: 气得要命, 冷得发抖, 累得不行, 写得有点乱.
+const degree = /^(?:要命|要死|不行|不得了|[厉厲]害|慌|半死|[够夠][呛嗆]|[发發]抖|[极極]了|[团團]{2}[转轉]|直|很|太|真|挺|超|[这這那][么麼]|特[别別]|非常|更|最|比[较較]?|越[来來]越|跟|像|好像|如此|相[当當]|有[点點些]|不[错錯太够夠怎]|[满滿]|[连連])/;
+const stretch = /^(?:[一二两兩三四五六七八九十几幾半\d]+|好[几幾])$/;
 
 // Jieba tags all three readings as ud in common subtitles. Use the
 // neighbouring action or result before falling back to a modal reading.
+// A verb with its object can't take the 得 of a result (吃饭吃得快 repeats the verb), so 吃饭得排队 is about having to.
+const verbWithObject = /^(?:[吃做煮][饭飯]|[上下加]班|[上下开開][课課]|[上放][学學]|睡[觉覺]|起床|洗[澡手]|刷牙|[开開坐打停骑騎换換转轉上下][车車]|[买買订訂][票]|排[队隊]|看病|打[针針]|吃[药藥]|[请請]假|出差|出[门門]|回[家国國]|搬家|[结結离離]婚|[毕畢][业業]|考[试試]|[开開][会會]|[见見]面|聊天|游泳|跑步|跳舞|唱歌|喝[酒茶水]|[抽吸][烟煙]|[付花存挣掙赚賺借还還交][钱錢]|[买買][单單]|[结結][账賬帳]|理[发髮]|[报報]名|[签簽][名字]|[减減]肥|吵架|打架|道歉|[说說][话話])$/;
+
 function deRole(tokens: readonly Word[], index: number) {
   const prev = tokens[index - 1]?.origin ?? "";
   const next = tokens[index + 1]?.origin ?? "";
+  const tag = tokens[index - 1]?.part ?? "";
   if (next === "了" && gainContext(tokens, index)) return "gain";
   if (potentialResult(prev, next)) return "complement";
+  // 得不到 and 得了 are about getting something, not about having to.
+  if (/^不(?:到|[了着著])$/.test(next) && !mannerPredicates.has(prev)) return "gain";
   // The staffing and shooter senses of 补人 are both actions. In
   // 排班缺人得补人 the subject may be split into several short tokens.
   if (/^[补補]人$/.test(next)) return "must";
   if (/^[来來]$/.test(next)) {
     if (/^(?:应付|應付|[进進]|[过過]|上|下|回|出|忙|合|[谈談]|聊|处|處|做|相处|相處|算|看|[听聽]|吃)$/.test(prev)) return "complement";
-    if (/^nr/.test(tokens[index - 1]?.part ?? "")) return "must";
+    if (/^nr/.test(tag)) return "must";
   }
   if (/^[厉厲]害$/.test(next) && /(?:疼|痛|咳|咳嗽|喘|卡|哭|笑|[闹鬧]|抖|晃|冷|[热熱]|[烧燒])$/.test(prev)) return "complement";
   if (prev === "卡" && /^(不行|很|要命|动不了|動不了)/.test(next)) return "complement";
   if (next === "第" && /^[个個]$/.test(tokens[index + 3]?.origin ?? "")) return "must";
-  if (/^(?:[奖獎]|分|第[一二三四五六七八九十]+名|第一|第|高分|零分|[胜勝]|[钱錢]|病|感冒|冠军|冠軍|[满滿]分|[好坏壞][处處])$/.test(next)
+  const lead = pronoun.test(prev) || modalLeads.has(prev) || /^[这這那每]次$/.test(prev) || !prev || /^[\p{P}\s]/u.test(prev);
+  // 这得三天 and 得花一百块 say what is needed.
+  if (stretch.test(next) && /^(?:[个個]?(?:小[时時]|[钟鐘][头頭]|月|星期|[礼禮]拜)|天|年|分[钟鐘]|[周週]|[块塊]|元|[万萬]|千|百)/.test(tokens[index + 2]?.origin ?? "")
+      && !/^[过過]$/.test(prev)) return "must";
+  if (/^(?:[奖獎]|分|第[一二三四五六七八九十]+名|第一|第|高分|零分|[胜勝]|[钱錢]|病|感冒|冠军|冠軍|[满滿]分|[好坏壞][处處]|.{0,4}[病癌症炎]|流感|新冠|[意逞]|[利救势勢体體])$/.test(next)
       || next === "了" && (pronoun.test(prev) || !prev)) return "gain";
   if (mannerPredicates.has(prev) || /^(?:[处處]|相[处處])$/.test(prev)) return "complement";
-  const subject = pronoun.test(prev) || modalLeads.has(prev) || /^[这這那每]次$/.test(prev) || !prev || /^[\p{P}\s]/u.test(prev)
-    || /^n/.test(tokens[index - 1]?.part ?? "");
+  if (verbWithObject.test(prev) && !degree.test(next)) return "must";
+  // One syllable with a verb's or an adjective's tag takes the complement. 吃饭得排队 has the verb with its object.
+  if (!lead && (prev.length === 1 && /^[vaz]/.test(tag) && !/^(?:[会會能想敢肯该該需愿願是有在])$/.test(prev)
+      || /^(?:a|z|i)/.test(tag) || degree.test(next) && /^(?:v|l|n)/.test(tag) && prev.length > 1 && !/^n/.test(tag))) return "complement";
+  const subject = lead || /^n/.test(tag);
   // Allow a separated verb or a compound starting with one, e.g. 你得问问,
   // 你得赶紧走. Don't change 得罪, 得意 or any other complete word.
-  const action = modalActions.has(next[0]) || /^v/.test(tokens[index + 1]?.part ?? "")
-    || /^(?:[组組][队隊]|[联聯][网網]|[决決]定|当面|當面|反[过過]|相信|[认認][识識]|工作|休息|注意|努力|小心|重[新来來]|好好|累倒)/.test(next);
-  if (action && (subject || /^(?:先|[组組][队隊]|有人|有[点點]|早[点點]|[换換]掉|[录錄]下|[联聯][网網])/.test(next))) return "must";
-  if (/^(?:很好|很快|[这這那][么麼]|怎[么麼][样樣]|不[错錯]|太|真|很|[够夠]|特别|特別|[极極]了)/.test(next)) return "complement";
+  const action = modalActions.has(next[0]) || /^[vdp]/.test(tokens[index + 1]?.part ?? "")
+    || /^(?:[组組][队隊]|[联聯][网網]|[决決]定|当面|當面|反[过過]|相信|[认認][识識]|工作|休息|注意|努力|小心|重[新来來]|好好|累倒|批|趁|自己|一直|一起|[马馬]上|立刻|尽|盡|[亲親]自|被|[让讓]|加|[减減]|[戒睡]|交|付|[还還]|送|[写寫])/.test(next);
+  if (action && (subject || /^v/.test(tag) || /^(?:先|[组組][队隊]|有人|有[点點]|早[点點]|[换換]掉|[录錄]下|[联聯][网網])/.test(next))) return "must";
+  if (degree.test(next) || /^(?:很好|很快|怎[么麼][样樣])/.test(next)) return "complement";
 }
 
 // 一撇一捺 describes handwriting. Keep normal readings of verbs like
@@ -758,7 +780,7 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
     case "全场": case "全場":
       if (/^(?:打?[一二三四五六七八九\d]{1,2}折|打折|半[价價]|[优優]惠)/.test(tokens.slice(index + 1, index + 5).map(t => t.origin).join(""))) return "storewide";
       break;
-    case "地": if (adverbialDe(previous, tokens[index]?.part)) return "manner"; break;
+    case "地": if (adverbialDe(previous, tokens[index]?.part, next, tokens[index - 1]?.part)) return "manner"; break;
     case "站":
       if (quantity.test(previous) || /^(?:上|下|哪|本站|每|到|本|下一|上一)$/.test(previous)) return "stop";
       if (pronoun.test(previous) || /^(?:[别別]|先|都|一直|正|[还還]|只能|[请請])$/.test(previous)
@@ -1492,7 +1514,7 @@ export function mandarinReading(tokens: readonly Word[], index: number) {
   if (/^好[处處]$/.test(word) && mandarinUsage(tokens, index) === "easy") return "hao3 chu3";
   if (word === "切" && (/^(?:[菜水果肉葱蔥瓜片丝絲块塊碎开開成]|蛋糕|西瓜|苹果|蘋果|洋葱|洋蔥|土豆|面包|麵包|一半|一下|换|換)/.test(next)
       || /^[点點]$/.test(next) && cutFood.test(tokens[index + 2]?.origin ?? ""))) return "qie1";
-  if (word === "地" && adverbialDe(previous, tokens[index].part)) return "de5";
+  if (word === "地" && adverbialDe(previous, tokens[index].part, next, tokens[index - 1]?.part)) return "de5";
   if (/^穿[着著]$/.test(word)) return "chuan1 zhuo2";
   if (/^[着著]手$/.test(word)) return "zhuo2 shou3";
   if (/^[着著]急$/.test(word)) return "zhao2 ji2";
