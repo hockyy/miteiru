@@ -161,8 +161,8 @@ impl Tokenizer {
         let mut lexical_candidates = BTreeMap::<String, usize>::new();
         let mut block = String::new();
         let mut number = 0usize;
-        let mut revised = language == Language::Mandarin;
-        let mut added = revision::Added::default();
+        let mut revised = true;
+        let mut added = None;
         let mut total = None;
         loop {
             // The list itself in blocks, then the words Miteiru adds to it.
@@ -178,12 +178,14 @@ impl Tokenizer {
                     }
                 }
                 let cuts = revised
-                    .then(|| revision::cuts(number.div_ceil(revision::BLOCK), block.as_bytes()))
+                    .then(|| revision::cuts(language, number.div_ceil(revision::BLOCK), block.as_bytes()))
                     .flatten();
                 revised &= cuts.is_some();
                 cuts
             } else {
-                added.read(&mut block)?;
+                added
+                    .get_or_insert_with(|| revision::Added::new(language))
+                    .read(&mut block)?;
                 None
             };
             if block.is_empty() {

@@ -30,7 +30,7 @@ Missing app headwords have no corpus counts. Their pseudo-frequency is the count
 
 Saved AI and manual words use that same base-derived competition cost with 4× and 64× odds margins respectively; manual entries win more readily. These margins encode source priority, not fabricated frequency observations. Their readings and meanings remain outside Rust. All enabled, non-suppressed user words are replaced atomically in a separate light trie; the immutable base and app tries are shared by `Arc`. Disable/removal/revision changes therefore need no base reload. Invalid updates leave the old tokenizer intact. Mandarin/Cantonese pass the whole line through this route, then exact saved-word tokens use `userDictionaryToken`; Vietnamese retains its fragmenting pre-pass.
 
-## Corrections to the Mandarin list
+## Corrections to the word lists
 
 The Mandarin pack carries jieba's list from 2012. No dictionary explains 230,000 of its 584,000 entries (批作业, 铺满, 长江大桥), and it lacks words of today (微信, 淡定) and many Traditional forms (群眾, 家裡). [`revision.rs`](../native/rust/crates/miteiru-tokenizer/src/chinese/revision.rs) corrects it while the list loads, so the installed packs stay as they are:
 
@@ -47,7 +47,9 @@ cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node
 bun scripts/eval/languageGaps.ts scores
 ```
 
-On the gold sets this moved F1 from 95.99 to 96.58 (Hans dev), 96.11 to 96.91 (Hans test), 96.29 to 96.87 (Hant dev) and 96.23 to 97.24 (Hant test), and exact lines from 79, 81, 79 and 77 to 87, 92, 85 and 88 of 150. Only dev lines were read while tuning. Loading the list went from 165 to 145 ms.
+The Cantonese list is small: 35,000 words, and CantoDict has 44,600 more that it cuts apart (水果, 落班, 開學). [`buildCantoneseList.ts`](../scripts/data/buildCantoneseList.ts) adds 28,700 of them in the same way, and [`cantoneseWords.txt`](../scripts/data/cantoneseWords.txt) holds the reviewed ones. CantoDict also lists phrases, so a pair of characters needs the Mandarin list as a second witness, and a character that works alone in most sentences (食, 好, 有) needs a review. F1 went from 97.85 to 98.22 on dev and from 97.20 to 97.52 on test, and exact lines from 107 to 113 and from 89 to 93 of 150.
+
+For Mandarin, on the gold sets this moved F1 from 95.99 to 96.58 (Hans dev), 96.11 to 96.91 (Hans test), 96.29 to 96.87 (Hant dev) and 96.23 to 97.24 (Hant test), and exact lines from 79, 81, 79 and 77 to 87, 92, 85 and 88 of 150. Only dev lines were read while tuning. Loading the list went from 165 to 145 ms.
 
 ## Runtime headwords
 
