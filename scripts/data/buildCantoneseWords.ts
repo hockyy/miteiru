@@ -31,7 +31,7 @@ const spoken: Record<string, string> = {
   請問: "cing2 man6", 請假: "cing2 gaa3", 請勿: "cing2 mat6", 請稍候: "cing2 saau2 hau6",
   睇下: "tai2 haa5", 睇吓: "tai2 haa5", 紙片: "zi2 pin3", 層樓: "cang4 lau2", 間房: "gaan1 fong2", 上菜: "soeng5 coi3", 牙縫: "ngaa4 fung6", 門縫: "mun4 fung6", 麻雀牌: "maa4 zoek2 paai2",
   這些: "ze5 se1", 這樣: "ze5 joeng6", 這裏: "ze5 leoi5", 這裡: "ze5 leoi5", 這麼: "ze5 mo1", 這般: "ze5 bun1",
-  學長: "hok6 zoeng2", 叱咤: "cik1 zaa3", 慢慢行: "maan6 maan2 haang4", 彩蛋: "coi2 daan2", 吃飯: "hek3 faan6", 家婆: "gaa1 po2",
+  玩樂: "waan4 lok6", 學長: "hok6 zoeng2", 叱咤: "cik1 zaa3", 慢慢行: "maan6 maan2 haang4", 彩蛋: "coi2 daan2", 吃飯: "hek3 faan6", 家婆: "gaa1 po2",
   知識產權: "zi1 sik1 caan2 kyun4", 知識份子: "zi1 sik1 fan6 zi2", 知識分子: "zi1 sik1 fan6 zi2",
   孤零零: "gu1 ling4 ling4", 一刻: "jat1 hak1", 此刻: "ci2 hak1",
   上邊: "soeng6 bin6", 下邊: "haa6 bin6", 出面: "ceot1 min6", 慢慢嚟: "maan6 maan2 lai4", 慢慢: "maan6 maan2"

@@ -110,3 +110,13 @@ export const asTyped = <T extends Written>(tokens: T[], line: string): T[] => {
 /** What the rules for use look at: every token as it is usually written. */
 export const asUsual = <T extends Written>(tokens: readonly T[]): readonly T[] =>
   tokens.some((token) => token.basicForm) ? tokens.map((token) => token.basicForm ? {...token, origin: token.basicForm} : token) : tokens;
+
+/** The commonest characters that only Simplified Chinese writes. A line of any length has one. */
+const SIMPLIFIED = new RegExp(`[${"国这为个会们来时对发说学与过现开经还动吗业进机当关实长样间区电从问种员点将产无场应题资计给让两该东数认结总务话统战设军见变报爱论组权选议运车记决联视处门导传术强号图规亚领际单头尔达队历书马党带"
+  + "办觉义级师专类约团参调请乐许确气难证称语线条则济价标举争续备观华质钱费转较众风创织却亲识离欢护连节获项张构声农边医写赛装谁杀击职属试须态县纪复戏显维责买环极协断验终远够独习营岁评随错继预闻妈兰"
+  + "热艺严仅录势满优兴绝负谢简欧画帮积虽读伤频监飞尽刚讲苏谈诉剧湾编双围愿红轻压状险适担层卫财园络奖阳执测审铁换银养岛择紧韩汉亿检馆销购坚讨镇药陆纳宝脑乡坏细拥卖载钟临释货龙恶败奥弹减输码访筑训胜"
+  + "疗异阶劳厂词额楼补杂练妇届课乱软圣误梦顾页遗礼签枪础毕币讯稳宁辑块灵怀伦扩脸鲜贵摄库鱼轮顿旧寻综顺庆丽竞虑违挥归骗诺献针饭惊谓敌渐损弃阅绍厅诗笔萨汇贝译启树赢贸泽宪毁顶丝静赶闭纸荣桥订陈灭绿宫"
+  + "盖谋盘贴赞绩乌键鸡狱励链纽夺灾废烟辆莱驻麦残触隐册坛宾迹阴纷恋纯镜罚阵暂伟径抢档贫惯仪蓝烧奋疯缩矿袭彻宽虚询辖潜叶烦墙刘贷忆诚倾赚爷览灯锁拟舰邮摆钢胁侧扬贡缘净圆缓详迁齐扰绪赏债娱诸孙涨饮荐趋"}]`);
+
+/** Whether a line is typed in Simplified Chinese, as in Guangzhou: 你去边度. CantoDict and its words are in Traditional. */
+export const isSimplified = (line: string): boolean => SIMPLIFIED.test(line);
