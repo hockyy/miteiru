@@ -85,11 +85,14 @@ const subtitleLanguageSupportByLang: Record<string, SubtitleLanguageSupport> = {
   },
   [languageCodes.cantonese]: {
     ...surfaceFormSupport("learningGlossesChinese"),
-    lookup: ({origin}, tokens, index = 0) => {
-      if (!origin) return null;
-      if (tokens?.[index] && /^[A-Za-z]+$/.test(origin) && !cantoneseLoanContext(tokens, index)) return null;
+    frequencyKey: (token) => token.basicForm || token.origin,
+    // 左 typed for 咗 is looked up as 咗.
+    lookup: ({origin, basicForm}, tokens, index = 0) => {
+      const target = basicForm || origin;
+      if (!target) return null;
+      if (tokens?.[index] && /^[A-Za-z]+$/.test(target) && !cantoneseLoanContext(tokens, index)) return null;
       const usage = tokens && cantoneseUsage(tokens, index);
-      return usage ? {target: origin, usage} : {target: origin};
+      return usage ? {target, usage} : {target};
     }
   },
   [languageCodes.vietnamese]: surfaceFormSupport("learningGlossesVietnamese")

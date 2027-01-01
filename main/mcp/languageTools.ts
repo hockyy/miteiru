@@ -12,7 +12,7 @@ import {cantoneseUsage} from "../language/cantoneseUsage";
 import {mandarinUsage} from "../language/mandarinUsage";
 import {COUNTED, entriesByHint, sensesByHint, type SenseHint} from "../language/hintedSenses";
 import {cantoneseSenseHint, mandarinSenseHint} from "../dictionary/learningHints";
-import {spokenHint} from "../dictionary/spoken";
+import {CEDICT_PREFIX, spokenHint} from "../dictionary/spoken";
 import {spokenDefinition} from "../dictionary/studyPacks";
 import {japaneseRuby, chineseRuby, type RubySegment} from "../language/japaneseRuby";
 import {japaneseUse} from "../language/japaneseUses";
@@ -217,7 +217,7 @@ const chineseEntries = (db: DictionaryDb, word: string, cantonese: boolean): Pro
 };
 
 const dictionarySource = (entry: {id: string} | undefined, fallback: string) =>
-  entry?.id.startsWith("miteiru:") ? "Miteiru" : fallback;
+  entry?.id.startsWith("miteiru:") ? "Miteiru" : entry?.id.startsWith(CEDICT_PREFIX) ? "CC-CEDICT" : fallback;
 
 // ---- Building blocks ---------------------------------------------------------------------------------
 
@@ -257,6 +257,9 @@ const senseHint = (word: string, usage: string | undefined, entry: ChineseEntryV
 });
 
 const COUNT = /^(?:[零〇一二两兩三四五六七八九十廿卅百千万萬几幾半每数數]+|[0-9０-９]+)$/u;
+/** 二百八十八, and the 阿明 that no dictionary has. */
+const WRITTEN_NUMBER = /^[零〇一二兩两三四五六七八九十廿卅百千萬万億亿幾几]{2,}$/u;
+const NICKNAME = /^阿\p{Script=Han}$/u;
 const POINTING = /^[这這那哪呢嗰]$/u;
 
 /** Whether a number stands in front, or 这 and a noun around it: 三[扇]窗, 这[扇]窗. */
@@ -487,9 +490,11 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
 
     let ranked: ChineseEntryView[] = [];
     let all: ChineseEntryView[] = [];
-    const match = {word: piece.s, script: info.script ?? "traditional", reading: readingText, cantonese, usage} as const;
+    // 左 typed for 咗 has the meaning of 咗.
+    const word = wordKey(token);
+    const match = {word, script: info.script ?? "traditional", reading: readingText, cantonese, usage} as const;
     if (db && !user) {
-      all = await chineseEntries(db, piece.s, cantonese);
+      all = await chineseEntries(db, word, cantonese);
       ranked = rankedByUse(all, match, usage);
     }
     const entry = ranked[0];
@@ -515,18 +520,18 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       : {pinyin: numbered.map(pinyinMarked).join(" "), pinyin_num: readingText};
     return {
       s: piece.s, start: piece.start, end: piece.end, word: true,
-      pos: user ? "noun" : chinesePos(token.part, cantonese),
+      pos: user ? "noun" : WRITTEN_NUMBER.test(piece.s) ? "numeral" : !entry && NICKNAME.test(piece.s) ? "proper_noun" : chinesePos(token.part, cantonese),
       ...(token.part ? {tag: token.part} : {}),
-      base: piece.s,
+      base: word,
       // The word in the other script (Mandarin only: CantoDict's simplified column is sparse and Cantonese is written traditional).
       ...(entry && !cantonese && entry.simplified && entry.traditional ? {forms: {simplified: entry.simplified, traditional: entry.traditional}} : {}),
       ...(readingText ? {reading} : {}),
       ruby: chineseRuby(parts.map((part) => ({main: part.main, reading: cantonese ? part.reading : pinyinMarked(pinyinNumbered(part.reading))}))),
-      gloss: user ? userGloss(user) : entry ? chineseGloss(entry, cantonese ? "CantoDict" : "CC-CEDICT", ranked.slice(1), resolved, senseHint(piece.s, usage, entry, cantonese)) : null,
+      gloss: user ? userGloss(user) : entry ? chineseGloss(entry, cantonese ? "CantoDict" : "CC-CEDICT", ranked.slice(1), resolved, senseHint(word, usage, entry, cantonese)) : null,
       levels: {...(typeof hsk === "number" ? {hsk} : {})},
       ...(tones.some((tone) => tone !== null) ? {tones} : {}),
       ...(!cantonese && numbered.length ? {tones_dictionary: numbered.map((syllable) => numberedTone(syllable, 5))} : {}),
-      saved: savedLevelName(levelOf(context.saved, piece.s)),
+      saved: savedLevelName(levelOf(context.saved, word)),
       reading_check: readingCheck,
       ...(dictionaryReadings ? {dictionary_readings: dictionaryReadings} : {})
     };

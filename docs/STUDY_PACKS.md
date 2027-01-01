@@ -192,9 +192,9 @@ Miteiru contributors wrote AI-assisted teaching notes and examples for
 these packs. The notes are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The spoken supplement is available under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), except for its `vi.words`: these
-are entries of [Wiktionary](https://en.wiktionary.org/wiki/Category:Vietnamese_lemmas), extracted by
-[kaikki.org](https://kaikki.org/dictionary/Vietnamese/) and shortened, and stay under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), except for two lists. Its
+`yue.words` are entries of [CC-CEDICT](https://cc-cedict.org/), shortened, and its `vi.words` are entries of [Wiktionary](https://en.wiktionary.org/wiki/Category:Vietnamese_lemmas), extracted by
+[kaikki.org](https://kaikki.org/dictionary/Vietnamese/) and shortened. Both stay under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Credit Miteiru contributors, link the applicable licence and identify
 changes when adapting the material. The core dictionaries, grammar catalogue

@@ -1,6 +1,6 @@
 import type {ChineseEntry} from "./chineseDictionaryDb";
 import type {JmdictWord} from "./jmdictDb";
-import {spokenDefinition} from "./studyPacks";
+import {cantoneseWords, spokenDefinition} from "./studyPacks";
 import {jyutpingReadings} from "../language/jyutpingReading";
 import {comparablePinyin} from "../language/readings";
 export {cantoneseSpoken, japaneseSpoken, mandarinSpoken} from "./studyPacks";
@@ -36,6 +36,8 @@ export interface SpokenEntry {
 const JA_PREFIX = "miteiru:ja:";
 const YUE_PREFIX = "miteiru:yue:";
 const ZH_PREFIX = "miteiru:zh:";
+/** A Cantonese word that only CC-CEDICT explains. */
+export const CEDICT_PREFIX = "cedict:yue:";
 
 // A reviewed everyday sense can share a reading with several uncommon
 // senses. Keep it ahead of those even if the base entry has more glosses.
@@ -93,7 +95,10 @@ function missingChineseSense(entries: ChineseEntry[], row: SpokenEntry, keywords
 export const withChineseSpoken = (entries: ChineseEntry[], query: string, languageCode: string): ChineseEntry[] => {
   const cantonese = languageCode === "yue";
   const row = cantonese ? spokenDefinition("yue", query) : languageCode === "zh-CN" && spokenDefinition("zh", query);
-  if (!row) return entries;
+  if (!row) {
+    const word = cantonese && !entries.some(entry => entry.content === query || entry.simplified === query) ? cantoneseWords.get(query) : undefined;
+    return word ? [...entries, {id: CEDICT_PREFIX + query, content: query, jyutping: word.reading, meaning: word.meaning.split("; ")}] : entries;
+  }
   const exact = entries.filter(entry => entry.content === query || entry.simplified === query);
   if (exact.length && row.senseKeywords) {
     if (!missingChineseSense(exact, row, row.senseKeywords, cantonese)) return entries;
