@@ -197,6 +197,7 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                         | "分の"
                         | "二分"
                         | "十分"
+                        | "外出"
                 ),
                 "副詞" => matches!(t.surface_form.as_str(), "しかして" | "実は"),
                 "接続詞" => t.surface_form == "実は",
@@ -234,6 +235,25 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                 if first.reading.as_deref() == Some("ニダン") && first.pos_detail_1 == "一般" =>
             {
                 &[("二", "名詞", "ニ"), ("段", "名詞", "ダン")]
+            }
+            // 寒くて外出たくない: to go outside. An outing would be 外出したくない.
+            "外出"
+                if matches!(
+                    next,
+                    "た" | "たい"
+                        | "たく"
+                        | "て"
+                        | "たら"
+                        | "ない"
+                        | "なく"
+                        | "なかっ"
+                        | "ら"
+                        | "られ"
+                        | "れ"
+                        | "よう"
+                ) =>
+            {
+                &[("外", "名詞", "ソト"), ("出", "動詞", "デ")]
             }
             // 20分の電車, but 3分の1 stays a fraction.
             "分の" if !following.first().is_some_and(is_number) => {
