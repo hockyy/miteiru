@@ -1,3 +1,4 @@
+import {japaneseUse, type JapaneseLineContext, type JapaneseUse} from "./japaneseUses";
 import {isKana, toHiragana} from "./wanakana";
 import type {JmdictSense, JmdictWord} from "../dictionary/jmdictDb";
 import {rankJapaneseMatches, sameKanaReading} from "../handler/languages/learningGlosses";
@@ -69,16 +70,15 @@ const PARTICLE_USES: Record<string, Array<[RegExp, RegExp]>> = {
 
 const senseText = (sense: JmdictSense) => [...sense.gloss.map((gloss) => gloss.text), ...sense.info].join("; ");
 
-export interface SenseContext {
-  /** The tokenizer's part of speech: an IPADIC tag such as 助詞-格助詞-一般. */
-  pos?: string;
+/** `pos` is the tokenizer's: an IPADIC tag such as 助詞-格助詞-一般. */
+export interface SenseContext extends JapaneseLineContext {
   /** The word ends its sentence (only punctuation or nothing follows). */
   sentenceEnd?: boolean;
-  /** The word as written in the line, for the particle rules. */
-  surface?: string;
 }
 
-const scoreSense = (sense: JmdictSense, index: number, context: SenseContext): number[] => {
+const fitsUse = (sense: JmdictSense, use: JapaneseUse | undefined) => Boolean(use && sense.gloss[0] && use.gloss.test(sense.gloss[0].text));
+
+const scoreSense = (sense: JmdictSense, index: number, context: SenseContext, wanted: JapaneseUse | undefined): number[] => {
   const text = senseText(sense);
   const particleRules = context.surface ? PARTICLE_USES[context.surface] ?? [] : [];
   const use = particleRules.find(([pattern]) => pattern.test(context.pos ?? ""));
@@ -86,6 +86,7 @@ const scoreSense = (sense: JmdictSense, index: number, context: SenseContext): n
   const position = context.sentenceEnd === undefined || !/sentence end|non-final clause/.test(info) ? 0
     : (context.sentenceEnd ? /sentence end/.test(info) : /non-final clause/.test(info)) ? 1 : -1;
   return [
+    fitsUse(sense, wanted) ? 1 : 0,
     senseFitsPos(sense, context.pos ?? "") === false ? 0 : 1,
     use ? (use[1].test(text) ? 1 : 0) : 0,
     position,
@@ -100,10 +101,13 @@ const compareScores = (a: number[], b: number[]) => {
 };
 
 /** The entry's senses, the one that fits the context best first; the rest keep JMdict's order. */
-export const rankSenses = (entry: JmdictWord, context: SenseContext): JmdictSense[] => entry.sense
-  .map((sense, index) => ({sense, score: scoreSense(sense, index, context)}))
-  .sort((a, b) => compareScores(a.score, b.score))
-  .map(({sense}) => sense);
+export const rankSenses = (entry: JmdictWord, context: SenseContext): JmdictSense[] => {
+  const wanted = japaneseUse(context);
+  return entry.sense
+    .map((sense, index) => ({sense, score: scoreSense(sense, index, context, wanted)}))
+    .sort((a, b) => compareScores(a.score, b.score))
+    .map(({sense}) => sense);
+};
 
 /** The sense as one gloss line: its glosses joined, without parenthesised notes. */
 export const senseLine = (sense: JmdictSense): string => sense.gloss
@@ -130,11 +134,12 @@ const readAs = (word: JmdictWord, reading: string) => word.kana.some((kana) => s
 export const rankJapaneseEntries = (entries: JmdictWord[], {base, reading, context}: JapaneseCandidateQuery): JmdictWord[] => {
   const ranked = rankJapaneseMatches(entries, base);
   const kanaWord = isKana(base);
+  const wanted = japaneseUse({surface: base, ...context});
   const score = (word: JmdictWord, order: number): number[] => {
     const spelled = kanaWord ? word.kana.some((kana) => kana.text === base || sameKanaReading(kana.text, base)) : spelledAs(word, base);
     const read = reading ? readAs(word, reading) : false;
     const fits = word.sense.some((sense) => senseFitsPos(sense, context.pos ?? "") !== false);
-    return [spelled && read ? 1 : 0, spelled ? 1 : 0, fits ? 1 : 0, -order];
+    return [spelled && word.sense.some((sense) => fitsUse(sense, wanted)) ? 1 : 0, spelled && read ? 1 : 0, spelled ? 1 : 0, fits ? 1 : 0, -order];
   };
   return ranked
     .map((word, order) => ({word, score: score(word, order)}))

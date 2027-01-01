@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import {root} from "../eval/engines";
+import {spokenSource} from "./spokenSource";
 
 const HAN = /[\p{Script=Han}々〆]/u;
 const assets = path.join(root, "renderer/public/language-assets/japanese/dict");
@@ -126,14 +127,25 @@ const EVERYDAY_USES = new Set(["sl", "net-sl", "col", "joc", "fam", "vulg"]);
 
 const katakana = (kana: string) => kana.replace(/[ぁ-ゖ]/gu, (char) => String.fromCharCode(char.charCodeAt(0) + 0x60));
 
+const KANA = /^[ぁ-ゖァ-ヺー]+$/u;
+const KATAKANA = /^[ァ-ヺー]{3,}$/u;
+
+/** Headwords with a kanji in them, and the words people write in kana. */
 const headwords = () => {
   const dictionary = JSON.parse(fs.readFileSync(path.join(assets, "jmdict.json"), "utf8"));
-  const found = new Map<string, Headword>();
+  const found = new Map<string, Headword>(), kana = new Map<string, Headword>();
   for (const entry of dictionary.words) {
     const of = (field: string): string[] => entry.sense.flatMap((sense: any) => sense[field] ?? []);
     const pos = of("partOfSpeech");
     const everyday = of("misc").some((use) => EVERYDAY_USES.has(use)) || of("field").some((field) => EVERYDAY_FIELDS.has(field));
     const old = of("misc").length > 0 && entry.sense.every((sense: any) => sense.misc.some((use: string) => /^(arch|obs|hist|rare|dated)$/.test(use)));
+    for (const form of !old && (!entry.kanji.length || of("misc").includes("uk")) ? entry.kana : []) {
+      const word: string = form.text;
+      if (!KANA.test(word) || word.length > 14 || form.tags.some((tag: string) => /^[sior]k$/.test(tag))) continue;
+      const known = kana.get(word);
+      if (!known) kana.set(word, {word, readings: [katakana(word)], pos: new Set(pos), common: form.common, everyday, odd: false, seen: 0});
+      else if (form.common && !known.common) Object.assign(known, {pos: new Set(pos), common: true, everyday: known.everyday || everyday});
+    }
     for (const form of entry.kanji) {
       const word: string = form.text;
       if (!HAN.test(word) || word.length < 2 || word.length > 12) continue;
@@ -153,17 +165,28 @@ const headwords = () => {
       }
     }
   }
-  return found;
+  return {found, kana};
 };
 
 /** Counts each headword where no longer headword covers it: 生日 inside 誕生日 is no use of 生日. */
-const count = (found: Map<string, Headword>, files: string[]) => {
+const count = (found: Map<string, Headword>, kana: Map<string, Headword>, adjectives: Map<string, number>, files: string[]) => {
   const starts = new Map<string, number>();
   for (const word of found.keys()) starts.set(word.slice(0, 2), Math.max(starts.get(word.slice(0, 2)) ?? 0, word.length));
   for (const file of files) {
     const bytes = fs.readFileSync(file);
     for (const row of (file.endsWith(".gz") ? zlib.gunzipSync(bytes) : bytes).toString("utf8").split("\n")) {
       const line = row.slice(row.lastIndexOf("\t") + 1).replaceAll(" ", "");
+      for (let end = line.indexOf("い", 1); end > 0; end = line.indexOf("い", end + 1)) {
+        for (let length = 2; length <= 7 && length <= end + 1; length++) {
+          const plain = line.slice(end + 1 - length, end + 1), seen = adjectives.get(plain);
+          if (seen !== undefined) adjectives.set(plain, seen + 1);
+        }
+      }
+      // A katakana word counts where it stands alone: レンジャー, and not the コンビニ of コンビニエンス.
+      for (const [run] of line.matchAll(/[ァ-ヺー]{3,}/gu)) {
+        const word = kana.get(run);
+        if (word) word.seen++;
+      }
       for (let at = 0, covered = 0; at < line.length - 1; at++) {
         for (let length = Math.min(starts.get(line.slice(at, at + 2)) ?? 0, line.length - at); length >= 2; length--) {
           const word = found.get(line.slice(at, at + length));
@@ -193,10 +216,23 @@ const verbs = (stem: string) => {
 
 interface Listed {word: string; reading: string; kind: string; left: number; right: number; cost: number; seen: number; pieces: string}
 
-const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headword>) => {
+/** The え段 and い段 of a slurred ending: あい and おい become ええ (痛え, すげえ), うい becomes いい (さみい). */
+const SLURRED = new Map([..."アカガサザタダナハバパマヤラワオコゴソゾトドノホボポモヨロヲ"].map((kana, index) => [kana, "エケゲセゼテデネヘベペメエレエエケゲセゼテデネヘベペメエレエ"[index]] as const)
+  .concat([..."ウクグスズツヅヌフブプムユル"].map((kana, index) => [kana, "イキギシジチヂニヒビピミイリ"[index]] as const)));
+/** Adjectives in kana that people slur. かれー, やしい and おめえ would be other words. */
+const SLURRED_KANA = new Set(("いたい こわい うまい すごい すっごい ひどい でかい でっかい うるさい くさい ねむい ねむたい さむい あつい わるい つよい よわい はやい おそい たかい ながい やばい まずい おもしろい あぶない " +
+  "きたない ありえない すくない ありがたい めんどくさい しょうもない しょうがない しかたない もったいない とんでもない くだらない つまらない たまらない みっともない おっかない えらい つらい だるい かたい にがい くすぐったい " +
+  "しゃあない しゃーない かゆい きつい うざい ださい きもい ちっこい ちいさい すっぱい なさけない せこい ごつい えぐい しぶい").split(" "));
+const hiragana = (kana: string) => kana.replace(/[ァ-ヶ]/gu, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
+
+const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headword>, kana: Map<string, Headword>, said: ReadonlyMap<string, number>) => {
   const hand = fs.readFileSync(path.join(__dirname, "japaneseWords.txt"), "utf8").split(/\r?\n/).filter((line) => !line.startsWith("#")).flatMap((line) => line.split(/\s+/).filter(Boolean));
   const unwanted = new Set(hand.filter((word) => word.startsWith("-")).map((word) => word.slice(1)));
-  const wanted = new Map(hand.filter((word) => !word.startsWith("-")).map((word) => [word.split("=")[0], word.split("=")[1] && katakana(word.split("=")[1])] as const));
+  const wanted = new Map(hand.filter((word) => !word.startsWith("-") && !word.includes("<")).map((word) => [word.split("=")[0], word.split("=")[1] && katakana(word.split("=")[1].split("/")[0])] as const));
+  // JMdict files しょうがない under its kanji, so its class is written behind the reading.
+  // 悪りい=わりい<悪い is another way to say a word that has its own row.
+  const spoken = hand.filter((word) => word.includes("<")).map((word) => word.split(/[=<]/));
+  const classes = new Map(hand.filter((word) => word.includes("/")).map((word) => [word.split("=")[0], word.split("/")[1]] as const));
   const listed: Listed[] = [];
   const shown = (pieces: Array<Entry & {surface: string}>) => pieces.map(({surface, reading}) => `${surface}:${reading}`).join("|");
   const add = (word: string, reading: string, tags: Set<string>, seen: number) => {
@@ -208,7 +244,8 @@ const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headwo
       : has("n-t") || has("n-adv") || has("n") && has("adv") ? "名詞,副詞可能" : has("adv") && !has("n") ? "副詞,助詞類接続" : "名詞,一般";
     // A rare word gives way more easily to two common ones that meet: 話本 to 話 / 本気.
     const rare = seen >= 20 || wanted.has(word) ? 0 : seen >= 5 ? 700 : 1500;
-    const own = Math.round(Math.min(6000 - 300 * Math.min(word.length, 8) + rare, cost - MARGIN));
+    // A katakana word only has to beat its own pieces. Cheaper, ファニー would pull ステファニー apart.
+    const own = Math.round(KATAKANA.test(word) ? Math.min(20000, cost - MARGIN) : Math.min(6000 - 300 * Math.min(word.length, 8) + rare, cost - MARGIN));
     listed.push({word, reading, kind, left: pieces[0].left, right: last.right, cost: Math.max(-20000, own), seen, pieces: shown(pieces)});
   };
   /** Each form of a verb or adjective: those of its template, with its own stem. */
@@ -225,12 +262,19 @@ const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headwo
         const surface = word.slice(0, -1) + end;
         if (surface.length < 2 || ipadic.words.get(surface)?.some((known) => known.base === word)) continue;
         const {pieces, cost} = ipadic.cut(surface);
-        const own = Math.round(Math.min(entry.cost, cost - MARGIN));
+        // ださい is also in ください, and きも, a bare stem, in 好きも.
+        const own = Math.round(Math.min(entry.cost, cost - MARGIN)) + (KANA.test(surface) && surface.length < 4 ? 2500 : 0);
         listed.push({word: surface, reading: reading.slice(0, -1) + entry.reading.slice(whole.length - 1), kind: `${entry.pos}|${end}|${base}`, left: entry.left, right: entry.right,
           cost: Math.max(-20000, own), seen, pieces: shown(pieces)});
       }
     }
   };
+  // レンジャー was レン / ジャー, and オレンジジュース two words. A name that is also a rare noun is on the hand list.
+  for (const {word, readings, pos, common, everyday, seen} of kana.values()) {
+    if (!KATAKANA.test(word) || wanted.has(word) || unwanted.has(word) || seen < 2 && !common && !(everyday && seen)) continue;
+    if (![...pos].every((tag) => NOMINAL.has(tag)) || ipadic.words.has(word) || ipadic.cut(word).pieces.length < 2) continue;
+    add(word, readings[0], pos, seen);
+  }
   for (const headword of found.values()) {
     const {word, readings, pos, common, everyday, odd, seen} = headword;
     if (wanted.has(word) || unwanted.has(word)) continue;
@@ -255,13 +299,74 @@ const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headwo
     if (["い", "り", "き", "し", "え", "け", "み"].some((kana) => found.get(word + kana)?.readings[0] === readings[0])) continue;
     add(word, readings[0], pos, seen);
   }
+  const strange = [...wanted].filter(([word, reading]) => !reading && !found.has(word) && !kana.has(word)).map(([word]) => word);
+  if (strange.length) throw new Error(`japaneseWords.txt: no headwords, so they need a reading (word=reading): ${strange.join(" ")}`);
   for (const [word, reading] of wanted) {
-    const headword = found.get(word);
-    if (!reading && !headword) throw new Error(`japaneseWords.txt: ${word} is no headword, so it needs a reading (${word}=…)`);
-    const tag = [...headword?.pos ?? []].find((pos) => pos in TEMPLATES);
-    if (tag || headword?.pos.has("adj-i") && word.endsWith("い")) inflect(word, reading ?? headword!.readings[0], tag ? TEMPLATES[tag] : adjectiveTemplate(word), headword!.seen);
-    else add(word, reading ?? headword!.readings[0], headword?.pos ?? new Set(["n"]), headword?.seen ?? 0);
+    const headword = found.get(word) ?? kana.get(word);
+    const pos = classes.has(word) ? new Set([classes.get(word)!]) : headword?.pos;
+    const tag = [...pos ?? []].find((one) => one in TEMPLATES);
+    if (tag || pos?.has("adj-i") && word.endsWith("い")) inflect(word, reading ?? headword!.readings[0], tag ? TEMPLATES[tag] : adjectiveTemplate(word), headword?.seen ?? 0);
+    else add(word, reading ?? headword!.readings[0], pos ?? new Set(["n"]), headword?.seen ?? 0);
   }
+
+  /** 痛え, 怖ぇ and うるせー for 痛い, 怖い and うるさい. `tail` is how much of the spelling changes. */
+  // すげえ and つえー have an entry of their own in the spoken pack, which brings them along.
+  const own = new Set([...spokenSource.ja!.entries, ...spokenSource.ja!.phrases ?? []].flatMap(({surface, spellings = []}: {surface: string; spellings?: string[]}) => [surface, ...spellings]));
+  const slur = (word: string, reading: string, entry: Entry, tail: string, ending: string, spoken: string) => {
+    const surface = word.slice(0, -tail.length) + ending;
+    if (surface.length < 2 || own.has(surface) || own.has(surface + "え") || unwanted.has(surface) || ipadic.words.has(surface) || found.has(surface) || kana.get(surface)?.common) return;
+    const {pieces, cost} = ipadic.cut(surface);
+    listed.push({word: surface, reading: reading.slice(0, -2) + spoken, kind: `${entry.pos}|${ending}|${tail}`, left: entry.left, right: entry.right,
+      // とんでもねえ has to beat とんでも and the ねえ below.
+      cost: Math.round(Math.min(entry.cost + 300, cost - MARGIN) - (tail === "ない" ? 2500 : 0)), seen: 0, pieces: shown(pieces)});
+  };
+  const plain = (word: string, reading: string, entry: Entry) => {
+    const vowel = SLURRED.get(reading.at(-2)!);
+    if (!vowel || reading.at(-1) !== "イ" || reading.length < 3) return;
+    const long = "イキギシジチヂニヒビピミイリ".includes(vowel) ? "イィー" : "エェー";
+    for (const last of long) {
+      const ending = last === "ー" ? last : hiragana(last);
+      if (KATAKANA.test(word.at(-2)!.repeat(3))) slur(word, reading, entry, word.slice(-2), vowel + last, vowel + last);
+      // 危ない has the kana that changes. 痛い keeps only the え, and nobody writes 痛ー or 寒い with one.
+      if (KANA.test(word) && !KATAKANA.test(word.at(-2)!.repeat(3)) && !SLURRED_KANA.has(word)) return;
+      if (KANA.test(word.at(-2)!)) slur(word, reading, entry, word.slice(-2), (KATAKANA.test(word.at(-2)!.repeat(3)) ? vowel : hiragana(vowel)) + ending, vowel + last);
+      else if (last !== "ー" && long[0] === "エ") slur(word, reading, entry, "い", ending, vowel + last);
+    }
+  };
+  const adjectives = new Map<string, [string, Entry]>();
+  for (const [surface, entries] of ipadic.words) for (const entry of entries) {
+    if (entry.base === surface && /^形容詞,自立,.*,基本形$/.test(entry.pos) && ((said.get(surface) ?? 0) >= 20 || SLURRED_KANA.has(surface))) adjectives.set(surface, [entry.reading, entry]);
+  }
+  for (const {word, reading, kind} of [...listed]) {
+    if (/^形容詞,自立,.*,基本形\|い\|い$/.test(kind)) adjectives.set(word, [reading, {...ipadic.words.get("高い")!.find(({pos}) => pos.startsWith("形容詞"))!, cost: 7000}]);
+  }
+  for (const [word, [reading, entry]] of adjectives) plain(word, reading, entry);
+  // ヤベー, スゲェ and ウルセー are shouted in katakana.
+  for (const word of ["やばい", "すごい", "うざい", "ださい", "きもい", "でかい", "うるさい", "うまい", "こわい", "いたい", "くさい"]) {
+    const [reading, entry] = adjectives.get(word) ?? [];
+    if (reading) for (const last of "エェー") slur(word, reading, entry!, word, reading.slice(0, -2) + SLURRED.get(reading.at(-2)!) + last, SLURRED.get(reading.at(-2)!) + last);
+  }
+
+  for (const [surface, reading, base] of spoken) {
+    const [, entry] = adjectives.get(base) ?? [];
+    if (!entry) throw new Error(`japaneseWords.txt: ${surface} names no adjective of the texts: ${base}`);
+    const {pieces, cost} = ipadic.cut(surface);
+    listed.push({word: surface, reading: katakana(reading), kind: `${entry.pos}|${surface}|${base}`, left: entry.left, right: entry.right, cost: Math.round(Math.min(entry.cost + 300, cost - MARGIN)), seen: 0, pieces: shown(pieces)});
+  }
+
+  // 知らねーよ, わかんねえ, 行きてー and 金がねえ: IPADIC has ねえ and てえ behind fewer words, without ー, and not as ない itself.
+  const like = (surface: string, base: string, form: string, more: number) => {
+    const entry = ipadic.words.get(base)!.find(({pos}) => pos.startsWith(form))!;
+    listed.push({word: surface, reading: katakana(surface), kind: `${entry.pos}|${surface}|${base}`, left: entry.left, right: entry.right, cost: entry.cost + more, seen: 0, pieces: ""});
+  };
+  for (const surface of ["ねえ", "ねぇ", "ねー"]) {
+    like(surface, "ない", "助動詞", -1500);
+    like(surface, "ない", "形容詞,自立", 2900);
+  }
+  like("てえ", "たい", "助動詞", -1000);
+  like("てぇ", "たい", "助動詞", -1000);
+  // 待ってー is a request.
+  like("てー", "たい", "助動詞", 5000);
   return listed;
 };
 
@@ -306,12 +411,18 @@ const main = () => {
   const [review, counts] = [option("--review"), option("--counts")];
   if (!args.length) throw new Error("usage: bun scripts/data/buildJapaneseWords.ts TEXT… [--review OUT] [--counts FILE]");
   const ipadic = loadIpadic();
-  const found = headwords();
+  const {found, kana} = headwords();
+  const adjectives = new Map([...ipadic.words].filter(([surface, entries]) => entries.some(({pos, base}) => base === surface && /^形容詞,自立,.*,基本形$/.test(pos))).map(([surface]) => [surface, 0]));
   if (counts && fs.existsSync(counts)) {
-    for (const [word, seen] of JSON.parse(fs.readFileSync(counts, "utf8"))) found.get(word)!.seen = seen;
-  } else count(found, args);
-  if (counts) fs.writeFileSync(counts, JSON.stringify([...found.values()].filter(({seen}) => seen).map(({word, seen}) => [word, seen])));
-  const listed = choose(ipadic, found);
+    const kept = JSON.parse(fs.readFileSync(counts, "utf8"));
+    for (const [words, from] of [[found, kept.words], [kana, kept.kana]] as const) for (const [word, seen] of from) words.get(word)!.seen = seen;
+    for (const [word, seen] of kept.adjectives) adjectives.set(word, seen);
+  } else count(found, kana, adjectives, args);
+  if (counts) {
+    const seen = (words: Map<string, Headword>) => [...words.values()].filter((word) => word.seen).map((word) => [word.word, word.seen]);
+    fs.writeFileSync(counts, JSON.stringify({words: seen(found), kana: seen(kana), adjectives: [...adjectives]}));
+  }
+  const listed = choose(ipadic, found, kana, adjectives);
   const bytes = table(listed, ipadic.words.get(NOUN)![0]);
   fs.writeFileSync(path.join(crate, "ja-words.bin"), bytes);
   if (review) fs.writeFileSync(review, [...listed].sort((a, b) => b.seen - a.seen).map(({word, reading, kind, cost, seen, pieces}) => [word, reading, kind, cost, seen, pieces].join("\t")).join("\n"));

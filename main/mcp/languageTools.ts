@@ -2,7 +2,7 @@ import {isKana, toHiragana, toRomaji} from "../language/wanakana";
 import type {DictionaryDb} from "../dictionary/levelDictionary";
 import type {JmdictWord} from "../dictionary/jmdictDb";
 import type {MiteiruJapaneseWord} from "../handler/languages/japaneseAnalysis";
-import {exactChineseViews, exactJapaneseMatches} from "../handler/languages/learningGlosses";
+import {exactChineseViews, exactJapaneseMatches, otherJapaneseSpelling} from "../handler/languages/learningGlosses";
 import {buildInflectionTable} from "../handler/languages/inflectionTable";
 import type {UserDictionaryEntry} from "../helpers/userDictionary";
 import {mapLimit} from "../helpers/mapLimit";
@@ -15,6 +15,7 @@ import {cantoneseSenseHint, mandarinSenseHint} from "../dictionary/learningHints
 import {spokenHint} from "../dictionary/spoken";
 import {spokenDefinition} from "../dictionary/studyPacks";
 import {japaneseRuby, chineseRuby, type RubySegment} from "../language/japaneseRuby";
+import {japaneseUse} from "../language/japaneseUses";
 import {japaneseLevelFields, type JapaneseLevels} from "../language/japaneseLevels";
 import {kanaOf, rankJapaneseEntries, rankSenses, senseFitsPos, senseLine, type SenseContext} from "../language/japaneseSenses";
 import {isToolLanguage, toolLanguageInfo, type StoredLanguageCode, type ToolLanguage, type ToolLanguageInfo} from "../language/languages";
@@ -388,14 +389,19 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const romaji = (token.separation ?? []).map((part: any) => part?.romaji ?? "").join("") || toRomaji(kana);
     const inflected = piece.s !== base;
     const db = deps.jmdict();
-    const senseContext: SenseContext = {pos: tag, sentenceEnd: endsSentence(pieces, index), surface: base};
+    const beside = (step: 1 | -1) => pieces[index + step]?.kind === "word" ? pieces[index + step].s : undefined;
+    const senseContext: SenseContext = {pos: tag, sentenceEnd: endsSentence(pieces, index), surface: base, written: piece.s, previous: beside(-1), next: beside(1)};
 
     let entry: JmdictWord | undefined;
     let alternatives: JmdictWord[] = [];
     let entries: JmdictWord[] = [];
     if (db && !user) {
       entries = await japaneseEntries(db, base);
-      const ranked = rankJapaneseEntries(entries, {base, reading: inflected ? undefined : kana, context: senseContext});
+      const other = await otherJapaneseSpelling(db, base, inflected ? "" : kana, entries);
+      // 思いがけず has an entry, and no dictionary form.
+      const whole = !other && !entries.length && inflected ? await japaneseEntries(db, piece.s) : [];
+      const headword = other?.word ?? (whole.length ? piece.s : base);
+      const ranked = rankJapaneseEntries(other?.entries ?? (whole.length ? whole : entries), {base: headword, reading: inflected ? undefined : kana, context: {...senseContext, surface: headword}});
       // The nominalizer ん / の before です or だ is the explanatory のです (んです) of JMdict.
       const next = pieces.slice(index + 1).find((candidate) => candidate.kind === "word");
       if (/^名詞-非自立/.test(tag) && /^[んの]$/.test(piece.s) && next && /^(です|だ|でした|だった|でしょう|だろう)/.test(next.s)) {
@@ -403,7 +409,9 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
           .find((word) => word.sense.some((sense) => sense.partOfSpeech.includes("exp")));
         if (expression) entry = expression;
       }
-      entry ??= ranked.find((word) => (isKana(base) ? true : word.kanji.some((kanji) => kanji.text === base)))
+      const use = japaneseUse(senseContext);
+      if (use?.lookup) entry = (await japaneseEntries(db, use.lookup)).find((word) => word.sense.some((sense) => use.gloss.test(sense.gloss[0]?.text ?? "")));
+      entry ??= ranked.find((word) => (isKana(headword) ? true : word.kanji.some((kanji) => kanji.text === headword)))
         ?? ranked[0];
       alternatives = ranked.filter((word) => word !== entry && word.sense.some((sense) => senseFitsPos(sense, tag) !== false));
     }

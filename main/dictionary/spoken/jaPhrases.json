@@ -119,7 +119,7 @@
   {"surface": "何か", "reading": "なにか", "pos": "名詞-代名詞-一般", "hint": "something", "example": "何か飲む？", "translation": "Want something to drink?", "parts": ["何", "か"]},
   {"surface": "ために", "reading": "ために", "pos": "その他", "hint": "in order to", "example": "勝つために練習してる。", "translation": "I'm practicing so I can win.", "parts": ["ため", "に"]},
   {"surface": "までに", "reading": "までに", "pos": "その他", "hint": "by, before", "example": "明日までに返してね。", "translation": "Give it back by tomorrow, okay?", "parts": ["まで", "に"]},
-  {"surface": "仕方ない", "reading": "しかたない", "pos": "その他", "hint": "can't be helped", "example": "雨なら仕方ないね。", "translation": "If it rains, there's not much we can do.", "parts": ["仕方", "ない"]},
+  {"surface": "仕方ない", "reading": "しかたない", "pos": "その他", "hint": "can't be helped", "example": "雨なら仕方ないね。", "translation": "If it rains, there's not much we can do."},
   {"surface": "私たち", "reading": "わたしたち", "pos": "名詞-代名詞-一般", "hint": "we", "example": "私たちも行っていい？", "translation": "Can we come too?", "parts": ["私", "たち"]},
   {"surface": "また明日", "reading": "またあした", "pos": "その他", "hint": "see you tomorrow", "example": "じゃ、また明日！", "translation": "Well, see you tomorrow!", "parts": ["また", "明日"]},
   {"surface": "てから", "reading": "てから", "pos": "その他", "hint": "after doing", "example": "手を洗ってから食べよう。", "translation": "Let's wash our hands before we eat.", "definition": "After doing one thing, do another. Add から to a verb's て form, including forms ending in で."},

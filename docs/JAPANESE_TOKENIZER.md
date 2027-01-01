@@ -106,14 +106,19 @@ https://github.com/CyberAgentAILab/jvs_nonpara_kana (commit 3c7f1cd).
 ## Words IPADIC lacks
 
 IPADIC was finished in 2007 and never knew 令和, 体幹 or 着ぐるみ. In pieces they read wrong (令 / 和 りょう・わ) and
-take two lookups. `data/ja-words.bin` adds 18,000 such words, with the inflected forms of 200 verbs and
-adjectives (怖れる, 愛おしい). [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) makes it:
+take two lookups. `data/ja-words.bin` adds 19,000 such words, with the inflected forms of 220 verbs and
+adjectives (怖れる, ださい). [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) makes it:
 
 - The words, readings and parts of speech are JMdict's. A word goes in when public subtitles and Tatoeba use it
   twice, or JMdict marks it as common, slang or everyday vocabulary. Phrases (鐘の音), counted things (三人) and
   plurals (子供たち) stay apart, as the segmentation guidelines ask.
 - [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) holds the decisions made by hand: words to add, readings
   to prefer (鶏肉 とりにく), and headwords that mostly turn up where two other words meet (日朝 in 明日 / 朝).
+- A word in katakana goes in when it stands alone in the texts (レンジャー, スマートフォン), and only if IPADIC would
+  cut it. Names that JMdict has as a plant or a fish are on the hand list, and so are words in hiragana (わがまま,
+  おやつ): hiragana has no edges of its own, so each one was tried in lines first.
+- Slurred adjectives come from the plain ones: 痛え, 怖ぇ and うるせー open 痛い, 怖い and うるさい. ねえ, ねぇ and ねー stand for
+  ない, てえ for たい, and the ending rules (`suffix.rs`) then join 知らねーよ, 信じらんない and 待ってろ to their verbs.
 - A word connects to its neighbours with the ids of its own outer pieces and costs 1,500 less than they do
   together. So it wins wherever the lattice would have chosen those pieces, and hardly moves other boundaries:
   in 94,000 subtitle lines it joined 3,300 different words and shifted some 40 cuts.
@@ -121,10 +126,10 @@ adjectives (怖れる, 愛おしい). [`buildJapaneseWords.ts`](../scripts/data/
 `src/japanese/words.rs` reads the table where it lies in the program: no loading time, no memory of its own, and
 a tokenizer snapshot stays as it was. A dictionary with other connection ids than the one the table was made for
 gets none of these words. Together with the homographs the tokenizer reads 37,400 lines a second instead of
-39,500 on the owner's PC, and the table adds 0.6 MB to each binary.
+39,500 on the owner's PC, and the table adds 0.8 MB to each binary.
 
-Word boundaries on the tokenizer-eval gold went from 98.04% to 98.33% F1 on dev (119 to 124 of 150 lines exact)
-and from 98.25% to 98.53% on test (120 to 124).
+Word boundaries on the tokenizer-eval gold went from 98.04% to 98.38% F1 on dev (119 to 125 of 150 lines exact)
+and from 98.25% to 98.81% on test (120 to 129).
 
 ## Extra lexicons
 

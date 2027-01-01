@@ -109,6 +109,40 @@ export const exactJapaneseMatches = async (db: DictionaryDb, query: string) => {
   return alias ? japaneseHeadwords(db, alias) : entries;
 };
 
+const isHeadword = (word: JmdictWord, text: string) => word.kanji.some((form) => form.text === text) || word.kana.some((form) => form.text === text);
+const kanjiOf = (text: string) => [...text].filter((character) => isKanji(character)).join("");
+
+/**
+ * The headword of a word that JMdict files under another spelling: アナタ and サイコー for the katakana of あなた and
+ * 最高, お客 for 客, 差しのべる for 差し伸べる, 何らかの for 何らか and ピタッ for ぴたっと. Any entry of its own stays.
+ */
+export const otherJapaneseSpelling = async (db: DictionaryDb, word: string, reading: string, entries: JmdictWord[]): Promise<{word: string; entries: JmdictWord[]} | undefined> => {
+  if (entries.length) return;
+  // オー is no おう "to chase".
+  const katakana = /^[ァ-ヺー]{2,}$/u.test(word) && !/^.ー$/u.test(word);
+  const find = async (other: string, fits: (entry: JmdictWord) => boolean = () => true) => {
+    if (other === word || !other) return;
+    const found = (await exactJapaneseMatches(db, other)).filter((entry) => isHeadword(entry, other) && fits(entry));
+    return found.length ? {word: other, entries: found} : undefined;
+  };
+  if (katakana) {
+    const plain = toHiragana(word, {convertLongVowelMark: false});
+    const spellings = [plain, toHiragana(word), toHiragana(word.replace(/([エケゲセゼテデネヘベペメレ])ー/gu, "$1イ")), ...(/ッ$/u.test(word) ? [plain + "と", word + "ト"] : [])];
+    for (const other of new Set(spellings)) {
+      const found = await find(other);
+      if (found) return found;
+    }
+    return;
+  }
+  const kanji = kanjiOf(word);
+  if (kanji && reading.length > 2) {
+    const found = await find(toHiragana(reading, {convertLongVowelMark: false}), (entry) => entry.kanji.some((form) => kanjiOf(form.text).startsWith(kanji)));
+    if (found) return found;
+  }
+  const ending = /^(.{2,})(?:の|たる|に|と)$/u.exec(word)?.[1];
+  return ending && await find(ending) || (/^[おご御]./u.test(word) ? await find(word.slice(1), (entry) => entry.sense.some((sense) => sense.partOfSpeech.some((tag) => /^(?:n|vs|adj-na|adj-no)$/.test(tag)))) : undefined);
+};
+
 /**
  * Dictionary search results for `query`, best first: every word read exactly `query`, `limit` more
  * whose reading starts with it (all when negative), and every word whose spelling starts with it.
@@ -164,11 +198,13 @@ export const japaneseLearningGloss = async (
     const number = kanjiNumeralHint(target);
     if (number) return number;
   }
-  const exact = await exactJapaneseMatches(db, target);
-  target = japaneseAlias(target, exact) ?? target;
+  const own = await exactJapaneseMatches(db, target);
+  target = japaneseAlias(target, own) ?? target;
+  // The hints below still go by the spelling in the line: サビ is a chorus, and 錆 rust.
+  const {word: headword, entries: exact} = await otherJapaneseSpelling(db, target, baseReading, own) ?? {word: target, entries: own};
   // With the token's part of speech the entry that fits its use wins: さん the name suffix, not 酸 "acid".
-  const ranked = pos ? rankJapaneseEntries(exact, {base: target, reading: baseReading, context: {pos}}) : rankJapaneseMatches(exact, target);
-  const entry = findJapaneseEntry(ranked, target, baseReading);
+  const ranked = pos ? rankJapaneseEntries(exact, {base: headword, reading: baseReading, context: {pos}}) : rankJapaneseMatches(exact, headword);
+  const entry = findJapaneseEntry(ranked, headword, baseReading);
   if (entry) {
     if (pos.startsWith("形容詞-自立")) {
       const inflected = adjectiveHint(entry, target, reading, usage);
