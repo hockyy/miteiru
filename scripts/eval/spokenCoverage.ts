@@ -39,6 +39,7 @@ import {
 import {KvStore} from "../../main/headless/kvStore";
 import {defaultAddonPath, loadAddon} from "../../main/headless/nativeAddon";
 import {createNodeSys} from "../../main/headless/nodeSys";
+import {changedTones} from "../../main/language/mandarinTones";
 import {Jieba} from "../../renderer/platform/backend/shims/jieba";
 import {openReadOnlyTable} from "../../renderer/platform/backend/shims/level";
 import {setSys} from "../../renderer/platform/backend/sys";
@@ -331,7 +332,8 @@ async function checkMandarin({db}: Awaited<ReturnType<typeof openEngine>>) {
         }))) {
       failures.push(form + " must add a distinct sense to an existing Mandarin reading");
     }
-    if (!token || token.pinyin !== row.reading || tokens.map(t => t.origin).join("") !== text) {
+    // 一 and 不 are said as in the line: 一键三连 is yí jiàn sān lián.
+    if (!token || token.pinyin !== changedTones(form, row.reading.split(" ")).join(" ") || tokens.map(t => t.origin).join("") !== text) {
       failures.push(form + " incorrect segmentation or reading: " + tokens.map(t => t.origin).join("/") + " " + token?.pinyin);
     } else if (!exact.some(e => e.id === popup[0]?.id) || (popup[0]?.id === id) !== spoken) {
       failures.push(form + " missing or wrong dictionary source");

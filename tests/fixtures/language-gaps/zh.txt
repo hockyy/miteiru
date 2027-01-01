@@ -161,6 +161,76 @@ zh-Hans
 考 完 试 直接 睡 了 一 整天 | kao3 wan2 shi4 zhi2 jie1 shui4 le5 yi4 zheng3 tian1
 这 个 角度 拍 出来 显得 脸 好 小 | zhe4 ge4 jiao3 du4 pai1 chu1 lai2 xian3 de5 lian3 hao3 xiao3
 路上 堵 得 水泄不通 | lu4 shang5 du3 de5 shui3 xie4 bu4 tong1
+# Doubled words, counters said twice and words of a day
+她 每天 都 开开心心 地 上班 | ta1 mei3 tian1 dou1 kai1 kai1 xin1 xin1 de5 shang4 ban1
+你 把 话 说 得 清清楚楚 | ni3 ba3 hua4 shuo1 de5 qing1 qing1 chu3 chu3
+厨房 收拾 得 干干净净 | chu2 fang2 shou1 shi5 de5 gan1 gan1 jing4 jing4
+大家 平平安安 就 好 | da4 jia1 ping2 ping2 an1 an1 jiu4 hao3
+爸爸 妈妈 都 来 了 | ba4 ba5 ma1 ma5 dou1 lai2 le5
+我们 去 散 散步 吧 | wo3 men5 qu4 san4 san4 bu4 ba5
+他 一次次 地 失败 ， 又 站 起来 了 | ta1 yi2 ci4 ci4 de5 shi1 bai4 you4 zhan4 qi3 lai2 le5
+这 首 歌 我 一遍遍 地 听 | zhe4 shou3 ge1 wo3 yi2 bian4 bian4 de5 ting1
+他 一 天 一 天 地 瘦 下去 | ta1 yi4 tian1 yi4/yi5 tian1 de5 shou4 xia4 qu4
+孩子 把 药 一 颗 一 颗 地 数 | hai2 zi5 ba3 yao4 yi4 ke1 yi4/yi5 ke1 de5 shu3
+乡下 还 有 一块 地 | xiang1 xia4 hai2 you3 yi2 kuai4 di4
+婚后 他们 搬 了 家 | hun1 hou4 ta1 men5 ban1 le5 jia1
+三 年 后 他 回来 了 | san1 nian2 hou4 ta1 hui2 lai2 le5
+店 里 大年 初五 开门 | dian4 li3 da4 nian2 chu1 wu3 kai1 men2
+我 过 马路 时 差点 被 车 撞 | wo3 guo4 ma3 lu4 shi2 cha4 dian3 bei4 che1 zhuang4
+小 草 绿 了 | xiao3 cao3 lü4 le5
+他 好奇心 强 ， 也 好客 | ta1 hao4 qi2 xin1 qiang2 ye3 hao4 ke4
+去 也好 ， 不 去 也好 | qu4 ye3 hao3 bu2 qu4 ye3 hao3
+# Batch 2, 100 sentences, 5 wrong on the first run
+昨晚 熬夜 追 剧 今天 困 死 了 | zuo2 wan3 ao2 ye4 zhui1 ju4 jin1 tian1 kun4 si3 le5
+这 家 店 的 服务员 态度 真 差 | zhe4 jia1 dian4 de5 fu2 wu4 yuan2 tai4 du5/du4 zhen1 cha4
+我 数 了 数 一共 八 个 | wo3 shu3 le5 shu3 yi1/yi2 gong4 ba1 ge4/ge5
+他 从小 好学 ， 也 好动 | ta1 cong2 xiao3 hao4 xue2 ye3 hao4 dong4
+快递 还 没 到 急 死 我 了 | kuai4 di4 hai2 mei2 dao4 ji2 si3 wo3 le5
+把 空调 调 低 一点 | ba3 kong1 tiao2 tiao2 di1 yi1/yi4 dian3
+衣服 都 干 了 收 进来 吧 | yi1 fu5/fu2 dou1 gan1 le5 shou1 jin4 lai2/lai5 ba5
+这 道 题 难 倒 我 了 | zhe4 dao4 ti2 nan2 dao3 wo3 le5
+他 转 身 就 走 了 | ta1 zhuan3 shen1 jiu4 zou3 le5
+公园 里 有人 在 放 风筝 | gong1 yuan2 li5/li3 you3 ren2 zai4 fang4 feng1 zheng5/zheng1
+上 个 月 发 的 奖金 花 光 了 | shang4 ge4/ge5 yue4 fa1 de5 jiang3 jin1 hua1 guang1 le5
+我 妈 让 我 少 喝 奶茶 | wo3 ma1 rang4 wo3 shao3 he1 nai3 cha2
+今天 轮 到 我 做 饭 | jin1 tian1 lun2 dao4 wo3 zuo4 fan4
+手机 摔 了 屏幕 碎 了 | shou3 ji1 shuai1 le5 ping2 mu4 sui4 le5
+这 条 裤子 太 长 了 要 改 短 | zhe4 tiao2 ku4 zi5 tai4 chang2 le5 yao4 gai3 duan3
+校长 在 台 上 讲话 | xiao4 zhang3 zai4 tai2 shang5/shang4 jiang3 hua4
+别 着急 慢慢 来 | bie2 zhao2 ji2 man4 man4 lai2
+他 总是 爱 出 风头 | ta1 zong3 shi4 ai4 chu1 feng1 tou5/tou2
+这 首 歌 循环 了 一 整 天 | zhe4 shou3 ge1 xun2 huan2 le5 yi1/yi4 zheng3 tian1
+我 得 回家 了 | wo3 dei3 hui2 jia1 le5
+孩子 长 得 像 爸爸 | hai2 zi5 zhang3 de5 xiang4 ba4 ba5/ba4
+路 上 堵 车 迟到 了 半 小时 | lu4 shang5/shang4 du3 che1 chi2 dao4 le5 ban4 xiao3 shi2
+把 门 关 上 有 蚊子 | ba3 men2 guan1 shang4/shang5 you3 wen2 zi5
+他 中 奖 了 请 大家 吃 饭 | ta1 zhong4 jiang3 le5 qing3 da4 jia1 chi1 fan4
+我 分 不 清 他们 俩 | wo3 fen1 bu4/bu5 qing1 ta1 men5 lia3
+那 只 猫 又 来 蹭 饭 了 | na4 zhi1 mao1 you4 lai2 ceng4 fan4 le5
+头发 一 把 一 把 地 掉 | tou2 fa5/fa4 yi1/yi4 ba3 yi1/yi4 ba3 de5 diao4
+今天 的 晚霞 太 美 了 | jin1 tian1 de5 wan3 xia2 tai4 mei3 le5
+我 在 学 弹 吉他 | wo3 zai4 xue2 tan2 ji2 ta1
+子弹 打 中 了 墙 | zi3 dan4 da3 zhong4 le5 qiang2
+钱 都 存 进 银行 了 | qian2 dou1 cun2 jin4 yin2 hang2 le5
+排 了 两 行 人 | pai2 le5 liang3 hang2 ren2
+这 人 真 行 | zhe4 ren2 zhen1 xing2
+药 太 苦 了 咽 不 下 去 | yao4 tai4 ku3 le5 yan4 bu4/bu5 xia4 qu4/qu5
+她 扎 了 个 马尾 | ta1 za1/zha1 le5 ge4/ge5 ma3 wei3
+盛 一 碗 汤 给 奶奶 | cheng2 yi1/yi4 wan3 tang1 gei3 nai3 nai5/nai3
+活动 办 得 很 盛大 | huo2 dong4 ban4 de5 hen3 sheng4 da4
+背 着 书包 去 上 学 | bei1 zhe5 shu1 bao1 qu4 shang4 xue2
+课文 背 不 出来 | ke4 wen2 bei4 bu4/bu5 chu1 lai2/lai5
+教 我 写 毛笔字 | jiao1 wo3 xie3 mao2 bi3 zi4
+外面 刮 大风 了 | wai4 mian4/mian5 gua1 da4 feng1 le5
+电梯 坏 了 爬 了 十二 层 | dian4 ti1 huai4 le5 pa2 le5 shi2 er4 ceng2
+他俩 吵架 了 谁 也 不 理 谁 | ta1 lia3 chao3 jia4 le5 shei2/shui2 ye3 bu4 li3 shei2/shui2
+小区 里 的 花 都 开 了 | xiao3 qu1 li5/li3 de5 hua1 dou1 kai1 le5
+我 把 密码 忘 了 | wo3 ba3 mi4 ma3 wang4 le5
+周末 去 爬 山 吧 | zhou1 mo4 qu4 pa2 shan1 ba5
+这 鞋 磨 脚 | zhe4 xie2 mo2 jiao3
+石磨 豆浆 很 香 | shi2 mo4 dou4 jiang1 hen3 xiang1
+体重 又 涨 了 两 斤 | ti3 zhong4 you4 zhang3 le5 liang3 jin1
+重新 下载 一 遍 就 好 了 | chong2 xin1 xia4 zai4/zai3 yi1/yi2 bian4 jiu4 hao3 le5
 
 zh-Hant
 昨天 颱風 把 陽台 的 盆栽 全 吹 倒 了 | zuo2 tian1 tai2 feng1 ba3 yang2 tai2 de5 pen2 zai1 quan2 chui1 dao3 le5
@@ -213,3 +283,54 @@ zh-Hant
 薪水 還沒 發 就 花光 了 | xin1 shui3 hai2 mei2 fa1 jiu4 hua1 guang1 le5
 不管 你 信 不 信 ， 反正 我 信 了 | bu4 guan3 ni3 xin4 bu2/bu5 xin4 fan3 zheng4 wo3 xin4 le5
 泡麵 加 一 顆 蛋 就 是 人間 美味 | pao4 mian4 jia1 yi4 ke1 dan4 jiu4 shi4 ren2 jian1 mei3 wei4
+# Batch 2
+昨天 下 大雨 鞋子 都 濕 了 | zuo2 tian1 xia4 da4 yu3 xie2 zi5 dou1 shi1 le5
+這 間 咖啡廳 很 適合 看 書 | zhe4 jian1 ka1 fei1 ting1 hen3 shi4/shi5 he2 kan4 shu1
+便當 忘 在 公車 上 了 | bian4 dang1 wang4 zai4 gong1 che1 shang5/shang4 le5
+他 把 鑰匙 弄 丟 了 | ta1 ba3 yao4 shi5/shi2 nong4 diu1 le5
+我 想 剪 頭髮 | wo3 xiang3 jian3 tou2 fa5/fa3/fa4
+阿公 每天 去 公園 運動 | a1 gong1 mei3 tian1 qu4 gong1 yuan2 yun4 dong4
+這 個 價錢 很 划算 | zhe4 ge4/ge5 jia4 qian2/qian5 hen3 hua2 suan4
+機車 沒 油 了 | ji1 che1 mei2 you2 le5
+老闆 說 明天 放假 | lao3 ban3 shuo1 ming2 tian1 fang4 jia4
+我 覺得 有點 冷 | wo3 jue2 de5 you3 dian3 leng3
+妹妹 在 房間 裡 哭 | mei4 mei5/mei4 zai4 fang2 jian1 li3/li5 ku1
+他 長 高 了 好 多 | ta1 zhang3 gao1 le5 hao3 duo1
+牛肉麵 加 辣 比較 好吃 | niu2 rou4 mian4 jia1 la4 bi3 jiao4 hao3 chi1
+考試 考 得 不 理想 | kao3 shi4 kao3 de5 bu4 li3 xiang3
+門口 有 一 隻 黑狗 | men2 kou3 you3 yi1/yi4 zhi1 hei1 gou3
+窗戶 沒 關 被 雨 潑 進來 | chuang1 hu5/hu4 mei2 guan1 bei4 yu3 po1 jin4 lai2/lai5
+我 要 去 便利商店 買 飲料 | wo3 yao4 qu4 bian4 li4 shang1 dian4 mai3 yin3 liao4
+這 支 影片 笑 死 我 | zhe4 zhi1 ying3 pian4 xiao4 si3 wo3
+下班 後 一起 吃 火鍋 | xia4 ban1 hou4 yi1/yi4 qi3 chi1 huo3 guo1
+他 穿著 一 件 紅色 外套 | ta1 chuan1 zhe5 yi1/yi2 jian4 hong2 se4 wai4 tao4
+這 本 小說 我 看 完 了 | zhe4 ben3 xiao3 shuo1 wo3 kan4 wan2 le5
+地鐵 人 擠 人 | di4 tie3 ren2 ji3 ren2
+爸爸 種 了 很 多 番茄 | ba4 ba5/ba4 zhong4 le5 hen3 duo1 fan1 qie2
+這 種 蛋糕 太 甜 | zhe4 zhong3 dan4 gao1 tai4 tian2
+我 的 錢包 不見 了 | wo3 de5 qian2 bao1 bu4/bu2 jian4 le5
+冷氣 開 太 強 會 頭痛 | leng3 qi4 kai1 tai4 qiang2 hui4 tou2 tong4
+他 勉強 答應 了 | ta1 mian3 qiang3 da1 ying4/ying5 le5
+演唱會 的 票 秒殺 | yan3 chang4 hui4 de5 piao4 miao3 sha1
+排隊 排 了 三 個 小時 | pai2 dui4 pai2 le5 san1 ge4/ge5 xiao3 shi2
+過 幾 天 再 說 | guo4 ji3 tian1 zai4 shuo1
+幾乎 每天 都 加班 | ji1/ji3 hu1 mei3 tian1 dou1 jia1 ban1
+他 把 湯 喝 光 了 | ta1 ba3 tang1 he1 guang1 le5
+爺爺 的 鬍子 白 了 | ye2 ye5/ye2 de5 hu2 zi5 bai2 le5
+請 把 音樂 關 小聲 | qing3 ba3 yin1 yue4 guan1 xiao3 sheng1
+我們 去 吃 宵夜 吧 | wo3 men5 qu4 chi1 xiao1 ye4 ba5
+新 手機 好 難 用 | xin1 shou3 ji1 hao3 nan2 yong4
+他 是 我 的 長官 | ta1 shi4 wo3 de5 zhang3 guan1
+頭 好 暈 想 睡覺 | tou2 hao3 yun1/yun4 xiang3 shui4 jiao4
+坐 船 會 暈船 | zuo4 chuan2 hui4 yun4/yun1 chuan2
+寶寶 終於 睡著 了 | bao3 bao5/bao3 zhong1 yu2 shui4 zhao2 le5
+老師 要 我們 背 單字 | lao3 shi1 yao4 wo3 men5 bei4 dan1 zi4
+這 杯 太 燙 等 一下 再 喝 | zhe4 bei1 tai4 tang4 deng3 yi1/yi2 xia4 zai4 he1
+天氣 預報 說 會 下雪 | tian1 qi4/qi5 yu4 bao4 shuo1 hui4 xia4 xue3
+我 都 可以 你 決定 | wo3 dou1 ke3 yi3 ni3 jue2 ding4
+樓下 又 在 裝潢 | lou2 xia4 you4 zai4 zhuang1 huang2
+生日 快樂 | sheng1 ri4 kuai4 le4
+他 的 中文 說 得 很 流利 | ta1 de5 zhong1 wen2 shuo1 de5 hen3 liu2 li4
+這 間 醫院 要 先 掛號 | zhe4 jian1 yi1 yuan4 yao4 xian1 gua4 hao4
+桌 上 有 一 疊 文件 | zhuo1 shang5/shang4 you3 yi1/yi4 die2 wen2 jian4
+他 受傷 後 就 不 打球 了 | ta1 shou4 shang1 hou4 jiu4 bu4 da3 qiu2 le5

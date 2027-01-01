@@ -126,6 +126,8 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
   }
   if (/^[种種][菜花田草树樹]$/.test(word) && countsKinds(prev)) return Array.from(word);
   if (/^[二三四五六七八九十两兩几幾][种種]$/.test(word)) return Array.from(word);
+  // 排了两行人: pedestrians would be counted with 个.
+  if (word === "行人" && /^[二三四五六七八九十两兩几幾]$/.test(prev)) return Array.from(word);
   // 赢得比赛 (yíngdé, win a match) and 赢得很轻松 (yíng de,
   // win easily) have different readings and different lookup targets.
   if (/^[赢贏]得$/.test(word)) {
@@ -166,6 +168,8 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
   }
   if (prev === "把" && /^[门門][锁鎖]$/.test(word)
       && /^(?:好|住|了|死|起[来來])/.test(tokens[i + 1]?.s ?? "")) return Array.from(word);
+  // 一天一天地老了: the doubled day keeps its 地.
+  if (word === "天地" && prev === "一" && /^一?天$/.test(tokens[i - 2]?.s ?? "")) return Array.from(word);
   if (word === "地学" || word === "地學") {
     if (adverbialDe(prev)) return Array.from(word);
   }
@@ -385,6 +389,8 @@ function mandarinPair(tokens: TaggedChineseWord[], i: number) {
   const second = tokens[i + 1].s;
   // 优雅地面对 holds the adverb's 地 and 面对.
   if (first === "地面" && /^[对對]$/.test(second)) return adverbialDe(tokens[i - 1]?.s ?? "", undefined, second, tokens[i - 1]?.tag ?? "") ? ["地", "面" + second] : undefined;
+  // 好学也好动: fond of it, not the 也好 of 去也好，不去也好.
+  if (first === "也好" && /^[动動学學奇客强強胜勝斗鬥色战戰赌賭]$/.test(second)) return ["也", "好" + second];
   if (!/^[一不今明昨十穿著着]$/.test(first)) return;
   const after = tokens[i + 2]?.s ?? "";
   if (first === "一" && /^起[来來]$/.test(second)) {

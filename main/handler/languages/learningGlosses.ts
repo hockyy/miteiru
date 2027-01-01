@@ -8,6 +8,7 @@ import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubt
 import {getJsonRecords, valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
 import {cantoneseSensePriority, normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
 import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
+import {doubledJyutping, doubledPinyin, undoubled} from "../../language/doubledWords";
 import {inflectedVerbHint} from "./inflectedVerbHint";
 import {kanjiNumeralHint} from "../../language/japaneseNumbers";
 
@@ -228,11 +229,38 @@ async function includeChineseSupplements(db: DictionaryDb, entries: ChineseEntry
   if (listed) return results;
   const reviewed = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" ? mandarinVariants.get(query) : undefined;
   const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : undefined);
+  const base = undoubled(query);
+  if (base) {
+    const doubled = key && (await exactRows(db, key)).some(entry => entry.simplified === key) ? [] : await doubledEntries(db, query, base, language);
+    if (doubled.length) return [...doubled, ...results];
+  }
   if (!key) return results;
   const aliases = withChineseSpoken(await exactRows(db, key), key, language)
     .filter(entry => (entry.simplified === key || entry.content === key) && (reviewed || !normalizeChineseEntry(entry)?.properNoun))
     .map(entry => language === "yue" ? {...entry, content: query} : {...entry, content: query, simplified: entry.simplified ?? key});
   return [...aliases, ...results];
+}
+
+/** 开开心心 has the meaning of 开心, said with more feeling, and each of its syllables twice. */
+async function doubledEntries(db: DictionaryDb, word: string, base: string, language: string): Promise<ChineseEntry[]> {
+  const twice = (form: string) => Array.from(form, (char) => char + char).join("");
+  const read = (reading: string) => {
+    const syllables = reading.trim().split(/\s+/);
+    if (syllables.length !== 2) return reading;
+    const all = syllables.flatMap((syllable) => [syllable, syllable]);
+    return ((language === "yue" ? doubledJyutping(word, all) : doubledPinyin(word, all)) ?? all).join(" ");
+  };
+  const entries = await includeChineseSupplements(db, await exactRows(db, base), base, language);
+  return entries.filter((entry) => (entry.content === base || entry.simplified === base) && !normalizeChineseEntry(entry)?.properNoun)
+    .map((entry) => {
+      const view = normalizeChineseEntry(entry)!;
+      return {
+        ...entry, content: entry.content === base ? word : twice(view.traditional),
+        ...(entry.simplified ? {simplified: entry.simplified === base ? word : twice(view.simplified)} : {}),
+        ...(view.pinyin.length && language !== "yue" ? {pinyin: view.pinyin.map(read)} : {}),
+        ...(view.jyutping.length ? {jyutping: view.jyutping.map(read)} : {})
+      };
+    });
 }
 
 async function simplifiedSpelling(word: string) {

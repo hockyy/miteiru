@@ -482,6 +482,9 @@ impl Tokenizer {
         let &(given_start, given) = characters.get(position + 1)?;
         if !is_han(given)
             || "的是有不在和同與与個个到地得了著着過过嗎吗吧呢啊呀嘅咗緊啲㗎喇啦喎".contains(given)
+            // 小草 and 老桥 are things.
+            || "草火桥橋屋店床灯燈碗杯锅鍋刀箱桌椅门門窗湖岛島虫蟲蛇鼠锁鎖伞傘帽鞋袜襪裙裤褲树樹船车車路房"
+                .contains(given)
         {
             return None;
         }
@@ -600,6 +603,40 @@ impl Tokenizer {
             }
         }
         true
+    }
+
+    /// 高高興興 is 高興 said twice, and as common as that. 爸爸媽媽 is two people.
+    fn doubled_word(
+        &self,
+        text: &str,
+        characters: &[(usize, char)],
+        position: usize,
+    ) -> Option<(usize, f64)> {
+        let &[(_, first), (again, second), (_, third), (last, fourth)] =
+            characters.get(position..position + 4)?
+        else {
+            return None;
+        };
+        if first != second
+            || third != fourth
+            || first == third
+            || !is_han(first)
+            || !is_han(third)
+            || is_numeral(first)
+            || "爸媽妈爺爷奶嫲公婆哥姐弟妹叔姨姑舅嬸婶伯慢常看試试聽听".contains(first)
+        {
+            return None;
+        }
+        // The middle two characters are the word: 高 [高興] 興.
+        let word = &text[again..last];
+        let cost = self
+            .base
+            .lexicon
+            .cost(word)
+            .into_iter()
+            .chain(self.app.cost(word))
+            .reduce(f64::min)?;
+        cost.is_finite().then_some((last + fourth.len_utf8(), cost))
     }
 
     fn extra_cost(&self, word: &str, source: WordSource) -> f64 {
@@ -832,6 +869,13 @@ impl Tokenizer {
                 }
                 if let Some((name_end, name_cost)) = self.titled_name(text, &characters, position) {
                     let candidate = (name_cost + route[name_end].0, name_end);
+                    if candidate.0 < best.0 {
+                        best = candidate;
+                    }
+                }
+                if let Some((word_end, word_cost)) = self.doubled_word(text, &characters, position)
+                {
+                    let candidate = (word_cost + route[word_end].0, word_end);
                     if candidate.0 < best.0 {
                         best = candidate;
                     }
