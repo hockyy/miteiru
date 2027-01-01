@@ -195,6 +195,7 @@ const variants = {
   alongside: {word: "埋", hint: "too"},
   closer:    {word: "埋", hint: "closer"},
   bury:      {word: "埋", hint: "bury"},
+  tapCard:   {word: "嘟", hint: "tap (a card)"},
   pair:      {word: "對", hint: "pair"},
   allergyTo: {word: "對", hint: "to"},
   toward:    {word: "對", hint: "toward"},
@@ -1732,6 +1733,7 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
     case "個鐘": if ((numeral.test(previous) && previous !== "一") || previous === "幾") return "hours"; break;
     case "約": if (numeral.test(next) || /^(半|幾|數|十幾)$/.test(next)) return "about"; break;
     case "局": if (numeral.test(previous) || /^(呢|嗰|上|下|幾|每|開|尾|成|全|今)$/.test(previous)) return "round"; break;
+    case "嘟": if (/^(?:卡|八達通|手機|一?(?:下|吓)|緊|咗|極|完|唔|得|過|錢|車飛|QR)/.test(next) || /^(?:未|再|唔|去|要|記得|幫我|排隊)$/.test(previous)) return "tapCard"; break;
     case "影": if (/^(張|啲|相|片|條|段|低|咗|緊|過|吓|下|到|畀|俾|完|個|晒|呢|嗰|我|你|佢)/.test(next)) return "takePhoto"; break;
     case "副": if (/^(?:偈|眼鏡|太陽眼鏡|牌|啤牌|撲克牌|紙牌|麻雀|麻將|棋|耳筒|耳機|手套|對聯)$/.test(next)) return "setCounter"; break;
     case "搭":
@@ -2139,7 +2141,7 @@ const usageSenses: Partial<Record<Variant, RegExp>> = {
   this: /^this\b/i, hey: /^hey\b/i, notice: /realization/i,
   ticket: /^ticket\b/i, letter: /^letter\b/i, drive: /^to give a ride\b/i,
   seat: /^seat\b/i, guests: /measure word for people/i, photo: /photograph|photo\b/i,
-  about: /^approximately\b/i, round: /quantifier of games/i, takePhoto: /photo or video/i,
+  about: /^approximately\b/i, round: /quantifier of games/i, takePhoto: /photo or video/i, tapCard: /Octopus/,
   clockHand: /minute hand/i, flight: /(?:plane|aircraft|flight)/i,
   ride: /public transport/i, askHow: /how could one know/i, surpriseBut: /unexpectedly/i,
   goBack: /^to return\b/i, resume: /resumption/i, board: /^to board\b/i,

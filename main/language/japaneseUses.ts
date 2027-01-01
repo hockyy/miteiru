@@ -18,6 +18,24 @@ export interface JapaneseUse {
 const noun = /^名詞/;
 const USES: Readonly<Record<string, readonly JapaneseUse[]>> = {
   はず: [{gloss: /^should \(be\)/}],
+  // それは草 and 草生える laugh. 草が伸びる is grass.
+  草: [{after: /^(?:生え|はえ|不可避)/, gloss: /^LOL/}, {before: /^$|(?:て|で|の|は|すぎ|過ぎ|[るたん])$/, after: /^$/, gloss: /^LOL/}],
+  実況: [{before: /ゲー?ム?$|プレイ$/, gloss: /^Let's Play/}, {gloss: /^reporting live/}],
+  やばい: [{gloss: /^crazy/}],
+  よろしく: [{gloss: /^best regards/}],
+  また: [{before: /^$/, after: /^$/, gloss: /^and$/}, {gloss: /^again/}],
+  すぎる: [{before: /^(?:$|[をがはもに]$|から$|まで$)/, gloss: /^to pass through/}, {gloss: /^to be excessive/}],
+  過ぎる: [{before: /^(?:$|[をがはもに]$|から$|まで$|時$|年$|月$|日$|分$|歳$)/, gloss: /^to pass through/}, {gloss: /^to be excessive/}],
+  ライブ: [{after: /^(?:配信|カメラ|映像|中継|感|ストリーム|チャット)/, gloss: /^live \(/}, {gloss: /^live performance/}],
+  名: [{pos: /助数詞/, gloss: /^counter for people/}, {after: /^(?:場面|シーン|曲|作|言|勝負|台詞|セリフ|コンビ|演技)/, gloss: /^famous/}],
+  あと: [
+    {after: /^(?:[\d０-９一二三四五六七八九十百千何数]|少し|ちょっと|もう|わずか|ほんの)/, gloss: /^more \(/}, {before: /^$/, gloss: /^also$/},
+    {gloss: /^after$/}
+  ],
+  後: [{gloss: /^after$/}],
+  やつ: [{gloss: /^fellow/}],
+  元: [{after: /^(?!$|[のはがをにもとでへ、]$|から|より|まで|通り|どおり|取れ|手$)/, gloss: /^former/}],
+  いや: [{before: /^$/, gloss: /^no$/}],
   金: [{before: /^[(（・]$/, after: /^[)）・]/, gloss: /^Friday/}],
   わけ: [{gloss: /^conclusion from/}],
   せい: [{gloss: /^consequence/}],

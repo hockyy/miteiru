@@ -1081,5 +1081,6 @@
   {"surface": "苦海", "reading": "fu2 hoi2", "hint": "sea of sorrow", "meaning": "a life full of suffering, after a Buddhist image", "example": "快啲救我脫離苦海呀！"},
   {"surface": "回敬", "reading": "wui4 ging3", "hint": "pay back", "meaning": "to return a toast; to answer somebody in the same way", "example": "佢鬧我，我就回敬佢一句。"},
   {"surface": "奴性", "reading": "nou4 sing3", "hint": "servility", "meaning": "a servile attitude, doing as one is told without a question", "example": "佢話啲打工仔太有奴性。"},
-  {"surface": "掛波", "reading": "gwaa3 bo1", "hint": "storm signal", "meaning": "to hoist a typhoon signal, after which schools and offices may close", "example": "天文台話今晚掛波。"}
+  {"surface": "掛波", "reading": "gwaa3 bo1", "hint": "storm signal", "meaning": "to hoist a typhoon signal, after which schools and offices may close", "example": "天文台話今晚掛波。"},
+  {"surface": "拍", "reading": "paak3", "hint": "pat", "meaning": "to pat, to clap, to knock on; to film, to take a photo", "example": "佢拍咗我膊頭一下。", "additionalReading":true}
 ]
