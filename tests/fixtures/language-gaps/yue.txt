@@ -37,6 +37,13 @@ yue
 我 落班 去 買 水果 | ngo5 lok6 baan1 heoi3 maai5 seoi2 gwo2
 學校 九月 開學 | hok6 haau6 gau2 jyut6 hoi1 hok6
 佢 無啦啦 喊 | keoi5 mou4 laa1 laa1 haam3
+# Doubled words
+佢哋 高高興興 噉 返 屋企 | keoi5 dei6 gou1 gou1 hing3 hing3 gam2 faan1 uk1 kei2
+間 房 執 到 乾乾淨淨 | gaan1 fong2 zap1 dou3 gon1 gon1 zeng6 zeng6
+大家 快快樂樂 過年 | daai6 gaa1 faai3 faai3 lok6 lok6 gwo3 nin4
+你 安安靜靜 坐 喺度 先 | nei5 on1 on1 zing6 zing6 co5 hai2 dou6 sin1
+佢 匆匆忙忙 走 咗 | keoi5 cung1 cung1 mong4 mong4 zau2 zo2
+爸爸 媽媽 都 嚟 咗 | baa4 baa1 maa4 maa1 dou1 lei4/lai4 zo2
 # The first two batches
 今日 又 遲到 ， 俾 老細 鬧 咗 一 餐 | gam1 jat6 jau6 ci4 dou3 bei2 lou5 sai3 naau6 zo2 jat1 caan1
 呢 間 茶記 啲 奶茶 好 滑 | nei1/ni1 gaan1 caa4 gei3 di1 naai5 caa4 hou2 waat6

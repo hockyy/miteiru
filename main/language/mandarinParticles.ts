@@ -23,12 +23,14 @@ const sound = /^[唰嗖噌啪轰轟哗嘩咚腾騰呼刷噗咻嗡咣当當咯咔
  * is fairly sure, and knows the adverbs and adjectives in front of it.
  */
 export function adverbialDe(previous: string, part?: string, next?: string, previousPart?: string, before = "") {
-  if (!previous || /^[\p{P}\s]/u.test(previous) || ground.test(previous)) return false;
+  if (!previous || /^[\p{P}\s]/u.test(previous)) return false;
+  // 一颗一颗地数, 一把一把地掉. 一把地 alone is land.
+  if (/^一(.)一$/u.test(before.slice(-3)) && before.at(-2) === previous || /^一./u.test(previous) && before.endsWith(previous)) return true;
+  if (ground.test(previous)) return false;
   if (manner.has(previous) || part === "uv" && previous.length > 1 || sound.test(previous)) return true;
   if (next === undefined || !next || /^[\p{P}\s]/u.test(next) || position.test(next)) return false;
   // 很快地走, 一颗一颗地数. 好 and 快 alone say less: 好地 is good land.
   if (/^[好快慢早晚久深重轻輕紧緊松鬆高低多少]$/.test(previous) && /(?:很|非常|更|太|最|挺|十分|特[别別]|[那这這][么麼]|越[来來]越|[极極]|相[当當]|比[较較]|不|[尽盡])$/.test(before)) return true;
-  if (/^一(.)一$/u.test(before.slice(-3)) && before.at(-2) === previous) return true;
   return previous.length > 1 && (repeated.test(previous) || /^(?:a|d|z|i|l|v|o)/.test(previousPart ?? ""));
 }
 

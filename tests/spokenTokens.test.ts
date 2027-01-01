@@ -7,6 +7,7 @@ import zh from "../main/dictionary/spoken/zh.json";
 import {joinCantoneseSpoken, joinJapaneseSpoken, joinMandarinSpoken} from "../main/helpers/spokenTokens";
 import {formatJyutpingReading, formatPinyinReading} from "../main/handler/pinyinTones";
 import {correctChineseBoundaries} from "../main/helpers/chineseBoundaries";
+import {changedTones} from "../main/language/mandarinTones";
 import {cantoneseUsage, cantoneseVariant, lineUsage} from "../main/language/cantoneseUsage";
 import {jyutpingUnits, validJyutpingAlignment} from "../main/language/jyutpingReading";
 import {getSubtitleLanguageSupport} from "../renderer/components/Subtitle/subtitleLanguageSupport";
@@ -1060,7 +1061,7 @@ test("Mandarin spoken entries preserve the original script, tone format, protect
       for (const tone of ["symbol", "num"]) {
         const joined = joinMandarinSpoken(Array.from(form, mandarin), tone);
         assert.deepEqual(surfaces(joined), [form]);
-        const expected = row.reading.split(" ").map(value => formatPinyinReading(value, tone));
+        const expected = changedTones(form, row.reading.split(" ")).map(value => formatPinyinReading(value, tone));
         assert.equal(joined[0].pinyin, expected.join(" "));
         assert.deepEqual(joined[0].separation.map(part => part.pinyin), expected);
         assert.equal(joined[0].separation.map(part => part.main).join(""), form);

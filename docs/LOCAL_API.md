@@ -485,6 +485,8 @@ Mandarin and Cantonese entries give `traditional`, `simplified`, `pinyin` (`[{pi
    "pinyin": [{"pinyin_num": "hang2", "pinyin": "háng"}], "senses": ["row", "line", "commercial firm", "…"], "levels": {"hsk": 1}}]}
 ```
 
+A doubled word without an entry of its own, such as 开开心心 or 乾乾淨淨, has the senses and the `entry_id` of the word it doubles (开心, 乾淨), and the reading of both characters twice.
+
 When all definitions point to another headword, `lookup_word` can add `resolved_from` to the entry. It follows one reference in the requested script, matches any bracketed pinyin, and uses a target with definitions of its own. The entry’s `senses` and `references` describe the source record. The same lookup in `analyze_text` identifies the relation as `erhua`, `variant` (including old variants and alternate spellings), `same_as`, `see`, or `abbreviation`. The headless response for `{"language":"zh-Hans","word":"一点儿"}` is
 
 ```json

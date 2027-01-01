@@ -11,7 +11,8 @@ import {polyphoneReading} from "../language/mandarinPolyphones";
 import type {LinePinyin} from "../language/pinyin";
 import {afterMonth, japaneseCount, japaneseDayKey} from "../language/japaneseNumbers";
 import {cantoneseLoanContext, jyutpingUnits} from "../language/jyutpingReading";
-import {pinyinTone} from "../language/mandarinTones";
+import {changedTones, pinyinTone} from "../language/mandarinTones";
+import {doubledJyutping, doubledPinyin} from "../language/doubledWords";
 
 // Match whole tokens only. Prefer the longest entry (風呂キャンセル界隈
 // over 風呂キャン), and never consume a learner's custom word.
@@ -346,7 +347,7 @@ function canJoinMandarin(surface: string, next = "", previous = "", afterNext = 
 }
 
 const joinMandarin = joiner<MandarinToken>(prefixes.zh, mandarinSpoken, mandarinPhrases, ({surface, reading}, toneType) => {
-  const syllables = reading.split(" ").map(s => formatPinyinReading(s, toneType));
+  const syllables = changedTones(surface, reading.split(" ")).map(s => formatPinyinReading(s, toneType));
   return {
     origin: surface, pinyin: syllables.join(" "),
     separation: Array.from(surface, (main, i) => ({main, pinyin: syllables[i]}))
@@ -471,10 +472,12 @@ export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num", li
       ?? (variant && (mandarinReadings.get(variant) ?? mandarinSpoken.get(variant)?.reading))
       ?? (line && !phrase?.parts ? phrase?.reading : undefined)
       ?? (line && length === 1 ? polyphoneReading(word.origin, line.simplified, start) : undefined);
-    const syllables = (reading?.split(" ") ?? (length > 1 && !mandarinSpoken.has(word.origin) ? line?.word(start, length) : undefined))
+    const syllables = ((reading && length > 1 ? changedTones(word.origin, reading.split(" ")) : reading?.split(" ")) ?? (length > 1 && !mandarinSpoken.has(word.origin) ? line?.word(start, length) : undefined))
       ?.map(s => formatPinyinReading(s, toneType));
-    if (!syllables) continue;
-    words[i] = {...word, pinyin: syllables.join(" "), separation: Array.from(word.origin, (main, j) => ({main, pinyin: syllables[j]}))};
+    const spoken = length === 4 && !mandarinSpoken.has(word.origin)
+      ? doubledPinyin(word.origin, syllables ?? word.separation.map(part => part.pinyin))?.map(s => formatPinyinReading(s, toneType)) ?? syllables : syllables;
+    if (!spoken) continue;
+    words[i] = {...word, pinyin: spoken.join(" "), separation: Array.from(word.origin, (main, j) => ({main, pinyin: spoken[j]}))};
   }
   // A phrase that reaches over a word's edge can leave 一 in its first tone: 放假 | 一 天 was read as 假一赔十.
   for (const [i, word] of words.entries()) {
@@ -534,7 +537,8 @@ export function joinCantoneseSpoken(tokens: JyutpingResult[], toneType = "num", 
     if (protectedToken(word)) continue;
     const usage = cantoneseUsage(words, i);
     const reading = cantoneseVariant(word.origin, usage)?.reading
-      ?? (chars && cantonesePolyphone(word.origin, chars, start, () => word.separation.map(part => part.jyutping).join(" ")));
+      ?? (chars && cantonesePolyphone(word.origin, chars, start, () => word.separation.map(part => part.jyutping).join(" ")))
+      ?? (at - start === 4 ? doubledJyutping(word.origin, word.separation.map(part => part.jyutping ?? ""))?.join(" ") : undefined);
     if (!reading) continue;
     words[i] = {...word, ...cantoneseReading({surface: word.origin, reading}, toneType)};
   }

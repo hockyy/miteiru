@@ -8,7 +8,7 @@
  *
  * - two characters that aren't a headword: 铺 / 满
  * - longer entries that fall into headwords with at most one single character left over, or that hold
- *   grammar words: 批 / 作业, 长江 / 大桥, 看 / 了 / 看
+ *   grammar words: 批 / 作业, 长江 / 大桥, 看 / 了 / 看, and of the rare nouns and idioms 被 / 车 / 撞
  *
  * People's names stay, and so do numbers, idioms and terms that don't fall into headwords. Headwords are
  * those of CC-CEDICT and the spoken pack, in either script and in variant forms such as 這裏 and 羣衆.
@@ -38,6 +38,9 @@ const data = path.join(root, "renderer/public/language-assets/mandarin/chinese")
 const han = /^[\p{Script=Han}〇]+$/u;
 const numeral = /^[第零〇一二两兩三四五六七八九十百千万萬亿億几幾半多数數]+$/u;
 const grammar = /[了着著过過的地得不一在是有个個上下里裡裏来來去这這那我你他她它们們就都也很太最更把被给給跟和与與没沒]/u;
+/** What the list's rare nouns and set phrases hold when they were cut out of a sentence: 跟我来, 唱着歌, 一切都是. */
+const clause = /[了着著的這这那我你您他她它们們被把給给跟都很太最某就]/u;
+const timeWord = /[年月日周週天夜晨晚朝春夏秋冬季時时代世旬節节午]/u;
 /** Longer headwords that are a phrase rather than a word: 早知道, 站起来, 怎么办. */
 const phrase = /[未已了着著过過的地得不一在是有个個这這那我你他她它谁誰们們就都也很太最更把被给給没沒起来來去知怎什么麼哪]/u;
 
@@ -63,14 +66,16 @@ async function main() {
   const {wanted, unwanted} = reviewedWords("mandarinWords.txt");
   const rows = readList(path.join(data, "zh.jieba.txt"));
   const simplified = convertOpencc("t2s", rows.map(({word}) => word));
-  const gone = rows.map(({word, tag}, index) => {
+  const gone = rows.map(({word, tag, count}, index) => {
     const length = Array.from(word).length;
     if (unwanted.has(word) || unwanted.has(simplified[index])) return true;
     if (length < 2 || !han.test(word) || known.has(word) || known.has(simplified[index])) return false;
     if (/^nr/.test(tag) || numeral.test(word)) return false;
     // 十多年 is 十多 / 年 for main/helpers/chineseBoundaries.ts. Without it the lattice makes 十 / 多年.
     if (/^m/.test(tag) && /^[数數几幾零〇一二两兩三四五六七八九十百千万萬亿億]+多/u.test(word)) return false;
-    if (length === 2) return !/^n[stz]|^t/.test(tag);
+    // 前去 and 六期 are tagged as times, and 五年 is a number and its unit.
+    if (length === 2) return /^t/.test(tag) ? !/^初/.test(word) && !timeWord.test(word) || numeral.test(word[0]) : !/^n[stz]/.test(tag);
+    if (count <= 5 && clause.test(word)) return true;
     return !!wordParts(simplified[index], known) || !/^[nt]/.test(tag) && !/^i/.test(tag) && grammar.test(word) || /^[mq]/.test(tag);
   });
 
