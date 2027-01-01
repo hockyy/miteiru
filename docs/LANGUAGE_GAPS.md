@@ -6,11 +6,20 @@ checkout's own build, without a profile, an installed pack or a running app.
 
 ```sh
 bun scripts/miteiru-mcp.mjs --build                       # once: the addon and the language data
-bun scripts/eval/languageGaps.ts sweep yue                # dictionary words read differently on their own
-bun scripts/eval/languageGaps.ts next yue --count 20      # the next characters or words to write sentences for
+bun scripts/eval/languageGaps.ts sweep ja                 # dictionary words read differently on their own
+bun scripts/eval/languageGaps.ts next yue --from 40       # the next characters or words to write sentences for
+bun scripts/eval/languageGaps.ts read ja lines.txt        # how Miteiru cuts and reads a text, with first meanings
+bun scripts/eval/languageGaps.ts scan vi lines.txt        # its words without a meaning, and its commonest first meanings
 bun scripts/eval/languageGaps.ts check my-batch.txt       # every difference in a batch of sentences
 bun scripts/eval/languageGaps.ts scores                   # Miteiru's own test sets
 ```
+
+- `sweep` and `next` go through the downloaded dictionaries, the most common words first. `next` lists the words with
+  more than one reading, what each reading means and what Miteiru says of the word alone. Vietnamese has one reading
+  per spelling, so there it lists words whose syllables are words too, where a cut can go wrong.
+- `read` and `scan` take any text, one line each, plain or `.gz`. Of a table they use the last column, and
+  `--sample 20000` takes that many lines from all over it. Subtitles and [Tatoeba's sentences](https://tatoeba.org/downloads)
+  show what people write. `scan` prints words and counts but no line of the text.
 
 ## A batch
 
@@ -34,9 +43,10 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 
 ## The routine
 
-1. **Find.** Take the next stretch from `next`, or lines a learner has met. Write one or two sentences for each
-   use, in the way people write online, and mark the reading you expect. Look it up before you call Miteiru
-   wrong: CC-CEDICT, CantoDict and JMdict are in the packs.
+1. **Find.** Take the next stretch from `next`, or lines a learner has met (`read` shows them as Miteiru does).
+   Write one or two sentences for each use, in the way people write online, and mark the reading you expect. Look
+   it up before you call Miteiru wrong: CC-CEDICT, CantoDict and JMdict are in the packs. Look at the first
+   meaning as well, since a small popup may show no other.
 2. **Fix the kind, not the sentence.** See the table below. A rule needs a second sentence where it must not
    fire.
 3. **Keep the sentence.** Add it to [`tests/fixtures/language-gaps`](../tests/fixtures/language-gaps/), which
@@ -63,6 +73,6 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 | Japanese | A rare entry wins over two ordinary words (行く方) | [`ja-costs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-costs.txt) |
 | Japanese | The first meaning isn't the one the line has (はず, すごい, 着いたばかり) | [`japaneseUses.ts`](../main/language/japaneseUses.ts) |
 | Chinese | The first meaning isn't the one the line has (被, 节食) | [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) or [`cantoneseUsage.ts`](../main/language/cantoneseUsage.ts) with a hint for the use, and [`hintedSenses.ts`](../main/language/hintedSenses.ts) when the hint is worded unlike the dictionary |
-| Vietnamese | A word without a meaning, or a plain phrase taken for a word | [`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt) and [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), then [`buildVietnameseWords.ts`](../scripts/data/buildVietnameseWords.ts) |
+| Vietnamese | A word without a meaning or with a rare one first (bia as tombstone), or a plain phrase taken for a word | [`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt) and [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), then [`buildVietnameseWords.ts`](../scripts/data/buildVietnameseWords.ts) |
 | Chinese | An edge between two words in one exact spelling | `zhBoundaries.json` and `yueBoundaries.json` in [`main/dictionary/spoken`](../main/dictionary/spoken/) |
 | All | Slang or a set phrase without a meaning | The [spoken dictionary](SPOKEN_DICTIONARY.md#adding-a-word) |

@@ -4,7 +4,7 @@ import path from "node:path";
 import {test} from "node:test";
 import {defaultAddonPath} from "../main/headless/nativeAddon";
 import {assets, openLanguage, root, type FullToken} from "../scripts/eval/engines";
-import {compareLine, parseBatch} from "../scripts/eval/languageGaps";
+import {compareLine, parseBatch} from "../scripts/eval/gapBatch";
 
 const fixtures = path.join(root, "tests/fixtures/language-gaps");
 const files = fs.readdirSync(fixtures).filter((name) => name.endsWith(".txt"));
