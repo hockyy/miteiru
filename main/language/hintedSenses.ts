@@ -48,12 +48,12 @@ const chosen: Record<"zh" | "yue", ReadonlyMap<string, RegExp | null>> = {
     "场:match": /sporting/, "块:price": /\bmoney\b/, "下去:continue": /^to go on/, "起来:start": /\bbeginning\b/
   })),
   yue: new Map<string, RegExp | null>(Object.entries({
-    "過:before": /\bexperience\b/, 部: /\bclassifier\b/, 次: /^used to count/, 的: /possessive/, 識: /^to know how/, "識:knowPerson": /^to know someone/, 添: null
+    "過:before": /\bexperience\b/, 部: /\bclassifier\b/, 次: /^used to count/, 的: /possessive/, 識: /^to know how/, "識:knowPerson": /^to know someone/, 添: null, 毛: /^hair/
   }))
 };
 
-/** Words with no sense for their everyday use, so their usual hint comes first: CantoDict has 神 only as "out of order". */
-const UNSAID: Record<"zh" | "yue", ReadonlySet<string>> = {zh: new Set(), yue: new Set(["就", "神"])};
+/** Words with no sense for their everyday use, so their usual hint comes first: CantoDict has 神 only as "out of order", and 一刻 as a quarter. */
+const UNSAID: Record<"zh" | "yue", ReadonlySet<string>> = {zh: new Set(), yue: new Set(["就", "神", "一刻"])};
 
 const clean = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const bare = (text: string) => clean(text).replace(/^(?:to be|to|be|a|an|the) /, "").replace(/[\s!?.…]+$/, "");

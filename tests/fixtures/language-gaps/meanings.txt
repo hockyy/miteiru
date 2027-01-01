@@ -121,3 +121,7 @@ Họ chia bánh cho nhau . | | chia=to_divide cho=to_give nhau=each_other
 Tôi ăn nửa cái thôi . | | nửa=half
 Có một con mèo trên mái nhà . | | trên=on
 Công_nghệ mới rất tốt . | | Công_nghệ=technology
+
+yue
+隻 貓 甩 毛 | zek3 maau1 lat1 mou4 | 毛=hair
+這 一刻 好 靜 | ze5/ze2 jat1 hak1 hou2 zing6 | 一刻=moment

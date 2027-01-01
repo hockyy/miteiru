@@ -304,6 +304,8 @@ const rows: Record<string, Row> = {
   ], word: "xi4"},
   屏: {cases: [["bing3", null, re("^(?:住|息|气|声|退|弃|除)")]], word: "ping2"},
   打: {cases: [["da2", re("(?:[一两三四五六半几]|论|按|成)$"), re("^(?:$|卖|买|鸡蛋|蛋|啤酒|可乐|饮料|汽水|甜甜圈|面包|玫瑰|花|铅笔|袜子|毛巾|橘子|苹果|生蚝|的(?:鸡蛋|啤酒|玫瑰))")]], word: "da3"},
+  簿: {cases: [], word: "bu4"},
+  栅: {cases: [], word: "zha4"},
   帖: {cases: [["tie4", re("(?:字|碑|法|临)$")], ["tie4", null, re("^(?:学|派)")]], word: "tie3"},
   肖: {cases: [["xiao4", null, re("^(?:像|想|似)")], ["xiao4", re("(?:不|生|惟妙惟)$")]], word: "xiao1"},
   朴: {cases: [["pu3", null, re("^(?:素|实|质)")], ["pu3", re("(?:质|古|简|纯|淳|俭)$")]], word: "piao2"},

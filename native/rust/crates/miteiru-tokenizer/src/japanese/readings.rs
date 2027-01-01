@@ -227,6 +227,7 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                         | "二分"
                         | "十分"
                         | "外出"
+                        | "万人"
                 ),
                 "副詞" => matches!(t.surface_form.as_str(), "しかして" | "実は"),
                 "接続詞" => t.surface_form == "実は",
@@ -283,6 +284,14 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                 ) =>
             {
                 &[("外", "名詞", "ソト"), ("出", "動詞", "デ")]
+            }
+            // 数万人 and 何万人 are counted. 万人に好かれる is everybody.
+            "万人"
+                if result.last().is_some_and(|t| {
+                    is_number(t) || matches!(t.surface_form.as_str(), "数" | "何" | "幾")
+                }) =>
+            {
+                &[("万", "名詞", "マン"), ("人", "名詞", "ニン")]
             }
             // 20分の電車, but 3分の1 stays a fraction.
             "分の" if !following.first().is_some_and(is_number) => {
@@ -495,8 +504,10 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                     && (pos != "名詞"
                         || match word {
                             "いつ" => fields[2] == "代名詞",
-                            "一" | "二" | "三" | "五" | "十" => fields[2] == "数",
-                            "名" | "段" | "行" => fields[2] == "接尾" && fields[3] == "助数詞",
+                            "一" | "二" | "三" | "五" | "十" | "万" => fields[2] == "数",
+                            "名" | "段" | "行" | "人" => {
+                                fields[2] == "接尾" && fields[3] == "助数詞"
+                            }
                             "分" if reading == "フン" => fields[3] == "助数詞",
                             "分" => fields[2] == "接尾" && fields[3] == "一般",
                             _ => fields[2] == "一般",
