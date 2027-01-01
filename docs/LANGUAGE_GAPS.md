@@ -21,15 +21,16 @@ readings: a syllable for each Chinese character, or the kana of each Japanese wo
 zh-Hans
 他 转 了 三 圈 | ta1 zhuan4 le5 san1 quan1
 谁 来 了 ？ | shei2/shui2 lai2 le5       # both are right
+他 被 骂 了 | ta1 bei4 ma4 le5 | 被=passive   # what the first meaning of a word has to say
 ja
 一晩 で 乾いた | ひとばん で かわいた
 vi
 Hôm_nay tôi gặp Lan* .                    # _ is a space inside a word, * a name
 ```
 
-`check` reports four kinds of difference: a wrong `reading`, a `boundary` where a token holds the end of one
-word and the start of the next, a word without a `meaning`, and with `--all` a `light tone`. A finer or
-coarser cut is no mistake.
+`check` reports these differences: a wrong `reading`, a `boundary` where a token holds the end of one word and
+the start of the next, a word without a `meaning`, a first meaning that lacks the `sense` behind the second
+bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 
 ## The routine
 

@@ -42,6 +42,8 @@ export interface BatchLine {
   language: ToolLanguage;
   text: string;
   words: BatchWord[];
+  /** Words whose first meaning has to hold this text. */
+  meanings: Array<{word: string; text: string}>;
 }
 
 /**
@@ -56,6 +58,9 @@ export interface BatchLine {
  *
  * Words stand between spaces, and _ is a space inside a word. Behind the bar come the readings: a syllable
  * for each Han character, or the kana of each Japanese word. shei2/shui2 accepts both, and a # starts a note.
+ * A second bar can name what the first meaning of a word has to say here:
+ *
+ *   他 被 骂 了 | ta1 bei4 ma4 le5 | 被=passive
  */
 export const parseBatch = (text: string, label = "batch"): BatchLine[] => {
   const lines: BatchLine[] = [];
@@ -69,7 +74,7 @@ export const parseBatch = (text: string, label = "batch"): BatchLine[] => {
     }
     const where = `${label}:${index + 1}`;
     if (!language) throw new Error(`${where}: the language comes first`);
-    const [written, read = ""] = line.split("|").map((part) => part.trim());
+    const [written, read = "", meant = ""] = line.split("|").map((part) => part.trim());
     const words = written.split(/\s+/).map((word) => ({
       s: word.replace(/\*$/, "").replace(/_/g, " "), readings: [] as string[][], name: word.length > 1 && word.endsWith("*")
     }));
@@ -83,7 +88,12 @@ export const parseBatch = (text: string, label = "batch"): BatchLine[] => {
       let at = 0;
       for (const word of words) word.readings = han(word.s).map(() => given[at++]);
     }
-    lines.push({language, text: words.map((word) => word.s).join(language === "vi" ? " " : ""), words});
+    const meanings = meant.split(/\s+/).filter(Boolean).map((part) => {
+      const [word, text] = part.replace(/_/g, " ").split("=");
+      if (!text || !written.replace(/_/g, " ").includes(word)) throw new Error(`${where}: ${part} names no word and meaning of the sentence`);
+      return {word, text};
+    });
+    lines.push({language, text: words.map((word) => word.s).join(language === "vi" ? " " : ""), words, meanings});
   }
   return lines;
 };
@@ -92,7 +102,7 @@ const bareTone = (syllable: string) => syllable.replace(/[0-5]$/, "");
 const plainKana = (text: string) => toHiragana(text.normalize("NFKC"), {convertLongVowelMark: false}).replace(/[^ぁ-ゖー]/g, "");
 
 export interface Difference {
-  kind: "reading" | "light tone" | "boundary" | "meaning";
+  kind: "reading" | "light tone" | "boundary" | "meaning" | "sense";
   word: string;
   got: string;
   want: string;
@@ -182,6 +192,10 @@ export const compareLine = (line: BatchLine, tokens: FullToken[]): Difference[] 
     if (!item.word || item.gloss || !/\p{L}/u.test(item.s) || /^[\p{Script=Latin}\d\s'.-]+$/u.test(item.s) && line.language !== "vi") continue;
     if (unnamed(start, end) || item.pos === "proper_noun" || item.pos === "numeral") continue;
     found.push({kind: "meaning", word: item.s, got: "no meaning", want: ""});
+  }
+  for (const {word, text} of line.meanings) {
+    const first = tokens.filter((token) => token.s === word).map((token) => token.gloss?.en[0] ?? "no meaning");
+    if (!first.some((meaning) => meaning.toLowerCase().includes(text.toLowerCase()))) found.push({kind: "sense", word, got: first.join(" + ") || "no such word", want: text});
   }
   return found;
 };

@@ -1,0 +1,51 @@
+# Sentences whose words have several meanings. Behind the second bar: what the first one has to say.
+# docs/LANGUAGE_GAPS.md explains the format. Run: bun scripts/eval/languageGaps.ts check tests/fixtures/language-gaps/meanings.txt
+
+zh-Hans
+# The dictionary opens with an old or rare sense
+他 被 老师 骂 了 | ta1 bei4 lao3 shi1 ma4 le5 | 被=passive
+把 门 关上 | ba3 men2 guan1 shang4/shang5 | 把=object 门=door
+别 走 ， 太 晚 了 | bie2 zou3 tai4 wan3 le5 | 别=don't 太=too 晚=late
+他 今年 在 上海 住 了 八 年 | ta1 jin1 nian2 zai4 shang4 hai3 zhu4 le5 ba1 nian2 | 年=year
+我 跟 你 去 | wo3 gen1 ni3 qu4 | 跟=with
+箱子 里 有 什么 | xiang1 zi5 li3/li5 you3 shen2 me5 | 里=inside
+这 家 酒店 的 服务 很 差 | zhe4 jia1 jiu3 dian4 de5 fu2 wu4 hen3 cha4 | 家=classifier 酒店=hotel 差=standard
+交通 很 方便 | jiao1 tong1 hen3 fang1 bian4 | 交通=traffic
+我 要 订 一 张 票 | wo3 yao4 ding4 yi4/yi1 zhang1 piao4 | 订=order 张=classifier
+祝 你 生日 快乐 | zhu4 ni3 sheng1 ri4 kuai4 le4 | 祝=wish
+他 的 粉丝 很 多 | ta1 de5 fen3 si1 hen3 duo1 | 粉丝=fan
+# One word, several uses
+我 想 喝 点 水 | wo3 xiang3 he1 dian3 shui3 | 想=want 点=bit
+现在 三 点 | xian4 zai4 san1 dian3 | 点=o'clock
+我 不想 去 | wo3 bu4/bu5 xiang3 qu4 | 不想=don't_want
+这 件 事 不会 发生 | zhe4 jian4 shi4 bu2/bu4 hui4 fa1 sheng1 | 件=classifier 不会=will_not
+请 给 我 一 杯 水 | qing3 gei3 wo3 yi4/yi1 bei1 shui3 | 请=please 给=give 杯=classifier
+我 给 你 做饭 | wo3 gei3 ni3 zuo4 fan4 | 给=for
+他 给 我 打电话 | ta1 gei3 wo3 da3 dian4 hua4 | 给=to
+早点 睡 吧 | zao3 dian3 shui4 ba5 | 早点=earlier
+你 该 早 一点 起床 | ni3 gai1 zao3 yi4/yi1 dian3 qi3 chuang2 | 一点=a_bit
+三 扇 窗 | san1 shan4 chuang1 | 扇=classifier
+他 花 了 一 千 块 | ta1 hua1 le5 yi4/yi1 qian1 kuai4 | 花=spend 千=thousand 块=money
+院子 里 的 花 开 了 | yuan4 zi5 li3/li5 de5 hua1 kai1 le5 | 花=flower
+千万 别 忘 了 | qian1 wan4 bie2 wang4 le5 | 千万=must
+正 下 着 雨 | zheng4 xia4 zhe5 yu3 | 正=just 下=go_down
+# A game or the internet, or the plain word
+我 大腿 疼 | wo3 da4 tui3 teng2 | 大腿=thigh
+这 把 全 靠 大腿 带 飞 | zhe4 ba3 quan2 kao4 da4 tui3 dai4 fei1 | 大腿=carries
+工人 在 搬运 货物 | gong1 ren2 zai4 ban1 yun4 huo4 wu4 | 搬运=carry
+抽象 的 概念 | chou1 xiang4 de5 gai4 nian4 | 抽象=abstract
+他 因为 偷 东西 坐牢 了 | ta1 yin1 wei4 tou1 dong1 xi5 zuo4 lao2 le5 | 坐牢=prison
+电脑 的 网卡 坏 了 | dian4 nao3 de5 wang3 ka3 huai4 le5 | 网卡=adapter
+
+zh-Hant
+他 看 著 我 笑 | ta1 kan4 zhe5 wo3 xiao4 | 著=aspect
+這 扇 門 壞 了 | zhe4 shan4 men2 huai4 le5 | 扇=classifier 門=door
+別 把 書 帶 回家 | bie2 ba3 shu1 dai4 hui2 jia1 | 別=don't 把=object
+妳 太 客氣 了 | ni3 tai4 ke4 qi5/qi4 le5 | 太=too
+
+yue
+佢 大 我 兩 歲 | keoi5 daai6 ngo5 loeng5 seoi3 | 大=big
+我 對 眼 好 攰 | ngo5 deoi3 ngaan5 hou2 gui6 | 好=very
+而家 八 點 半 | ji4 gaa1 baat3 dim2 bun3 | 點=clock
+呢 隻 狗 死 咗 | nei1/ni1 zek3 gau2 sei2/sei3 zo2 | 死=die
+佢 走 咗 未 呀 | keoi5 zau2 zo2 mei6 aa3 | 走=leave 未=yet

@@ -398,7 +398,8 @@ test("analyze_text detail full in Mandarin and Cantonese: readings in both forms
   assert.deepEqual(tea.reading, {jyutping: "jam2 caa4"});
   assert.deepEqual(tea.tones, [2, 4]);
   assert.equal(tea.gloss.source, "CantoDict");
-  assert.equal(tea.gloss.en[0], "to drink tea");
+  // The meal comes before the literal meaning.
+  assert.deepEqual(tea.gloss.en, ["to go yumcha, to have dim sum", "to drink tea"]);
   assert.equal(tea.forms, undefined);
   assert.equal(word(cantonese, "咗").gloss.en[0], "used after a verb as a perfective aspect marker");
   assert.equal(tea.levels.hsk, undefined);
