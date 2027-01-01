@@ -285,3 +285,161 @@ sôcôla : chocolate
 ông bà ngoại : maternal grandparents
 ông bà nội : paternal grandparents
 ông bà : grandparents; ladies and gentlemen
+
+# Very common words that VNEDict explains with a rare meaning first, or wrongly. The usual meaning leads here
+là : to be (am, is, are); that (after think, say, know)
+được : can, to be able to; to get, receive; okay; (something good) to be done
+bị : (something bad) to be done, to suffer; bag, sack
+thì : then, in that case; as for
+thế : so, like that; manner, way; position
+đến : to come, arrive; to, until, up to
+cho : to give; for, to; to let, allow
+ở : in, at; to live, stay, be somewhere
+trên : on, above; over, more than
+trong : in, inside; during; clear, transparent
+vào : into, in; to enter, go in; at, on (a time)
+sau : after, behind; next, later
+họ : they, them; family, clan
+mình : I, me (friendly); oneself; we; body
+cậu : you (between friends); uncle (mother's brother)
+cô ta : she, her (distant)
+này : this, these; hey, look
+khi : when; time, moment
+nhà : house, home; family; (before a job) -er, -ist
+cả : all, whole; even; oldest, biggest
+cần : to need; pole, rod; celery
+lấy : to take, get; to marry; for oneself
+mất : to lose; to take (time), cost; to die, pass away
+hay : or; good, interesting; often
+chứ : (stresses or checks) right?, of course; but not, rather than
+nhau : each other, one another; placenta
+nhất : most, -est; first; one
+giống : like, similar to; to resemble; breed, species
+tin : to believe, trust; news
+tự : oneself, by oneself; automatically; temple
+đồ : thing, stuff; (insult) you …; scholar
+thành : to become; into, to; citadel, wall
+khiến : to make, cause (somebody to do)
+ừ : yes, yeah (casual)
+ồ : oh (surprise); to rush
+làm ơn : please; to do a favor
+làm sao : how; what's wrong; why
+thuốc : medicine, drug; cigarette, tobacco
+quay : to turn, spin; to film; to roast
+đặt : to put, place; to order, book; to set up
+dù : although, even if; umbrella, parachute
+lũ : bunch, gang (of people, animals); flood
+bộ : set, suit; (counts films, sets); ministry, department
+sai : wrong, incorrect; to send, order (somebody)
+kể : to tell (a story); to count, include
+viết : to write; pen
+vô : to go in, into (southern); without, un-
+thắng : to win, beat; brake
+yêu cầu : to request, demand; requirement
+mặc : to wear, put on; to ignore, leave alone
+mặt : face; surface, side; aspect
+cơ : (final particle, stresses); muscle; machine, engine; chance
+tệ : bad, awful; currency (nhân dân tệ)
+y : he, him (distant); same, identical; medical
+quyền : right; power, authority; acting (president)
+sang : to go over to, come over; into, to; luxurious, classy
+bàn : table, desk; to discuss; (counts goals, games)
+đời : life, lifetime; generation; model (of a phone, car)
+nhóm : group; to gather
+trò : game, trick; pupil
+trái : left; fruit; wrong, against; (counts fruit, balls)
+áo : shirt, top, coat
+lừa : to cheat, trick; donkey
+chả : not at all (casual); grilled pork, sausage
+đông : crowded; east; winter; to freeze
+tí : a little, a moment; Rat (zodiac)
+khóa : to lock; lock, key; course, school year
+sâu : deep; worm, insect
+quen : to know (somebody); to be used to; to date
+cảnh : scene, view; situation; to warn
+tiếp : next, on, to continue; to receive (guests)
+diễn : to perform, act; to take place
+chơi : to play; to hang out, have fun
+chịu : to bear, put up with; to agree, accept
+hạ : to lower, bring down; summer
+nước : water, liquid; country
+hàng : goods, merchandise; row, line; hundreds of, every
+cách : way, manner; away from, distant
+bảo vệ : to protect, defend; security guard
+quyết định : to decide; decision
+đặc biệt : special; especially
+an toàn : safe; safety
+tất nhiên : of course, naturally
+cưng : darling, honey; to pamper
+tạm biệt : goodbye; to say goodbye
+vâng : yes (polite); to obey
+không phải : not, it isn't (that); no, not so
+sự : (makes a noun of a verb or adjective); matter, affair
+chán : bored, boring; fed up
+nửa : half
+bữa : meal; day
+chụp : to take (a photo); to snatch
+chậm : slow, slowly; late
+môn : subject (at school); sport, discipline
+độ : degree, level; about, roughly
+chuẩn : standard; exact; spot on (slang)
+cú : (counts blows, falls, shocks); owl
+lôi : to drag, pull; thunder
+bảy : seven
+kính : glass; glasses; to respect
+thực : real, true; actually
+nút : button; knot; cork
+mẫu : sample, model, pattern
+bức : (counts pictures, letters, walls); stuffy, hot
+sơ : basic, preliminary; Sister (a nun)
+giấy : paper
+bật : to turn on; to bounce, spring up
+bia : beer; gravestone, stele; target
+tường : wall; to know well
+đệ : younger brother, follower (old or gang talk); -th (đệ nhất)
+chia : to divide, share
+đỉnh : top, peak; awesome (slang)
+phạm : to commit (a crime), break (a rule)
+ước : to wish; to estimate; treaty
+tiêu : to spend; pepper; done for
+cục : lump, piece; office, bureau
+phóng : to launch, throw; to speed off; to enlarge
+ô : umbrella; box, square; oh
+chăng : (guess or doubt) perhaps?; to stretch, spin (a web)
+tùy : to depend on, up to
+muội : younger sister (old tales); soot
+cài : to install, set (a phone, alarm); to fasten, pin
+dòng : line (of text); stream, flow; line, kind
+thông : open, clear, through; pine
+đâm : to stab; to crash into
+má : cheek; mom (southern)
+khuyên : to advise; earring
+vẽ : to draw, paint
+chặn : to block, stop
+thiệt : really, real (southern); to lose out
+dịch : to translate; epidemic; to move over, shift
+viên : (counts pills, bricks, bullets); staff member
+bả : she, her (southern); poison, bait
+người hùng : hero
+tiểu thư : young lady, miss
+hứng thú : interest, enthusiasm; interested
+ngớ ngẩn : silly, foolish
+chia tay : to break up; to say goodbye
+kết nối : to connect; connection
+mạng sống : life
+buồn cười : funny; to want to laugh
+hàng xóm : neighbour; neighbourhood
+thiết bị : equipment, device
+ấn tượng : impression; impressive
+vụ án : case (in court)
+giáng sinh : Christmas
+tiến hành : to carry out, conduct
+thứ hai : second; Monday
+lâu đài : castle, palace
+hết sức : extremely; with all one's strength
+chuyên nghiệp : professional
+công nghệ : technology
+quyến rũ : charming, seductive; to seduce
+lợi ích : benefit, interest
+căn cứ : base; basis; based on
+tình cảm : feelings, affection

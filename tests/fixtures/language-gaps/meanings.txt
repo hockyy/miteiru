@@ -100,3 +100,24 @@ ja
 リス が いた | りす が いた | リス=squirrel
 お客 が 来た | おきゃく が きた | お客=guest
 差しのべる 手 | さしのべる て | 差しのべる=extend
+
+vi
+Anh_ấy là bác_sĩ . | | là=to_be
+Nếu mưa thì tôi ở đây . | | thì=then ở=in,
+Nhà này đẹp quá . | | Nhà=house này=this
+Cô_ta bị ốm từ hôm_qua . | | bị=bad Cô_ta=she
+Tôi cần một cái bàn mới . | | cần=to_need bàn=table
+Họ đến từ Huế* . | | Họ=they đến=to_come
+Câu này sai rồi . | | này=this sai=wrong
+Bà kể với tôi rồi . | | kể=to_tell
+Mình thích áo này lắm . | | Mình=I, áo=shirt
+Mặc vào đi ! | | Mặc=to_wear
+Đồ của tôi đâu ? | | Đồ=thing
+Đội mình thắng rồi ! | | thắng=to_win
+Hàng_xóm của tôi rất vui . | | Hàng_xóm=neighbour
+Cả lớp đều cười . | | Cả=all
+Anh_ấy thích bia . | | bia=beer
+Họ chia bánh cho nhau . | | chia=to_divide cho=to_give nhau=each_other
+Tôi ăn nửa cái thôi . | | nửa=half
+Có một con mèo trên mái nhà . | | trên=on
+Công_nghệ mới rất tốt . | | Công_nghệ=technology

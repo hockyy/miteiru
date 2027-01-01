@@ -98,7 +98,8 @@ Each line is split on ` : ` and the first two parts (term, translation) are trim
 - `words`: 2,300 words of Wiktionary that films use and VNEDict lacks, such as `tin nhắn` and
   `trải nghiệm`, with a short meaning (CC BY-SA 4.0).
 - `own`: chat abbreviations, slang, places and everyday loans written for Miteiru
-  ([`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt)). Here `ko` is không and `đc` is được.
+  ([`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt)). Here `ko` is không and `đc` is được. 150 of them
+  replace entries of VNEDict that put a rare meaning first: `là` as that, `bị` as bag, `bia` as tombstone.
 - `phrases`: [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), entries that are several words.
 - `levels`: how often each word occurs in subtitles, as a power of two.
 
