@@ -7,7 +7,8 @@
 use super::kuromoji::Files;
 
 pub(super) const TABLE: &str = include_str!("../../data/ipadic-costs.tsv");
-/// Entries that lose to their neighbours by hand: word, reading, what they cost more.
+/// Entries that lose to their neighbours by hand: word, reading, what they cost more, and the part of speech
+/// when another entry of the word is fine.
 pub(super) const DEARER: &str = include_str!("../../data/ja-costs.txt");
 
 /// Whether an entry's features (surface, part of speech, three details, conjugation type and form,
@@ -81,6 +82,7 @@ pub(super) fn raise(files: &mut Files, table: &str) -> usize {
             continue;
         };
         let more: i16 = more;
+        let part = fields.next().unwrap_or_default();
         let mut ids = Vec::new();
         files.prefixes(surface, |length, key| {
             if length == surface.len() {
@@ -88,7 +90,10 @@ pub(super) fn raise(files: &mut Files, table: &str) -> usize {
             }
         });
         for id in ids {
-            if files.known.feature(id).split(',').nth(8) == Some(reading) {
+            let mut features = files.known.feature(id).split(',').skip(1);
+            if features.next().is_some_and(|own| own.starts_with(part))
+                && features.nth(6) == Some(reading)
+            {
                 files
                     .known
                     .set_cost(id, files.known.cost(id).saturating_add(more));
@@ -110,7 +115,7 @@ mod tests {
             .filter(|line| !line.is_empty() && !line.starts_with('#'))
         {
             let fields: Vec<&str> = line.split_whitespace().collect();
-            assert_eq!(fields.len(), 3, "{line}");
+            assert!(matches!(fields.len(), 3 | 4), "{line}");
             assert!(
                 fields[2].parse::<i16>().is_ok_and(|more| more > 0),
                 "{line}"

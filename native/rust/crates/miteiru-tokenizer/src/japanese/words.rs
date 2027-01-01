@@ -194,8 +194,9 @@ mod tests {
                 "{spelling}"
             );
             let (part_of_speech, base, kana) = words.details(index as u32);
-            let inflects =
-                part_of_speech.starts_with("動詞") || part_of_speech.starts_with("形容詞");
+            let inflects = ["動詞", "形容詞", "助動詞"]
+                .iter()
+                .any(|class| part_of_speech.starts_with(class));
             assert_eq!(inflects, base.is_some(), "{spelling}");
             assert_eq!(
                 part_of_speech.split(',').count(),

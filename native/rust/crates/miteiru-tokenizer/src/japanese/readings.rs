@@ -20,9 +20,38 @@ pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
             token.reading = Some(reading);
         }
     }
+    good_or_said(&mut tokens);
     context(tokenizer, &mut tokens);
     counters(&mut tokens);
     tokens
+}
+
+/// めっちゃいい is good. The いい of 言い needs an ending behind it: いいます, いいたい, いいながら.
+fn good_or_said(tokens: &mut [Token]) {
+    for index in 0..tokens.len() {
+        if tokens[index].surface_form != "いい" || tokens[index].pos != "動詞" {
+            continue;
+        }
+        let ends = tokens
+            .get(index + 1)
+            .is_none_or(|next| match next.pos.as_str() {
+                "記号" | "名詞" | "感動詞" | "接続詞" => {
+                    !matches!(next.surface_form.as_str(), "方" | "かた" | "そう")
+                }
+                "助詞" => !matches!(next.surface_form.as_str(), "て" | "ながら" | "つつ" | "に"),
+                "助動詞" => matches!(next.basic_form.as_str(), "です" | "だ"),
+                _ => false,
+            });
+        if ends {
+            let token = &mut tokens[index];
+            token.pos = "形容詞".into();
+            token.conjugated_type = "形容詞・イイ".into();
+            token.conjugated_form = "基本形".into();
+            token.basic_form = "いい".into();
+            token.reading = Some("イイ".into());
+            token.pronunciation = Some("イイ".into());
+        }
+    }
 }
 
 // A written line (ぎょう) has to compete with the group noun 一行, the
@@ -3250,6 +3279,38 @@ mod tests {
         ] {
             assert_eq!(mixed_numeral(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn good_and_say_are_told_apart_by_what_follows() {
+        let said = |next: Option<(&str, &str, &str)>| {
+            let token = |surface: &str, pos: &str, base: &str| Token {
+                word_id: 1,
+                word_type: "KNOWN".into(),
+                word_position: 1,
+                surface_form: surface.into(),
+                pos: pos.into(),
+                pos_detail_1: "*".into(),
+                pos_detail_2: "*".into(),
+                pos_detail_3: "*".into(),
+                conjugated_type: "*".into(),
+                conjugated_form: "*".into(),
+                basic_form: base.into(),
+                reading: None,
+                pronunciation: None,
+                counter_reading: None,
+            };
+            let mut tokens = vec![token("いい", "動詞", "いう")];
+            tokens.extend(next.map(|(surface, pos, base)| token(surface, pos, base)));
+            good_or_said(&mut tokens);
+            tokens[0].basic_form.clone()
+        };
+        assert_eq!(said(None), "いい");
+        assert_eq!(said(Some(("ね", "助詞", "ね"))), "いい");
+        assert_eq!(said(Some(("です", "助動詞", "です"))), "いい");
+        assert_eq!(said(Some(("ます", "助動詞", "ます"))), "いう");
+        assert_eq!(said(Some(("ながら", "助詞", "ながら"))), "いう");
+        assert_eq!(said(Some(("たい", "助動詞", "たい"))), "いう");
     }
 
     #[test]
