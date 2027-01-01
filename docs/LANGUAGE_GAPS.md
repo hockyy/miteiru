@@ -1,0 +1,56 @@
+# Finding what Miteiru misreads
+
+The dictionaries know which characters and words have more than one reading, so gaps can be found before a
+learner meets them. This is the routine. [`languageGaps.ts`](../scripts/eval/languageGaps.ts) runs it on this
+checkout's own build, without a profile, an installed pack or a running app.
+
+```sh
+bun scripts/miteiru-mcp.mjs --build                       # once: the addon and the language data
+bun scripts/eval/languageGaps.ts sweep yue                # dictionary words read differently on their own
+bun scripts/eval/languageGaps.ts next yue --count 20      # the next characters or words to write sentences for
+bun scripts/eval/languageGaps.ts check my-batch.txt       # every difference in a batch of sentences
+bun scripts/eval/languageGaps.ts scores                   # Miteiru's own test sets
+```
+
+## A batch
+
+A batch is a text file with one sentence per line. Words stand between spaces. Behind the bar come the
+readings: a syllable for each Chinese character, or the kana of each Japanese word.
+
+```
+zh-Hans
+他 转 了 三 圈 | ta1 zhuan4 le5 san1 quan1
+谁 来 了 ？ | shei2/shui2 lai2 le5       # both are right
+ja
+一晩 で 乾いた | ひとばん で かわいた
+vi
+Hôm_nay tôi gặp Lan* .                    # _ is a space inside a word, * a name
+```
+
+`check` reports four kinds of difference: a wrong `reading`, a `boundary` where a token holds the end of one
+word and the start of the next, a word without a `meaning`, and with `--all` a `light tone`. A finer or
+coarser cut is no mistake.
+
+## The routine
+
+1. **Find.** Take the next stretch from `next`, or lines a learner has met. Write one or two sentences for each
+   use, in the way people write online, and mark the reading you expect. Look it up before you call Miteiru
+   wrong: CC-CEDICT, CantoDict and JMdict are in the packs.
+2. **Fix the kind, not the sentence.** See the table below. A rule needs a second sentence where it must not
+   fire.
+3. **Keep the sentence.** Add it to [`tests/fixtures/language-gaps`](../tests/fixtures/language-gaps/), which
+   [`languageGaps.test.ts`](../tests/languageGaps.test.ts) runs. Write your own sentences. Never copy a post, a
+   subtitle or a chat line.
+4. **Measure on a fresh batch.** A list you have fixed things for always looks good. Write 100 new sentences
+   first, run them once, and count that run. A language is done when such a batch has at most two real mistakes
+   and `scores` has not gone down.
+5. **Never read the lines of a `*.test.jsonl` set.** `scores` prints totals for them. Tune on the dev halves.
+
+| Language | What is wrong | Where it is fixed |
+| --- | --- | --- |
+| Mandarin | A word's own reading (局长, 洗发水) | [`buildMandarinWords.ts`](../scripts/data/buildMandarinWords.ts) makes the table from CC-CEDICT. Its `left` list holds the exceptions |
+| Mandarin | One character, several readings (倒, 只, 教) | [`mandarinPolyphones.ts`](../main/language/mandarinPolyphones.ts), and [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) where the meaning changes too |
+| Mandarin | 得, 地, 着, 了, 过 | [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) and [`mandarinParticles.ts`](../main/language/mandarinParticles.ts) |
+| Mandarin | A word is cut apart, or two are glued together | [`mandarinWords.txt`](../scripts/data/mandarinWords.txt), see [the tokenizer](chinese-tokenizer.md#corrections-to-the-mandarin-list) |
+| Chinese | An edge between two words in one exact spelling | `zhBoundaries.json` and `yueBoundaries.json` in [`main/dictionary/spoken`](../main/dictionary/spoken/) |
+| All | Slang or a set phrase without a meaning | The [spoken dictionary](SPOKEN_DICTIONARY.md#adding-a-word) |

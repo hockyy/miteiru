@@ -167,6 +167,8 @@ bun run build:study-packs
 bun run check:study-packs dist/study-packs
 ```
 
+To look for gaps instead of waiting for one, see [Finding what Miteiru misreads](LANGUAGE_GAPS.md).
+
 The native check verifies text reconstruction, token boundaries, readings and
 top popup results against the staged packs. For single units it also checks the
 renderer lookup and hint length. For split expressions it checks the sequence

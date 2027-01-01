@@ -1,0 +1,58 @@
+# Mandarin sentences for words and readings Miteiru once got wrong. All are made up.
+# docs/LANGUAGE_GAPS.md explains the format. Run: bun scripts/eval/languageGaps.ts check tests/fixtures/language-gaps/zh.txt
+
+zh-Hans
+# 得, 地, 着
+他 含 著 糖 說話 | ta1 han2 zhe5 tang2 shuo1 hua4
+她 對 著 鏡子 笑 | ta1 dui4 zhe5 jing4 zi5 xiao4
+他 靠 著 牆 睡覺 | ta1 kao4 zhe5 qiang2 shui4 jiao4
+我 气 得 要命 | wo3 qi4 de5 yao4 ming4
+你 画 得 有点 歪 | ni3 hua4 de5 you3 dian3 wai1
+累 得 不行 | lei4 de5 bu4 xing2
+冷 得 發抖 | leng3 de5 fa1 dou3
+她 淡定 地 坐下 | ta1 dan4 ding4 de5 zuo4 xia4
+她 很 自愿 地 留 了 | ta1 hen3 zi4 yuan4 de5 liu2 le5
+老师 得 批 作业 | lao3 shi1 dei3 pi1 zuo4 ye4
+这 得 花 三 天 吧 | zhe4 dei3 hua1 san1 tian1 ba5
+吃饭 得 排队 | chi1 fan4 dei3 pai2 dui4
+得 不到 就 算了 | de2 bu2 dao4 jiu4 suan4 le5
+这 用 不 着 你 管 | zhe4 yong4 bu4 zhao2 ni3 guan3
+小心 烫 着 ！ | xiao3 xin1 tang4 zhao2
+他 饿 着 肚子 上班 | ta1 e4 zhe5 du4 zi5 shang4 ban1
+# Single characters whose neighbours decide
+我 养 了 只 猫 | wo3 yang3 le5 zhi1 mao1
+连 只 狗 都 没有 | lian2 zhi1 gou3 dou1 mei2 you3
+我 去 倒 垃圾 | wo3 qu4 dao4 la1 ji1
+给 我 倒 了 杯 茶 | gei3 wo3 dao4 le5 bei1 cha2
+他 倒吸 一口气 | ta1 dao4 xi1 yi4 kou3 qi4
+走 到头 就 到 咯 | zou3 dao4 tou2 jiu4 dao4 lo5
+好 咯 | hao3 lo5
+我 夹 起 一 块 肉 | wo3 jia1 qi3 yi2 kuai4 rou4
+我 夾 在 他們 中間 | wo3 jia1 zai4 ta1 men5 zhong1 jian1
+下个月 还 你 钱 | xia4 ge4 yue4 huan2 ni3 qian2
+我 没 喷 香水 | wo3 mei2 pen1 xiang1 shui3
+他 转 了 三 圈 | ta1 zhuan4 le5 san1 quan1
+他 唱歌 走 调 | ta1 chang4 ge1 zou3 diao4
+地上 铺 满 了 花 | di4 shang5 pu1 man3 le5 hua1
+肉 炸 得 很 脆 | rou4 zha2 de5 hen3 cui4
+大家 稱 之 為 奇蹟 | da4 jia1 cheng1 zhi1 wei2 qi2 ji4
+我 切 到 下 一 首 歌 | wo3 qie1 dao4 xia4 yi4 shou3 ge1
+她 背 着 书包 | ta1 bei1 zhe5 shu1 bao1
+我 教 AI 画画 | wo3 jiao1 hua4 hua4
+# Whole words
+两地 有 时间差 | liang3 di4 you3 shi2 jian1 cha1
+下 周二 是 还款 日 | xia4 zhou1 er4 shi4 huan2 kuan3 ri4
+晚上 去 打 麻將 | wan3 shang5 qu4 da3 ma2 jiang4
+一 副 麻将 | yi2 fu4 ma2 jiang4
+洗发水 用 完 了 | xi3 fa4 shui3 yong4 wan2 le5
+他 寄 喜帖 給 我 | ta1 ji4 xi3 tie3 gei3 wo3
+店長 嘆 了 口 氣 | dian4 zhang3 tan4 le5 kou3 qi4
+全班 放假 一 天 | quan2 ban1 fang4 jia4 yi4 tian1
+阿嬤 在 煮飯 | a1 ma1/ma5 zai4 zhu3 fan4
+妳 在 哪裡 | ni3 zai4 na3 li3
+梵高 的 画 很 贵 | fan4 gao1 de5 hua4 hen3 gui4
+# Sounds
+欸 ， 你 聽 我 說 | ei2/ei1/ei4 ni3 ting1 wo3 shuo1
+好 累 欸 | hao3 lei4 ei5
+喔 ， 原來如此 | o1 yuan2 lai2 ru2 ci3
+走 囉 | zou3 luo5
