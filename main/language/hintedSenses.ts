@@ -43,7 +43,7 @@ const chosen: Record<"zh" | "yue", ReadonlyMap<string, RegExp | null>> = {
     所: /relative clause/, 差: /^not up to standard/, 装: /^to load/, 粉丝: /^fan \(/, 不会: /^will not\b/, 游: /^to swim/, 老: /^old\b/,
     祝: /^to wish/, 表: /^watch\b/, 烂: /^rotten/, 修: /^to repair/, 交通: /^traffic/, 料理: /^cuisine/, 订: /^to order/, 棒: /^wonderful/,
     望: /^to gaze/, 单: /^single/, 糟: /^rotten/, 剪: /^to cut/, 沟通: /^to communicate/, 革命: /^revolution$/, 节食: /^to go on a diet/,
-    心灵: /^heart/, 倒: /^to pour out/, 长: /^to grow|^long$/, 更新: /^to update/, 项目: /^project/, 番: /^classifier/, 接: null, 呢: null, "呢:whatAbout": null,
+    谷子: /merchandise/, 心灵: /^heart/, 倒: /^to pour out/, 长: /^to grow|^long$/, 更新: /^to update/, 项目: /^project/, 番: /^classifier/, 接: null, 呢: null, "呢:whatAbout": null,
     "多:over": /^\(after a numeral/, "下:fall": /^to go down/, "给:give": /^to give/, "千万:insist": /\bmust\b/, "过:spend": /^to pass \(time/, "过:celebrate": /^to celebrate/, "度:degrees": /^degree \(angles/,
     "场:match": /sporting/, "块:price": /\bmoney\b/, "下去:continue": /^to go on/, "起来:start": /\bbeginning\b/
   })),

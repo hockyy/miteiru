@@ -472,7 +472,7 @@ export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num", li
       ?? (variant && (mandarinReadings.get(variant) ?? mandarinSpoken.get(variant)?.reading))
       ?? (line && !phrase?.parts ? phrase?.reading : undefined)
       ?? (line && length === 1 ? polyphoneReading(word.origin, line.simplified, start) : undefined);
-    const syllables = ((reading && length > 1 ? changedTones(word.origin, reading.split(" ")) : reading?.split(" ")) ?? (length > 1 && !mandarinSpoken.has(word.origin) ? line?.word(start, length) : undefined))
+    const syllables = ((reading && length > 1 ? changedTones(word.origin, reading.split(" ")) : reading?.split(" ")) ?? (length > 1 && (!mandarinSpoken.has(word.origin) || mandarinSpoken.get(word.origin)!.senseKeywords) ? line?.word(start, length) : undefined))
       ?.map(s => formatPinyinReading(s, toneType));
     const spoken = length === 4 && !mandarinSpoken.has(word.origin)
       ? doubledPinyin(word.origin, syllables ?? word.separation.map(part => part.pinyin))?.map(s => formatPinyinReading(s, toneType)) ?? syllables : syllables;

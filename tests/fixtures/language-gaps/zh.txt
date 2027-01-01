@@ -337,6 +337,23 @@ zh-Hans
 把 杯子 倒转 | ba3 bei1 zi5 dao4 zhuan3
 铁 栅 生锈 了 | tie3 zha4 sheng1 xiu4 le5
 签到 簿 | qian1 dao4 bu4
+为 赋 新词 强 说 愁 | wei4 fu4 xin1 ci2 qiang3 shuo1 chou2
+他 强 忍 着 泪 | ta1 qiang3 ren3 zhe5 lei4
+风 很 强 | feng1 hen3 qiang2
+他 怎么 长 的 这么 像 爷爷 | ta1 zen3 me5 zhang3 de5 zhe4 me5 xiang4 ye2 ye5
+这 条 裙子 怎么 这么 长 | zhe4 tiao2 qun2 zi5 zen3 me5 zhe4 me5 chang2
+长 为 三 米 ， 宽 为 两 米 | chang2 wei2 san1 mi3 kuan1 wei2 liang3 mi3
+他 在 拍卖 行 上班 | ta1 zai4 pai1 mai4 hang2 shang4 ban1
+上海 卷 的 作文 | shang4 hai3 juan4 de5 zuo4 wen2
+把 铃铛 系 在 猫 脖子 上 | ba3 ling2 dang5 ji4 zai4 mao1 bo2 zi5 shang4
+中文 系 的 学生 | zhong1 wen2 xi4 de5 xue2 sheng5
+我 的 学号 是 多少 | wo3 de5 xue2 hao4 shi4 duo1 shao5
+一 杯 抹茶 拿铁 | yi1 bei1 mo3 cha2 na2 tie3
+今天 有 雾霾 | jin1 tian1 you3 wu4 mai2
+她 在 网咖 刷题 | ta1 zai4 wang3 ka1 shua1 ti2
+踏入 社会 | ta4 ru4 she4 hui4
+一前一后 走 进 来 | yi4 qian2 yi2 hou4 zou3 jin4 lai2
+这个 月 没 钱 吃谷 了 | zhe4 ge5 yue4 mei2 qian2 chi1 gu3 le5
 
 zh-Hant
 昨天 颱風 把 陽台 的 盆栽 全 吹 倒 了 | zuo2 tian1 tai2 feng1 ba3 yang2 tai2 de5 pen2 zai1 quan2 chui1 dao3 le5
@@ -345,7 +362,7 @@ zh-Hant
 我 阿公 每天 早上 都 去 公園 打 太極拳 | wo3 a1 gong1 mei3 tian1 zao3 shang5 dou1 qu4 gong1 yuan2 da3 tai4 ji2 quan2
 他 還 欠 我 五百 塊 沒 還 | ta1 hai2 qian4 wo3 wu3 bai3 kuai4 mei2 huan2
 演唱會 門票 三 分鐘 就 賣光 了 | yan3 chang4 hui4 men2 piao4 san1 fen1 zhong1 jiu4 mai4 guang1 le5
-下班 後 去 夜市 吃 了 一 碗 蚵仔 麵線* | xia4 ban1 hou4 qu4 ye4 shi4 chi1 le5 yi4 wan3 ke1 zai3/zi3 mian4 xian4
+下班 後 去 夜市 吃 了 一 碗 蚵仔 麵線* | xia4 ban1 hou4 qu4 ye4 shi4 chi1 le5 yi4 wan3 ke1/e2 zai3/zi3/zi3 mian4 xian4
 妳 怎麼 又 換 髮型 了 | ni3 zen3 me5 you4 huan4 fa3/fa4 xing2 le5
 他 被 老師 罵 得 狗血淋頭 | ta1 bei4 lao3 shi1 ma4 de5 gou3 xie3/xue4 lin2 tou2
 我 的 行李 卡 在 輸送帶 中間 了 | wo3 de5 xing2 li3 qia3/ka3 zai4 shu1 song4 dai4 zhong1 jian1 le5
