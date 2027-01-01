@@ -6,6 +6,8 @@ import {undoubled} from "./doubledWords";
 // Some short words change sense or tone with a neighbour. Keep the words
 // separately selectable, and send only a bounded sense key to the gloss cache.
 const variants = {
+  low: {word: "低", hint: "low"},
+  knowPerson: {word: "識", hint: "know"},
   clutchRound: {word: "殘局", hint: "clutch round"},
   chessEndgame: {word: "殘局", hint: "endgame"},
   aftermath: {word: "殘局", hint: "aftermath"},
@@ -1858,6 +1860,10 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       if (experience.has(previous) || previous === "跳" && /^(?:舞|繩|芭蕾)/.test(next)) return "before";
       if (compare.has(previous) && (pronouns.has(next) || /^(呢|嗰|以前|上次|之前|另一|上個|上年|舊年)/.test(next))) return "than";
       if (/^(馬路|橋|海|河|關)$/.test(next)) return "cross";
+      if (/重新/.test(nearbyClause(tokens, index).left)) return "again";
+      // 好耐冇見過佢: any verb in front.
+      if (/^v/.test(tokens[index - 1]?.part ?? "") && !/^(?:行|走|飛|跑|跳|游|渡|越|跨|經|轉|交|俾|畀)$/.test(previous)
+          || /(?:見|食|去|玩|睇|聽|試|講|用|諗|做|買|飲|搭|住|學|讀|寫|影|收|送|傾|問|答|嚟|著|着|戴|搵|病|喊|笑|鬧|呃|贏|輸|拍|養|煮|整|瞓|教|愛|結婚|離婚)$/.test(previous)) return "before";
       break;
     case "甲": if (/^(爆|裝|盔|護|穿)$/.test(previous)) return "armour"; break;
     case "爆": case "打爆":
@@ -1896,6 +1902,16 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       if (next === "唔" && gradable.has(tokens[index + 2]?.origin ?? "")
           && !/^好/.test(tokens[index + 2]?.origin ?? "")) return "very";
       if (gradable.has(next) || tokens[index + 1]?.part === "a") return "very";
+      // 好苦, 好塞車. 好人 and 好嘢 are good, and so is the 好 that ends 執好.
+      if (/^\p{Script=Han}/u.test(next) && !/^(?:嘅|啲|人|嘢|唔|咗|晒|返|過|未|先|呀|啊|啦|喇|喎|囉|嘞|㗎|吖|咩|嗎|嘛|之|事|運|日子|朋友|消息|地方|主意|方法|結果|天氣|老師|學生|心|嗎|冇|就|都|至)/.test(next)
+          && !/(?:做|執|搞|整|煲|寫|食|著|着|瞓|坐|預備|準備|企|收|鎖|閂|綁|補|修|學|練|諗|計|打|包|擺|放|教|湊|照顧|保護|幾|最|更|仲|咁|太|唔|話|講|變|係咪)$/.test(previous)) return "very";
+      break;
+    case "低":
+      // 坐低 goes down. 人工低 is low.
+      if (!/^(?:坐|放|瞓|寫|留|跌|企|踎|擺|放|撳|抄|記|擠|掉|除|踩|打|倒|抌|趴|伏|睇|講|執|收|丟|剩|扔|壓|降|調|推|仆|捽)$/.test(previous)) return "low";
+      break;
+    case "識":
+      if (pronouns.has(next) || /^(?:人|咗|佢哋|邊個|好多人)/.test(next)) return "knowPerson";
       break;
     case "晒": if (previous === "唔該" || previous === "多謝") return "thanks"; break;
     case "算": if (next === "啦") return "letGo"; break;

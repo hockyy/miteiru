@@ -404,7 +404,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       // 思いがけず has an entry, and no dictionary form.
       const whole = !other && !entries.length && inflected ? await japaneseEntries(db, piece.s) : [];
       const headword = other?.word ?? (whole.length ? piece.s : base);
-      const ranked = rankJapaneseEntries(other?.entries ?? (whole.length ? whole : entries), {base: headword, reading: inflected ? undefined : kana, context: {...senseContext, surface: headword}});
+      const ranked = rankJapaneseEntries(other?.entries ?? (whole.length ? whole : entries), {base: headword, ...(inflected ? {formReading: kana} : {reading: kana}), context: {...senseContext, surface: headword}});
       // The nominalizer ん / の before です or だ is the explanatory のです (んです) of JMdict.
       const next = pieces.slice(index + 1).find((candidate) => candidate.kind === "word");
       if (/^名詞-非自立/.test(tag) && /^[んの]$/.test(piece.s) && next && /^(です|だ|でした|だった|でしょう|だろう)/.test(next.s)) {

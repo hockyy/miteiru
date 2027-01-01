@@ -202,6 +202,8 @@ function deRole(tokens: readonly Word[], index: number) {
   // 他得卧床, 所以得好好学习, 你首先得叫个律师: nothing before it could take a result.
   if ((pronoun.test(prev) || /^[dcft]/.test(tag)) && next && !/^(?:[了过過]|出|到|[来來]|以|知|利|[\p{P}\s])/u.test(next) && !degree.test(next)) return "must";
   const subject = lead || /^n/.test(tag);
+  // 药得饭后吃: when it has to happen.
+  if (subject && /^(?:[饭飯][后後前]|睡前|空腹|按[时時]|[准準][时時]|每天|天天|早晚|明天|今天|今晚|提前|至少|最少|起[码碼])$/.test(next)) return "must";
   // Allow a separated verb or a compound starting with one, e.g. 你得问问,
   // 你得赶紧走. Don't change 得罪, 得意 or any other complete word.
   const action = modalActions.has(next[0]) || /^[vdp]/.test(tokens[index + 1]?.part ?? "")
@@ -265,8 +267,8 @@ function backSense(tokens: readonly Word[], index: number) {
   const prev = tokens[index - 1]?.origin ?? "";
   const next = tokens[index + 1]?.origin ?? "";
   const tail = tokens.slice(index + 1, index + 7).map(t => t.origin).join("");
-  const object = tail.replace(/^(?:上|[着著]|了|一下)?(?:[这這那]?一?[个個篇首把本张張]?)?/, "");
-  const load = /^(?:[书書]包|背包|包袱|.{0,2}包(?!含|括|容|[围圍])|行李|孩子|小孩|妹妹|弟弟|宝宝|寶寶|[剑劍]|吉他)/;
+  const object = tail.replace(/^(?:上|[着著]|了|一下)?(?:[这這那]?一?[个個篇首把本张張身]?)?/, "");
+  const load = /^(?:.{0,2}[债債]|房[贷貸]|[车車][贷貸]|黑[锅鍋]|包袱|[骂罵]名|[书書]包|背包|包袱|.{0,2}包(?!含|括|容|[围圍])|行李|孩子|小孩|妹妹|弟弟|宝宝|寶寶|[剑劍]|吉他)/;
   const text = /^(?:[单單][词詞]|[课課]文|古?[诗詩]|台[词詞]|[词詞][汇彙]|[词詞]|文章|英文|[书書]|[数數][学學]公式)/;
   if (load.test(object) || load.test(prev) && next === "上") return "carry";
   if (text.test(object) || text.test(prev) && /^下[来來]$/.test(next)) return "memorize";
@@ -1136,7 +1138,7 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if (!/^[早晚快慢多少]$/.test(previous) && (timeOfDay.test(previous) || afterHour.test(next))) return "clock";
       break;
     case "分":
-      if (number.test(previous) && (/[点點]$/.test(tokens[index - 2]?.origin ?? "")
+      if (number.test(previous) && (/[点點]$|^差$/.test(tokens[index - 2]?.origin ?? "")
           || /^[二三四五]十$/.test(tokens[index - 2]?.origin ?? "") && /[点點]$/.test(tokens[index - 3]?.origin ?? ""))) return "minute";
       break;
     case "月":

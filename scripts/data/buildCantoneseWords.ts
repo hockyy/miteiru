@@ -31,7 +31,7 @@ const spoken: Record<string, string> = {
   請問: "cing2 man6", 請假: "cing2 gaa3", 請勿: "cing2 mat6", 請稍候: "cing2 saau2 hau6",
   睇下: "tai2 haa5", 睇吓: "tai2 haa5", 紙片: "zi2 pin3", 層樓: "cang4 lau2", 間房: "gaan1 fong2", 上菜: "soeng5 coi3", 牙縫: "ngaa4 fung6", 門縫: "mun4 fung6", 麻雀牌: "maa4 zoek2 paai2",
   孤零零: "gu1 ling4 ling4", 一刻: "jat1 hak1", 此刻: "ci2 hak1",
-  上邊: "soeng6 bin6", 下邊: "haa6 bin6", 出面: "ceot1 min6"
+  上邊: "soeng6 bin6", 下邊: "haa6 bin6", 出面: "ceot1 min6", 慢慢嚟: "maan6 maan2 lai4", 慢慢: "maan6 maan2"
 };
 
 /** 都會 is two words as often as one (main/language/cantoneseUsage.ts decides), and 利是 is heard as lai6 si6. */

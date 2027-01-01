@@ -126,6 +126,10 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
   }
   if (/^[种種][菜花田草树樹]$/.test(word) && countsKinds(prev)) return Array.from(word);
   if (/^[二三四五六七八九十两兩几幾][种種]$/.test(word)) return Array.from(word);
+  // 孩子正长牙: cutting teeth, and no tusk.
+  if (/^[长長]牙$/.test(word) && /^(?:正|正在|在|[还還]|[没沒]|又|[会會]|要|快|[刚剛]|[刚剛]{2}|[开開]始|已[经經]|孩子|小孩|[宝寶]{2}|娃|娃娃|大|都)$/.test(prev)) return Array.from(word);
+  // 钥匙卡在锁里: the key is stuck, and isn't a key card.
+  if (/^(?:[钥鑰]匙|[电電]梯|拉[链鏈]|[车車]|手|[头頭]|[脚腳]|[鱼魚]刺|[门門])卡$/.test(word) && /^(?:在|住|了|[进進])/.test(tokens[i + 1]?.s ?? "")) return [word.slice(0, -1), word.slice(-1)];
   // 排了两行人: pedestrians would be counted with 个.
   if (word === "行人" && /^[二三四五六七八九十两兩几幾]$/.test(prev)) return Array.from(word);
   // 赢得比赛 (yíngdé, win a match) and 赢得很轻松 (yíng de,

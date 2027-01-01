@@ -21,9 +21,29 @@ pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
         }
     }
     good_or_said(&mut tokens);
+    too_much(tokenizer, &mut tokens);
     context(tokenizer, &mut tokens);
     counters(&mut tokens);
     tokens
+}
+
+/// 話長すぎ: a long talk, and not the 長 of 社長.
+fn too_much(tokenizer: &Tokenizer, tokens: &mut [Token]) {
+    for index in 1..tokens.len().saturating_sub(1) {
+        let token = &tokens[index];
+        if token.pos != "名詞"
+            || token.surface_form.chars().count() != 1
+            || !tokens[index + 1].surface_form.starts_with("すぎ")
+        {
+            continue;
+        }
+        let adjective = tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+            fields[1] == "形容詞" && fields[6] == "ガル接続"
+        });
+        if let Some(adjective) = adjective {
+            tokens[index] = adjective;
+        }
+    }
 }
 
 /// めっちゃいい is good. The いい of 言い needs an ending behind it: いいます, いいたい, いいながら.
@@ -2022,12 +2042,15 @@ fn empty_reading(tokenizer: &Tokenizer, tokens: &[Token], index: usize) -> Optio
         .as_str();
     let onset = match subject {
         "腹" | "お腹" | "おなか" | "はら" | "小腹" | "電車" | "車内" | "バス" | "車道" | "道路"
-        | "道" | "通り" | "店内" | "店" | "レジ" | "会場" | "映画館" | "駐車場" | "新幹線" => {
+        | "道" | "通り" | "店内" | "店" | "レジ" | "会場" | "映画館" | "新幹線" => {
             'ス'
         }
         "席" | "部屋" | "時間" | "予定" | "手" | "枠" | "座席" | "教室" | "場所" | "会議室"
         | "テーブル" | "今" | "今日" | "明日" | "明後日" | "今夜" | "来週" | "今週" | "日曜日"
-        | "土曜日" | "週末" => 'ア',
+        | "土曜日" | "週末" | "駐車場" | "トイレ" | "個室" | "ベッド" | "スペース" | "日程"
+        | "スケジュール" | "予約" | "土日" | "平日" | "午前" | "午後" | "隣" | "穴" | "窓" => {
+            'ア'
+        }
         _ => return None,
     };
     if token.reading.as_ref()?.starts_with(onset) {
