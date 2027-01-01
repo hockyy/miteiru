@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {constants, zstdCompressSync, zstdDecompressSync} from "node:zlib";
 import {defaultAddonPath, loadAddon} from "../../main/headless/nativeAddon";
+import {convertOpencc} from "../../main/headless/opencc";
 import {normalizeChineseEntry} from "../../main/language/chineseEntries";
 import {convertPinyinBatch, pinyinReadingsBatch} from "../../main/language/pinyin";
 import {comparablePinyin, pinyinToNumbers} from "../../main/language/readings";
@@ -37,7 +38,7 @@ const left = new Set([
   // Directions are light behind a verb and full on their own. The rules decide those in the sentence.
   ...[..."上下进出回过起开"].flatMap((first) => [first + "来", first + "去"])
 ]);
-// In 看得见 and 过得去 the dictionary writes de2 for the light 得 of a possible result.
+// In 看得见 and 过得去 the dictionary sometimes writes de2 for the light 得 of a possible result.
 const possible = /^\p{Script=Han}得\p{Script=Han}{1,2}$/u;
 
 const sandhi = (char: string) => char === "一" || char === "不";
@@ -49,20 +50,32 @@ async function main() {
   await addon.jiebaLoad("words", path.join(data, "zh.jieba.txt"), null);
   const readings = new Map<string, Set<string>>();
   const also = new Map<string, string>();
-  for (const raw of JSON.parse(fs.readFileSync(path.join(data, "chinese.json"), "utf8")).words) {
-    const entry = normalizeChineseEntry(raw);
-    if (!entry) continue;
-    for (const form of entry.simplifiedForms) {
-      // Words the tokenizer cuts get their reading piece by piece.
-      if (!/^\p{Script=Han}{2,10}$/u.test(form) || addon.jiebaCut("words", form, true).length > 1) continue;
+  const entries = (JSON.parse(fs.readFileSync(path.join(data, "chinese.json"), "utf8")).words as any[])
+    .flatMap((raw) => { const entry = normalizeChineseEntry(raw); return entry ? [{raw, entry}] : []; });
+  const whole = (form: string) => addon.jiebaCut("words", form, true).length === 1;
+  // The reading engine looks words up in its own simplified copy of a line, which keeps the 著 of 隨著.
+  const copies = convertOpencc("t2s", entries.map(({entry}) => entry.traditionalForms.join("，"))).map((line) => line.split("，"));
+  for (const [index, {raw, entry}] of entries.entries()) {
+    const forms = new Map<string, number>();
+    // Words the tokenizer cuts get their reading piece by piece.
+    entry.simplifiedForms.forEach((form, at) => { if (whole(form)) forms.set(form, at); });
+    entry.traditionalForms.forEach((form, at) => { if (!forms.has(copies[index][at]) && whole(form)) forms.set(copies[index][at], at); });
+    for (const [form, at] of forms) {
+      if (!/^\p{Script=Han}{2,10}$/u.test(form)) continue;
       const own = readings.get(form) ?? new Set<string>();
-      for (const reading of entry.pinyin) own.add(comparablePinyin(reading.replace(/ [-·,] /g, " ")));
+      for (const reading of entry.pinyin) {
+        // 有借有还，再借不难 lists both halves with one reading.
+        const halves = reading.split(" , ");
+        const half = halves.length === entry.simplifiedForms.length ? halves[at] : reading;
+        const syllables = comparablePinyin(half.replace(/ [-·,] /g, " "));
+        own.add(possible.test(form) ? syllables.replace(/^(\S+) de2 /, "$1 de5 ") : syllables);
+      }
       readings.set(form, own);
       const other = /also pr\. \[([^\]]+)\]/.exec(entry.senses.join(" ") + entry.references.join(" ") + (raw.meaning ?? []).join(" "));
       if (other) also.set(form, comparablePinyin(other[1].replace(/([1-5])(?=[a-z])/gi, "$1 ")));
     }
   }
-  const words = [...readings].filter(([word, own]) => own.size === 1 && !left.has(word) && !possible.test(word))
+  const words = [...readings].filter(([word, own]) => own.size === 1 && !left.has(word))
     .map(([word, own]) => ({word, chars: Array.from(word), listed: [...own][0].split(" ")}))
     .filter(({chars, listed}) => chars.length === listed.length && listed.every((syllable) => /^[a-zü]+[1-5]$/.test(syllable)));
   const alone = await pinyinReadingsBatch(words.map(({word}) => word));
