@@ -265,9 +265,9 @@ Japanese word list
 ==================
 
 data/ja-words.bin holds words, readings and parts of speech of JMdict (https://www.edrdg.org/jmdict/j_jmdict.html),
-the property of the Electronic Dictionary Research and Development Group and used in conformance with the Group's
-licence (https://www.edrdg.org/edrdg/licence.html, Creative Commons Attribution-ShareAlike 4.0). Changed for
-Miteiru: a selection of the words without their definitions, with the inflected forms of some verbs and
-adjectives. Which words people use was counted in OpenSubtitles 2018 (https://opus.nlpl.eu/OpenSubtitles) and in
-Tatoeba's sentences (https://tatoeba.org); no text of either is included. scripts/data/buildJapaneseWords.ts makes
-the file, and it is available under CC BY-SA 4.0.
+and data/ja-kanji.txt the readings of single kanji, the property of the Electronic Dictionary Research and Development
+Group and used in conformance with the Group's licence (https://www.edrdg.org/edrdg/licence.html, Creative Commons
+Attribution-ShareAlike 4.0). Changed for Miteiru: a selection of the words without their definitions, with the
+inflected forms of some verbs and adjectives. Which words people use was counted in OpenSubtitles 2018
+(https://opus.nlpl.eu/OpenSubtitles) and in Tatoeba's sentences (https://tatoeba.org); no text of either is included.
+scripts/data/buildJapaneseWords.ts makes the files, and they are available under CC BY-SA 4.0.
