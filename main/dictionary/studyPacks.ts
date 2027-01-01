@@ -28,6 +28,18 @@ export interface SpokenPack {
     /** Reviewed alternative spellings, used only when exact lookup misses. */
     variants?: Record<string, string>;
   };
+  vi?: VietnameseWords;
+}
+
+/** What the Vietnamese tokenizer needs beyond VNEDict. Terms are lowercase in lists, as written in `words` and `own`. */
+export interface VietnameseWords {
+  /** Words VNEDict lacks, with their meaning: from Wiktionary, and written for Miteiru. */
+  words: Record<string, string>;
+  own: Record<string, string>;
+  /** Entries of VNEDict that are two words or more (của anh). */
+  phrases: string[];
+  /** Words by how common they are: the ones at index n were seen some 2^n times, with bars between them. */
+  levels: string[];
 }
 
 export interface StudyNote {
@@ -217,12 +229,20 @@ function validMandarin(data: NonNullable<SpokenPack["zh"]>) {
   return validBoundaries(data.boundaries, forms, true);
 }
 
+function validVietnamese(data: VietnameseWords) {
+  return object(data) && [data.words, data.own].every((words) => object(words) &&
+      Object.entries(words).every(([word, meaning]) => validStudyTerm(word) && text(meaning)))
+    && strings(data.phrases) && Array.isArray(data.levels) && data.levels.length <= 40
+    && data.levels.every((list) => typeof list === "string");
+}
+
 export function readSpokenPack(raw: unknown): SpokenPack {
   const data = raw as SpokenPack;
   if (!data || data.format !== 1 || data.id !== "spoken" || !Number.isSafeInteger(data.revision) ||
       data.revision < 1 || data.revision > 0x7fffffff) throw new Error("Unsupported study pack");
   if (!validLanguage(data.ja, "ja") || !validLanguage(data.yue, "yue") || (data.zh !== undefined && !validMandarin(data.zh)) ||
       !validBoundaries(data.yue.boundaries, new Set([...data.yue.entries, ...data.yue.phrases].map(e => e.surface)), true) ||
+      (data.vi !== undefined && !validVietnamese(data.vi)) ||
       ![data.ja.adjectives, data.ja.counters].every(index => object(index) && Object.values(index).every(text))) {
     throw new Error("Invalid spoken dictionary");
   }
@@ -245,6 +265,8 @@ export const mandarinHints = new Map<string, string>();
 export const mandarinSplits = new Map<string, readonly string[]>();
 export const mandarinReadings = new Map<string, string>();
 export const mandarinVariants = new Map<string, string>();
+/** `meanings` holds both lists of words; `levels` how common a word is, as a power of two. */
+export const vietnameseWords = {meanings: new Map<string, string>(), own: new Set<string>(), phrases: new Set<string>(), levels: new Map<string, number>()};
 const boundaryIndex = () => ({words: new Map<string, readonly string[]>(), prefixes: new Set<string>()});
 export const chineseBoundaries = {zh: boundaryIndex(), yue: boundaryIndex()};
 export const adjectives = new Map<string, string>();
@@ -401,6 +423,11 @@ export function loadSpokenPack(raw: unknown): SpokenPack {
   }
   replace(adjectives, Object.entries(data.ja.adjectives));
   replace(counters, Object.entries(data.ja.counters));
+  const vi = data.vi ?? {words: {}, own: {}, phrases: [], levels: []};
+  replace(vietnameseWords.meanings, [...Object.entries(vi.words), ...Object.entries(vi.own)]);
+  vietnameseWords.own = new Set(Object.keys(vi.own));
+  vietnameseWords.phrases = new Set(vi.phrases);
+  replace(vietnameseWords.levels, vi.levels.flatMap((list, level) => list ? list.split("|").map((word) => [word, level] as [string, number]) : []));
   loadedRevision = data.revision;
   return data;
 }

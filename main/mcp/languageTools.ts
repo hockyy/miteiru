@@ -16,6 +16,7 @@ import {isToolLanguage, toolLanguageInfo, type StoredLanguageCode, type ToolLang
 import {mandarinSpokenTones} from "../language/mandarinTones";
 import {classifyAccent, lookupPitchAccent, splitIntoMorae, type PitchAccentMap} from "../language/pitchAccent";
 import {comparableJyutping, comparablePinyin, numberedTone, pinyinMarked, pinyinNumbered, pinyinToNumbersBatch, stripVietnamese, vietnameseTone} from "../language/readings";
+import {otherSpellings} from "../language/vietnamese";
 import {alignTokens, type Piece} from "../language/tokenAlign";
 import {savedLevelName, type SavedLevel} from "../language/savedLevels";
 import {ToolError} from "./protocol";
@@ -45,6 +46,8 @@ export interface LanguageToolDeps {
   /** The Chinese dictionary of a language (CC-CEDICT for zh-CN, CantoDict for yue). */
   chineseDictionary(code: "zh-CN" | "yue"): DictionaryDb | null;
   vietnameseDictionary(): Map<string, string> | null;
+  /** Where the meaning of a word comes from that the dictionary was given besides VNEDict. */
+  vietnameseSource?(word: string): string | undefined;
   /** Stroke-order SVG text: KanjiVG for Japanese kanji, Make Me a Hanzi for Chinese; "" when there is none. */
   strokeSvg(set: "kanji" | "hanzi", character: string): Promise<string>;
   savedWords(code: StoredLanguageCode): Promise<SavedWords>;
@@ -500,7 +503,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       s: piece.s, start: piece.start, end: piece.end, word: true,
       pos: user ? "noun" : "word",
       base: key,
-      gloss: user ? userGloss(user) : meaning ? {en: vietnameseSenses(meaning), source: "VNEDict", entry_id: key} : null,
+      gloss: user ? userGloss(user) : meaning ? {en: vietnameseSenses(meaning), source: deps.vietnameseSource?.(key) ?? "VNEDict", entry_id: key} : null,
       levels: {},
       tones: syllables.map(vietnameseTone),
       saved: savedLevelName(levelOf(context.saved, key)),
@@ -726,12 +729,12 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     if (info.id === "vi") {
       const dictionary = deps.vietnameseDictionary();
       if (!dictionary) throw new ToolError("Vietnamese isn't loaded: its dictionary is not open.", 409);
-      const keys = [...new Set([word, word.charAt(0).toLowerCase() + word.slice(1), word.toLowerCase()])].filter((key) => dictionary.has(key));
+      const keys = [...new Set([word, word.charAt(0).toLowerCase() + word.slice(1), word.toLowerCase(), ...otherSpellings(word.toLowerCase())])].filter((key) => dictionary.has(key));
       return {
         ...head,
         total: keys.length + (user ? 1 : 0),
         entries: [...(user ? [userEntryView(user)] : []), ...keys.slice(0, limit).map((key) => ({
-          entry_id: key, source: "VNEDict", word: key, senses: vietnameseSenses(dictionary.get(key) ?? "")
+          entry_id: key, source: deps.vietnameseSource?.(key) ?? "VNEDict", word: key, senses: vietnameseSenses(dictionary.get(key) ?? "")
         }))]
       };
     }

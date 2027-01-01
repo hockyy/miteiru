@@ -58,5 +58,6 @@ coarser cut is no mistake.
 | Japanese | One word, several readings (間, 止める, 描く) | [`ja-homographs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-homographs.txt), and `readings.rs` beside it for numbers, counters and what needs code |
 | Japanese | A word the dictionary of 2007 lacks, or reads the old way (令和, 鶏肉) | [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) and [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) |
 | Japanese | A rare entry wins over two ordinary words (行く方) | [`ja-costs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-costs.txt) |
+| Vietnamese | A word without a meaning, or a plain phrase taken for a word | [`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt) and [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), then [`buildVietnameseWords.ts`](../scripts/data/buildVietnameseWords.ts) |
 | Chinese | An edge between two words in one exact spelling | `zhBoundaries.json` and `yueBoundaries.json` in [`main/dictionary/spoken`](../main/dictionary/spoken/) |
 | All | Slang or a set phrase without a meaning | The [spoken dictionary](SPOKEN_DICTIONARY.md#adding-a-word) |

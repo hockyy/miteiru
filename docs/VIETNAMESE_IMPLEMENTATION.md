@@ -5,8 +5,8 @@ This document details the Vietnamese language implementation in Miteiru.
 ## Overview
 
 Vietnamese support provides:
-- Longest-match tokenization over syllables, from the end of the line
-- Vietnamese-English dictionary lookup (VNEDict, 54,375+ entries)
+- Word segmentation over syllables that picks the most common words
+- Vietnamese-English dictionary lookup (VNEDict, 54,375+ entries, and 2,600 words it lacks)
 - Word-level meaning annotation in learning mode
 - Subtitle processing and rendering
 - Learning mode integration
@@ -37,39 +37,28 @@ Vietnamese tokens follow this structure:
 
 ### Tokenization Algorithm
 
-`Vietnamese.tokenizeLongestSuffix` in `main/handler/vietnamese.ts`:
+`Vietnamese.tokenize` in `main/handler/vietnamese.ts`, with `main/language/vietnamese.ts`:
 
 1. Split the line on whitespace into syllables. Each syllable keeps its raw text and is split into
-   leading punctuation, core, and trailing punctuation (`"Nga,"` → core `Nga`, trailing `,`).
-2. Walk from the last syllable to the first. At syllable `i`, try spans `j..i` from the longest
-   (`j = 0`) to the shortest (`j = i`) and take the first whose cores, joined with spaces, are a
-   dictionary entry.
-3. A span may not cross punctuation: only its first syllable may have leading punctuation and only
-   its last may have trailing punctuation, so `nước, Nga` never matches `nước Nga`.
-4. Each candidate is looked up as written, then with a lowercase first letter (sentence-initial
-   `Nước Nga` → `nước Nga`), then all lowercase (`Hôm nay` → `hôm nay`).
-5. A syllable with no match becomes its own token with an empty `meaning`; bare punctuation
+   leading punctuation, core, and trailing punctuation (`"Nga,"` → core `Nga`, trailing `,`). A comma
+   without a space after it ends a syllable too, and an accent written as a character of its own is
+   joined to its letter for the lookup.
+2. Every span of syllables that is a dictionary entry is a possible word. A span may not cross
+   punctuation: only its first syllable may have leading punctuation and only its last may have
+   trailing punctuation, so `nước, Nga` never matches `nước Nga`.
+3. Each candidate is looked up as written, then with a lowercase first letter (sentence-initial
+   `Nước Nga` → `nước Nga`), then all lowercase (`Hôm nay` → `hôm nay`), then in its other spellings
+   (`hoá đơn` → `hóa đơn`, `kĩ` → `kỹ`, `đô-la` → `đô la`), then as a name written small (`hà nội`).
+4. Of all the ways to cut the line, the one whose words are the most common together wins. Taking the
+   longest match from the end made `câu / chuyện này` of `câu chuyện / này`. How common a word is comes
+   from the spoken pack (`vi.levels`). Without it the fewest words win.
+5. Entries of VNEDict that are plain phrases (`vi.phrases`: của anh, không biết) are never one word. So
+   each word can be looked up, and `nhà` in `tại nhà nghỉ` can belong to `nhà nghỉ`.
+6. A syllable with no match becomes its own token with an empty `meaning`; bare punctuation
    (`-`) is a token too.
-6. Tokens are collected right to left and reversed at the end.
 
-```typescript
-// Simplified from Vietnamese.tokenizeLongestSuffix
-for (let i = chunks.length - 1; i >= 0; i--) {
-  let matched = false;
-  for (let j = 0; j <= i; j++) {
-    if (!canSpan(j, i)) continue;                       // no punctuation inside the span
-    const key = findDictionaryKey(cores(j, i).join(' '));  // exact, first letter lowercased, all lowercase
-    if (key) {
-      result.push({origin: key, meaning: dictionary.get(key), separation: raws(j, i).map((main) => ({main}))});
-      matched = true;
-      i = j;
-      break;
-    }
-  }
-  if (!matched) result.push({origin: chunks[i].core || chunks[i].raw, meaning: '', separation: [{main: chunks[i].raw}]});
-}
-result.reverse();
-```
+On the [Vietnamese treebank](https://github.com/UniversalDependencies/UD_Vietnamese-VTB) this cuts
+across a word 48 times in 3,300 sentences where the longest match did 150 times.
 
 **Examples** (from `tests/vietnameseTokenizer.test.ts`):
 
@@ -101,6 +90,21 @@ nói đến : to talk about
 
 Each line is split on ` : ` and the first two parts (term, translation) are trimmed and stored in a `Map`; the few malformed lines with a second ` : ` lose what follows it.
 
+### What VNEDict lacks
+
+`main/dictionary/spoken/vi.json` travels in the [spoken pack](STUDY_PACKS.md) and is loaded into the same
+`Map`. [`buildVietnameseWords.ts`](../scripts/data/buildVietnameseWords.ts) makes it:
+
+- `words`: 2,300 words of Wiktionary that films use and VNEDict lacks, such as `tin nhắn` and
+  `trải nghiệm`, with a short meaning (CC BY-SA 4.0).
+- `own`: chat abbreviations, slang, places and everyday loans written for Miteiru
+  ([`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt)). Here `ko` is không and `đc` is được.
+- `phrases`: [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), entries that are several words.
+- `levels`: how often each word occurs in subtitles, as a power of two.
+
+To add a word or a phrase, edit the text file and run the script. With
+[`languageGaps.ts`](LANGUAGE_GAPS.md) you can check sentences before and after.
+
 ### File Structure
 
 ```
@@ -111,7 +115,7 @@ main/handler/
 ├── vietnamese.ts                   # Dictionary loading, tokenizer, queryVietnamese / learningGlossesVietnamese
 └── languages/
     ├── registry.ts                 # "vietnamese" language plugin (asset path, setup)
-    ├── analyzer.ts                 # analyzeText → Vietnamese.tokenizeLongestSuffix
+    ├── analyzer.ts                 # analyzeText → Vietnamese.tokenize
     └── learningGlosses.ts          # pickVietnameseGloss (short learning-mode meaning)
 
 renderer/

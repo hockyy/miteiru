@@ -132,7 +132,7 @@ const analyzeDefaultText = async (sentence: string, tokenizerMode: string, toneT
     if (!Vietnamese.isLoaded) {
       throw new Error("Vietnamese dictionary not loaded");
     }
-    return Vietnamese.tokenizeLongestSuffix(sentence);
+    return Vietnamese.tokenize(sentence);
   }
 
   return [];
