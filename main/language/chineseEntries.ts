@@ -263,9 +263,12 @@ export function cantoneseSensePriority(entry: ChineseEntryView | null, usage?: s
  */
 export const rankChineseEntries = (entries: ChineseEntryView[], match: ChineseMatch): ChineseEntryView[] => {
   const unique = [...new Map(entries.map((entry) => [entry.id, entry])).values()].filter((entry) => anyHeadword(entry, match.word));
+  const reads = (entry: ChineseEntryView) => Boolean(match.reading) && entryHasReading(entry, match.reading!, Boolean(match.cantonese));
+  // 看著 in Taiwan is read zhe, which CC-CEDICT lists under 着 only. There the reading says more than the script.
+  const readingFirst = !match.cantonese && !unique.some((entry) => headwordFits(entry, match) && reads(entry)) && unique.some(reads);
   const score = (entry: ChineseEntryView): number[] => [
-    headwordFits(entry, match) ? 1 : 0,
-    match.reading && entryHasReading(entry, match.reading, Boolean(match.cantonese)) ? 1 : 0,
+    readingFirst || headwordFits(entry, match) ? 1 : 0,
+    reads(entry) ? 1 : 0,
     match.cantonese ? cantoneseSensePriority(entry, match.usage) : mandarinSensePriority(entry.id),
     entry.surname ? 0 : 1,
     entry.senses.length > 0 ? 1 : 0,

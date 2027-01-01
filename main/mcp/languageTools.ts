@@ -6,9 +6,14 @@ import {exactChineseViews, exactJapaneseMatches} from "../handler/languages/lear
 import {buildInflectionTable} from "../handler/languages/inflectionTable";
 import type {UserDictionaryEntry} from "../helpers/userDictionary";
 import {mapLimit} from "../helpers/mapLimit";
-import {rankChineseEntries, entryHasReading, resolveChineseReference, shortSense, type ChineseEntryView, type ResolvedChineseReference} from "../language/chineseEntries";
+import {rankChineseEntries, entryHasReading, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch, type ResolvedChineseReference} from "../language/chineseEntries";
 import {lookupHsk, type HskWords} from "../language/hsk";
 import {cantoneseUsage} from "../language/cantoneseUsage";
+import {mandarinUsage} from "../language/mandarinUsage";
+import {COUNTED, entriesByHint, sensesByHint, type SenseHint} from "../language/hintedSenses";
+import {cantoneseSenseHint, mandarinSenseHint} from "../dictionary/learningHints";
+import {spokenHint} from "../dictionary/spoken";
+import {spokenDefinition} from "../dictionary/studyPacks";
 import {japaneseRuby, chineseRuby, type RubySegment} from "../language/japaneseRuby";
 import {japaneseLevelFields, type JapaneseLevels} from "../language/japaneseLevels";
 import {kanaOf, rankJapaneseEntries, rankSenses, senseFitsPos, senseLine, type SenseContext} from "../language/japaneseSenses";
@@ -244,8 +249,35 @@ const jmdictGloss = (entry: JmdictWord, context: SenseContext, alternatives: Jmd
   };
 };
 
-const chineseGloss = (entry: ChineseEntryView, source: string, alternatives: ChineseEntryView[], resolved?: ResolvedChineseReference) => ({
-  en: (resolved?.senses ?? (entry.senses.length ? entry.senses : entry.references)).slice(0, MAX_SENSES),
+/** What the subtitle hints say of a word here, for the order of its entries and senses. */
+const senseHint = (word: string, usage: string | undefined, entry: ChineseEntryView | undefined, cantonese: boolean): SenseHint => ({
+  word: !cantonese && entry?.simplified || word, usage, ours: entry?.id.startsWith("miteiru:"),
+  ...(cantonese ? cantoneseSenseHint : mandarinSenseHint)(word, usage, entry && spokenHint(entry.id))
+});
+
+const COUNT = /^(?:[零〇一二两兩三四五六七八九十廿卅百千万萬几幾半每数數]+|[0-9０-９]+)$/u;
+const POINTING = /^[这這那哪呢嗰]$/u;
+
+/** Whether a number stands in front, or 这 and a noun around it: 三[扇]窗, 这[扇]窗. */
+const isCounted = (tokens: readonly {origin?: string}[], index: number) => {
+  const previous = tokens[index - 1]?.origin ?? "";
+  return COUNT.test(previous) || POINTING.test(previous) && /^\p{Script=Han}/u.test(tokens[index + 1]?.origin ?? "");
+};
+
+/** The entries of a word, the one the line means first. */
+const rankedByUse = (entries: ChineseEntryView[], match: ChineseMatch, usage?: string): ChineseEntryView[] => {
+  const ranked = rankChineseEntries(entries, match);
+  if (ranked.length < 2) return ranked;
+  const cantonese = Boolean(match.cantonese);
+  const read = (entry: ChineseEntryView) => Boolean(match.reading) && entryHasReading(entry, match.reading!, cantonese);
+  const level = read(ranked[0]);
+  const own = spokenDefinition(cantonese ? "yue" : "zh", match.word);
+  return entriesByHint(ranked, senseHint(match.word, usage, ranked[0], cantonese), cantonese ? "yue" : "zh",
+    (entry) => !entry.surname && read(entry) === level, own && {hint: own.hint, keywords: own.senseKeywords});
+};
+
+const chineseGloss = (entry: ChineseEntryView, source: string, alternatives: ChineseEntryView[], resolved?: ResolvedChineseReference, hint?: SenseHint) => ({
+  en: sensesByHint(resolved?.senses ?? (entry.senses.length ? entry.senses : entry.references), hint ?? {word: ""}, source === "CantoDict" ? "yue" : "zh").slice(0, MAX_SENSES),
   source: dictionarySource(entry, source),
   entry_id: entry.id,
   ...(resolved ? {via: {word: resolved.word, entry_id: resolved.entry_id, relation: resolved.relation}} : {}),
@@ -450,7 +482,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const match = {word: piece.s, script: info.script ?? "traditional", reading: readingText, cantonese, usage} as const;
     if (db && !user) {
       all = await chineseEntries(db, piece.s, cantonese);
-      ranked = rankChineseEntries(all, match);
+      ranked = rankedByUse(all, match, usage);
     }
     const entry = ranked[0];
     const resolved = entry?.referenceTargets && db ? await resolveChineseReference(entry, match, (word) => chineseEntries(db, word, cantonese)) : undefined;
@@ -482,7 +514,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       ...(entry && !cantonese && entry.simplified && entry.traditional ? {forms: {simplified: entry.simplified, traditional: entry.traditional}} : {}),
       ...(readingText ? {reading} : {}),
       ruby: chineseRuby(parts.map((part) => ({main: part.main, reading: cantonese ? part.reading : pinyinMarked(pinyinNumbered(part.reading))}))),
-      gloss: user ? userGloss(user) : entry ? chineseGloss(entry, cantonese ? "CantoDict" : "CC-CEDICT", ranked.slice(1), resolved) : null,
+      gloss: user ? userGloss(user) : entry ? chineseGloss(entry, cantonese ? "CantoDict" : "CC-CEDICT", ranked.slice(1), resolved, senseHint(piece.s, usage, entry, cantonese)) : null,
       levels: {...(typeof hsk === "number" ? {hsk} : {})},
       ...(tones.some((tone) => tone !== null) ? {tones} : {}),
       ...(!cantonese && numbered.length ? {tones_dictionary: numbered.map((syllable) => numberedTone(syllable, 5))} : {}),
@@ -536,13 +568,17 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const usages = new Map<any, string>();
     if (info.code === "yue") {
       tokens.forEach((token, index) => {
-        const usage = cantoneseUsage(tokens, index);
+        const usage = cantoneseUsage(tokens, index) ?? (isCounted(tokens, index) ? COUNTED : undefined);
         if (usage) usages.set(token, usage);
       });
     }
     if (info.code === "zh-CN") {
       const tones = mandarinSpokenTones(tokens);
-      tokens.forEach((token, index) => spoken.set(token, tones[index]));
+      tokens.forEach((token, index) => {
+        spoken.set(token, tones[index]);
+        const usage = mandarinUsage(tokens, index) ?? (isCounted(tokens, index) ? COUNTED : undefined);
+        if (usage) usages.set(token, usage);
+      });
     }
     const result: object[] = [];
     for (const [index, piece] of pieces.entries()) {
@@ -745,7 +781,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     let entries = await chineseEntries(db, word, cantonese);
     if (reading) entries = entries.filter((entry) => entryHasReading(entry, reading, cantonese));
     const match = {word, script: info.script ?? "traditional", reading: reading || undefined, cantonese} as const;
-    const ranked = rankChineseEntries(entries, match);
+    const ranked = rankedByUse(entries, match);
     const hsk = cantonese ? null : await deps.hskWords();
     const views = await Promise.all(ranked.slice(0, limit).map(async (entry) => {
       const resolved = await resolveChineseReference(entry, match, (target) => chineseEntries(db, target, cantonese));

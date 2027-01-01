@@ -118,7 +118,7 @@ export function colloquialSense(tokens: readonly Word[], index: number) {
     }
     case "上岸": {
       const text = clause(tokens, index);
-      if (/(?:游泳|[游遊爬跳拉救]上岸|下水|河[边邊]|海[边邊]|船|[码碼][头頭]|沙[滩灘]|潜水|潛水)/.test(text)) return "shore";
+      if (/(?:游泳|[游遊爬跳拉救]上岸|下水|河[边邊]|海[边邊]|船|[码碼][头頭]|沙[滩灘]|潜水|潛水|[河湖海江水][里裡裏]|落水)/.test(text)) return "shore";
       if (!/(?:考|面[试試]|求[职職]|[录錄]取|[进進]面|[应應]聘|[毕畢][业業]|[终終][于於]|[顺順]利|祝.{0,5}上岸)/.test(text)) return "shore";
       break;
     }
@@ -374,7 +374,7 @@ export function colloquialSense(tokens: readonly Word[], index: number) {
       break;
     case "坐牢": {
       const text = clause(tokens, index);
-      if (/(?:判|法院|入[狱獄]|[监監][狱獄]|犯罪|[诈詐][骗騙]|[违違]法|坐牢.{0,3}年)/.test(text)) return "prison";
+      if (/(?:判|法院|入[狱獄]|[监監][狱獄]|犯罪|[诈詐][骗騙]|[违違]法|坐牢.{0,3}年|[偷抢搶]|[杀殺]人|[贪貪]污|警察|放出[来來]|出[狱獄])/.test(text)) return "prison";
       if (/(?:[这這那上下一]局|[游遊][戏戲]|排位|打野|上路|下路|中路|[队隊]友|排了半天|掉分|匹配|坐牢局)/.test(text)) return "grind";
       break;
     }

@@ -90,6 +90,21 @@ export function japaneseSubtitleHint(target: string, reading: string, pos = "", 
 export const cantoneseSubtitleHint = (target: string, usage?: string, entryHint?: string) =>
   cantoneseVariant(target, usage)?.hint ?? entryHint ?? cantonesePhrases.get(target)?.hint ?? cantoneseHints.get(target);
 
+/**
+ * The hint that says which dictionary sense a line uses. Unlike under a subtitle, the word's usual hint comes before
+ * that of Miteiru's own entry: 大腿 is a thigh until the line is about a game.
+ */
+export const mandarinSenseHint = (target: string, usage?: string, entryHint?: string) => {
+  const term = mandarinVariants.get(target) ?? target;
+  const specific = usage ? mandarinHints.get(target + ":" + usage) ?? mandarinHints.get(term + ":" + usage) : undefined;
+  return {text: specific ?? mandarinHints.get(target) ?? mandarinHints.get(term) ?? mandarinPhrases.get(term)?.hint ?? entryHint, specific: specific !== undefined};
+};
+
+export const cantoneseSenseHint = (target: string, usage?: string, entryHint?: string) => {
+  const specific = cantoneseVariant(target, usage)?.hint;
+  return {text: specific ?? cantoneseSubtitleHint(target, usage, entryHint), specific: specific !== undefined};
+};
+
 export const mandarinSubtitleHint = (target: string, usage?: string, entryHint?: string) => {
   const term = mandarinVariants.get(target) ?? target;
   const specific = usage ? mandarinHints.get(target + ":" + usage) ?? mandarinHints.get(term + ":" + usage) : undefined;

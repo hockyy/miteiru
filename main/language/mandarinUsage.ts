@@ -555,6 +555,8 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       || familiarName(previous, word, next)) return "surname";
   if (familiarName(word, next, after)) return "familiar";
   if (hasMandarinTitle(previous, word)) return "title";
+  // 正下着雨, 下大雪.
+  if (word === "下" && /^(?:[着著了起过過]|[大小暴阵陣]?[雨雪])$/.test(next) && /^[着著了起过過]?.{0,3}(?:[大小暴阵陣]?[雨雪]|冰雹)/u.test(next + after)) return "fall";
   switch (word) {
     case "本":
       if (/^(?:[周週][一二三四五六日天末]?|星期[一二三四五六日天]?|月|次|[场場]|期|季|店|校|站|年度|[赛賽]季|[轮輪]|[节節]目|[频頻]道)$/.test(next)) return "this";
@@ -574,6 +576,13 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
         if (/^[一二两兩三四五几幾]$/.test(previous) && /^(?:[获獲][奖獎]|入[选選]|[当當][选選]|[夺奪]冠|登[顶頂]|[发發][烧燒]|[访訪][问問]|[举舉][办辦])/.test(next)) return "times";
         return "degrees";
       }
+      break;
+    case "给": case "給":
+      // Handing something over: 给我一杯水, 给了他三本书, 把书给我. Otherwise it is "for" or "to" somebody.
+      if (/^[了过過]$/.test(next)) return "give";
+      if (pronoun.test(next) && (/^(?:[一二两兩三四五六七八九十几幾半多]|[这這那][个個些本张張]?|[点點些]|[个個])/u.test(after) || !after || /^[\p{P}了吧啊呀嘛]/u.test(after))) return "give";
+      // 给你做饭 is for you. 给你看 and 给你打电话 reach you.
+      if (pronoun.test(next) && /^v/.test(tokens[index + 2]?.part ?? "") && !/^(?:[看说說讲講打发發写寫寄送回留递遞介道转轉传傳]|电话|電話)/.test(after)) return "benefit";
       break;
     case "电": case "電":
       if (previous === "度" || /^(?:用|省|[耗充停断斷来來]|[没沒]有?|有)$/.test(previous)) return "power";
@@ -1123,7 +1132,8 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       break;
     case "一点":
     case "一點":
-      if (timeOfDay.test(previous) || afterHour.test(next)) return "clock";
+      // 早一点起床 is a bit earlier.
+      if (!/^[早晚快慢多少]$/.test(previous) && (timeOfDay.test(previous) || afterHour.test(next))) return "clock";
       break;
     case "分":
       if (number.test(previous) && (/[点點]$/.test(tokens[index - 2]?.origin ?? "")
