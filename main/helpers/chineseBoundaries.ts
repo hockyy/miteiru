@@ -144,6 +144,8 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
     const n = label[1];
     return [...(n.length === 3 ? [n.slice(0, 2), n[2]] : [n]), label[2], label[3]].filter(Boolean);
   }
+  // 下B is a move in a fighting game, and 按下按钮 presses a button.
+  if (word === "按下" && /^[A-Z]$/.test(tokens[i + 1]?.s ?? "")) return Array.from(word);
   if (word === "天生" && prev === "哪" && tokens[i + 1]?.s === "的") return ["天", "生"];
   if (word === "花都" && (/^[连連]$/.test(prev) || /^(?:[养養]|[开開]|[谢謝]|枯|[凋萎])/.test(tokens[i + 1]?.s ?? ""))) return ["花", "都"];
   // 还给我 means "give it back to me". In 他还给我买了书 the verb

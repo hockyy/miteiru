@@ -30,6 +30,25 @@ Missing app headwords have no corpus counts. Their pseudo-frequency is the count
 
 Saved AI and manual words use that same base-derived competition cost with 4× and 64× odds margins respectively; manual entries win more readily. These margins encode source priority, not fabricated frequency observations. Their readings and meanings remain outside Rust. All enabled, non-suppressed user words are replaced atomically in a separate light trie; the immutable base and app tries are shared by `Arc`. Disable/removal/revision changes therefore need no base reload. Invalid updates leave the old tokenizer intact. Mandarin/Cantonese pass the whole line through this route, then exact saved-word tokens use `userDictionaryToken`; Vietnamese retains its fragmenting pre-pass.
 
+## Corrections to the Mandarin list
+
+The Mandarin pack carries jieba's list from 2012. No dictionary explains 230,000 of its 584,000 entries (批作业, 铺满, 长江大桥), and it lacks words of today (微信, 淡定) and many Traditional forms (群眾, 家裡). [`revision.rs`](../native/rust/crates/miteiru-tokenizer/src/chinese/revision.rs) corrects it while the list loads, so the installed packs stay as they are:
+
+- `data/zh-cuts.bin` names the entries that go. It holds a hash for each block of 1,024 lines, and a block whose hash differs is used as it is. Another list is therefore never cut by mistake.
+- `data/zh-added.txt.gz` holds the words that come: Traditional forms with the count of their simplified form, idioms, longer compounds, and the reviewed words of [`mandarinWords.txt`](../scripts/data/mandarinWords.txt). These skip the grammar filter, since 当地 and 受不了 are words although they end in 地 and 了. A word without a known count gets the count that beats its own pieces by 1.5×, as for app headwords.
+
+[`buildMandarinList.ts`](../scripts/data/buildMandarinList.ts) explains the choice and writes both files. To add or remove a word, edit `mandarinWords.txt`, then run
+
+```sh
+bun scripts/data/buildMandarinList.ts
+cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node
+bun scripts/data/buildMandarinWords.ts
+cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node
+bun scripts/eval/languageGaps.ts scores
+```
+
+On the gold sets this moved F1 from 95.99 to 96.58 (Hans dev), 96.11 to 96.91 (Hans test), 96.29 to 96.87 (Hant dev) and 96.23 to 97.24 (Hant test), and exact lines from 79, 81, 79 and 77 to 87, 92, 85 and 88 of 150. Only dev lines were read while tuning. Loading the list went from 165 to 145 ms.
+
 ## Runtime headwords
 
 Pack files and their sha256 hashes are untouched. `sys::table::chinese_headwords` reads only blocks intersecting `indexes/` through `indexes0`. It enumerates simplified and traditional keys, strips the exact referenced storage id, and deduplicates headwords. It does not parse dictionary entry JSON, load the substring index, or fill the lookup block cache. Decoded blocks are discarded one at a time. Development's JSON fallback deserializes only `words[].content` and `words[].simplified`, not character records.

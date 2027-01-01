@@ -246,3 +246,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /* OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE           */
 /* POSSIBILITY OF SUCH DAMAGE.                                       */
 /* ----------------------------------------------------------------- */
+
+Mandarin word list
+==================
+
+data/zh-added.txt.gz holds words of CC-CEDICT (https://www.mdbg.net/chinese/dictionary?page=cc-cedict),
+licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(https://creativecommons.org/licenses/by-sa/4.0/), with counts from the word list of jieba
+(https://github.com/fxsj/jieba, MIT, Copyright 2013 Sun Junyi) and from wordfreq 3.1.1 by Robyn Speer
+(https://github.com/rspeer/wordfreq, data under CC BY-SA 4.0). Changed for Miteiru: a selection of the
+words, with counts and tags and without the definitions. scripts/data/buildMandarinList.ts makes it, and
+the file itself is available under CC BY-SA 4.0.
