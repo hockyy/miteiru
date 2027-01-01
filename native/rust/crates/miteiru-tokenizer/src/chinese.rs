@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::BufRead;
 use std::sync::Arc;
 
+mod revision;
 mod snapshot;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -158,16 +159,57 @@ impl Tokenizer {
         let mut allowed = Vec::new();
         let mut name_weights = BTreeMap::<char, f64>::new();
         let mut lexical_candidates = BTreeMap::<String, usize>::new();
-        let mut line = String::new();
-        let mut number = 0;
-        while reader
-            .read_line(&mut line)
-            .map_err(|error| error.to_string())?
-            != 0
-        {
-            number += 1;
-            let mut fields = line.split_whitespace();
-            if let Some(word) = fields.next() {
+        let mut block = String::new();
+        let mut number = 0usize;
+        let mut revised = language == Language::Mandarin;
+        let mut added = revision::Added::default();
+        let mut total = None;
+        loop {
+            // The list itself in blocks, then the words Miteiru adds to it.
+            block.clear();
+            let cuts = if total.is_none() {
+                for _ in 0..revision::BLOCK {
+                    if reader
+                        .read_line(&mut block)
+                        .map_err(|error| error.to_string())?
+                        == 0
+                    {
+                        break;
+                    }
+                }
+                let cuts = revised
+                    .then(|| revision::cuts(number.div_ceil(revision::BLOCK), block.as_bytes()))
+                    .flatten();
+                revised &= cuts.is_some();
+                cuts
+            } else {
+                added.read(&mut block)?;
+                None
+            };
+            if block.is_empty() {
+                if total.is_some() {
+                    break;
+                }
+                total = Some(
+                    frequencies
+                        .iter()
+                        .try_fold(0u64, |sum, value| sum.checked_add(*value))
+                        .ok_or("dictionary frequency total overflows")?,
+                );
+                if revised && number > 0 {
+                    continue;
+                }
+                break;
+            }
+            for line in block.lines() {
+                number += 1;
+                if cuts.is_some_and(|cuts| cuts.contains((number - 1) % revision::BLOCK)) {
+                    continue;
+                }
+                let mut fields = line.split_whitespace();
+                let Some(word) = fields.next() else {
+                    continue;
+                };
                 if word.contains('\0') {
                     return Err(format!("line {number}: a word contains NUL"));
                 }
@@ -186,7 +228,8 @@ impl Tokenizer {
                     id
                 };
                 let part = tags[tag_id as usize].part;
-                let admissible = Self::grammatical_edge(word, part, language);
+                // The added words were reviewed: 当地 and 受不了 end in a particle and are words all the same.
+                let admissible = total.is_some() || Self::grammatical_edge(word, part, language);
                 let ambiguous = !admissible
                     && word
                         .chars()
@@ -213,12 +256,8 @@ impl Tokenizer {
                     allowed.push(admissible);
                 }
             }
-            line.clear();
         }
-        let total = frequencies
-            .iter()
-            .try_fold(0u64, |sum, value| sum.checked_add(*value))
-            .ok_or("dictionary frequency total overflows")?;
+        let total = total.unwrap_or(0);
         let unknown_cost = (total.max(1) as f64).ln();
         let lexical_exceptions = lexical_candidates
             .into_iter()

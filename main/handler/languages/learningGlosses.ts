@@ -1,3 +1,4 @@
+import {convertOpencc} from "#miteiru/opencc";
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
 import {chineseSearchCandidates, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
@@ -217,15 +218,27 @@ async function exactRows(db: DictionaryDb, word: string) {
 
 // Some editions of CC-CEDICT index only one Traditional spelling, e.g.
 // 心裡 but not 心裏. Prefer any exact entry, including a newer dictionary's.
-// Only a reviewed spelling can fall back to the same word in another script.
+// A reviewed spelling falls back to the same word in another script. So does
+// any other word of two characters or more that isn't listed itself: 奇蹟 and
+// 奇跡 are both 奇迹. A single character could be a different word there, and
+// 三臺 (three of a machine) isn't the county of 三台.
 async function includeChineseSupplements(db: DictionaryDb, entries: ChineseEntry[], query: string, language: string) {
   const results = withChineseSpoken(entries, query, language);
-  const key = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" && mandarinVariants.get(query);
-  if (!key || results.some(entry => entry.content === query || entry.simplified === query)) return results;
+  const listed = results.some(entry => entry.content === query || entry.simplified === query);
+  if (listed) return results;
+  const reviewed = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" ? mandarinVariants.get(query) : undefined;
+  const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : undefined);
+  if (!key) return results;
   const aliases = withChineseSpoken(await exactRows(db, key), key, language)
-    .filter(entry => entry.simplified === key || entry.content === key)
+    .filter(entry => (entry.simplified === key || entry.content === key) && (reviewed || !normalizeChineseEntry(entry)?.properNoun))
     .map(entry => language === "yue" ? {...entry, content: query} : {...entry, content: query, simplified: entry.simplified ?? key});
   return [...aliases, ...results];
+}
+
+async function simplifiedSpelling(word: string) {
+  if (!/^\p{Script=Han}{2,}$/u.test(word)) return;
+  const [simplified] = await convertOpencc("t2s", [word]);
+  return simplified === word ? undefined : simplified;
 }
 
 /** Chinese dictionary matches for `query`, as the meaning panel searches them. */
