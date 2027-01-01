@@ -77,6 +77,51 @@ fn lines_of_text(before: &[Token], after: &[Token]) -> bool {
 /// Recover ordinary words when IPADIC picks a homograph or its boundaries.
 /// Require a complete alternative in IPADIC, including readings and grammatical roles.
 /// Extra words have negative IDs and always retain their original boundaries.
+fn ten_minutes(before: &[Token], after: &[Token]) -> bool {
+    let surface = |token: Option<&Token>| token.map_or("", |t| t.surface_form.as_str()).to_string();
+    let (previous, next) = (surface(before.last()), surface(after.first()));
+    matches!(
+        previous.as_str(),
+        "時" | "あと"
+            | "後"
+            | "約"
+            | "たった"
+            | "ほんの"
+            | "わずか"
+            | "僅か"
+            | "徒歩"
+            | "残り"
+            | "毎日"
+            | "一日"
+            | "各"
+    ) || matches!(
+        next.as_str(),
+        "前" | "後"
+            | "間"
+            | "おき"
+            | "ごと"
+            | "ぐらい"
+            | "くらい"
+            | "ほど"
+            | "以内"
+            | "過ぎ"
+            | "休憩"
+            | "経っ"
+            | "たっ"
+            | "待っ"
+            | "待つ"
+            | "待て"
+            | "遅れ"
+            | "遅れる"
+            | "早く"
+            | "弱"
+            | "強"
+            | "かかる"
+            | "かかっ"
+            | "かかり"
+    )
+}
+
 fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
     let candidate = |t: &Token| {
         t.word_id >= 0
@@ -100,8 +145,12 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                         | "また下"
                         | "また上"
                         | "たま"
+                        | "分の"
+                        | "二分"
+                        | "十分"
                 ),
-                "副詞" => t.surface_form == "しかして",
+                "副詞" => matches!(t.surface_form.as_str(), "しかして" | "実は"),
+                "接続詞" => t.surface_form == "実は",
                 _ => false,
             }
     };
@@ -136,6 +185,29 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                 if first.reading.as_deref() == Some("ニダン") && first.pos_detail_1 == "一般" =>
             {
                 &[("二", "名詞", "ニ"), ("段", "名詞", "ダン")]
+            }
+            // 20分の電車, but 3分の1 stays a fraction.
+            "分の" if !following.first().is_some_and(is_number) => {
+                &[("分", "名詞", "フン"), ("の", "助詞", "ノ")]
+            }
+            "二分"
+                if !following
+                    .first()
+                    .is_some_and(|t| matches!(t.basic_form.as_str(), "する" | "れる" | "法")) =>
+            {
+                &[("二", "名詞", "ニ"), ("分", "名詞", "フン")]
+            }
+            // この実は食べられる: a fruit.
+            "実は"
+                if result.last().is_some_and(|t| {
+                    matches!(t.surface_form.as_str(), "この" | "その" | "あの")
+                }) =>
+            {
+                &[("実", "名詞", "ミ"), ("は", "助詞", "ハ")]
+            }
+            // Ten minutes, and otherwise enough.
+            "十分" if ten_minutes(&result, following) => {
+                &[("十", "名詞", "ジュウ"), ("分", "名詞", "フン")]
             }
             "名分" if result.last().is_some_and(is_number) => {
                 &[("名", "名詞", "メイ"), ("分", "名詞", "ブン")]
@@ -226,7 +298,15 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                     && following.get(1).is_some_and(|t| {
                         matches!(
                             t.surface_form.as_str(),
-                            "景色" | "空気" | "天気" | "気温" | "雪" | "雲" | "風" | "キャンプ"
+                            "景色"
+                                | "空気"
+                                | "天気"
+                                | "気温"
+                                | "雪"
+                                | "雲"
+                                | "風"
+                                | "キャンプ"
+                                | "キャンプ場"
                         )
                     }) =>
             {
@@ -317,8 +397,9 @@ fn split_homographs(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
                     && (pos != "名詞"
                         || match word {
                             "いつ" => fields[2] == "代名詞",
-                            "一" | "二" | "三" | "五" => fields[2] == "数",
+                            "一" | "二" | "三" | "五" | "十" => fields[2] == "数",
                             "名" | "段" | "行" => fields[2] == "接尾" && fields[3] == "助数詞",
+                            "分" if reading == "フン" => fields[3] == "助数詞",
                             "分" => fields[2] == "接尾" && fields[3] == "一般",
                             _ => fields[2] == "一般",
                         })
@@ -720,6 +801,29 @@ fn merge_numbers(tokens: Vec<Token>) -> Vec<Token> {
 }
 
 // ---- counters ----------------------------------------------------------------------------------------
+
+/// Counters of Japanese origin, which take ひと and ふた for one and two.
+const NATIVE: &[(&str, &str)] = &[
+    ("口", "クチ"),
+    ("皿", "サラ"),
+    ("箱", "ハコ"),
+    ("袋", "フクロ"),
+    ("切れ", "キレ"),
+    ("束", "タバ"),
+    ("粒", "ツブ"),
+    ("晩", "バン"),
+    ("駅", "エキ"),
+    ("部屋", "ヘヤ"),
+    ("組", "クミ"),
+    ("株", "カブ"),
+    ("房", "フサ"),
+    ("玉", "タマ"),
+    ("桁", "ケタ"),
+    ("回り", "マワリ"),
+    ("瓶", "ビン"),
+    ("パック", "パック"),
+    ("コマ", "コマ"),
+];
 
 /// How a counter's first sound changes after a number.
 #[derive(Clone, Copy)]
@@ -1410,16 +1514,11 @@ fn counted(number: &Number, counter: &str, date: bool, fraction: bool) -> Option
     match counter {
         // Native stems apply inside sentences too. Keep larger numbers
         // regular (十一箱 is じゅういちはこ, never じゅうひとはこ).
-        "口" | "皿" | "箱" | "袋" | "切れ" | "束" | "粒" if exact(1) || exact(2) => {
-            let unit = match counter {
-                "口" => "クチ",
-                "皿" => "サラ",
-                "箱" => "ハコ",
-                "袋" => "フクロ",
-                "切れ" => "キレ",
-                "束" => "タバ",
-                _ => "ツブ",
-            };
+        _ if NATIVE.iter().any(|(unit, _)| *unit == counter) && (exact(1) || exact(2)) => {
+            let unit = NATIVE
+                .iter()
+                .find(|(unit, _)| *unit == counter)
+                .map_or("", |(_, reading)| reading);
             return pair(
                 Some(NumberChange::Whole(if exact(1) {
                     "ヒト"
@@ -1502,6 +1601,16 @@ fn counted(number: &Number, counter: &str, date: bool, fraction: bool) -> Option
                 return None;
             };
             return pair(Some(change), if counter == "時" { "ジ" } else { "ジカン" });
+        }
+        "分間" => {
+            let mut minutes = counted(number, "分", false, false)?;
+            minutes.counter.push_str("カン");
+            return Some(minutes);
+        }
+        "時半" => {
+            let mut hour = counted(number, "時", false, false)?;
+            hour.counter.push_str("ハン");
+            return Some(hour);
         }
         "年" | "円" => {
             return digit(4).then(|| Counted {
@@ -1646,15 +1755,63 @@ fn counter_reading(
     })
 }
 
+/// Gives Arabic numerals without a counter their own reading.
+fn read_digits(tokens: &mut [Token], index: usize) {
+    let Some(Number {
+        value: Some(value),
+        kanji: false,
+        ..
+    }) = tokens.get(index).and_then(number)
+    else {
+        return;
+    };
+    let reading = number_reading(value);
+    tokens[index].pronunciation = Some(reading.clone());
+    tokens[index].reading = Some(reading);
+}
+
+/// Whether the number at `index` is one more than another right before it: 二三, 2、3, 5〜6.
+fn one_more(tokens: &[Token], index: usize) -> bool {
+    let value = |index: usize| {
+        tokens
+            .get(index)
+            .and_then(number)
+            .and_then(|number| number.value)
+    };
+    let between = index.checked_sub(1).map(|index| &tokens[index]);
+    let first = match between.map(|t| t.surface_form.as_str()) {
+        Some("、" | "," | "，" | "・" | "〜" | "～" | "-" | "ー") => index.checked_sub(2),
+        _ => index.checked_sub(1),
+    };
+    first
+        .and_then(value)
+        .zip(value(index))
+        .is_some_and(|(first, second)| first + 1 == second && second < 10)
+}
+
 fn counters(tokens: &mut [Token]) {
     for index in 1..tokens.len() {
+        if tokens[index - 1].surface_form == "分の" {
+            read_digits(tokens, index);
+        }
         let counter = &tokens[index];
         let classifier = counter.pos == "名詞"
             && counter.pos_detail_1 == "接尾"
             && counter.pos_detail_2 == "助数詞";
         // IPADIC also splits 2つ and 4月, tagging the unit as an auxiliary or ordinary noun.
         let isolated = tokens.len() == 2;
-        if !classifier && !(isolated && matches!(counter.surface_form.as_str(), "つ" | "月")) {
+        let surface = counter.surface_form.as_str();
+        let native = NATIVE.iter().any(|(unit, _)| *unit == surface);
+        let noun = matches!(
+            surface,
+            "店舗" | "食" | "世帯" | "世代" | "種類" | "試合" | "箇所" | "か所"
+        );
+        if !classifier
+            && !native
+            && !noun
+            && surface != "時半"
+            && !(isolated && matches!(surface, "つ" | "月"))
+        {
             continue;
         }
         let previous = &tokens[index - 1];
@@ -1677,27 +1834,42 @@ fn counters(tokens: &mut [Token]) {
                 || (index >= 3
                     && tokens[index - 2].surface_form == "の"
                     && month(tokens, index - 3)));
+        // ２、３日 and 二三日: a few days, にさんにち. Three or four are さんよっか.
+        let few = counter.surface_form == "日"
+            && !date
+            && amount.value.is_some_and(|value| value != 4)
+            && one_more(tokens, index - 1);
         let fraction = tokens
             .get(index + 1)
             .is_some_and(|token| token.surface_form == "の")
             && tokens
                 .get(index + 2)
                 .is_some_and(|token| number(token).is_some());
-        let pair = counted(&amount, &counter.surface_form, date, fraction);
-        if isolated {
-            tokens[index].counter_reading = counter_reading(&amount, counter, pair.as_ref());
-        } else if (date || counter.surface_form == "日間")
-            && !amount.kanji
-            && amount.value.is_some_and(|n| (1..=31).contains(&n))
-        {
-            // The renderer keeps Arabic numerals intact. Give it the full
-            // date or duration, so the 1 in 4月1日 is つい and the 2 in 2日間 is ふつ.
-            if let Some(reading) = counter_reading(&amount, counter, pair.as_ref()) {
-                tokens[index - 1].pronunciation = Some(reading.number.clone());
-                tokens[index - 1].reading = Some(reading.number);
-            }
+        let pair = if few {
+            Some(Counted {
+                number: None,
+                counter: "ニチ".into(),
+            })
+        } else {
+            counted(&amount, &counter.surface_form, date, fraction)
+        };
+        if few {
+            // The 2 in 2、3日 has no counter of its own.
+            read_digits(tokens, index - 2);
+            read_digits(tokens, index.saturating_sub(3));
         }
-        if !classifier || !is_number(&tokens[index - 1]) {
+        let counter = &tokens[index];
+        let whole = counter_reading(&amount, counter, pair.as_ref());
+        if let Some(whole) = whole.as_ref().filter(|_| !amount.kanji) {
+            // The renderer keeps Arabic numerals intact. Give them their part of the whole reading, so
+            // the 1 in 4月1日 is つい, the 2 in 2人 is ふた and the 10 in 10分 is じゅっ.
+            tokens[index - 1].pronunciation = Some(whole.number.clone());
+            tokens[index - 1].reading = Some(whole.number.clone());
+        }
+        if isolated {
+            tokens[index].counter_reading = whole;
+        }
+        if !is_number(&tokens[index - 1]) {
             continue;
         }
         let Some(Counted {
@@ -2434,7 +2606,17 @@ fn falling_weather(tokens: &[Token], index: usize) -> bool {
 // The lattice sometimes treats a noun following a time expression or
 // adverb as a suffix. Preserve genuine compounds such as 大雨 and 出入口.
 fn independent_noun(tokens: &[Token], index: usize) -> bool {
-    let previous = &tokens[index - 1];
+    // Nothing to be a suffix of: 車から降りろ, 「外に出せ」.
+    let Some(previous) = index
+        .checked_sub(1)
+        .map(|before| &tokens[before])
+        .filter(|before| before.surface_form.chars().any(char::is_alphanumeric))
+    else {
+        let word = tokens[index].surface_form.as_str();
+        return word.chars().count() == 1
+            && !word.is_ascii()
+            && !matches!(word, "ヶ" | "つ" | "目");
+    };
     let next = tokens.get(index + 1).map(|t| t.surface_form.as_str());
     match tokens[index].surface_form.as_str() {
         "雨" => {
@@ -2459,17 +2641,33 @@ fn independent_noun(tokens: &[Token], index: usize) -> bool {
         "口" => {
             matches!(
                 previous.surface_form.as_str(),
-                "うっかり" | "つい" | "思わず" | "すぐ"
-            ) && matches!(next, Some("に" | "を" | "が"))
+                "うっかり" | "つい" | "思わず" | "すぐ" | "偶然" | "あまり"
+            ) && matches!(next, Some("に" | "を" | "が" | "も"))
+        }
+        // 今日海に行く, 毎日声を出す, ガタガタ音がする: a time or a manner, and then a noun of its own.
+        "車" | "海" | "山" | "川" | "店" | "犬" | "花" | "水" | "声" | "話" | "服" | "歌"
+        | "音" | "鏡" | "湯" | "船" | "城" | "心" | "薬" | "星" | "手" | "足" | "目" | "本"
+        | "絵" | "字" | "肉" | "魚" | "茶" | "酒" | "米" | "家" | "外" | "罪" | "波" => {
+            (matches!(previous.pos_detail_1.as_str(), "副詞可能" | "代名詞")
+                || previous.pos == "副詞"
+                || matches!(
+                    previous.surface_form.as_str(),
+                    "回" | "日" | "時" | "分" | "度" | "時間" | "日間" | "週間"
+                ))
+                && matches!(
+                    next,
+                    Some("が" | "に" | "を" | "は" | "も" | "で" | "の" | "へ")
+                )
         }
         _ => false,
     }
 }
 
 fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
+    let settled = tokenizer.settle_homographs(tokens);
     for index in 0..tokens.len() {
         let token = &tokens[index];
-        if token.word_id < 0 {
+        if token.word_id < 0 || settled[index] {
             continue;
         }
         let replacement = if token.surface_form == "行っ"
@@ -2477,7 +2675,7 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
             && matches!(token.basic_form.as_str(), "行う" | "行く")
         {
             // 行った: おこなった after an object with を in the same clause, いった otherwise.
-            let wanted = if has_object(tokens, index) {
+            let wanted = if has_object(tokens, index) && !along_a_way(tokens, index) {
                 "行う"
             } else {
                 "行く"
@@ -2513,15 +2711,17 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
                 reading.replace_range("ア".len().."アヅ".len(), "ズ");
             }
             Some(deposit)
-        } else if token.pos_detail_1 == "接尾" && index > 0 && independent_noun(tokens, index) {
+        } else if token.pos_detail_1 == "接尾" && independent_noun(tokens, index) {
             tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
                 fields[1] == "名詞" && fields[2] == "一般"
             })
-        } else if token.pos == "副詞" && token.surface_form == "ずらりと" {
-            // The adverb includes its optional と in IPADIC, but the
-            // dictionary headword is ずらり. Keep all four kana on screen.
+        } else if let Some(headword) = token.surface_form.strip_suffix('と').filter(|headword| {
+            token.pos == "副詞" && tokenizer.is_headword_without(&token.surface_form, headword)
+        }) {
+            // IPADIC writes the optional と into adverbs (延々と, ずらりと) whose headword in the
+            // dictionary has none. Keep the kana on screen.
             let mut adverb = token.clone();
-            adverb.basic_form = "ずらり".into();
+            adverb.basic_form = headword.into();
             Some(adverb)
         } else if token.basic_form == "汚す" && token.pos == "動詞" {
             // Physical dirt (よごす) vs a damaged reputation (けがす).
@@ -2617,6 +2817,32 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
                     potential.basic_form = "入る".into();
                     potential
                 })
+        } else if token.pos_detail_2 == "人名"
+            && token.pos_detail_3 == "名"
+            && token.surface_form.chars().count() == 1
+            && !index
+                .checked_sub(1)
+                .is_some_and(|before| tokens[before].pos_detail_1 == "固有名詞")
+            && tokens.get(index + 1).is_none_or(|next| {
+                matches!(
+                    next.pos.as_str(),
+                    "助詞" | "助動詞" | "記号" | "動詞" | "形容詞" | "副詞"
+                )
+            })
+        {
+            // 本の章, 空遠く幸住む: a word of its own, not the name Akira or Miyuki.
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[1] == "名詞"
+                    && matches!(fields[2], "一般" | "サ変接続" | "形容動詞語幹" | "副詞可能")
+            })
+        } else if token.surface_form == "来る"
+            && token.pos == "連体詞"
+            && !tokens.get(index + 1).is_some_and(is_number)
+        {
+            // 来る10日 is きたる, and 来るタイミング is くる.
+            tokenizer.known_token("来る", token.word_position, |fields| {
+                fields[1] == "動詞" && fields[8] == "クル"
+            })
         } else if token.surface_form == "来ら"
             && token.basic_form == "来る"
             && tokens
@@ -2891,6 +3117,37 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
     }
 }
 
+/// 歩道を行ったり来たり, 左の道を行って: to go along something, which also takes を.
+fn along_a_way(tokens: &[Token], index: usize) -> bool {
+    let surface = |index: usize| tokens.get(index).map_or("", |t| t.surface_form.as_str());
+    (surface(index + 1) == "たり" && surface(index + 2).starts_with('来'))
+        || (index >= 2
+            && surface(index - 1) == "を"
+            && matches!(
+                surface(index - 2),
+                "道" | "歩道"
+                    | "通り"
+                    | "坂"
+                    | "山道"
+                    | "夜道"
+                    | "橋"
+                    | "線路"
+                    | "海"
+                    | "空"
+                    | "先"
+                    | "前"
+                    | "上"
+                    | "下"
+                    | "左"
+                    | "右"
+                    | "真ん中"
+                    | "端"
+                    | "中"
+                    | "街"
+                    | "町"
+            ))
+}
+
 /// Whether the clause before `index` has an object marked with を (no verb, adjective, auxiliary,
 /// conjunctive particle or punctuation in between) and no destination に or へ right before the verb.
 fn has_object(tokens: &[Token], index: usize) -> bool {
@@ -2914,6 +3171,11 @@ fn has_object(tokens: &[Token], index: usize) -> bool {
 }
 
 impl Tokenizer {
+    /// Whether the dictionary lists `short` and not `long`.
+    fn is_headword_without(&self, long: &str, short: &str) -> bool {
+        self.lemmas.get(long).is_none() && self.lemmas.get(short).is_some()
+    }
+
     /// The dictionary's cheapest entry for `surface` that `accept` takes (its features split on
     /// commas: surface, part of speech, three details, conjugation type and form, base, reading,
     /// pronunciation), as a token at `position`.
