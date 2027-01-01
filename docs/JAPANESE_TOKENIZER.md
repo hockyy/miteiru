@@ -1,6 +1,6 @@
 # Japanese tokenizer
 
-Miteiru owns the tokenizer logic in `native/rust/crates/miteiru-tokenizer/src/japanese*`. Nothing is downloaded at run time. The worker uses the Rust commands `japanese_load`, `japanese_set_words`, `japanese_tokenize` and `japanese_tokenize_batch`. The installed Japanese pack supplies the same IPADIC files and JMdict MTRPACK2 table as before. JMdict validates suffix bases by default; its headword-node layer is an explicit opt-in. Readings in context come from a word-cost table built into the tokenizer and a readings pass after the lattice (see [Readings in context](#readings-in-context)). There is no pack-format or UI change.
+Miteiru owns the tokenizer logic in `native/rust/crates/miteiru-tokenizer/src/japanese*`. Nothing is downloaded at run time. The worker uses the Rust commands `japanese_load`, `japanese_set_words`, `japanese_tokenize` and `japanese_tokenize_batch`. The installed Japanese pack supplies the same IPADIC files and JMdict MTRPACK2 table as before. JMdict validates suffix bases by default; its headword-node layer is an explicit opt-in. Readings in context come from a word-cost table built into the tokenizer and a readings pass after the lattice (see [Readings in context](#readings-in-context)). Some 18,000 newer words are built in too (see [Words IPADIC lacks](#words-ipadic-lacks)). There is no pack-format or UI change.
 
 IPADIC uses the Japanese pack's existing `dict/*.dat` layout. The dictionary and compatibility notices are in the [tokenizer NOTICE](../native/rust/crates/miteiru-tokenizer/NOTICE).
 
@@ -68,11 +68,18 @@ reading, so another IPADIC build only skips lines.
   いっ・ぽん, 三本 さん・ぼん, 六本 ろっ・ぽん, 十個 じゅっ・こ, 三階 さん・がい, 一か月 いっ・かげつ, 十ページ
   じゅっ・ぺーじ, 四分 よん・ぷん. Native counts get native readings: 一人 ひと・り, 二人 ふた・り, 四人
   よ・にん, 三日 みっ・か, 二十日 はつ・か, 四月 し・がつ, 九時 く・じ, 二十歳 はた・ち. A day after a month
-  is a date (四月一日 ついたち), and 三分の一 is a fraction (ぶん). After Arabic digits only the counter
-  changes (3本 ぼん), since digits carry no furigana.
+  is a date (四月一日 ついたち), 三分の一 is a fraction (ぶん), and a few days in a row keep にち (二三日
+  にさんにち). Words of Japanese origin take ひと and ふた: 一晩 ひと・ばん, 二駅 ふた・えき. An Arabic numeral has
+  its part of the whole reading as well (2人 ふた・り, 10分 じゅっ・ぷん), which subtitles don't show above it.
 - *Context*: 行った is おこなった after an object with を in its clause, いった otherwise. 何 is なん
   before の, と, だ, です, て or a counting noun (何文字), なに otherwise. A one-kanji country name standing
   alone before a particle is the plain noun (米から こめ), while 日米 keeps べい.
+- *Homographs* (`data/ja-homographs.txt`, read by `src/japanese/homographs.rs`): rows that say which reading a
+  word has next to what. 間 is あいだ after の or a verb, ま in あっという間, かん in 三日間. 止める is やめる after
+  のを or タバコを, とめる with a car. The first row that fits decides, and where none fits the lattice's reading
+  stays. The head of the file explains the format, so a word can get a row without touching code.
+- *Dearer entries* (`data/ja-costs.txt`): rare entries that ordinary phrases run into cost more, such as
+  行く方 ゆくかた in バスで行く / 方がいい.
 
 **Cost.** Loading takes about 20 ms more on the owner's PC: about 645 ms to 665 ms, JMdict scan
 included. A warm batch of 3,185 lines takes about 160 ms before and after (155–166 ms over runs), since
@@ -82,15 +89,42 @@ allocates nothing: it only changes costs the dictionary already holds.
 Boundaries are unchanged or better on the tokenizer-eval gold, measured through headless
 `analyze_text`. Dev goes from 97.20% to 97.24% F1 (exact lines 73.33% → 74.00%); test stays at 97.88%.
 
-**Still wrong**, as in every analyzer measured: the readings only meaning decides (人気のない ひとけ, お茶と最中
-もなか, 生物なので なまもの, サイン色紙 しきし, 今日の日本社会 こんにち, 辛すぎる from a curry). Also words IPADIC
-lacks (令和, 着ぐるみ) and names (不知火, 兎田). On Mathesis's side a teacher can pin a reading the
-dictionary allows.
+**Second round (January 2027).** The homograph rows, the new words and the numerals were written against one
+half of Tatoeba's furigana that people have checked, and counted on the other half, whose lines were never
+read: 1.95% of 77,347 kanji words differed before and 1.09% of 75,388 after (fewer words, since some are joined
+now). Many of those left are right either way (良い よい or いい, 昨夜 さくや or ゆうべ). On two batches of 100
+sentences written before the first run, 4 and then 2 had a mistake, against 6 and 5 for the version before.
+
+**Still wrong**: names (不知火, 兎田), readings only the story decides (市場 しじょう or いちば, 辛い on its own),
+and old verse. On Mathesis's side a teacher can pin a reading the dictionary allows.
 
 Reproduce: `bun test tests/japaneseReadings.test.ts` (needs the addon:
 `cargo build --release --manifest-path native/rust/Cargo.toml -p miteiru-node`), and
 `bun scripts/eval/jvsKana.ts <jvs_nonpara_kana.csv>` with the CSV from
 https://github.com/CyberAgentAILab/jvs_nonpara_kana (commit 3c7f1cd).
+
+## Words IPADIC lacks
+
+IPADIC was finished in 2007 and never knew 令和, 体幹 or 着ぐるみ. In pieces they read wrong (令 / 和 りょう・わ) and
+take two lookups. `data/ja-words.bin` adds 18,000 such words, with the inflected forms of 200 verbs and
+adjectives (怖れる, 愛おしい). [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) makes it:
+
+- The words, readings and parts of speech are JMdict's. A word goes in when public subtitles and Tatoeba use it
+  twice, or JMdict marks it as common, slang or everyday vocabulary. Phrases (鐘の音), counted things (三人) and
+  plurals (子供たち) stay apart, as the segmentation guidelines ask.
+- [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) holds the decisions made by hand: words to add, readings
+  to prefer (鶏肉 とりにく), and headwords that mostly turn up where two other words meet (日朝 in 明日 / 朝).
+- A word connects to its neighbours with the ids of its own outer pieces and costs 1,500 less than they do
+  together. So it wins wherever the lattice would have chosen those pieces, and hardly moves other boundaries:
+  in 94,000 subtitle lines it joined 3,300 different words and shifted some 40 cuts.
+
+`src/japanese/words.rs` reads the table where it lies in the program: no loading time, no memory of its own, and
+a tokenizer snapshot stays as it was. A dictionary with other connection ids than the one the table was made for
+gets none of these words. Together with the homographs the tokenizer reads 37,400 lines a second instead of
+39,500 on the owner's PC, and the table adds 0.6 MB to each binary.
+
+Word boundaries on the tokenizer-eval gold went from 98.04% to 98.33% F1 on dev (119 to 124 of 150 lines exact)
+and from 98.25% to 98.53% on test (120 to 124).
 
 ## Extra lexicons
 

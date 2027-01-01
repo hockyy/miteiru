@@ -370,6 +370,7 @@ async function checkGrammarLessons(root: string) {
   const file = path.join(root, "renderer/public/language-assets/japanese/grammar/jp_grammar.json");
   const catalog: JpGrammarCatalog = JSON.parse(fs.readFileSync(file, "utf8"));
   if (Object.keys(practiceLessons).length !== catalog.entries.length) throw new Error("Grammar catalog and practice count differ");
+  const failures: string[] = [];
   for (const {id} of catalog.entries) {
     const lesson = practiceLessons[id];
     if (!lesson) throw new Error("Missing practice lesson " + id);
@@ -388,10 +389,9 @@ async function checkGrammarLessons(root: string) {
       // construction. In the popup we also show the predicate it modifies.
       return span === focus || (["N5-28", "N4-3", "N4-51", "N4-130"].includes(id) && span.startsWith(focus));
     });
-    if (!matched) {
-      throw new Error("Could not match " + id + " (" + focus + ") in " + lesson.sentence);
-    }
+    if (!matched) failures.push("Could not match " + id + " (" + focus + ") in " + lesson.sentence + ": " + tokens.map(t => t.origin).join(" / "));
   }
+  if (failures.length) throw new Error(failures.join("\n"));
   console.log("ja", catalog.entries.length, "grammar practice lines checked,", Object.keys(grammarLessons).length, "in-line matches verified");
 }
 
@@ -424,7 +424,7 @@ async function checkExamples(lang: "ja" | "yue", {db, lookup}: Awaited<ReturnTyp
   const phrases = lang === "ja" ? japanesePhrases : cantonesePhrases;
   const tokenizerMode = lang === "ja" ? "kuromoji" : "cantonese";
   const support = getSubtitleLanguageSupport(lang);
-  for (const row of [...entries.values(), ...phrases.values()]) {
+  const check = async (row: NonNullable<ReturnType<typeof entries.get> | ReturnType<typeof phrases.get>>) => {
     const {surface, reading, example, hint} = row;
     // An alternative spelling must remain visible in the subtitle and
     // searchable directly, while the ordinary click opens the shared lesson.
@@ -475,7 +475,7 @@ async function checkExamples(lang: "ja" | "yue", {db, lookup}: Awaited<ReturnTyp
         const request = {target: surface, reading};
         const gloss = lang === "ja" ? await japaneseLearningGloss(db, request) : await chineseLearningGloss(db, request, "yue");
         if (gloss !== hint) throw new Error(surface + " missing search hint");
-        continue;
+        return;
       }
     } else {
       const exact = lang === "ja" ? await exactJapaneseMatches(db, surface) : await exactChineseEntries(db, surface, "yue");
@@ -516,7 +516,7 @@ async function checkExamples(lang: "ja" | "yue", {db, lookup}: Awaited<ReturnTyp
           }
         }
       }
-      continue;
+      return;
     }
     const token = tokens[index];
     const request = support.lookup(token, tokens, index);
@@ -553,7 +553,10 @@ async function checkExamples(lang: "ja" | "yue", {db, lookup}: Awaited<ReturnTyp
         }
       }
     }
-  }
+  };
+  const failures: string[] = [];
+  for (const row of [...entries.values(), ...phrases.values()]) await check(row).catch((error: Error) => failures.push(error.message));
+  if (failures.length) throw new Error(failures.join("\n"));
   console.log(lang, entries.size, "spoken examples and", phrases.size, "pack phrases passed");
 }
 

@@ -5,6 +5,7 @@ mod dictionary;
 mod extras;
 #[cfg(test)]
 mod fixture;
+mod homographs;
 mod kuromoji;
 mod lemmas;
 mod readings;
@@ -17,6 +18,7 @@ use crate::lexicon::{ExtraWord, WordSource};
 use dictionary::{Details, Dictionary, Entry};
 pub use extras::{jmdict_words, parse_jmdict_words, DictionaryWord};
 use extras::{word_cost, ExtraLexicon};
+use homographs::Homographs;
 use kuromoji::Files;
 use lemmas::Lemmas;
 use std::collections::BTreeMap;
@@ -139,6 +141,7 @@ impl Candidate {
 pub struct Tokenizer {
     dictionary: Dictionary,
     words: Words,
+    homographs: Homographs,
     app: ExtraLexicon,
     user: ExtraLexicon,
     lemmas: Lemmas,
@@ -186,6 +189,7 @@ impl Tokenizer {
     ) -> Self {
         Self {
             words: Words::new(&dictionary),
+            homographs: Homographs::new(),
             dictionary,
             app: ExtraLexicon::default(),
             user: ExtraLexicon::default(),
@@ -285,6 +289,7 @@ impl Tokenizer {
             .zip(std::mem::take(&mut self.app_readings))
             .collect();
         for (surface, reading) in words {
+            // IPADIC can know a homograph of a reaction such as すこ.
             // Keep its original analysis in the lattice, too.
             if short_hiragana(&surface) || !self.has_surface(&surface) {
                 candidates

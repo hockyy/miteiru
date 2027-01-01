@@ -165,6 +165,13 @@ fn ipadic_contract_context_unicode_suffixes_and_live_extra_words() {
         .any(|token| token.surface_form == "新造複合名詞"));
     tokenizer.set_dictionary_words_with_app(
         [
+            // IPADIC's adverb is ずらりと.
+            DictionaryWord {
+                surface: "ずらり".into(),
+                reading: "ずらり".into(),
+                conditions: 0,
+                noun: false,
+            },
             DictionaryWord {
                 surface: "おかわり".into(),
                 reading: "おかわり".into(),
