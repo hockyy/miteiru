@@ -570,3 +570,37 @@ yue
 我 唔 得閒 呀 | ngo5 m4 dak1 haan4 aa3
 行 快 兩 步 啦 | haang4 faai3 loeng5 bou6 laa1
 祝 你 生日快樂 | zuk1 nei5 saang1 jat6 faai3 lok6
+
+# 下, 會, 長 and words that CantoDict and Rime read alike
+佢 創下 新 紀錄 | keoi5 cong3 haa6 san1 gei2 luk6
+打 下 基礎 先 | daa2 haa6 gei1 co2 sin1
+打 下 機 先 | daa2 haa5 gei1 sin1
+收 下 份 禮物 | sau1 haa6 fan6 lai5 mat6
+玩 下 手機 | waan2 haa5 sau2 gei1
+裝 唔 落 ， 容 不 下 | zong1 m4 lok6 jung4 bat1 haa6
+摷 下 個 袋 | caau3 haa5 go3 doi2
+時下 青年 | si4 haa6 cing1 nin4
+球 會 班主 換 咗 人 | kau4 wui2 baan1 zyu2 wun6 zo2 jan4
+個 波 會 入 | go3 bo1 wui5 jap6
+我 想 入會 | ngo5 soeng2 jap6 wui2
+花 會 開 | faa1 wui5 hoi1
+會客 時間 | wui6 haak3 si4 gaan3
+署 長 辭職 | cyu5 zoeng2 ci4 zik1
+學長 幫 咗 我 | hok6 zoeng2 bong1 zo2 ngo5
+條 裙 好 長 | tiu4 kwan4 hou2 coeng4
+我 家婆 好 好人 | ngo5 gaa1 po2 hou2 hou2 jan4
+我 好 着 緊 佢 | ngo5 hou2 zoek6 gan2 keoi5
+佢 着 緊 衫 | keoi5 zoek3 gan2 saam1
+達到 目標 | daat6 dou3 muk6 biu1
+識到 新 朋友 | sik1 dou2 san1 pang4 jau5
+慢慢行 | maan6 maan2 haang4
+呢 個 人 好 騎呢 | nei1/ni1 go3 jan4 hou2 ke4 le4
+哎呀 ， 唔 記得 咗 | aai1 jaa3/jaa1 m4 gei3 dak1 zo2
+無牌 小販 | mou4 paai4 siu2 faan2
+知識產權 | zi1 sik1 caan2 kyun4
+叱咤 樂壇 | cik1 zaa3 ngok6 taan4
+大少 返嚟 喇 | daai6 siu3 faan1 lai4 laa3
+年紀 大 少少 | nin4 gei2 daai6 siu2 siu2
+鴨 肉 好 滑 | aap3 juk6 hou2 waat6
+買 豆 皮 | maai5 dau6 pei4
+佢 坐月 緊 | keoi5 co5 jyut2 gan2
