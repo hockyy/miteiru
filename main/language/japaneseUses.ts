@@ -7,7 +7,7 @@ export interface JapaneseUse {
   /** The sense that fits, by its first gloss. */
   gloss: RegExp;
   pos?: RegExp;
-  /** The word as it stands in the line, and its neighbours. */
+  /** The word as it stands in the line, and its neighbours. Of punctuation only brackets and ・ count. */
   written?: RegExp;
   before?: RegExp;
   after?: RegExp;
@@ -18,6 +18,7 @@ export interface JapaneseUse {
 const noun = /^名詞/;
 const USES: Readonly<Record<string, readonly JapaneseUse[]>> = {
   はず: [{gloss: /^should \(be\)/}],
+  金: [{before: /^[(（・]$/, after: /^[)）・]/, gloss: /^Friday/}],
   わけ: [{gloss: /^conclusion from/}],
   せい: [{gloss: /^consequence/}],
   いつか: [{gloss: /^sometime/}],

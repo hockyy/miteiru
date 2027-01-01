@@ -508,5 +508,13 @@
   {"surface": "インスタライブ", "reading": "いんすたらいぶ", "hint": "Instagram live", "meaning": "A live stream on Instagram", "example": "今夜九時からインスタライブするよ。"},
   {"surface": "エッホエッホ", "reading": "えっほえっほ", "hint": "huff, puff", "meaning": "The sound of running or carrying something along, and a 2025 meme of a little owl that hurries to tell its mother something", "example": "エッホエッホ、荷物を運ぼう。"},
   {"surface": "リピ", "reading": "りぴ", "hint": "on repeat", "meaning": "Playing, buying or visiting something again and again, from リピート", "example": "この曲、朝からずっとリピしてる。"},
-  {"surface": "髪色", "reading": "かみいろ", "hint": "hair colour", "meaning": "The colour of somebody's hair", "example": "髪色変えたの？すごく似合ってる。"}
+  {"surface": "髪色", "reading": "かみいろ", "hint": "hair colour", "meaning": "The colour of somebody's hair", "example": "髪色変えたの？すごく似合ってる。"},
+  {"surface": "コミレポ", "reading": "こみれぽ", "hint": "Comiket report", "meaning": "a report about a day at the Comiket fan fair, often drawn as a short comic", "example": "コミレポを描いたよ。"},
+  {"surface": "再走", "reading": "さいそう", "hint": "restart a run", "meaning": "to run it again; in speedrunning, to start the attempt over", "example": "ミスったので再走します。"},
+  {"surface": "ハズレガチャ", "reading": "はずれがちゃ", "hint": "dud gacha pull", "meaning": "a draw from a prize machine or game lottery that gives nothing good", "example": "今日もハズレガチャだった。"},
+  {"surface": "カーボローディング", "reading": "かーぼろーでぃんぐ", "hint": "carb loading", "meaning": "eating many carbohydrates before a race to store energy", "example": "試合の前の日はカーボローディングをする。"},
+  {"surface": "プシュッ", "reading": "ぷしゅっ", "hint": "pssht", "meaning": "the sound of a can being opened or of gas escaping", "example": "缶がプシュッと鳴った。"},
+  {"surface": "漬け方", "reading": "つけかた", "hint": "way to pickle", "meaning": "how to pickle or marinate something", "example": "漬け方を教えてください。"},
+  {"surface": "売り上げる", "reading": "うりあげる", "hint": "sell, take in", "meaning": "to sell goods for an amount; to have a turnover of", "example": "一日で十万円を売り上げる。", "pos": "動詞,自立,*,*,一段,基本形", "partOfSpeech": ["v1", "vt"], "misc": []},
+  {"surface": "期生", "reading": "きせい", "hint": "generation", "meaning": "(after a number) who joined in that year's group: 3期生 is the third generation of a school or an agency", "example": "推しは3期生です。"}
 ]

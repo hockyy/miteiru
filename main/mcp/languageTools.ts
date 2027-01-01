@@ -392,7 +392,11 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const romaji = (token.separation ?? []).map((part: any) => part?.romaji ?? "").join("") || toRomaji(kana);
     const inflected = piece.s !== base;
     const db = deps.jmdict();
-    const beside = (step: 1 | -1) => pieces[index + step]?.kind === "word" ? pieces[index + step].s : undefined;
+    // The brackets of a date, 5日（金）, say as much as a word does.
+    const beside = (step: 1 | -1) => {
+      const piece = pieces[index + step];
+      return piece && (piece.kind === "word" || /^[()（）・]/.test(piece.s)) ? piece.s : undefined;
+    };
     const senseContext: SenseContext = {pos: tag, sentenceEnd: endsSentence(pieces, index), surface: base, written: piece.s, previous: beside(-1), next: beside(1)};
 
     let entry: JmdictWord | undefined;
