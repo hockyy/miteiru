@@ -3,6 +3,7 @@
 //! - Embed the original packed trie with zstd and build it on the first Cantonese read.
 //! - Keep the first pronunciation used by getJyutpingList and omit IPA, alternatives and customization.
 //! - Return one optional reading per Unicode character, in batches of Jieba segments or whole lines.
+//! - Read a segment that is a word of words.tsv.zst as it stands there (see ../NOTICE).
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -96,6 +97,13 @@ static TRIE: LazyLock<Trie> = LazyLock::new(|| {
   Trie { nodes, bmp }
 });
 
+/// Words whose reading in the phrase trie is wrong, for a whole segment (scripts/data/buildCantoneseWords.ts).
+static WORDS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
+  let bytes = zstd::stream::decode_all(&include_bytes!("../words.tsv.zst")[..]).expect("embedded Jyutping words");
+  let text: &'static str = Box::leak(String::from_utf8(bytes).expect("Jyutping words UTF-8").into_boxed_str());
+  text.lines().filter_map(|line| line.split_once('\t')).collect()
+});
+
 fn visit(text: &str, mut emit: impl FnMut(Option<&'static str>)) {
   let trie = &*TRIE;
   let mut chars = text.chars();
@@ -136,10 +144,20 @@ fn visit(text: &str, mut emit: impl FnMut(Option<&'static str>)) {
 pub fn batch(texts: &[String]) -> String {
   let mut output = String::with_capacity(texts.iter().map(String::len).sum::<usize>() * 2);
   for text in texts {
-    visit(text, |reading| {
-      output.push_str(reading.unwrap_or(""));
-      output.push('\n');
-    });
+    for (index, segment) in text.split('\n').enumerate() {
+      if index > 0 {
+        output.push('\n'); // The separator between two segments reads as an unknown character.
+      }
+      if let Some(reading) = WORDS.get(segment) {
+        output.extend(reading.chars().map(|ch| if ch == ' ' { '\n' } else { ch }));
+        output.push('\n');
+        continue;
+      }
+      visit(segment, |reading| {
+        output.push_str(reading.unwrap_or(""));
+        output.push('\n');
+      });
+    }
   }
   output
 }
@@ -154,5 +172,15 @@ mod tests {
       batch(&["要求要𠵱🙂瓩".into(), "".into()]),
       "jiu1\nkau4\njiu3\nji1\n\ncin1 ngaa5\n"
     );
+  }
+
+  #[test]
+  fn a_whole_segment_takes_the_reading_of_its_word() {
+    assert_eq!(
+      batch(&["表面\n表面上\n好".into()]),
+      "biu2\nmin6\n\nbiu2\nmin6\nsoeng6\n\nhou2\n"
+    );
+    // Within a longer segment the phrase trie decides as before.
+    assert_eq!(batch(&["係表面".into()]), batch(&["係".into()]) + "biu1\nmin2\n");
   }
 }

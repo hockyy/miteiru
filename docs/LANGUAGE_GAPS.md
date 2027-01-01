@@ -51,6 +51,9 @@ coarser cut is no mistake.
 | Mandarin | A word's own reading (局长, 洗发水) | [`buildMandarinWords.ts`](../scripts/data/buildMandarinWords.ts) makes the table from CC-CEDICT. Its `left` list holds the exceptions |
 | Mandarin | One character, several readings (倒, 只, 教) | [`mandarinPolyphones.ts`](../main/language/mandarinPolyphones.ts), and [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) where the meaning changes too |
 | Mandarin | 得, 地, 着, 了, 过 | [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) and [`mandarinParticles.ts`](../main/language/mandarinParticles.ts) |
-| Mandarin | A word is cut apart, or two are glued together | [`mandarinWords.txt`](../scripts/data/mandarinWords.txt), see [the tokenizer](chinese-tokenizer.md#corrections-to-the-mandarin-list) |
+| Mandarin | A word is cut apart, or two are glued together | [`mandarinWords.txt`](../scripts/data/mandarinWords.txt), see [the tokenizer](chinese-tokenizer.md#corrections-to-the-word-lists) |
+| Cantonese | One character, several readings, and nouns with a changed tone (袋, 牌, 樣) | [`cantonesePolyphones.ts`](../main/language/cantonesePolyphones.ts), and [`cantoneseUsage.ts`](../main/language/cantoneseUsage.ts) where the meaning changes too |
+| Cantonese | A word's own reading (表面, 咕嚕肉) | [`buildCantoneseWords.ts`](../scripts/data/buildCantoneseWords.ts). Its `spoken` list holds the words decided by hand |
+| Cantonese | A word is cut apart, or two are glued together | [`cantoneseWords.txt`](../scripts/data/cantoneseWords.txt) and `buildCantoneseList.ts` |
 | Chinese | An edge between two words in one exact spelling | `zhBoundaries.json` and `yueBoundaries.json` in [`main/dictionary/spoken`](../main/dictionary/spoken/) |
 | All | Slang or a set phrase without a meaning | The [spoken dictionary](SPOKEN_DICTIONARY.md#adding-a-word) |

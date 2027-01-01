@@ -1,0 +1,10 @@
+Cantonese readings for Miteiru.
+
+trie.txt.zst holds the characters and phrases of to-jyutping 3.1.1 (BSD-2-Clause, see LICENSE).
+
+words.tsv.zst corrects the readings of some 2,300 words. They are chosen by comparing CantoDict
+(https://www.cantonese.sheik.co.uk/) with the Rime Cantonese word list
+(https://github.com/CanCLID/rime-cantonese-upstream, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/),
+and a few follow the Hong Kong Cantonese Corpus (K. K. Luke and May L. Y. Wong,
+https://github.com/fcbond/hkcancor, CC BY 4.0). Changed for Miteiru: a selection of words, one reading each.
+scripts/data/buildCantoneseWords.ts makes the file.

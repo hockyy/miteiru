@@ -717,7 +717,7 @@ function resultUse(word: string, prev: string, next: string, after: string, befo
   if (doing || physical || resultVerbs.has(prev) || /^(打|印|煮|整|行|傾|睇戲|食|飲|等|坐|笑|喊|瞓|跑|忙|返工|唱|嚇|嬲|寫|留|聽歌|滴)$/.test(prev)) {
     if (clockTime(next, after) || untilTime.test(next) || (numeral.test(next) && /^(月|號|年|歲)/.test(after))
         || (prev === "瞓" && next === "自然" && after === "醒") || next === "一半") return doing ? "workTo" : "until";
-    if (/^(好|咁|太|成個|成身|成地|連|幾乎|差啲|冇晒|唔想|想嘔|瞓唔着|傻|死|喊|攰|飽)$/.test(next)
+    if (/^(好|咁|太|成個|成身|成地|連|幾乎|差啲|冇晒|唔想|想嘔|瞓唔着|傻|死|喊|攰|飽|半|天花龍鳳|七彩|飛起|出汁)$/.test(next)
         || (next === "成" && /^(身|地|晚|個人)$/.test(after))) return doing ? "workSo" : "extent";
     if (physical && /^(?:我|你|佢|人哋|大家|隻手|隻腳|個人)?(?:唔|瞓|企|郁|行|頂|想|冇|打冷|發抖|震|流|食|講|醒|開唔|做唔|出晒|睜|擘|標)/.test(next + after)) return "extent";
   }

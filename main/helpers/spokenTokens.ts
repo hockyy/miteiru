@@ -6,6 +6,7 @@ import {splitOkuriganaCompact, type MiteiruJapaneseWordWithSeparations} from "..
 import {formatJyutpingReading, formatPinyinReading} from "../handler/pinyinTones";
 import {cantoneseUsage, cantoneseVariant, modifiesThing, separateCantoneseCompound} from "../language/cantoneseUsage";
 import {beforeWrongResult, countsKinds, handVerb, knifeObject, mandarinReading, modalBeforeCome, reportsAbsence, startsHelping, waterSuggestion} from "../language/mandarinUsage";
+import {cantonesePolyphone} from "../language/cantonesePolyphones";
 import {polyphoneReading} from "../language/mandarinPolyphones";
 import type {LinePinyin} from "../language/pinyin";
 import {afterMonth, japaneseCount, japaneseDayKey} from "../language/japaneseNumbers";
@@ -521,13 +522,19 @@ function separateModifier(tokens: JyutpingResult[], toneType: string) {
   });
 }
 
-export function joinCantoneseSpoken(tokens: JyutpingResult[], toneType = "num") {
+/** With the whole `line` the characters that stand alone take the reading their neighbours call for. */
+export function joinCantoneseSpoken(tokens: JyutpingResult[], toneType = "num", line?: string) {
   const words = separateModifier(joinCantonese(tokens, toneType), toneType);
+  const chars = line === undefined ? undefined : Array.from(line);
+  let at = 0;
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
+    const start = at;
+    at += word.origin.length > 1 ? Array.from(word.origin).length : 1;
     if (protectedToken(word)) continue;
     const usage = cantoneseUsage(words, i);
-    const reading = cantoneseVariant(word.origin, usage)?.reading;
+    const reading = cantoneseVariant(word.origin, usage)?.reading
+      ?? (chars && cantonesePolyphone(word.origin, chars, start, () => word.separation.map(part => part.jyutping).join(" ")));
     if (!reading) continue;
     words[i] = {...word, ...cantoneseReading({surface: word.origin, reading}, toneType)};
   }

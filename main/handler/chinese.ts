@@ -156,7 +156,7 @@ export class ChineseEngine {
         });
       }
 
-      return this.languageCode === "yue" ? joinCantoneseSpoken(result, toneType) : result;
+      return this.languageCode === "yue" ? joinCantoneseSpoken(result, toneType, sentence) : result;
     });
   }
 }

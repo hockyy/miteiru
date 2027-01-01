@@ -279,6 +279,11 @@ function cantoneseParts(tokens: TaggedChineseWord[], i: number) {
     if (word === "係咪先") return ["係咪", "先"];
     return word === "食花生" ? ["食", "花生"] : Array.from(word);
   }
+  // 張梳化坐落好舒服 sits down. 坐落喺 is "located in".
+  if (word === "坐落" && !/^(?:喺|在|於|響)/.test(next)) return ["坐", "落"];
+  // 條隊長到出街 is a long queue, and 鼻哥會長㗎 says it will grow.
+  if (word === "隊長" && prev === "條") return ["隊", "長"];
+  if (word === "會長" && !/(?:個|位|學生|商|公|協|嘅|做|副|前|任)$/.test(prev) && /^(?:㗎|得|出|大|高|啲|過|唔|返|晒|滿)/.test(next)) return ["會", "長"];
   if (word === "小樽" && /^(?:一|兩|三|四|五|幾|半|呢|嗰)$/.test(prev)) return ["小", "樽"];
   // At a clock time or in a score, 十分 means ten minutes or ten
   // marks. Keep the intensifier in e.g. 我覺得十分重要.
