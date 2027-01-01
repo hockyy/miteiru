@@ -516,5 +516,7 @@
   {"surface": "プシュッ", "reading": "ぷしゅっ", "hint": "pssht", "meaning": "the sound of a can being opened or of gas escaping", "example": "缶がプシュッと鳴った。"},
   {"surface": "漬け方", "reading": "つけかた", "hint": "way to pickle", "meaning": "how to pickle or marinate something", "example": "漬け方を教えてください。"},
   {"surface": "売り上げる", "reading": "うりあげる", "hint": "sell, take in", "meaning": "to sell goods for an amount; to have a turnover of", "example": "一日で十万円を売り上げる。", "pos": "動詞,自立,*,*,一段,基本形", "partOfSpeech": ["v1", "vt"], "misc": []},
-  {"surface": "期生", "reading": "きせい", "hint": "generation", "meaning": "(after a number) who joined in that year's group: 3期生 is the third generation of a school or an agency", "example": "推しは3期生です。"}
+  {"surface": "期生", "reading": "きせい", "hint": "generation", "meaning": "(after a number) who joined in that year's group: 3期生 is the third generation of a school or an agency", "example": "推しは3期生です。"},
+  {"surface": "にじさんじ", "reading": "にじさんじ", "hint": "NIJISANJI", "meaning": "a large agency of VTubers, run by ANYCOLOR", "example": "にじさんじのライブに行く。"},
+  {"surface": "ホロライブ", "reading": "ほろらいぶ", "hint": "hololive", "meaning": "a large agency of VTubers, run by COVER", "example": "ホロライブの新人が出た。"}
 ]

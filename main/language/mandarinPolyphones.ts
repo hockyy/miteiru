@@ -313,6 +313,7 @@ const rows: Record<string, Row> = {
   // To force a thing: 强说愁, 强忍着泪.
   强: {cases: [["qiang3", null, re("^(?:说愁|忍|撑|辩|笑|逼|装|压(?:怒|住|下))")]], word: "qiang2"},
   呐: {cases: [["na4", null, re("^喊")]], word: "na5"},
+  啦: {cases: [["la1", re("(?:哗|呼|噼里啪|哩哩|嘻唰)$")]], word: "la5"},
   // Alone it is mostly a piece of a name: 帕弥什.
   什: {cases: [["shen2", null, re("^[么麽鬼]")]], word: "shi2"},
   簿: {cases: [], word: "bu4"},

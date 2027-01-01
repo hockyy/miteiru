@@ -1151,7 +1151,12 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if (next === "的" && (previous === "天" && tokens[index - 2]?.origin === "哪" ||
           previous === "年" && /^(?:哪|[几幾]{2}|[零〇一二三四五六七八九\d０-９]+)$/.test(tokens[index - 2]?.origin ?? ""))) return "born";
       break;
+    case "原来": case "原來":
+      // 原来的样子 is the original look, and 原来是你 finding out.
+      if (next === "的") return "original";
+      break;
     case "拍": {
+      if (/^[了一]?拍?(?:一下|[我你他她它]?的?(?:肩|背|头|頭|桌|手(?!机|機)|脸|臉|腿|屁股|胸))/.test(tokens.slice(index + 1, index + 5).map(token => token.origin).join(""))) return "pat";
       const tail = tokens.slice(index + 1, index + 6).map(token => token.origin).join("");
       if (/^(?:了|[过過]|完|好|一下)?(?:[一两兩几幾三四五六七八九十\d]*[个個部张張段条條])?(?:照[片相]|合影|相片|[视視][频頻]|影片|[电電]影|短片|[电電][视視][剧劇]|[纪紀][录錄]片|[广廣]告|片子)/.test(tail)
           || /^(?:的|完|好|[过過]的)/.test(tail) && /(?:照片|相片|影片|电影|電影|[视視][频頻]|[镜鏡][头頭])/.test(clause(tokens, index))) return "shoot";

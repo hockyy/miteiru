@@ -43,17 +43,20 @@ const chosen: Record<"zh" | "yue", ReadonlyMap<string, RegExp | null>> = {
     所: /relative clause/, 差: /^not up to standard/, 装: /^to load/, 粉丝: /^fan \(/, 不会: /^will not\b/, 游: /^to swim/, 老: /^old\b/,
     祝: /^to wish/, 表: /^watch\b/, 烂: /^rotten/, 修: /^to repair/, 交通: /^traffic/, 料理: /^cuisine/, 订: /^to order/, 棒: /^wonderful/,
     望: /^to gaze/, 单: /^single/, 糟: /^rotten/, 剪: /^to cut/, 沟通: /^to communicate/, 革命: /^revolution$/, 节食: /^to go on a diet/,
-    谷子: /merchandise/, 心灵: /^heart/, 倒: /^to pour out/, 长: /^to grow|^long$/, 更新: /^to update/, 项目: /^project/, 番: /^classifier/, 接: null, 呢: null, "呢:whatAbout": null,
+    谷子: /merchandise/, 弹幕: /^"bullet screen"/, "弹幕:barrage": /^barrage/, 一直: /^continuously/, 原来: /as it turns out/, "原来:original": /^original/,
+    头像: /avatar/, 破防: /^to make sb feel upset/, 拍: /^to take \(a photo/, "拍:pat": /^to pat/, 外卖: /^takeout \(meal/, 领导: /^leader$/, 语音: /^voice$/, 满: /^full$/,
+    本: /^\(bound form\) this/, 前任: /^ex \(spouse/, 刷: /^to scroll/, 心灵: /^heart/, 倒: /^to pour out/, 长: /^to grow|^long$/, 更新: /^to update/, 项目: /^project/, 番: /^classifier/, 接: null, 呢: null, "呢:whatAbout": null,
     "多:over": /^\(after a numeral/, "下:fall": /^to go down/, "给:give": /^to give/, "千万:insist": /\bmust\b/, "过:spend": /^to pass \(time/, "过:celebrate": /^to celebrate/, "度:degrees": /^degree \(angles/,
     "场:match": /sporting/, "块:price": /\bmoney\b/, "下去:continue": /^to go on/, "起来:start": /\bbeginning\b/
   })),
   yue: new Map<string, RegExp | null>(Object.entries({
-    "過:before": /\bexperience\b/, 部: /\bclassifier\b/, 次: /^used to count/, 的: /possessive/, 識: /^to know how/, "識:knowPerson": /^to know someone/, 添: null, 毛: /^hair/
+    "過:before": /\bexperience\b/, 部: /\bclassifier\b/, 次: /^used to count/, 的: /possessive/, 識: /^to know how/, "識:knowPerson": /^to know someone/, 添: null, 毛: /^hair/, 手: /^hand, forelimb/, 都係: /^also is/, "啖:counted": /^mouthful/, 碟: /^(?:a )?plate/,
+    嘟: /^a beeping sound/, "嘟:tapCard": /Octopus/
   }))
 };
 
-/** Words with no sense for their everyday use, so their usual hint comes first: CantoDict has 神 only as "out of order", and 一刻 as a quarter. */
-const UNSAID: Record<"zh" | "yue", ReadonlySet<string>> = {zh: new Set(), yue: new Set(["就", "神", "一刻"])};
+/** Words with no sense for their everyday use, so their usual hint comes first: CantoDict has 神 only as "out of order", 一刻 as a quarter and 湯 as medicine. */
+const UNSAID: Record<"zh" | "yue", ReadonlySet<string>> = {zh: new Set(), yue: new Set(["就", "神", "一刻", "湯", "茶", "埋"])};
 
 const clean = (text: string) => text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const bare = (text: string) => clean(text).replace(/^(?:to be|to|be|a|an|the) /, "").replace(/[\s!?.…]+$/, "");
@@ -107,7 +110,8 @@ export const sensesByHint = (senses: readonly string[], hint: SenseHint, lang: "
       if (Math.max(...scores) > 0) return moved(senses, first(scores));
     }
   }
-  return (hint.specific || UNSAID[lang].has(hint.word)) && !hint.ours && hint.text && !label.test(hint.text) && !senses.some((sense) => hintMatch(sense, hint.text!)) ? [hint.text, ...senses] : [...senses];
+  const unsaid = UNSAID[lang].has(hint.word) || hint.specific && !senses.some((sense) => hintMatch(sense, hint.text ?? ""));
+  return unsaid && !hint.ours && hint.text && !label.test(hint.text) ? [hint.text, ...senses] : [...senses];
 };
 
 /**
