@@ -257,3 +257,6 @@ licensed under Creative Commons Attribution-ShareAlike 4.0 International
 (https://github.com/rspeer/wordfreq, data under CC BY-SA 4.0). Changed for Miteiru: a selection of the
 words, with counts and tags and without the definitions. scripts/data/buildMandarinList.ts makes it, and
 the file itself is available under CC BY-SA 4.0.
+
+data/yue-added.txt.gz holds words of CantoDict (https://www.cantonese.sheik.co.uk/), which the Cantonese pack
+already contains, with counts worked out from the pack's word list. scripts/data/buildCantoneseList.ts makes it.

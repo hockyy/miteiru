@@ -22,24 +22,19 @@
  * - the reviewed words in mandarinWords.txt: 微信, 淡定, 受不了, and 当地 or 超过, which the tokenizer's
  *   particle rules would cut. The same file names words that do more harm than good
  *
- * Writes into native/rust/crates/miteiru-tokenizer/data, and rebuild the addon afterwards:
- *   zh-cuts.bin       for each 1,024 lines of the list an FNV-1a hash of their bytes, then a bit per line
- *                     that goes. The tokenizer leaves lines alone whose hash differs (another list).
- *   zh-added.txt.gz   lines of word, count and tag
- * --review prints both instead.
+ * Writes zh-cuts.bin and zh-added.txt.gz into native/rust/crates/miteiru-tokenizer/data. Rebuild the addon
+ * afterwards. --review prints both instead.
  */
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import {defaultAddonPath, loadAddon} from "../../main/headless/nativeAddon";
 import {convertOpencc} from "../../main/headless/opencc";
 import {normalizeChineseEntry} from "../../main/language/chineseEntries";
 import {openLanguage, root} from "../eval/engines";
 import {spokenSource} from "./spokenSource";
+import {printRevision, readList, reviewedWords, shortenedList, wordParts, writeRevision} from "./wordListRevision";
 
 const data = path.join(root, "renderer/public/language-assets/mandarin/chinese");
-const output = path.join(root, "native/rust/crates/miteiru-tokenizer/data");
-const BLOCK = 1024;
 const han = /^[\p{Script=Han}〇]+$/u;
 const numeral = /^[第零〇一二两兩三四五六七八九十百千万萬亿億几幾半多数數]+$/u;
 const grammar = /[了着著过過的地得不一在是有个個上下里裡裏来來去这這那我你他她它们們就都也很太最更把被给給跟和与與没沒]/u;
@@ -62,52 +57,11 @@ function headwords() {
   return found;
 }
 
-/** The fewest headwords a word falls into, with at most one single character among them. */
-function parts(word: string, known: ReadonlySet<string>): string[] | undefined {
-  const chars = Array.from(word);
-  let best: string[] | undefined;
-  const walk = (from: number, taken: string[], singles: number) => {
-    if (best && taken.length >= best.length) return;
-    if (from === chars.length) {
-      best = taken;
-      return;
-    }
-    for (let to = chars.length; to > from; to--) {
-      if (from === 0 && to === chars.length) continue;
-      const piece = chars.slice(from, to).join("");
-      if (to - from === 1 ? singles === 0 : known.has(piece)) walk(to, [...taken, piece], singles + Number(to - from === 1));
-    }
-  };
-  walk(0, [], 0);
-  return best;
-}
-
-const fnv1a = (bytes: Uint8Array) => {
-  let hash = 0x811c9dc5;
-  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
-  return hash >>> 0;
-};
-
-/** mandarinWords.txt: words to add, with a count where one is given (微信=6300), and words to cut (-个旧). */
-function reviewed() {
-  const written = fs.readFileSync(path.join(__dirname, "mandarinWords.txt"), "utf8").split(/\r?\n/)
-    .filter((line) => !line.startsWith("#")).flatMap((line) => line.split(/\s+/).filter(Boolean));
-  return {
-    wanted: new Map(written.filter((word) => !word.startsWith("-")).map((word) => [word.split("=")[0], Number(word.split("=")[1] ?? 0)] as const)),
-    unwanted: new Set(written.filter((word) => word.startsWith("-")).map((word) => word.slice(1)))
-  };
-}
-
 async function main() {
   await openLanguage("zh-Hans");
   const known = headwords();
-  const {wanted, unwanted} = reviewed();
-  const text = fs.readFileSync(path.join(data, "zh.jieba.txt"), "utf8");
-  const lines = text.split(/(?<=\n)/);
-  const rows = lines.map((line) => {
-    const [word, count, tag = ""] = line.trim().split(/\s+/);
-    return {line, word, count: Number(count), tag};
-  });
+  const {wanted, unwanted} = reviewedWords("mandarinWords.txt");
+  const rows = readList(path.join(data, "zh.jieba.txt"));
   const simplified = convertOpencc("t2s", rows.map(({word}) => word));
   const gone = rows.map(({word, tag}, index) => {
     const length = Array.from(word).length;
@@ -117,17 +71,10 @@ async function main() {
     // 十多年 is 十多 / 年 for main/helpers/chineseBoundaries.ts. Without it the lattice makes 十 / 多年.
     if (/^m/.test(tag) && /^[数數几幾零〇一二两兩三四五六七八九十百千万萬亿億]+多/u.test(word)) return false;
     if (length === 2) return !/^n[stz]|^t/.test(tag);
-    return !!parts(simplified[index], known) || !/^[nt]/.test(tag) && !/^i/.test(tag) && grammar.test(word) || /^[mq]/.test(tag);
+    return !!wordParts(simplified[index], known) || !/^[nt]/.test(tag) && !/^i/.test(tag) && grammar.test(word) || /^[mq]/.test(tag);
   });
 
-  // What the shortened list makes of each headword, without the additions of the last build.
-  const kept = new Map(rows.filter((_, index) => !gone[index]).map(({word, count, tag}) => [word, {count, tag}]));
-  const total = [...kept.values()].reduce((sum, {count}) => sum + count, 0);
-  const scratch = path.join(root, "dist", "zh-kept.txt");
-  fs.writeFileSync(scratch, [...kept].map(([word, {count, tag}]) => `${word} ${count}${tag ? ` ${tag}` : ""}\n`).join(""));
-  const addon = loadAddon(defaultAddonPath(root));
-  await addon.jiebaLoad("kept", scratch, null);
-  fs.rmSync(scratch);
+  const {kept, cut, enough} = await shortenedList(loadAddon(defaultAddonPath(root)), rows, gone, "zh-kept.txt");
 
   // 发 is 發 and 髮: only the character OpenCC writes for it has its count.
   const singles = [...new Set(entries.flatMap(({simplifiedForms}) => simplifiedForms.filter((form) => Array.from(form).length === 1)))];
@@ -137,14 +84,12 @@ async function main() {
   const added = new Map<string, {count: number; tag: string}>();
   const add = (word: string, count: number, tag: string, whole = true) => {
     if (Array.from(word).length < 2 || !han.test(word)) return;
-    const pieces = addon.jiebaCut("kept", word, true);
+    const pieces = cut(word);
     if (pieces.length === 1 || !whole && pieces.every((piece) => Array.from(piece).length > 1)) return;
-    // At least enough to win against the pieces, as for the words of an installed dictionary.
-    const odds = pieces.reduce((product, piece) => product * Math.max(1, kept.get(piece)?.count ?? 1) / total, 1);
     // A compound that ends in a noun is one: 右撇子, 黑历史.
     const last = pieces.at(-1)!;
     const noun = Array.from(last).length > 1 && kept.get(last)?.tag === "n" ? "n" : "";
-    added.set(word, {count: Math.max(count, Math.ceil(1.5 * odds * total), 1), tag: kept.get(word)?.tag || tag || noun});
+    added.set(word, {count: Math.max(count, enough(pieces)), tag: kept.get(word)?.tag || tag || noun});
   };
   for (const entry of entries) {
     const senses = [...entry.senses, ...entry.references].join("; ");
@@ -161,7 +106,7 @@ async function main() {
       if (wanted.has(plain) || idiom || long) {
         for (const form of [plain, traditional]) add(form, wanted.get(plain) ?? 0, tag, wanted.has(plain) || idiom);
       } else if (listed && traditional !== plain && listed.count > (kept.get(traditional)?.count ?? 0)
-        && (length === 1 ? usual.get(plain)!.has(traditional) : addon.jiebaCut("kept", plain, true).length === 1)) {
+        && (length === 1 ? usual.get(plain)!.has(traditional) : cut(plain).length === 1)) {
         added.set(traditional, {count: listed.count, tag: kept.get(traditional)?.tag || listed.tag});
       }
     }
@@ -170,23 +115,9 @@ async function main() {
   const unknown = [...wanted.keys()].filter((word) => !known.has(word));
   if (unknown.length) throw new Error(`No dictionary has these words of mandarinWords.txt: ${unknown.join(" ")}`);
 
-  const dropped = rows.filter((_, index) => gone[index]);
-  console.error(`${dropped.length} of ${rows.length} entries go, ${added.size} words are added`);
-  if (process.argv.includes("--review")) {
-    for (const {word, count, tag} of dropped.sort((a, b) => b.count - a.count)) console.log(`- ${word}\t${count}\t${tag}\t${parts(word, known)?.join("/") ?? ""}`);
-    for (const [word, {count, tag}] of added) console.log(`+ ${word}\t${count}\t${tag}`);
-    return;
-  }
-  const blocks = Math.ceil(lines.length / BLOCK);
-  const cuts = Buffer.alloc(blocks * (4 + BLOCK / 8));
-  for (let block = 0; block < blocks; block++) {
-    const at = block * (4 + BLOCK / 8);
-    cuts.writeUInt32LE(fnv1a(Buffer.from(lines.slice(block * BLOCK, (block + 1) * BLOCK).join(""))), at);
-    for (let line = 0; line < BLOCK; line++) if (gone[block * BLOCK + line]) cuts[at + 4 + (line >> 3)] |= 1 << (line & 7);
-  }
-  fs.writeFileSync(path.join(output, "zh-cuts.bin"), cuts);
-  const body = [...added].sort(([a], [b]) => a < b ? -1 : 1).map(([word, {count, tag}]) => `${word} ${count}${tag ? ` ${tag}` : ""}\n`).join("");
-  fs.writeFileSync(path.join(output, "zh-added.txt.gz"), zlib.gzipSync(body, {level: 9}));
+  console.error(`${gone.filter(Boolean).length} of ${rows.length} entries go, ${added.size} words are added`);
+  if (process.argv.includes("--review")) printRevision(rows, gone, added, known);
+  else writeRevision("zh", rows, gone, added);
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
