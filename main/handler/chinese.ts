@@ -11,10 +11,13 @@ import {enabledUserDictionaryEntries, lookupUserDictionaryEntry, userChineseDict
 import type {DictionaryDb} from "../dictionary/levelDictionary";
 import {joinCantoneseSpoken, joinMandarinSpoken} from "../helpers/spokenTokens";
 import {correctChineseBoundaries} from "../helpers/chineseBoundaries";
+import {asTyped, usualCantonese} from "../language/cantoneseSpelling";
 
 
 export interface JyutpingResult {
   origin: string;
+  /** The usual spelling of a word typed another way: 咗 for the 左 of 食左飯. */
+  basicForm?: string;
   jyutping: string;
   part?: string;
   separation: { main: string; jyutping: string | null }[];
@@ -131,7 +134,8 @@ export class ChineseEngine {
   getJyutpingForSentence(sentence: string, toneType: string): Promise<JyutpingResult[]> {
     return Promise.resolve().then(async () => {
       const entries = await this.updateUserWords();
-      const segments = correctChineseBoundaries(await this.jieba.cutTagged(sentence), "yue", entries);
+      const line = this.languageCode === "yue" ? usualCantonese(sentence, entries.keys()) : sentence;
+      const segments = correctChineseBoundaries(await this.jieba.cutTagged(line), "yue", entries);
       const result: JyutpingResult[] = [];
 
       const readings = await jyutpingBatch(segments.map(({s}) => s));
@@ -156,7 +160,8 @@ export class ChineseEngine {
         });
       }
 
-      return this.languageCode === "yue" ? joinCantoneseSpoken(result, toneType, sentence) : result;
+      const tokens = this.languageCode === "yue" ? joinCantoneseSpoken(result, toneType, line) : result;
+      return line === sentence ? tokens : asTyped(tokens, sentence);
     });
   }
 }

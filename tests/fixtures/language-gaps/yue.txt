@@ -37,6 +37,27 @@ yue
 我 落班 去 買 水果 | ngo5 lok6 baan1 heoi3 maai5 seoi2 gwo2
 學校 九月 開學 | hok6 haau6 gau2 jyut6 hoi1 hok6
 佢 無啦啦 喊 | keoi5 mou4 laa1 laa1 haam3
+# Typed with the characters at hand
+我 食 左 飯 | ngo5 sik6 zo2 faan6 | 左=after_a_verb
+呢 個 係 我 既 | nei1/ni1 go3 hai6 ngo5 ge3 | 既=noun
+唔 系 咁 架 | m4 hai6 gam2 gaa3 | 
+你 黎 唔 黎 食飯 | nei5 lai4/lei4 m4 lai4/lei4 sik6 faan6 | 黎=come
+我 岩岩 返黎 | ngo5 ngaam1 ngaam1 faan1 lai4/lei4 | 岩岩=just
+甘樣 唔 得 | gam2 joeng2 m4 dak1 | 甘樣=like_this
+今日 冇 野 做 | gam1 jat6 mou5 je5 zou6
+聽日 番工 | ting1 jat6 faan1 gung1 | 番工=work
+宜家 幾 點 | ji4 gaa1 gei2 dim2 | 宜家=now
+系度 等 你 | hai2 dou6 dang2 nei5 | 系度=here
+佢 笑 哂 | keoi5 siu3 saai3 | 哂=entirely
+唔 洗 驚 | m4 sai2 geng1 | 洗=need
+學校 喺 左邊 | hok6 haau6 hai2 zo2 bin6/bin1 | 左邊=left
+既然 你 咁 講 | gei3 jin4 nei5 gam2 gong2 | 既然=since
+佢 讀 中文 系 | keoi5 duk6 zung1 man2 hai6 | 系=department
+# Words CantoDict lacks
+人類 係 一 個 物種 | jan4 leoi6 hai6 jat1 go3 mat6 zung2 | 物種=species
+呢 個 正正 係 問題 | nei1/ni1 go3 zing3 zing3 hai6 man6 tai4 | 正正=exactly
+出面 橫風橫雨 | ceot1 min6 waang4 fung1 waang4 jyu5
+佢 識少少 日文 | keoi5 sik1 siu2 siu2 jat6 man4/man2
 # Doubled words
 佢哋 高高興興 噉 返 屋企 | keoi5 dei6 gou1 gou1 hing3 hing3 gam2 faan1 uk1 kei2
 間 房 執 到 乾乾淨淨 | gaan1 fong2 zap1 dou3 gon1 gon1 zeng6 zeng6

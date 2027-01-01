@@ -1,5 +1,6 @@
 import {cantonesePhrases} from "../dictionary/learnerPhrases";
 import {cantoneseHints} from "../dictionary/studyPacks";
+import {asUsual} from "./cantoneseSpelling";
 import {undoubled} from "./doubledWords";
 
 // Some short words change sense or tone with a neighbour. Keep the words
@@ -800,7 +801,8 @@ function nameAndTitle(tokens: readonly {origin: string}[], start: number) {
     || /^(?:買|訂|揀|約|留|拎|打|畀|俾|帶|問|講|覆|寄|交|搵)咗/.test(next + (tokens[start + 3]?.origin ?? ""));
 }
 
-export function cantoneseUsage(tokens: readonly {origin: string; part?: string}[], index: number): Variant | undefined {
+export function cantoneseUsage(written: readonly {origin: string; part?: string; basicForm?: string}[], index: number): Variant | undefined {
+  const tokens = asUsual(written);
   const word = tokens[index]?.origin;
   const previous = tokens[index - 1]?.origin ?? "";
   const next = tokens[index + 1]?.origin ?? "";

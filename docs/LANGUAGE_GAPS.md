@@ -56,6 +56,8 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 | Cantonese | One character, several readings, and nouns with a changed tone (袋, 牌, 樣) | [`cantonesePolyphones.ts`](../main/language/cantonesePolyphones.ts), and [`cantoneseUsage.ts`](../main/language/cantoneseUsage.ts) where the meaning changes too |
 | Cantonese | A word's own reading (表面, 咕嚕肉) | [`buildCantoneseWords.ts`](../scripts/data/buildCantoneseWords.ts). Its `spoken` list holds the words decided by hand |
 | Cantonese | A word is cut apart, or two are glued together | [`cantoneseWords.txt`](../scripts/data/cantoneseWords.txt) and `buildCantoneseList.ts` |
+| Cantonese | Characters typed for their sound (左 for 咗, 既 for 嘅) | [`cantoneseSpelling.ts`](../main/language/cantoneseSpelling.ts) |
+| Cantonese | An ordinary word without a meaning (物種, 函數) | [`buildCantoneseMeanings.ts`](../scripts/data/buildCantoneseMeanings.ts), which takes it from CC-CEDICT |
 | Japanese | One word, several readings (間, 止める, 描く) | [`ja-homographs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-homographs.txt), and `readings.rs` beside it for numbers, counters and what needs code |
 | Japanese | A word the dictionary of 2007 lacks, or reads the old way (令和, 鶏肉) | [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) and [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) |
 | Japanese | A rare entry wins over two ordinary words (行く方) | [`ja-costs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-costs.txt) |

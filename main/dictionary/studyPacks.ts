@@ -20,7 +20,10 @@ export interface SpokenPack {
   format: 1;
   revision: number;
   ja: SpokenLanguage & {adjectives: Record<string, string>; counters: Record<string, string>};
-  yue: SpokenLanguage & ChineseBoundaries;
+  yue: SpokenLanguage & ChineseBoundaries & {
+    /** Words CantoDict lacks: numbered Jyutping, a bar and the meaning CC-CEDICT gives. */
+    words?: Record<string, string>;
+  };
   zh?: Pick<SpokenLanguage, "entries"> & Partial<SpokenLanguage> & ChineseBoundaries & {
     splits?: string[][];
     /** Citation readings for existing whole words. These never join two tokens. */
@@ -229,6 +232,12 @@ function validMandarin(data: NonNullable<SpokenPack["zh"]>) {
   return validBoundaries(data.boundaries, forms, true);
 }
 
+const validCantoneseWords = (words: Record<string, string>) => object(words) && Object.entries(words).every(([word, entry]) => {
+  const bar = text(entry) ? entry.indexOf("|") : -1;
+  return /^[㐀-䶿一-鿿]{2,12}$/.test(word) && bar > 0 && Boolean(entry.slice(bar + 1).trim())
+    && entry.slice(0, bar).split(" ").length === word.length && /^(?:[a-z]+[1-6] ?)+$/.test(entry.slice(0, bar));
+});
+
 function validVietnamese(data: VietnameseWords) {
   return object(data) && [data.words, data.own].every((words) => object(words) &&
       Object.entries(words).every(([word, meaning]) => validStudyTerm(word) && text(meaning)))
@@ -242,7 +251,7 @@ export function readSpokenPack(raw: unknown): SpokenPack {
       data.revision < 1 || data.revision > 0x7fffffff) throw new Error("Unsupported study pack");
   if (!validLanguage(data.ja, "ja") || !validLanguage(data.yue, "yue") || (data.zh !== undefined && !validMandarin(data.zh)) ||
       !validBoundaries(data.yue.boundaries, new Set([...data.yue.entries, ...data.yue.phrases].map(e => e.surface)), true) ||
-      (data.vi !== undefined && !validVietnamese(data.vi)) ||
+      (data.yue.words !== undefined && !validCantoneseWords(data.yue.words)) || (data.vi !== undefined && !validVietnamese(data.vi)) ||
       ![data.ja.adjectives, data.ja.counters].every(index => object(index) && Object.values(index).every(text))) {
     throw new Error("Invalid spoken dictionary");
   }
@@ -254,6 +263,8 @@ export function readSpokenPack(raw: unknown): SpokenPack {
 export const japaneseSpoken = new Map<string, SpokenEntry>();
 export const cantoneseSpoken = new Map<string, SpokenEntry>();
 export const mandarinSpoken = new Map<string, SpokenEntry>();
+/** Words CantoDict lacks, with the meaning of CC-CEDICT. */
+export const cantoneseWords = new Map<string, {reading: string; meaning: string}>();
 export const japanesePhrases = new Map<string, LearnerPhrase>();
 export const japaneseSpellingAliases = new Map<string, string>();
 export const cantoneseSpellingAliases = new Map<string, string>();
@@ -423,6 +434,7 @@ export function loadSpokenPack(raw: unknown): SpokenPack {
   }
   replace(adjectives, Object.entries(data.ja.adjectives));
   replace(counters, Object.entries(data.ja.counters));
+  replace(cantoneseWords, Object.entries(data.yue.words ?? {}).map(([word, entry]) => [word, {reading: entry.slice(0, entry.indexOf("|")), meaning: entry.slice(entry.indexOf("|") + 1)}]));
   const vi = data.vi ?? {words: {}, own: {}, phrases: [], levels: []};
   replace(vietnameseWords.meanings, [...Object.entries(vi.words), ...Object.entries(vi.own)]);
   vietnameseWords.own = new Set(Object.keys(vi.own));
