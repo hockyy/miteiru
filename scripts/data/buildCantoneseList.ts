@@ -8,6 +8,7 @@
  *   Mandarin list knows them, and no character in them works alone in most Cantonese sentences
  * - words of three to eight characters that leave a single character over: 缽仔糕, 藝術家. 金融中心 stays
  *   金融 / 中心
+ * - each word in the other spelling Hong Kong has for it: 温習 and 溫習 (main/language/cantoneseVariants.ts)
  * - the reviewed words of cantoneseWords.txt, which also names entries of the list that are phrases: 就好, 講咩
  *
  * Words the spoken dictionary has are its business (main/helpers/spokenTokens.ts) and stay as they are.
@@ -18,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {defaultAddonPath, loadAddon} from "../../main/headless/nativeAddon";
+import {otherForms} from "../../main/language/cantoneseVariants";
 import {normalizeChineseEntry} from "../../main/language/chineseEntries";
 import {openLanguage, root} from "../eval/engines";
 import {spokenSource} from "./spokenSource";
@@ -70,6 +72,13 @@ async function main() {
   const unknown = [...wanted.keys()].filter((word) => !known.has(word) && !shared.has(word));
   if (unknown.length) throw new Error(`No dictionary has these words of cantoneseWords.txt: ${unknown.join(" ")}`);
   for (const word of wanted.keys()) if (!added.has(word)) add(word);
+  // 溫習 is as whole as 温習, and 户口 as 戶口.
+  const listed = [...kept.keys(), ...added.keys()].filter((word) => han.test(word) && word.length > 1);
+  for (const word of listed) for (const form of otherForms(word)) {
+    if (kept.has(form) || added.has(form) || unwanted.has(form) || spoken.has(form)) continue;
+    const pieces = cut(form);
+    if (pieces.length > 1) added.set(form, {count: enough(pieces), tag: kept.get(word)?.tag || added.get(word)?.tag || ""});
+  }
 
   console.error(`${gone.filter(Boolean).length} of ${rows.length} entries go, ${added.size} words are added`);
   if (process.argv.includes("--review")) printRevision(rows, gone, added, known);

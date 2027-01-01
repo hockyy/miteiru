@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {asTyped, asUsual, usualCantonese} from "../main/language/cantoneseSpelling";
+import {asTyped, asUsual, isSimplified, usualCantonese} from "../main/language/cantoneseSpelling";
+import {otherForms} from "../main/language/cantoneseVariants";
 
 test("characters typed for their sound are read as the usual ones", () => {
   for (const [typed, usual] of [
@@ -27,4 +28,18 @@ test("tokens show what was typed, and keep the usual spelling for lookups", () =
   assert.deepEqual(typed[1], {origin: "左野", basicForm: "咗嘢", separation: [{main: "左", jyutping: "zo2"}, {main: "野", jyutping: "je5"}]});
   assert.deepEqual(asUsual(typed).map(({origin}) => origin), ["食", "咗嘢"]);
   assert.equal(asUsual(tokens), tokens);
+});
+
+test("a word in the other spelling of Hong Kong is the same word", () => {
+  assert.deepEqual(otherForms("說"), ["説"]);
+  assert.deepEqual(otherForms("户口"), ["戶口"]);
+  assert.deepEqual(otherForms("溫習"), ["温習"]);
+  // One character at a time, and then all of them.
+  assert.deepEqual(otherForms("說衞"), ["説衞", "說衛", "説衛"]);
+  assert.deepEqual(otherForms("返工"), []);
+});
+
+test("a line in simplified characters is told apart", () => {
+  for (const line of ["你去边度", "点解唔话我知", "听日开会"]) assert.ok(isSimplified(line), line);
+  for (const line of ["你去邊度", "點解唔話我知", "皇后大道東", "只係想講", "系度等你", "乾淨", "食左飯"]) assert.ok(!isSimplified(line), line);
 });

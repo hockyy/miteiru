@@ -2,6 +2,7 @@ import {convertOpencc} from "#miteiru/opencc";
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
 import {chineseSearchCandidates, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
+import {otherForms} from "../../language/cantoneseVariants";
 import {cantoneseSpellingAliases, japaneseSpellingAliases, mandarinVariants} from "../../dictionary/studyPacks";
 import {mandarinSensePriority, spokenHint, withChineseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
 import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubtitleHint} from "../../dictionary/learningHints";
@@ -264,7 +265,7 @@ async function includeChineseSupplements(db: DictionaryDb, entries: ChineseEntry
   const listed = results.some(entry => entry.content === query || entry.simplified === query);
   if (listed) return results;
   const reviewed = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" ? mandarinVariants.get(query) : undefined;
-  const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : undefined);
+  const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : language === "yue" ? await otherCantoneseForm(db, query) : undefined);
   const base = undoubled(query);
   if (base) {
     const doubled = key && (await exactRows(db, key)).some(entry => entry.simplified === key) ? [] : await doubledEntries(db, query, base, language);
@@ -303,6 +304,13 @@ async function simplifiedSpelling(word: string) {
   if (!/^\p{Script=Han}{2,}$/u.test(word)) return;
   const [simplified] = await convertOpencc("t2s", [word]);
   return simplified === word ? undefined : simplified;
+}
+
+/** 說 for 説 and 户口 for 戶口: the spelling that CantoDict or the spoken pack lists. */
+async function otherCantoneseForm(db: DictionaryDb, word: string) {
+  for (const form of otherForms(word)) {
+    if (withChineseSpoken(await exactRows(db, form), form, "yue").some((entry) => entry.content === form)) return form;
+  }
 }
 
 /** Chinese dictionary matches for `query`, as the meaning panel searches them. */

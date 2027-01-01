@@ -234,7 +234,7 @@ function validMandarin(data: NonNullable<SpokenPack["zh"]>) {
 
 const validCantoneseWords = (words: Record<string, string>) => object(words) && Object.entries(words).every(([word, entry]) => {
   const bar = text(entry) ? entry.indexOf("|") : -1;
-  return /^[㐀-䶿一-鿿]{2,12}$/.test(word) && bar > 0 && Boolean(entry.slice(bar + 1).trim())
+  return /^[㐀-䶿一-鿿]{1,12}$/.test(word) && bar > 0 && Boolean(entry.slice(bar + 1).trim())
     && entry.slice(0, bar).split(" ").length === word.length && /^(?:[a-z]+[1-6] ?)+$/.test(entry.slice(0, bar));
 });
 
