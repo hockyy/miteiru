@@ -53,6 +53,7 @@ export const createLanguageDeps = ({appDataDirectory, learnerLanguage, onSavedWo
   kanjidic: () => Japanese.KanjiDict.db,
   chineseDictionary: (code) => (code === "yue" ? cantoneseEngine : mandarinEngine).Dict.db,
   vietnameseDictionary: () => (Vietnamese.isLoaded ? Vietnamese.dictionary : null),
+  vietnameseSource: (word) => Vietnamese.added.get(word),
 
   strokeSvg: async (set, character) => {
     const codepoint = character.codePointAt(0);

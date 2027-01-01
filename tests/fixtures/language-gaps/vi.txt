@@ -1,0 +1,254 @@
+# Vietnamese sentences for words Miteiru once cut wrongly or had no meaning for, and the batches it was measured on.
+# All are made up. _ is a space inside a word, * marks a name. docs/LANGUAGE_GAPS.md explains the format.
+# Run: bun scripts/eval/languageGaps.ts check tests/fixtures/language-gaps/vi.txt
+
+vi
+# The end of one word and the start of the next once made a word of their own (chuyện này, nhân trong, chỉ số)
+Câu_chuyện này hay quá
+Đó là cách duy_nhất
+Công_nhân trong nhà_máy đang nghỉ
+Cho tôi địa_chỉ số nhà mới
+Anh_ta vi_phạm luật giao_thông
+Cảnh_sát phát_hiện có người lạ
+Xác_nhận thư đã gửi
+Trên mặt_biển có một chiếc thuyền
+Tôi muốn uống trà_sữa
+Ông_bà_ngoại sống ở quê
+Họ ngủ tại nhà_nghỉ
+# Plain phrases are words of their own
+Cái này của anh
+Tôi không biết
+Hai người đang nói về phim
+Những người đó là ai
+# Other spellings of a word
+Cho tôi xin hoá_đơn
+Cô_ấy rất khoẻ
+Anh_ấy làm việc kĩ lắm
+Bác_sỹ nói gì
+Mất năm đô-la
+Thuỷ_thủ lên bờ
+# Names, also written small
+Tôi sống ở Hà_Nội
+tôi sống ở hà_nội
+Cuối_tuần đi Đà_Nẵng chơi
+Quê tôi ở Cần_Thơ
+# Words VNEDict lacks
+Anh_trai tôi mới mua xe
+Tôi nhận được tin_nhắn của cậu
+Đó là một trải_nghiệm tuyệt_vời
+Anh_ấy rất có phong_cách
+Đừng lãng_phí thời_gian
+Ăn lẩu không
+Mẹ luộc rau
+# Chat and slang
+Ko biết gì luôn
+Đi đc ko
+Mn ơi cho mình hỏi
+Đôi giày này xịn quá
+Nói_chuyện với crush
+Cạn_lời luôn
+Sạc_dự_phòng hết pin rồi
+
+# Batch 1, 100 sentences, 2 wrong on the first run
+Sáng_nay tôi dậy muộn nên trễ xe_buýt
+Trời mưa to quá không đi được
+Con mèo nhà tôi thích ngủ trên bàn_phím
+Mẹ tôi nấu canh_chua ngon nhất thế_giới
+Cuối_tuần này mình đi xem phim không ?
+Anh_ấy làm việc ở ngân_hàng gần nhà tôi
+Câu_chuyện này buồn quá
+Hôm_qua em_gái tôi bị ngã xe
+Quán cà_phê đó đóng_cửa rồi
+Giá xăng lại tăng nữa rồi
+Tôi đang học tiếng_Anh để đi du_học
+Bạn có biết đường đến bệnh_viện không ?
+Cô_ấy duy_nhất là người hiểu tôi
+Điện_thoại hết pin nên không gọi được
+Thằng em tôi chơi_game suốt đêm
+Ông_bà ngoại sống ở quê
+Tối_nay ăn gì bây_giờ ?
+Mấy hôm_nay trời lạnh ghê
+Mình vừa nhận được lương tháng này
+Xin_lỗi vì đã trả_lời chậm
+Bài_hát này nghe hay thật
+Hàng_xóm nhà tôi ồn_ào quá
+Đừng quên mang theo áo_mưa nhé
+Chúng_tôi cưới nhau được năm năm
+Xe tôi bị hỏng giữa đường
+Công_ty sẽ tuyển thêm nhân_viên
+Con_đường này hay bị kẹt_xe
+Em muốn uống trà_sữa
+Bác_sĩ bảo tôi phải nghỉ_ngơi
+Cậu_bé khóc vì mất đồ_chơi
+Ai cũng thích ăn vặt
+Tết này anh có về quê không ?
+Món này cay quá ăn không nổi
+Tôi để quên ví ở nhà
+Nhà_hàng này phục_vụ rất tệ
+Thầy_giáo cho nhiều bài_tập quá
+Ngày_mai lớp tôi có bài kiểm_tra
+Cái áo này mua ở đâu vậy ?
+Cô_ấy nói_chuyện rất có_duyên
+Phim này dựa trên câu_chuyện có_thật
+Mình thức khuya quá nên đau_đầu
+Chó nhà tôi sợ tiếng sấm
+Thành_phố này về đêm rất đẹp
+Chìa_khóa phòng để ở đâu rồi ?
+Anh trai tôi mới mua nhà
+Mạng chậm quá không xem được gì
+Chúc_mừng sinh_nhật bạn nhé
+Hôm_nay trời đẹp nên tôi đi_dạo
+Gia_đình tôi có bốn người
+Bà tôi kể chuyện_cổ_tích rất hay
+Mỗi sáng tôi đều chạy_bộ
+Tàu sẽ đến ga lúc tám giờ
+Đi làm về mệt quá chỉ muốn ngủ
+Bánh_mì ở đây rẻ mà ngon
+Tôi không_thể nhớ mật_khẩu
+Cảm_ơn mọi_người đã giúp_đỡ
+Lâu rồi không gặp dạo_này sao rồi ?
+Cô giáo mới hiền lắm
+Trận_đấu tối_qua hay không tả được
+Mẹ mắng tôi vì phòng bừa_bộn
+Trẻ_con bây_giờ dùng điện_thoại nhiều quá
+Tôi sợ đi máy_bay
+Con gái tôi sắp tốt_nghiệp đại_học
+Vé xem ca_nhạc bán hết trong mười phút
+Anh_ta nói_dối giỏi thật
+Ăn nhiều rau tốt cho sức_khỏe
+Hôm_nay là ngày cuối_cùng của tháng
+Mình bị cảm nên ở nhà cả ngày
+Đồng_nghiệp của tôi rất vui_tính
+Chúng_ta nên bảo_vệ môi_trường
+Cái ghế này ngồi không thoải_mái
+Lần đầu_tiên tôi thấy tuyết
+Ông_chủ quán trọ rất thân_thiện
+Em_bé ngủ rồi nói nhỏ thôi
+Cơm_trưa hôm_nay là cá kho
+Mùa_hè ở đây nóng kinh_khủng
+Tôi thích đọc sách trước khi ngủ
+Chị tôi là giáo_viên cấp hai
+Đường trơn lắm đi cẩn_thận nhé
+Bạn thân tôi chuyển nhà sang tuần
+Hết tiền rồi chờ lương thôi
+Cửa_hàng giảm_giá một nửa
+Tôi quên tắt bếp lúc ra_khỏi nhà
+Chiếc xe_đạp này cũ rồi
+Cô_ấy khóc suốt từ chiều tới giờ
+Món quà này dành cho mẹ
+Nước biển hôm_nay trong xanh
+Hai đứa cãi nhau vì chuyện nhỏ_nhặt
+Đêm_qua tôi mơ thấy ma
+Xem_ra hôm_nay phải làm thêm giờ
+Bố tôi trồng nhiều hoa_hồng
+Chợ này bán đồ rất tươi
+Khách_sạn nằm ngay cạnh bãi_biển
+Tôi mới cắt tóc nhìn lạ lắm
+Mưa lớn làm ngập đường
+Chúng_nó trêu nhau cả buổi
+Hôm nọ tôi gặp lại thầy cũ
+Làm ơn cho tôi xin hóa_đơn
+Tôi đã xem bộ phim đó ba lần
+Ngủ_ngon nhé mọi_người
+
+# Batch 2, 100 sentences, none wrong on the first run
+Hôm_nay sếp vắng nên cả phòng về sớm
+Tôi mới nuôi một con chó con
+Ai lấy mất cái ô của tôi rồi
+Quên mang chìa_khóa nên phải đợi ngoài cửa
+Cô bán_hàng cười rất tươi
+Đợt này mình giảm được ba cân
+Nhìn mây đen là biết sắp mưa
+Anh tài_xế bật nhạc to quá
+Lớp tôi năm nay có hai thầy mới
+Bữa sáng của tôi chỉ có cà_phê
+Đi siêu_thị mà quên ví thì chịu
+Mẹ gửi cho tôi một thùng trái_cây
+Tôi bị lạc đường ở khu_phố cổ
+Trời nóng thế này chỉ muốn đi tắm biển
+Bạn cùng phòng tôi ngáy to lắm
+Phim hay nhưng kết_thúc hơi buồn
+Tôi đổi số điện_thoại rồi nhé
+Mai thi mà giờ vẫn chưa học xong
+Ông nội tôi năm nay tám_mươi tuổi
+Hoa trước nhà nở rồi
+Xe_buýt đông quá phải đứng suốt đường
+Con tôi sợ bóng_tối
+Họ sắp dọn đi chỗ khác ở
+Cháu chào bác ạ
+Tiền điện tháng này cao bất_ngờ
+Tôi thấy hơi chóng_mặt
+Chị bán cho em hai ký cam
+Đường về nhà hôm_nay vắng quá
+Cái máy_giặt kêu to như sấm
+Tôi mơ ước được đi vòng_quanh thế_giới
+Uống nhiều nước vào nhé
+Đang ngủ thì có người gõ cửa
+Anh ơi cho em hỏi đường ra bến xe
+Chiếc váy này hợp với em lắm
+Năm mới chúc cả nhà sức_khỏe
+Tôi chưa bao_giờ ăn món này
+Hàng về chậm hơn dự_kiến
+Em trai tôi lười học kinh_khủng
+Bánh ngọt ở tiệm này ngon tuyệt
+Sáng dậy thấy cổ_họng đau rát
+Nó giận tôi cả tuần rồi
+Đèn đường hỏng nên tối om
+Bố hứa cuối năm mua xe mới
+Ngồi máy_tính lâu quá nên mỏi lưng
+Con_mèo làm vỡ bình hoa
+Tôi thích mùa_thu nhất trong năm
+Khách đến nhà mà chưa kịp nấu cơm
+Cô dâu hôm_nay đẹp như tiên
+Điểm thi thấp hơn tôi nghĩ
+Tôi sẽ không tha_thứ cho hắn
+Nhà vệ_sinh ở cuối hành_lang
+Họp xong mới được ăn trưa
+Sao anh không nói sớm
+Người_ta nói biển ở đó rất sạch
+Tóc dài quá rồi phải đi cắt thôi
+Cậu có rảnh tối thứ_bảy không ?
+Mấy đứa nhỏ đang đá_bóng ngoài sân
+Tuyết rơi trắng xóa cả con đường
+Chúng_tôi đã đợi gần hai tiếng
+Anh thợ sửa ống nước chưa tới
+Quyển sách này dày quá
+Em thích màu xanh hay màu đỏ ?
+Chồng tôi nấu_ăn giỏi hơn tôi
+Từ từ thôi đừng vội
+Tôi vẫn còn nhớ ngày đầu đi học
+Hàng cây hai bên đường rất mát
+Dì tôi mở tiệm may ở quê
+Chuyện nhỏ thôi đừng bận_tâm
+Con chim bị gãy cánh
+Cả xóm mất điện từ chiều
+Anh_ấy trúng số mà không nói ai biết
+Tôi ghét nhất là phải chờ_đợi
+Bà cụ bán vé_số ngồi ở góc đường
+Mình đặt bàn trước cho bốn người nhé
+Thịt này hết hạn rồi bỏ đi
+Gió lạnh thổi qua cửa_sổ
+Ngày nghỉ mà vẫn bị gọi đi làm
+Thằng bé chạy nhanh như gió
+Tôi không tin nổi vào mắt mình
+Giày mới nên đi hơi đau chân
+Cô_ấy hát hay như ca_sĩ
+Cá ở chợ này tươi roi_rói
+Lần sau nhớ gọi trước khi đến
+Mưa tạnh rồi mình đi thôi
+Tôi đã khóc khi đọc lá thư đó
+Đồ ăn nguội hết rồi
+Buổi tối ở đây rất yên_tĩnh
+Cái cốc yêu thích của tôi bị vỡ
+Tôi cần thêm thời_gian để suy_nghĩ
+Đôi giày này đi mưa không ướt
+Hai vợ_chồng tôi cùng tuổi
+Nói thật là tôi chưa hiểu lắm
+Bài này khó quá cô ơi
+Bóng_đèn trong bếp cháy rồi
+Ngoài kia có tiếng ai khóc
+Cứ rẽ trái rồi đi thẳng là tới
+Em xin nghỉ một hôm vì ốm
+Trưa nay trời nắng gắt
+Lâu lắm rồi tôi mới về thăm trường cũ
+Chúc bạn một ngày tốt_lành

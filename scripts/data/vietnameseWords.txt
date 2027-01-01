@@ -1,0 +1,287 @@
+# Words that neither VNEDict nor Wiktionary explains well: chat abbreviations, slang and everyday loans. word : meaning
+
+ko : (chat) no; not; don't (short for không)
+k : (chat) no; not; okay (short for không)
+kh : (chat) no; not (short for không)
+khum : (cute) no; not; don't
+hông : no; not (soft form of không); hip, side
+hong : (cute) no; not
+hok : (chat) no; not (short for không)
+đc : (chat) okay; can; to get (short for được)
+dc : (chat) okay; can; to get (short for được)
+đươc : okay; can; to get (misspelling of được)
+c : (chat) you; she, older sister (short for cậu or chị)
+t : (chat) I, me (short for tao, tớ or tôi)
+m : (chat) you (short for mày); I, me (mình)
+b : (chat) you, friend (short for bạn)
+mk : (chat) I, me; oneself (short for mình)
+mik : (chat) I, me; oneself (short for mình)
+mn : (chat) everyone (short for mọi người)
+ng : (chat) person, people (short for người)
+ngta : (chat) people, others (short for người ta)
+ny : (chat) boyfriend, girlfriend (short for người yêu)
+nyc : (chat) ex (short for người yêu cũ)
+v : (chat) like that; so (short for vậy)
+z : (chat) like that; so (spelling of vậy)
+zậy : like that; so (spelling of vậy)
+dạ : yes (polite); stomach
+r : (chat) already (short for rồi)
+j : (chat) what (short for gì)
+h : (chat) hour; now (short for giờ)
+bh : (chat) when; now (short for bao giờ or bây giờ)
+bn : (chat) how much, how many (short for bao nhiêu); friend (bạn)
+bt : (chat) to know; normal (short for biết or bình thường)
+trc : (chat) before (short for trước)
+ntn : (chat) how, like what (short for như thế nào)
+vs : (chat) with, and (short for với)
+cx : (chat) also, too (short for cũng)
+cg : (chat) also, too (short for cũng)
+lm : (chat) to do (short for làm)
+lun : (chat) right away; always; totally (spelling of luôn)
+luôn : always; right away; too; totally
+nx : (chat) more; anymore (short for nữa)
+ns : (chat) to say, to talk (short for nói)
+nt : (chat) to text (short for nhắn tin)
+ib : (chat) to message privately (from inbox)
+inbox : to message privately
+rep : (chat) to reply
+add : (chat) to add (a friend)
+sđt : phone number (short for số điện thoại)
+stt : (chat) status, post
+cmt : (chat) comment; to comment
+fb : Facebook
+ảnh : photo, picture; he (Southern, short for anh ấy)
+cổ : neck; old, ancient; she (Southern, short for cô ấy)
+hổng : no; not (Southern)
+hem : (cute) no; not
+nha : okay?, alright (softens a statement)
+nhá : okay?, alright (softens a statement)
+nhé : okay?, alright (softens a suggestion)
+nè : look, here; you know (draws attention)
+á : ah; you know (stresses what was said)
+ó : (chat) you know (stresses what was said)
+ế : to be single; to be unsold
+ê : hey
+ờ : yeah; uh-huh
+ừm : um; yeah
+ừa : yeah (Southern)
+ủa : huh?, what? (surprise)
+ơ : huh?, oh (surprise)
+ôi : oh, ouch
+huhu : (crying) boo-hoo
+hihi : (giggling) hee hee
+haha : (laughing) haha
+hehe : (laughing) hehe
+kaka : (laughing) haha
+ok : okay
+oke : okay
+okay : okay
+ô kê : okay
+oh : oh
+à : oh; right?
+vl : (vulgar) as hell, damn
+vcl : (vulgar) as hell, damn
+vãi : (vulgar) damn, wow; to scatter
+đm : (vulgar) fuck
+dm : (vulgar) fuck
+đéo : (vulgar) not, no way
+đếch : (rude) not, no way
+cc : (vulgar) bullshit
+xịn : high-quality, genuine; cool
+xịn sò : really fancy, high-class
+xịn xò : really fancy, high-class
+xỉn : drunk; tarnished
+toang : (slang) ruined, done for
+phốt : (slang) scandal, dirt on somebody
+bóc phốt : (slang) to expose somebody, to call out
+drama : drama, public quarrel
+hóng : to wait eagerly for; to look forward to
+hóng hớt : to be nosy, to follow gossip
+cà khịa : to tease, to provoke
+thả thính : to flirt, to drop hints
+thính : flirting bait; ground roasted rice
+crush : crush, the person one likes
+bồ : lover, partner
+trà xanh : green tea; (slang) somebody who goes after another's partner
+gấu : bear; (slang) boyfriend, girlfriend
+bão : storm, typhoon; to celebrate in the streets
+quẩy : to party, to dance; fried dough stick
+phượt : to go backpacking by motorbike
+phượt thủ : backpacker, motorbike traveller
+ngầu : cool, badass
+ngáo : dazed, high, out of it
+ngáo ngơ : dazed, clueless
+chảnh : stuck-up, snobbish
+chảnh chọe : stuck-up, snobbish
+lầy : playful and shameless; muddy
+lầy lội : playful and shameless; muddy
+nhây : to keep teasing, to drag a joke
+bá đạo : awesome, outrageous
+cạn lời : speechless
+hết hồn : scared to death
+hết nước chấm : (slang) couldn't be better
+khỏi bàn : no question, excellent
+sống ảo : to live for likes, to show off online
+câu like : to fish for likes
+bóc tem : to be the first to comment; to unbox
+auto : automatically; (slang) for sure
+tụt mood : to lose the mood
+deadline : deadline
+team : team
+fan : fan
+idol : idol, celebrity one admires
+clip : video clip
+video : video
+email : e-mail
+mail : e-mail
+camera : camera
+taxi : taxi
+pizza : pizza
+virus : virus
+robot : robot
+game : video game
+online : online
+offline : offline; to meet in person
+livestream : live stream; to stream live
+stream : to stream
+hot : popular, trending
+trend : trend
+bar : bar
+pub : pub
+cafe : coffee; café
+cà phê sữa đá : iced milk coffee
+trà sữa : bubble tea, milk tea
+trà đá : iced tea
+bánh tráng trộn : mixed rice paper salad
+bún đậu : vermicelli with fried tofu
+bún đậu mắm tôm : vermicelli with tofu and shrimp paste
+cơm tấm : broken rice
+xe ôm : motorbike taxi
+xe máy : motorbike
+shipper : delivery driver
+ship : to deliver
+đồ ăn vặt : snacks
+ăn vặt : to snack
+điện thoại thông minh : smartphone
+mạng xã hội : social network
+trang cá nhân : profile page
+tài khoản : account
+mật khẩu : password
+sạc : to charge; charger
+sạc dự phòng : power bank
+tin nhắn : text message
+nhắn tin : to text
+cám ơn : thank you; to thank
+sinh viên năm nhất : first-year student
+
+# Places that VNEDict and the counted part of Wiktionary leave out
+Hồ Chí Minh : Ho Chi Minh (president); Ho Chi Minh City
+TP.HCM : Ho Chi Minh City
+TPHCM : Ho Chi Minh City
+HCM : Ho Chi Minh City
+SG : Saigon
+HN : Hanoi
+ĐN : Da Nang
+VN : Vietnam
+Cần Thơ : Can Tho (city in the Mekong Delta)
+Hội An : Hoi An (old trading town)
+Vũng Tàu : Vung Tau (seaside city)
+Hạ Long : Ha Long (city and bay)
+Sa Pa : Sa Pa (mountain town)
+Quy Nhơn : Quy Nhon (seaside city)
+Biên Hòa : Bien Hoa (city)
+Đồng Nai : Dong Nai (province)
+Bình Dương : Binh Duong (province)
+Long An : Long An (province)
+Tiền Giang : Tien Giang (province)
+Bến Tre : Ben Tre (province)
+Vĩnh Long : Vinh Long (province)
+Trà Vinh : Tra Vinh (province)
+Đồng Tháp : Dong Thap (province)
+An Giang : An Giang (province)
+Kiên Giang : Kien Giang (province)
+Hậu Giang : Hau Giang (province)
+Sóc Trăng : Soc Trang (province)
+Cà Mau : Ca Mau (province at the southern tip)
+Bình Phước : Binh Phuoc (province)
+Bà Rịa : Ba Ria (city)
+Lâm Đồng : Lam Dong (province)
+Đắk Lắk : Dak Lak (province)
+Đắk Nông : Dak Nong (province)
+Gia Lai : Gia Lai (province)
+Kon Tum : Kon Tum (province)
+Khánh Hòa : Khanh Hoa (province)
+Ninh Thuận : Ninh Thuan (province)
+Bình Thuận : Binh Thuan (province)
+Phú Yên : Phu Yen (province)
+Quảng Ngãi : Quang Ngai (province)
+Quảng Nam : Quang Nam (province)
+Quảng Trị : Quang Tri (province)
+Quảng Bình : Quang Binh (province)
+Hà Tĩnh : Ha Tinh (province)
+Ninh Bình : Ninh Binh (province)
+Nam Định : Nam Dinh (province)
+Hưng Yên : Hung Yen (province)
+Bắc Ninh : Bac Ninh (province)
+Bắc Giang : Bac Giang (province)
+Vĩnh Phúc : Vinh Phuc (province)
+Phú Thọ : Phu Tho (province)
+Bắc Kạn : Bac Kan (province)
+Lạng Sơn : Lang Son (province)
+Quảng Ninh : Quang Ninh (province)
+Hà Giang : Ha Giang (northernmost province)
+Tuyên Quang : Tuyen Quang (province)
+Yên Bái : Yen Bai (province)
+Lào Cai : Lao Cai (province)
+Sơn La : Son La (province)
+Mũi Né : Mui Ne (beach resort)
+Côn Đảo : Con Dao (islands)
+Tây Nguyên : the Central Highlands
+Campuchia : Cambodia
+Cam-pu-chia : Cambodia
+Singapore : Singapore
+Hong Kong : Hong Kong
+Bác Hồ : Uncle Ho (Ho Chi Minh)
+
+# Everyday words both leave out
+Nô-en : Christmas
+Noel : Christmas
+bún bò Huế : Hue beef noodle soup
+gỏi cuốn : fresh spring roll
+phở bò : beef noodle soup
+lẩu : hotpot
+hẽm : alley, lane (Southern, also hẻm)
+cảm cúm : cold, flu
+vắc-xin : vaccine
+sổ đỏ : land title certificate
+sạt lở : landslide; to erode, to collapse
+chi cục : branch office
+xót xa : heart-rending; to ache for
+đặt cược : to bet
+túng quẫn : in dire straits
+chắt chiu : to save up bit by bit; to cherish
+bom đạn : bombs and bullets
+va đập : to knock against, to bump
+trưởng thôn : village head
+quân y : military medicine
+nhũ đá : stalactite
+dân lập : privately founded
+màn kịch : act of a play; charade
+vậy sao : is that so?
+ngày một : day by day, more and more
+điềm nhiên : calm, unruffled
+bừng bừng : blazing, burning
+máy fax : fax machine
+mua dâm : to pay for sex
+phân cấp : to decentralize; to grade
+tổng công ty : corporation
+báo điện tử : online newspaper
+lớn khôn : to grow up
+thương thảo : to negotiate
+sô-cô-la : chocolate
+sôcôla : chocolate
+đô-la : dollar
+đôla : dollar
+ông bà ngoại : maternal grandparents
+ông bà nội : paternal grandparents
+ông bà : grandparents; ladies and gentlemen

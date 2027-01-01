@@ -16,10 +16,12 @@ import yueBoundaries from "../../main/dictionary/spoken/yueBoundaries.json";
 import yue from "../../main/dictionary/spoken/yue.json";
 import yuePhrases from "../../main/dictionary/spoken/yuePhrases.json";
 import yueHints from "../../main/dictionary/spoken/yueHints.json";
+import vi from "../../main/dictionary/spoken/vi.json";
 
 export const spokenSource = readSpokenPack({
   id: "spoken", format: 1, revision: revisions.spoken,
   ja: {entries: ja, phrases: jaPhrases, ...jaHints},
   yue: {entries: yue, phrases: yuePhrases, boundaries: yueBoundaries, ...yueHints},
-  zh: {entries: zh, phrases: zhPhrases, splits, readings, variants, boundaries: zhBoundaries, ...zhHints}
+  zh: {entries: zh, phrases: zhPhrases, splits, readings, variants, boundaries: zhBoundaries, ...zhHints},
+  vi
 });

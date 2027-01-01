@@ -91,6 +91,9 @@ from r2 to r3. The public 8.11.1 files remain usable as schema v1.
 | `notes-yue` | 3 | 6,120 lessons and 18,364 translated examples | 1,430,343 |
 | `notes-zh` | 3 | 6,187 lessons and 18,573 translated examples | 1,832,466 |
 
+Revision 3 of `spoken` is ready for the next release. It adds corrections to all three languages and a
+Vietnamese part: 2,600 words, and how common words are, which the tokenizer uses. Older apps ignore that part.
+
 The three notes packs total 4,710,550 bytes for 18,422 lessons and
 55,283 translated examples. The Mandarin count includes 6,176 lessons with
 parallel Traditional data and 11 Traditional-specific entries. A parallel
@@ -189,7 +192,10 @@ Miteiru contributors wrote AI-assisted teaching notes and examples for
 these packs. The notes are available under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The spoken supplement is available under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), except for its `vi.words`: these
+are entries of [Wiktionary](https://en.wiktionary.org/wiki/Category:Vietnamese_lemmas), extracted by
+[kaikki.org](https://kaikki.org/dictionary/Vietnamese/) and shortened, and stay under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 Credit Miteiru contributors, link the applicable licence and identify
 changes when adapting the material. The core dictionaries, grammar catalogue
 and [character study sources](RADICAL_DATA.md) retain their own terms.
