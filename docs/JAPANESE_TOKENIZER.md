@@ -91,9 +91,9 @@ Boundaries are unchanged or better on the tokenizer-eval gold, measured through 
 
 **Second round (January 2027).** The homograph rows, the new words and the numerals were written against one
 half of Tatoeba's furigana that people have checked, and counted on the other half, whose lines were never
-read: 1.95% of 77,347 kanji words differed before and 1.09% of 75,388 after (fewer words, since some are joined
-now). Many of those left are right either way (良い よい or いい, 昨夜 さくや or ゆうべ). On two batches of 100
-sentences written before the first run, 4 and then 2 had a mistake, against 6 and 5 for the version before.
+read: 1.95% of 77,347 kanji words differed before and 1.04% of 75,380 after (fewer words, since some are joined
+now). Many of those left are right either way (良い よい or いい, 昨夜 さくや or ゆうべ). Of four batches of 100
+sentences written before the first run, 4, 2, 7 and 2 had a mistake, against 6, 5, 10 and 6 for the version before.
 
 **Still wrong**: names (不知火, 兎田), readings only the story decides (市場 しじょう or いちば, 辛い on its own),
 and old verse. On Mathesis's side a teacher can pin a reading the dictionary allows.
@@ -114,6 +114,9 @@ adjectives (怖れる, ださい). [`buildJapaneseWords.ts`](../scripts/data/bui
   plurals (子供たち) stay apart, as the segmentation guidelines ask.
 - [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) holds the decisions made by hand: words to add, readings
   to prefer (鶏肉 とりにく), and headwords that mostly turn up where two other words meet (日朝 in 明日 / 朝).
+- The list also holds words that films write in kana and posts in kanji (所謂, 兎に角, 中々), and words that IPADIC
+  knows only as a name or in an old reading (元夫 もとお, 中三 なかさん, 授ける サヅケル). `languageGaps.ts sweep ja`
+  finds them: it reads every JMdict word alone.
 - A word in katakana goes in when it stands alone in the texts (レンジャー, スマートフォン), and only if IPADIC would
   cut it. Names that JMdict has as a plant or a fish are on the hand list, and so are words in hiragana (わがまま,
   おやつ): hiragana has no edges of its own, so each one was tried in lines first.
@@ -123,13 +126,16 @@ adjectives (怖れる, ださい). [`buildJapaneseWords.ts`](../scripts/data/bui
   together. So it wins wherever the lattice would have chosen those pieces, and hardly moves other boundaries:
   in 94,000 subtitle lines it joined 3,300 different words and shifted some 40 cuts.
 
+A kanji that is a word alone and that IPADIC lacks (霰, 鉈) gets its reading from `data/ja-kanji.txt`, which the same
+script writes. Beside another kanji it stays unread, since it is then part of a word that nobody listed.
+
 `src/japanese/words.rs` reads the table where it lies in the program: no loading time, no memory of its own, and
 a tokenizer snapshot stays as it was. A dictionary with other connection ids than the one the table was made for
 gets none of these words. Together with the homographs the tokenizer reads 37,400 lines a second instead of
 39,500 on the owner's PC, and the table adds 0.8 MB to each binary.
 
 Word boundaries on the tokenizer-eval gold went from 98.04% to 98.38% F1 on dev (119 to 125 of 150 lines exact)
-and from 98.25% to 98.81% on test (120 to 129).
+and from 98.25% to 98.71% on test (120 to 128).
 
 ## Extra lexicons
 

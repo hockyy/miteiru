@@ -15,7 +15,7 @@ pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
     for token in tokens.iter_mut().filter(|t| is_number(t) && t.word_id >= 0) {
         if let Some((key, value)) = mixed_numeral(&token.surface_form) {
             token.basic_form = key;
-            let reading = number_reading(value);
+            let reading = written_reading(&token.surface_form, value);
             token.pronunciation = Some(reading.clone());
             token.reading = Some(reading);
         }
@@ -24,7 +24,36 @@ pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
     too_much(tokenizer, &mut tokens);
     context(tokenizer, &mut tokens);
     counters(&mut tokens);
+    lone_kanji(&mut tokens);
     tokens
+}
+
+/// Kanji that are a word alone, each with its reading (scripts/data/buildJapaneseWords.ts).
+static LONE_KANJI: &str = include_str!("../../data/ja-kanji.txt");
+
+/// 霰 and 鉈, which IPADIC lacks. Beside another kanji one is part of a word nobody listed, and stays unread.
+fn lone_kanji(tokens: &mut [Token]) {
+    let kanji = |token: Option<&Token>| {
+        token.is_some_and(|t| t.surface_form.chars().any(crate::chinese::is_han))
+    };
+    for index in 0..tokens.len() {
+        let token = &tokens[index];
+        if token.reading.is_some()
+            || token.surface_form.chars().count() != 1
+            || !kanji(Some(token))
+            || kanji(index.checked_sub(1).and_then(|before| tokens.get(before)))
+            || kanji(tokens.get(index + 1))
+        {
+            continue;
+        }
+        let reading = LONE_KANJI
+            .split_ascii_whitespace()
+            .find_map(|row| row.strip_prefix(token.surface_form.as_str()));
+        if let Some(reading) = reading {
+            tokens[index].reading = Some(reading.into());
+            tokens[index].pronunciation = Some(reading.into());
+        }
+    }
 }
 
 /// 話長すぎ: a long talk, and not the 長 of 社長.
@@ -758,7 +787,12 @@ pub fn number_reading(value: u64) -> String {
         if group == 0 {
             continue;
         }
-        let part = group_reading(group);
+        // 1000 is せん, and 1000万 いっせんまん.
+        let part = if group == 1000 && !name.is_empty() {
+            "イッセン".into()
+        } else {
+            group_reading(group)
+        };
         reading.push_str(&if name == "チョウ" {
             geminate(&part)
         } else {
@@ -767,6 +801,21 @@ pub fn number_reading(value: u64) -> String {
         reading.push_str(name);
     }
     reading
+}
+
+/// `number_reading` of a number as it is written: 千五百 is せんごひゃく, and 一千五百 いっせんごひゃく.
+fn written_reading(surface: &str, value: u64) -> String {
+    let reading = number_reading(value);
+    if !["一千", "1千", "１千"]
+        .iter()
+        .any(|one| surface.contains(one))
+    {
+        return reading;
+    }
+    match reading.strip_prefix("セン") {
+        Some(rest) => format!("イッセン{rest}"),
+        None => reading.replace("マンセン", "マンイッセン"),
+    }
 }
 
 /// The final mora of a number made っ before a counter: イチ → イッ, ロク → ロッ, ハチ → ハッ,
@@ -831,7 +880,7 @@ fn merge_numbers(tokens: Vec<Token>) -> Vec<Token> {
                     _ => None,
                 }
             } else {
-                kanji_number(&surface).map(number_reading)
+                kanji_number(&surface).map(|value| written_reading(&surface, value))
             };
             if let Some(reading) = reading {
                 taken = Some((last, surface, reading));
@@ -1422,6 +1471,36 @@ const COUNTERS: &[(&str, &str, Sound)] = &[
         },
     ),
     (
+        "種類",
+        "シュルイ",
+        Sound::S {
+            voiced_after_n: false,
+        },
+    ),
+    ("店舗", "テンポ", Sound::T),
+    (
+        "波",
+        "ハ",
+        Sound::H {
+            after_n: 'p',
+            after_four: false,
+        },
+    ),
+    (
+        "食",
+        "ショク",
+        Sound::S {
+            voiced_after_n: false,
+        },
+    ),
+    (
+        "食分",
+        "ショクブン",
+        Sound::S {
+            voiced_after_n: false,
+        },
+    ),
+    (
         "世紀",
         "セイキ",
         Sound::S {
@@ -1873,7 +1952,17 @@ fn counters(tokens: &mut [Token]) {
         let native = NATIVE.iter().any(|(unit, _)| *unit == surface);
         let noun = matches!(
             surface,
-            "店舗" | "食" | "世帯" | "世代" | "種類" | "試合" | "箇所" | "か所"
+            "店舗"
+                | "食"
+                | "食分"
+                | "世紀"
+                | "波"
+                | "世帯"
+                | "世代"
+                | "種類"
+                | "試合"
+                | "箇所"
+                | "か所"
         );
         if !classifier
             && !native

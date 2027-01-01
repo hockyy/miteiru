@@ -1,7 +1,8 @@
 /**
  * Builds native/rust/crates/miteiru-tokenizer/data/ja-words.bin: words that IPADIC (2007) lacks, such as 令和,
  * 洗濯物, 体幹, 一晩中 and 怖れる. Without them the lattice reads a word in pieces (れい would be りょう in 令 / 和) and the
- * learner gets two lookups instead of one.
+ * learner gets two lookups instead of one. Beside it goes ja-kanji.txt, readings for the kanji that are a word alone in
+ * JMdict (霰, 鉈) and have none in IPADIC.
  *
  *   bun scripts/data/buildJapaneseWords.ts TEXT… [--review OUT] [--counts FILE]
  *
@@ -130,10 +131,10 @@ const katakana = (kana: string) => kana.replace(/[ぁ-ゖ]/gu, (char) => String.
 const KANA = /^[ぁ-ゖァ-ヺー]+$/u;
 const KATAKANA = /^[ァ-ヺー]{3,}$/u;
 
-/** Headwords with a kanji in them, and the words people write in kana. */
+/** Headwords with a kanji in them, the words people write in kana, and the reading of each kanji that is a word alone. */
 const headwords = () => {
   const dictionary = JSON.parse(fs.readFileSync(path.join(assets, "jmdict.json"), "utf8"));
-  const found = new Map<string, Headword>(), kana = new Map<string, Headword>();
+  const found = new Map<string, Headword>(), kana = new Map<string, Headword>(), single = new Map<string, {reading: string; common: boolean}>();
   for (const entry of dictionary.words) {
     const of = (field: string): string[] => entry.sense.flatMap((sense: any) => sense[field] ?? []);
     const pos = of("partOfSpeech");
@@ -148,11 +149,16 @@ const headwords = () => {
     }
     for (const form of entry.kanji) {
       const word: string = form.text;
-      if (!HAN.test(word) || word.length < 2 || word.length > 12) continue;
+      if (!HAN.test(word) || word.length > 12) continue;
       const readings = entry.kana.filter((kana: any) => !kana.tags.some((tag: string) => /^[sior]k$/.test(tag)) &&
         kana.appliesToKanji.some((kanji: string) => kanji === "*" || kanji === word)).map((kana: any) => katakana(kana.text));
       if (!readings.length || !readings.every((reading: string) => /^[ァ-ヶー]+$/.test(reading))) continue;
       const odd = old || form.tags.some((tag: string) => /^[sior]K$/.test(tag));
+      if (Array.from(word).length === 1) {
+        const common = form.common && !odd;
+        if (!single.has(word) || common && !single.get(word)!.common) single.set(word, {reading: readings[0], common});
+        continue;
+      }
       const known = found.get(word);
       if (!known) found.set(word, {word, readings, pos: new Set(pos), common: form.common, everyday: everyday && !odd, odd, seen: 0});
       else {
@@ -165,7 +171,7 @@ const headwords = () => {
       }
     }
   }
-  return {found, kana};
+  return {found, kana, single};
 };
 
 /** Counts each headword where no longer headword covers it: 生日 inside 誕生日 is no use of 生日. */
@@ -260,11 +266,15 @@ const choose = (ipadic: ReturnType<typeof loadIpadic>, found: Map<string, Headwo
         if (entry.pos.endsWith("文語基本形")) continue;
         const [end, base] = [form.slice(stem.length), template.slice(stem.length)];
         const surface = word.slice(0, -1) + end;
-        if (surface.length < 2 || ipadic.words.get(surface)?.some((known) => known.base === word)) continue;
+        // 面倒 is めんどう and not the stem of 面倒い.
+        if (!end && ipadic.words.has(surface)) continue;
+        const spoken = reading.slice(0, -1) + entry.reading.slice(whole.length - 1);
+        // IPADIC has 授ける too, as サヅケル.
+        if (surface.length < 2 || ipadic.words.get(surface)?.some((known) => known.base === word && known.reading === spoken)) continue;
         const {pieces, cost} = ipadic.cut(surface);
         // ださい is also in ください, and きも, a bare stem, in 好きも.
         const own = Math.round(Math.min(entry.cost, cost - MARGIN)) + (KANA.test(surface) && surface.length < 4 ? 2500 : 0);
-        listed.push({word: surface, reading: reading.slice(0, -1) + entry.reading.slice(whole.length - 1), kind: `${entry.pos}|${end}|${base}`, left: entry.left, right: entry.right,
+        listed.push({word: surface, reading: spoken, kind: `${entry.pos}|${end}|${base}`, left: entry.left, right: entry.right,
           cost: Math.max(-20000, own), seen, pieces: shown(pieces)});
       }
     }
@@ -411,7 +421,7 @@ const main = () => {
   const [review, counts] = [option("--review"), option("--counts")];
   if (!args.length) throw new Error("usage: bun scripts/data/buildJapaneseWords.ts TEXT… [--review OUT] [--counts FILE]");
   const ipadic = loadIpadic();
-  const {found, kana} = headwords();
+  const {found, kana, single} = headwords();
   const adjectives = new Map([...ipadic.words].filter(([surface, entries]) => entries.some(({pos, base}) => base === surface && /^形容詞,自立,.*,基本形$/.test(pos))).map(([surface]) => [surface, 0]));
   if (counts && fs.existsSync(counts)) {
     const kept = JSON.parse(fs.readFileSync(counts, "utf8"));
@@ -425,8 +435,10 @@ const main = () => {
   const listed = choose(ipadic, found, kana, adjectives);
   const bytes = table(listed, ipadic.words.get(NOUN)![0]);
   fs.writeFileSync(path.join(crate, "ja-words.bin"), bytes);
+  const unread = [...single].filter(([kanji]) => !ipadic.words.has(kanji)).map(([kanji, {reading}]) => kanji + reading).sort();
+  fs.writeFileSync(path.join(crate, "ja-kanji.txt"), `${unread.join(" ")}\n`);
   if (review) fs.writeFileSync(review, [...listed].sort((a, b) => b.seen - a.seen).map(({word, reading, kind, cost, seen, pieces}) => [word, reading, kind, cost, seen, pieces].join("\t")).join("\n"));
-  console.log(`${listed.length} words, ${bytes.length} bytes`);
+  console.log(`${listed.length} words, ${bytes.length} bytes, ${unread.length} kanji`);
 };
 
 if (import.meta.main) main();
