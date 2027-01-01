@@ -5,12 +5,13 @@
 //! - Read subtitle lines through a character-aligned OpenCC t2s copy inside the native call.
 //! - Return compact per-line readings for subtitles without materializing unused intermediate buffers.
 //! - Expose batches of lines and both string tone conversions. Omit unused modes and mutable dictionaries.
+//! - Report the whole words of a line that CC-CEDICT reads another way (words.tsv.zst; see ../NOTICE).
 
 mod dictionary;
 mod tones;
 pub use tones::convert;
 
-use dictionary::{Dictionary, DICTIONARY};
+use dictionary::{Dictionary, DICTIONARY, WORDS};
 use serde::ser::SerializeSeq;
 use serde::{Serialize, Serializer};
 use std::borrow::Cow;
@@ -413,9 +414,114 @@ pub fn readings(text: &str, symbols: bool, simplify: bool) -> String {
     output
 }
 
+/// [`readings`], and behind a tab each dictionary word the line may hold whose reading differs from
+/// the line's: where it starts, its length, and its syllables. A word that is read like the line but
+/// has such a word inside comes without syllables, so that its reader leaves it alone.
+/// The caller knows which of them are words of the line: 长叹 isn't one in 店长叹气.
+/// Last comes `=` and the simplified copy the line was read through, when that isn't the line itself.
+pub fn readings_and_words(text: &str, symbols: bool, simplify: bool) -> String {
+    let source = reading_source(text, simplify);
+    let mut output = String::with_capacity(text.len() * 2);
+    let mut syllables = Vec::with_capacity(text.len() / 3);
+    let push = |syllable: &str, output: &mut String| {
+        if symbols {
+            output.push_str(syllable);
+        } else if tones::push_numbered(syllable, output).is_none() && syllable == "r" {
+            output.push('0'); // The ending 儿 is light: zhèr is zhe4 r0.
+        }
+    };
+    visit(&source, |_, syllable| {
+        if !syllables.is_empty() {
+            output.push(' ');
+        }
+        let syllable = syllable.unwrap_or("");
+        push(syllable, &mut output);
+        syllables.push(syllable);
+    });
+    let chars: Vec<char> = source.chars().collect();
+    let words: Vec<_> = WORDS
+        .words_in(&chars)
+        .into_iter()
+        .map(|word| {
+            let line = syllables[word.start..word.end].iter().copied();
+            let differs = !word.reading.split(' ').eq(line);
+            (word, differs)
+        })
+        .collect();
+    // They are in the order of their ends.
+    let holds_another = |index: usize| {
+        let (start, end) = (words[index].0.start, words[index].0.end);
+        words[..index]
+            .iter()
+            .rev()
+            .take_while(|(word, _)| word.end > start)
+            .chain(
+                words[index + 1..]
+                    .iter()
+                    .take_while(|(word, _)| word.end == end),
+            )
+            .any(|(word, differs)| *differs && word.start >= start)
+    };
+    for (index, (word, differs)) in words.iter().enumerate() {
+        if !differs && !holds_another(index) {
+            continue;
+        }
+        output.push('\t');
+        output.push_str(&word.start.to_string());
+        output.push(' ');
+        output.push_str(&(word.end - word.start).to_string());
+        if *differs {
+            for syllable in word.reading.split(' ') {
+                output.push(' ');
+                push(syllable, &mut output);
+            }
+        }
+    }
+    if let Cow::Owned(copy) = &source {
+        output.push_str("\t=");
+        output.push_str(copy);
+    }
+    output
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn words_of_the_line_come_with_their_own_reading() {
+        let line = readings_and_words("店长叹气", false, true);
+        let mut parts = line.split('\t');
+        assert_eq!(parts.next(), Some("dian4 chang2 tan4 qi4"));
+        assert!(parts.any(|word| word == "0 2 dian4 zhang3"), "{line}");
+        // The offsets are those of the text, in either script, and a light syllable has no digit to guess.
+        let line = readings_and_words("🙂，局长的葡萄！", false, true);
+        assert!(line.contains("\t2 2 ju2 zhang3"), "{line}");
+        assert!(line.contains("\t5 2 pu2 tao0"), "{line}");
+        assert!(readings_and_words("他是局長", true, true).contains("\t2 2 jú zhǎng"));
+        assert!(readings_and_words("在這兒", false, true).contains("\t1 2 zhe4 r0"));
+        assert!(readings_and_words("在這兒", true, true).contains("\t1 2 zhè r"));
+        assert!(readings_and_words("他是局長\t", false, true).ends_with("\t=他是局长\t"));
+        assert!(!readings_and_words("他是局长", false, true).contains('='));
+        assert_eq!(readings_and_words("", false, true), "");
+        assert_eq!(
+            readings_and_words("你好", false, true),
+            readings("你好", false, true)
+        );
+    }
+
+    #[test]
+    fn a_longer_word_shields_the_word_inside_it() {
+        // 一会儿 is read as the line reads it or differently, but 会儿 never decides for it.
+        for text in ["等一会儿再说", "统一大业"] {
+            let line = readings_and_words(text, false, true);
+            for word in line.split('\t').skip(1) {
+                let fields: Vec<_> = word.split(' ').collect();
+                let length: usize = fields[1].parse().unwrap();
+                assert!(fields.len() == 2 || fields.len() == 2 + length, "{line}");
+            }
+        }
+    }
     #[test]
     fn whole_line_polyphones_and_tone_sandhi() {
         let values: Vec<_> = full("吃了饭，银行行长说不说𬺓🙂")

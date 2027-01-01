@@ -17,7 +17,8 @@ pub async fn convert_pinyin_batch(texts: Vec<String>, to_symbols: bool) -> Resul
 }
 
 #[tauri::command]
-pub async fn pinyin_readings_batch(texts: Vec<String>, symbols: bool, simplify: bool) -> Result<Vec<String>, String> {
-  tauri::async_runtime::spawn_blocking(move || texts.iter().map(|text| miteiru_pinyin::readings(text, symbols, simplify)).collect())
+pub async fn pinyin_readings_batch(texts: Vec<String>, symbols: bool, simplify: bool, words: Option<bool>) -> Result<Vec<String>, String> {
+  let read = if words == Some(true) { miteiru_pinyin::readings_and_words } else { miteiru_pinyin::readings };
+  tauri::async_runtime::spawn_blocking(move || texts.iter().map(|text| read(text, symbols, simplify)).collect())
     .await.map_err(|error| error.to_string())
 }

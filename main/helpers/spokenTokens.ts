@@ -6,8 +6,11 @@ import {splitOkuriganaCompact, type MiteiruJapaneseWordWithSeparations} from "..
 import {formatJyutpingReading, formatPinyinReading} from "../handler/pinyinTones";
 import {cantoneseUsage, cantoneseVariant, modifiesThing, separateCantoneseCompound} from "../language/cantoneseUsage";
 import {beforeWrongResult, countsKinds, handVerb, knifeObject, mandarinReading, modalBeforeCome, reportsAbsence, startsHelping, waterSuggestion} from "../language/mandarinUsage";
+import {polyphoneReading} from "../language/mandarinPolyphones";
+import type {LinePinyin} from "../language/pinyin";
 import {afterMonth, japaneseCount, japaneseDayKey} from "../language/japaneseNumbers";
 import {cantoneseLoanContext, jyutpingUnits} from "../language/jyutpingReading";
+import {pinyinTone} from "../language/mandarinTones";
 
 // Match whole tokens only. Prefer the longest entry (風呂キャンセル界隈
 // over 風呂キャン), and never consume a learner's custom word.
@@ -412,7 +415,7 @@ function completesMandarinWord(tokens: MandarinToken[], i: number) {
 // A quantity can absorb the first character of a compound (两倍 / 速,
 // 一个打 / 包 / 盒). Only open that boundary if the remaining whole tokens
 // actually complete a pack headword. Never split personal words.
-export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num") {
+export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num", line?: Pick<LinePinyin, "word" | "simplified">) {
   if (!mandarinSpoken.size && !mandarinPhrases.size) return tokens;
   const pieces: MandarinToken[] = [];
   nextToken: for (const [i, token] of tokens.entries()) {
@@ -452,16 +455,36 @@ export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num") {
     pieces.push(token);
   }
   const words = joinMandarin(pieces, toneType);
+  let end = 0;
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
+    const start = end;
+    const length = word.origin.length > 1 ? Array.from(word.origin).length : 1;
+    end += length;
     if (protectedToken(word)) continue;
     const variant = mandarinVariants.get(word.origin);
+    const phrase = mandarinPhrases.get(word.origin);
+    // The context comes first, then the reviewed words, then what the dictionary lists for the whole word
+    // and the usual reading of a character that is a word of its own.
     const reading = mandarinReading(words, i) ?? mandarinReadings.get(word.origin)
-      ?? (variant && (mandarinReadings.get(variant) ?? mandarinSpoken.get(variant)?.reading));
-    if (!reading) continue;
-    const syllables = reading.split(" ").map(s => formatPinyinReading(s, toneType));
-    words[i] = {...word, pinyin: syllables.join(" "),
-      separation: Array.from(word.origin, (main, j) => ({main, pinyin: syllables[j]}))};
+      ?? (variant && (mandarinReadings.get(variant) ?? mandarinSpoken.get(variant)?.reading))
+      ?? (line && !phrase?.parts ? phrase?.reading : undefined)
+      ?? (line && length === 1 ? polyphoneReading(word.origin, line.simplified, start) : undefined);
+    const syllables = (reading?.split(" ") ?? (length > 1 && !mandarinSpoken.has(word.origin) ? line?.word(start, length) : undefined))
+      ?.map(s => formatPinyinReading(s, toneType));
+    if (!syllables) continue;
+    words[i] = {...word, pinyin: syllables.join(" "), separation: Array.from(word.origin, (main, j) => ({main, pinyin: syllables[j]}))};
+  }
+  // A phrase that reaches over a word's edge can leave 一 in its first tone: 放假 | 一 天 was read as 假一赔十.
+  for (const [i, word] of words.entries()) {
+    const next = words[i + 1];
+    if (!line || word.origin !== "一" || protectedToken(word) || pinyinTone(word.pinyin ?? "") !== 1 || !next?.pinyin
+        || /[第周週期拜初月零〇一二三四五六七八九十百千万萬亿億\d]$/u.test(words[i - 1]?.origin ?? "")
+        || /^[月号號日一二三四五六七八九十\d]/u.test(next.origin)) continue;
+    const following = pinyinTone(next.pinyin.split(" ")[0]);
+    if (!following) continue;
+    const pinyin = formatPinyinReading(following === 4 || following === 5 ? "yi2" : "yi4", toneType);
+    words[i] = {...word, pinyin, separation: [{main: word.origin, pinyin}]};
   }
   return words;
 }

@@ -11,28 +11,47 @@ const manner = new Set([
   "热情", "熱情", "完整", "正确", "正確", "缓慢", "緩慢"
 ]);
 
-export function adverbialDe(previous: string, part?: string) {
-  if (!previous || /^[\p{P}\s]|^(?:一?[块塊片]|土地|大片|一大[块塊]|自己|目的|[这這那]里|[这這那]片)$/u.test(previous)) return false;
-  // A lone 地 in 一块地 or 扫地 often receives the adverbial tag as well.
-  return manner.has(previous) || (part === "uv" && previous.length > 1);
+// 一块地 and 扫地 end in the noun. So does a place in front of 上, 里 or another word of position.
+const ground = /^(?:一?[块塊片亩畝]|土地|大片|一大[块塊]|自己|目的|[这這那哪][里裡裏]?|[这這那][片块塊]|[满滿]|遍|[种種]|[扫掃]|拖|洗|擦|[随隨]|原|[当當]|外|田|草|空|[农農]|租|[买買卖賣]|[荒山]|落|倒|[坐趴躺跪蹲][在到]?|在|[从從]|到|把|一|每|各|[两兩几幾])$/u;
+const position = /^(?:上|下|里|[裡裏]|面|板|方|道|皮|中|[边邊]|[铁鐵]|底|主|段|[点點]|[区區]|[图圖]|[球瓜毯瓷砖磚暖]|的|[长長]|大|小|很|[太真]|[干乾][净淨])/u;
+// 慢慢, 静悄悄, 高高兴兴, 一步一步, 一遍遍, 三三两两.
+const repeated = /^(?:(.)\1|.(.)\2|(.)\3(.)\4|一(.)一\5|一(.)\6|(.)(.)\7\8)$/u;
+const sound = /^[唰嗖噌啪轰轟哗嘩咚腾騰呼刷噗咻嗡咣当當咯咔嘭砰扑撲猛忽蓦驀倏霍]$/u;
+
+/**
+ * Whether 地 turns the word before it into an adverb (de), as in 淡定地坐下. The word list tags it `uv` when it
+ * is fairly sure, and knows the adverbs and adjectives in front of it.
+ */
+export function adverbialDe(previous: string, part?: string, next?: string, previousPart?: string) {
+  if (!previous || /^[\p{P}\s]/u.test(previous) || ground.test(previous)) return false;
+  if (manner.has(previous) || part === "uv" && previous.length > 1 || sound.test(previous)) return true;
+  if (next === undefined || !next || /^[\p{P}\s]/u.test(next) || position.test(next)) return false;
+  return previous.length > 1 && (repeated.test(previous) || /^(?:a|d|z|i|l|v|o)/.test(previousPart ?? ""));
 }
 
 const ongoingVerb = new Set([
   ..."看盯望瞧守站坐躺蹲跪趴躲靠趁跟沿向朝冲衝拿抓抱捧提拉推牵牽扛背举舉握指挂掛放摆擺戴穿带帶留",
   ..."开開关關亮闪閃跑走跳唱说說讲講问問听聽笑哭喊读讀写寫想等试試用玩吃喝吹忙急闲閒爱愛活醒忍藏",
-  ..."画畫踩聊挤擠做排骑騎追练練盼陪端捂压壓数數跨敲接挡擋攒攢咬拍夹夾爬凑湊装裝歪闭閉睁睜眯",
+  ..."画畫踩聊挤擠做排骑騎追練练盼陪端捂压壓数數跨敲接挡擋攒攢咬拍夹夾爬凑湊装裝歪闭閉睁睜眯含对對围圍",
   "微笑", "保持", "抱怨", "想象", "想像", "想念", "期待", "寻找", "尋找", "等待", "看守", "准备", "準備", "扮演"
 ]);
-const reachingVerb = /^[找听聽看抓碰捉摸逮够夠买買抢搶见見点點打吓嚇冻凍烫燙伤傷累撞摔]$/;
+const reachingVerb = /^[找听聽看抓碰捉摸逮够夠买買抢搶见見点點打吓嚇冻凍烫燙伤傷累撞摔烧燒猜遇接捞撈]$/;
+// Hurt by it: 吓着了, 别累着, 小心烫着.
+const harm = /^[吓嚇累饿餓冻凍摔烫燙呛嗆噎气氣伤傷碰磕撑撐急热熱凉涼渴绊絆砸撞晒曬闪閃淋憋扎夹夾]$/;
+const closes = /^(?:$|[\p{P}\s]|[了啊呀吧哦啦喽哈]|[自]?己|人|孩子)/u;
 
+/**
+ * What 着 does behind a verb: `asleep` and `result` are zháo, `ongoing` is the light zhe. Traditional 著 is
+ * the same mark there, whatever the word list says of it. Without a word in front nothing is decided.
+ */
 export function zheUsage(previous: string, next: string, before: string, part?: string) {
   if (previous === "睡") return next === "呢" || /^[还還]$/.test(before) && next === "的" ? "ongoing" : "asleep";
-  if (previous === "得" || previous === "不") {
-    if (before === "睡") return "asleep";
-    if (reachingVerb.test(before)) return "result";
-  }
+  // 用不着, 犯得着, 找不着: what comes before 得 or 不 is the verb.
+  if (/^[得不]$/.test(previous) && /\p{Script=Han}$/u.test(before) && !/^[的了是就也都]$/.test(before)) return before === "睡" ? "asleep" : "result";
   if (reachingVerb.test(previous) && (next === "了" || /^[没沒]$/.test(before))) return "result";
-  if (part === "uz" || ongoingVerb.has(previous)) return "ongoing";
+  if (harm.test(previous) && closes.test(next) && (next === "了" || /^(?:[没沒别別怕]|小心|[没沒]有|不要|可[别別]|[当當]心|[别別]再|容易|[给給][你我他她])$/.test(before))) return "result";
+  if (/^(?:火|[灯燈]|柴|[炉爐]子|[烟煙])$/.test(previous)) return "result";
+  if (part === "uz" || ongoingVerb.has(previous) || /\p{Script=Han}$/u.test(previous)) return "ongoing";
 }
 
 // Keep 手 with the verb in 著手準備, and with the following noun in

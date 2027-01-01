@@ -67,14 +67,29 @@ pub(crate) struct Dictionary {
     patterns: Box<[PatternEntry]>,
 }
 
-static SOURCE: LazyLock<Box<str>> = LazyLock::new(|| {
-    let bytes = zstd::stream::decode_all(&include_bytes!("../dictionary.tsv.zst")[..])
-        .expect("embedded pinyin dictionary");
+fn unpack(data: &[u8]) -> Box<str> {
+    let bytes = zstd::stream::decode_all(data).expect("embedded pinyin dictionary");
     String::from_utf8(bytes)
         .expect("pinyin dictionary UTF-8")
         .into_boxed_str()
-});
+}
+
+static SOURCE: LazyLock<Box<str>> =
+    LazyLock::new(|| unpack(include_bytes!("../dictionary.tsv.zst")));
 pub(crate) static DICTIONARY: LazyLock<Dictionary> = LazyLock::new(|| Dictionary::build(&SOURCE));
+
+static WORD_SOURCE: LazyLock<Box<str>> =
+    LazyLock::new(|| unpack(include_bytes!("../words.tsv.zst")));
+/// Whole words and how CC-CEDICT reads them (scripts/data/buildMandarinWords.ts). They are for words
+/// a tokenizer has cut, and never choose where a phrase begins or ends.
+pub(crate) static WORDS: LazyLock<Dictionary> = LazyLock::new(|| Dictionary::build(&WORD_SOURCE));
+
+/// A word of the dictionary in a text: where it starts and ends, in characters, and its reading.
+pub(crate) struct Found {
+    pub start: usize,
+    pub end: usize,
+    pub reading: &'static str,
+}
 
 #[derive(Copy, Clone)]
 struct Hit {
@@ -475,6 +490,23 @@ impl Dictionary {
             }
         }
         hits
+    }
+
+    /// Every word of the dictionary in `chars`, by where it ends.
+    pub fn words_in(&self, chars: &[char]) -> Vec<Found> {
+        self.collect_hits(chars)
+            .as_slice()
+            .iter()
+            .map(|hit| {
+                let pattern = self.patterns[hit.pattern as usize];
+                let start = hit.start as usize;
+                Found {
+                    start,
+                    end: start + pattern.length as usize,
+                    reading: pattern.pinyin.resolve(self.source),
+                }
+            })
+            .collect()
     }
 
     fn solve_paths(&self, chars: &[char], hits: &[Hit], paths: &mut [Path]) {
