@@ -56,3 +56,57 @@ zh-Hans
 好 累 欸 | hao3 lei4 ei5
 喔 ， 原來如此 | o1 yuan2 lai2 ru2 ci3
 走 囉 | zou3 luo5
+# 得: having to, and a result
+他 得 卧床 休息 | ta1 dei3 wo4 chuang2 xiu1 xi5
+你 首先 得 叫 个 律师 | ni3 shou3 xian1 dei3 jiao4 ge4 lü4 shi1
+办公室 安静 得 要命 | ban4 gong1 shi4 an1 jing4 de5 yao4 ming4
+他 工作 得 多么 认真 啊 | ta1 gong1 zuo4 de5 duo1 me5 ren4 zhen1 a5
+我 去年 得 了 流感 | wo3 qu4 nian2 de2 le5 liu2 gan3
+# 地 after 很 and a repeated count, 着 taken apart or held
+他 很 快 地 跑 出去 了 | ta1 hen3 kuai4 de5 pao3 chu1 qu4 le5
+她 一 颗 一 颗 地 数 | ta1 yi4 ke1 yi4 ke1 de5 shu3
+他 优雅 地 面对 镜头 | ta1 you1 ya3 de5 mian4 dui4 jing4 tou2
+他们 牵 着 手 散步 | ta1 men5 qian1 zhe5 shou3 san4 bu4
+我们 开始 着手 准备 | wo3 men5 kai1 shi3 zhuo2 shou3 zhun3 bei4
+你 着 什么 急 | ni3 zhao2 shen2 me5 ji2
+隨著 時間 過去 | sui2 zhe5 shi2 jian1 guo4 qu4
+# 的 and 了 beside characters that form another word with them
+商标 的 颜色 | shang1 biao1 de5 yan2 se4
+我们 打 的 去 机场 | wo3 men5 da3 di1 qu4 ji1 chang3
+别 剧透 了 结局 | bie2 ju4 tou4 le5 jie2 ju2
+我 抵抗 不 了 甜食 | wo3 di3 kang4 bu4 liao3 tian2 shi2
+这 道 题 没 人 解 得 了 | zhe4 dao4 ti2 mei2 ren2 jie3 de5 liao3
+他 贏得 了 尊重 | ta1 ying2 de2 le5 zun1 zhong4
+# 长, 种, 中, 假, 还, 只
+他 长 什么样 | ta1 zhang3 shen2 me5 yang4
+这 种 树 不 长 刺 | zhe4 zhong3 shu4 bu4 zhang3 ci4
+她 的 头发 很 长 | ta1 de5 tou2 fa5 hen3 chang2
+爷爷 在 院子 里 种 了 葡萄 | ye2 ye5 zai4 yuan4 zi5 li5/li3 zhong4 le5 pu2 tao2
+他们 在 种 玉米 | ta1 men5 zai4 zhong4 yu4 mi3
+生命 中 最 重要 的 人 | sheng1 ming4 zhong1 zui4 zhong4 yao4 de5 ren2
+我 梦见 中 了 五 百万 | wo3 meng4 jian4 zhong4 le5 wu3 bai3 wan4
+他 請 了 兩 個 星期 的 假 | ta1 qing3 le5 liang3 ge4 xing1 qi1 de5 jia4
+我 把 书 还 到 图书馆 了 | wo3 ba3 shu1 huan2 dao4 tu2 shu1 guan3 le5
+钱 我 下个月 还 | qian2 wo3 xia4 ge4 yue4 huan2
+我 还 不 清楚 要 不 要 去 | wo3 hai2 bu4 qing1 chu5 yao4 bu2/bu5 yao4 qu4
+屋顶 上 有 只 白鸽 | wu1 ding3 shang4 you3 zhi1 bai2 ge1
+# More characters whose neighbours decide
+我 昨晚 又 吐 了 | wo3 zuo2 wan3 you4 tu4 le5
+他 把 牛奶 倒 到 杯子 里 | ta1 ba3 niu2 nai3 dao4 dao4 bei1 zi5 li5/li3
+大家 都 屏 住 呼吸 | da4 jia1 dou1 bing3 zhu4 hu1 xi1
+请 系 上 您 的 安全带 | qing3 ji4 shang4 nin2 de5 an1 quan2 dai4
+免 贵 姓 单 | mian3 gui4 xing4 shan4
+他 买 了 一 打 鸡蛋 | ta1 mai3 le5 yi4 da2 ji1 dan4
+约翰 是 个 好 学生 | yue1 han4 shi4 ge4 hao3 xue2 sheng5
+麻煩 您 稍 待 一下 | ma2 fan5 nin2 shao1 dai4 yi2 xia4
+衣服 晾 了 三 天 还 没 干 | yi1 fu5 liang4 le5 san1 tian1 hai2 mei2 gan1
+楼下 有 家 奶茶 铺 | lou2 xia4 you3 jia1 nai3 cha2 pu4
+轮子 不 转 了 | lun2 zi5 bu2 zhuan4 le5
+她 唱 的 是 走 调 版 | ta1 chang4 de5 shi4 zou3 diao4 ban3
+# Boundaries
+小心 切 到 手 | xiao3 xin1 qie1 dao4 shou3
+把 音乐 声 调 小 | ba3 yin1 yue4 sheng1 tiao2 xiao3
+登记处 在 哪里 | deng1 ji4 chu4 zai4 na3 li5
+他 不仅 给 我 衣服 ， 还 给 我 食物 | ta1 bu4 jin3 gei3 wo3 yi1 fu5 hai2 gei3 wo3 shi2 wu4
+我 忍不住 点 了 一 个 赞 | wo3 ren3 bu5/bu2 zhu4 dian3 le5 yi2 ge4 zan4
+這裡 的 群眾 都 認識 他 | zhe4 li5/li3 de5 qun2 zhong4 dou1 ren4 shi5 ta1

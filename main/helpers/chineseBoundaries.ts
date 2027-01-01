@@ -148,6 +148,8 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
   if (word === "按下" && /^[A-Z]$/.test(tokens[i + 1]?.s ?? "")) return Array.from(word);
   if (word === "天生" && prev === "哪" && tokens[i + 1]?.s === "的") return ["天", "生"];
   if (word === "花都" && (/^[连連]$/.test(prev) || /^(?:[养養]|[开開]|[谢謝]|枯|[凋萎])/.test(tokens[i + 1]?.s ?? ""))) return ["花", "都"];
+  // 不仅给我衣服，还给我食物 adds something. Nothing is given back.
+  if (/^[还還][给給]$/.test(word) && /^[，,、]$/.test(prev) && /不[仅僅但光][是]?|除了|甚至/.test(tokens.slice(0, i).map(t => t.s).join(""))) return Array.from(word);
   // 还给我 means "give it back to me". In 他还给我买了书 the verb
   // comes after the recipient and 还 means "also".
   if (/^[还還][给給]$/.test(word) && alsoForSomeone(tokens[i + 1]?.s, tokens[i + 2]?.s)) return Array.from(word);
@@ -168,6 +170,8 @@ function mandarinParts(tokens: TaggedChineseWord[], i: number) {
     if (adverbialDe(prev)) return Array.from(word);
   }
   if (/^穿[着著]$/.test(word) && !attireNoun(prev, tokens[i + 1]?.s ?? "")) return Array.from(word);
+  // 牵着手 and 睁着眼 hold the particle. 着手 and 着眼 are verbs of their own elsewhere.
+  if (/^[着著][手眼火地]$/.test(word) && prev !== "想" && !zheHeadword(prev, "手")) return Array.from(word);
   if (word === "半年前") return ["半", "年", "前"];
   if (word === "年前" && /^[零〇一二两兩三四五六七八九十百千万萬几幾半多\d０-９]+$/.test(prev)) return ["年", "前"];
   if (/^前[来來]$/.test(word) && /^(?:年|天|周|月|小[时時]|分[钟鐘])$/.test(prev)
@@ -373,8 +377,10 @@ function cantoneseDate(tokens: TaggedChineseWord[], i: number) {
 // The caller also checks the resulting words before shifting a boundary.
 function mandarinPair(tokens: TaggedChineseWord[], i: number) {
   const first = tokens[i].s;
-  if (!/^[一不今明昨十穿著着]$/.test(first)) return;
   const second = tokens[i + 1].s;
+  // 优雅地面对 holds the adverb's 地 and 面对.
+  if (first === "地面" && /^[对對]$/.test(second)) return adverbialDe(tokens[i - 1]?.s ?? "", undefined, second, tokens[i - 1]?.tag ?? "") ? ["地", "面" + second] : undefined;
+  if (!/^[一不今明昨十穿著着]$/.test(first)) return;
   const after = tokens[i + 2]?.s ?? "";
   if (first === "一" && /^起[来來]$/.test(second)) {
     // 跟我一起 / 来 (join me) vs 一 / 起来 / 就… (as soon as I get up).
