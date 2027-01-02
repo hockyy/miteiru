@@ -9,6 +9,8 @@
  * The readings follow the Hong Kong Cantonese Corpus and CantoDict. docs/LANGUAGE_GAPS.md says how rows are
  * found and tested (tests/fixtures/language-gaps).
  */
+import {cantoneseReach} from "./cantoneseReach";
+
 type Case = readonly [reading: string, before: RegExp | null, after?: RegExp | null];
 interface Row {cases: readonly Case[]; word?: string}
 
@@ -23,8 +25,6 @@ const gradable = "(?:鬼(?!祟|佬|妹)|撚|柒|屎(?!忽)|濕|滯|啱(?!先)|�
   + "|有(?:心|錢|型|趣|用|禮貌|耐性|才華|氣質|意思|品|勇氣|自信|經驗|人情味|誠意|愛心|火|性格|規律|信心|把握|挑戰性|義氣|家教|福|創意|本事|能力|時間|膽|計|緣|空|感覺)|冇(?:用|禮貌|耐性|良心|品|心|義氣|家教|禮|記性|口齒|膽|創意|信心|誠意|本心|人性|心機)|唔(?:開心|好彩|抵|公平|小心|識做|負責任|舒服|自然|耐煩|方便|識趣|合理|夠(?!喇)|講道理|得閒|錯|好意思|順眼|生性|合作|爭氣|鍾意)"
   + "|精明|精彩|認真|努力|細心|貼心|大膽|孤寒|離譜|誇張|嚴重|複雜|簡單(?!嚟講|啲|來說)|成功|激動|興奮|感動|無聊|無奈|尷尬|恐怖|溫柔|勇敢|堅強|脆弱|敏感|優秀|出色|受歡迎|普通(?!話|人)|特別(?!係)|奇怪|完美|浪漫|專業|有效|吸引"
   + "|頻密|頻繁|誠實|老實|低調|高調|高興|傷心|痛苦|幸福|豐富|先進|落後|細緻|貪心|心急|心痛|肉痛|肉緊|論盡|核突|污糟|乾淨|企理|順利|幸運|黑仔)";
-/** Verbs that reach something: 搵到, 聽到. Behind the others 到 is until or so that. */
-const reaching = "(?<!絕|希|失|渴|盼)(?:想像|睇|見|聽|買|搵|揾|收|遇|撞|影|捉|攞|拎|賺|贏|輸|考|計|估|諗|感覺|感受|影響|幫|學|用|停|阻|接|送|夾|中|打|撳|摸|掂|聞|嗅|望|查|發現|意識|留意|體會|認|配合|識|搭|玩|賣|租|訂|約|請|呃|氹|追|跟|鎖|解決|完成|處理|搶|執|偷|換|借|申請|抽|釣|種|畫|寫|做|食|飲|讀|爭取|負擔|保護|照顧|應付|控制|避|避免|睇得|聽得|逗|吸引|引|救|醫|醫治|殺|刺激|觸|捕|頂|開|泊|拉|爬|跳|瞓|吞|咬|伸|碰|踩|射|踢|識別|分辨|揀|選|捱|賭|猜|答|解|拆|整|修|修理|理解|明|諒解|接受|承受|頂|忍|守|保|攔|擋|撐)";
 
 const rows: Record<string, Row> = {
   // ---- Words of every sentence ----
@@ -34,18 +34,8 @@ const rows: Record<string, Row> = {
     ["gam3", re("(?:冇|唔係|唔好|唔使|使乜|做乜|做咩|點解|點會|邊有|邊度有|未)$"), re("^(?!$|[？！。，喇啦…]|嘅|樣|㗎|多先|講|做)")],
     ["gam3", null, re("^(?:濟|交關|耐以來|多年來)")]
   ], word: "gam2"},
-  到: {cases: [
-    ["dou2", re("(?:見|聽|遇|撞|收|感受|感覺|想像|意識|留意|搵|揾|捉|買)$"), re("^(?!" + count + "{1,3}點|好癲|傻|死|喊|攰)")],
-    ["dou3", null, re("^(?:去|嚟|來|返(?!工)|入去|出去|上去|落去)")],
-    // 冇買到 didn't get round to it. 冇見到 didn't see.
-    ["dou3", re("(?:冇|未)(?!.*(?:見|搵|揾|聽|遇|撞|人|機會))[\\p{Script=Han}]{1,2}$")],
-    ["dou2", re("[^都仲又就但我你佢啲錢哋人間]唔$")],
-    ["dou3", null, re("^(?:時(?:候)?|而家|依家|家下|今日|今晚|今年|今時|聽日|尋日|琴日|夜晚|晚上|夜深|朝早|天光|收工|放工|落班|下班|放學|收檔|散場|完場|開學|畢業|退休|黑|最後|最尾|尾|底|屋企|公司|學校|呢度|呢頭|嗰度|邊度|邊(?!個)|樓下|門口|街|機場|香港|站|" + count + "{1,4}(?:點|月|號|年|日|歲|樓|度|時|[。，]|$)|第" + count + ")")],
-    ["dou3", null, re("^(?:死(?!者)|喊|傻|暈|攰|飽|醉|癲|嘔|爆|爛|咁|極|一(?:身|頭|面|額|地|肚|塌糊塗|舊雲)|最(?!後|尾)|半(?!日|年|個|價)|公元|七彩|飛起|出汁|盡|成|人哋|個個|連|冇(?!乜)|天(?!氣|使)|滿|乾|溶|笑(?!話|容)|嚇(?!人)|好(?!多|嘢|似|消息|朋友|友)|不得了|離晒|瞓着|瞓著|企|痺|腳軟|眼(?!鏡)|頭(?!髮)|面紅|" + person + "(?:都|想|唔|冇|好|個|喊|嬲|驚|以為|即刻|忍|要|嚇|頭|瞓|死|飽|嘔|醉|成))")],
-    ["dou2", re(reaching + "(?:得)?$")],
-    ["dou2", re("[做得見]$"), re("^" + end)],
-    ["dou2", re("唔[\\p{Script=Han}]{1,2}$"), re("^" + end)]
-  ], word: "dou3"},
+  // What 到 means behind a verb is decided in cantoneseReach.ts. What is left arrives: 去到, 車到喇.
+  到: {cases: [], word: "dou3"},
   行: {cases: [
     ["hong4", re("(?:第" + count + "+|[呢嗰每]|(?<![一左右呢嗰上下前後入出])邊|打|排成|" + count + ")$"), re("^(?!先|去|轉|得|到|咗|緊|過|街|山|路|開|埋|入|出|返|落|上|快|慢|完|唔|經|人)")],
     ["hong4", null, re("^(?:距|數|列|頭|業|家|情|規)")], ["hang4", re("餞$")]
@@ -305,17 +295,19 @@ const choose = (row: Row, line: readonly string[], at: number, length: number) =
 };
 
 /**
- * The reading of a word of a line, by where it starts. Single characters are looked up in the table, and so is the
- * 到 that ends 睇到 or 做到, which the word lists can't tell apart. `listed` is the reading the word lists give.
- * Undefined when there is nothing to change.
+ * The reading of a word of a line, by where it starts. Single characters are looked up in the table. The 到 that
+ * ends 睇到 or 做到 follows its use (cantoneseReach.ts), which the word lists can't tell. `listed` is the reading
+ * the word lists give and `next` the word behind. Undefined when there is nothing to change.
  */
-export const cantonesePolyphone = (word: string, line: readonly string[], at: number, listed: () => string): string | undefined => {
+export const cantonesePolyphone = (word: string, line: readonly string[], at: number, listed: () => string, next?: {origin: string; part?: string}): string | undefined => {
   const char = word === "著" ? "着" : word === "舖" ? "鋪" : word;
   if (Object.hasOwn(rows, char)) return choose(rows[char], line, at, 1);
   if (Object.hasOwn(words, word)) return choose(words[word], line, at, Array.from(word).length);
   if (!/^\p{Script=Han}到$/u.test(word)) return;
   const reading = listed();
   if (!/ dou[23]$/.test(reading)) return;
-  const tone = choose(rows.到, line, at + Array.from(word).length - 1, 1);
-  return tone === reading.slice(-4) ? undefined : reading.slice(0, -4) + tone;
+  const {before, after} = clauseAround(line, at + 1, at + 2);
+  const use = cantoneseReach(before, after, next);
+  const tone = use === "result" ? "dou2" : "dou3";
+  return !use || reading.endsWith(tone) ? undefined : reading.slice(0, -4) + tone;
 };
