@@ -421,12 +421,29 @@ const checkMkv = async () => {
 };
 
 /**
+ * Waits until this window draws. macOS gives a window nobody can see no frames, and then no observer reports
+ * anything: one behind another, or on a build machine whose display sleeps (#215). Asking for the front helps.
+ */
+const waitForFrames = async () => {
+  const started = Date.now();
+  const page = getCurrentWebviewWindow();
+  for (let asked = 0; asked < 6; asked++) {
+    const frames = new Promise<boolean>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+    if (await Promise.race([frames, sleep(5000).then(() => false)])) return {ms: Date.now() - started, askedForFront: asked};
+    await page.unminimize().catch(() => undefined);
+    await page.setFocus().catch(() => undefined);
+  }
+  throw new Error(`the window drew no frame in ${Date.now() - started} ms (${document.visibilityState}, ${document.hasFocus() ? "focused" : "not focused"})`);
+};
+
+/**
  * The My words panel adds cards when a sentinel at either end comes within VOCAB_EDGE_MARGIN of its
  * visible area, and holds its view by hand when cards change above it (vocabScroll.ts), since the
  * macOS and Linux webviews have no CSS scroll anchoring. This checks both with the panel's own helper
  * and margin, and records whether this engine anchors by itself.
  */
 const checkScrollWindow = async () => {
+  const frames = await waitForFrames();
   const CARD_PX = 50;
   const VIEW_PX = 400;
   const container = document.createElement('div');
@@ -487,7 +504,7 @@ const checkScrollWindow = async () => {
     if (offAfterAdding >= 1 || offAfterDropping >= 1) {
       throw new Error(`the view moved ${offAfterAdding} px after cards were added and ${offAfterDropping} px after they were dropped`);
     }
-    return {edgeObserver: 'near fires, far does not', nativeAnchoring, movedWithoutHoldingPx: movedPx, heldWithinPx: Math.max(offAfterAdding, offAfterDropping)};
+    return {edgeObserver: 'near fires, far does not', frames, nativeAnchoring, movedWithoutHoldingPx: movedPx, heldWithinPx: Math.max(offAfterAdding, offAfterDropping)};
   } finally {
     container.remove();
   }
@@ -689,7 +706,7 @@ export const runSmokeTest = async (outPath: string, userData: string, platform: 
   }), 45000);
 
   await step('mkv', () => checkMkv(), 15000);
-  await step('scrollWindow', () => checkScrollWindow(), 10000);
+  await step('scrollWindow', () => checkScrollWindow(), 45000);
   await step('aiStream', () => checkAiStream(), 20000);
   await step('languages', () => checkLanguages(), 180000);
   await step('englishSubtitles', async () => {

@@ -14,6 +14,8 @@ else
   "$app_binary" &
 fi
 app=$!
+# A window on a sleeping display draws no frames, so nothing on the page would be observed (#215).
+if [ "$(uname)" = "Darwin" ]; then caffeinate -dimsu -w "$app" & fi
 shoot() {
   if [ "$(uname)" = "Darwin" ]; then screencapture -x "$1" || true; else import -window root "$1" || true; fi
 }
