@@ -1,7 +1,7 @@
 import {cantonesePhrases} from "../dictionary/learnerPhrases";
 import {cantoneseHints} from "../dictionary/studyPacks";
 import {asUsual} from "./cantoneseSpelling";
-import {undoubled} from "./doubledWords";
+import {cantoneseReach} from "./cantoneseReach";
 
 // Some short words change sense or tone with a neighbour. Keep the words
 // separately selectable, and send only a bounded sense key to the gloss cache.
@@ -488,11 +488,11 @@ const tentative = new Set([
   "估", "試試", "感受", "開", "留意", "撳", "討論", "研究", "比較", "考慮", "想像", "想問",
   "坐", "行", "散", "抹", "教", "避", "執", "抖", "吹", "摸", "了解", "確認", "放鬆", "測試", "觀察", "享受", "體驗"
 ]);
-const resultVerbs = new Set(["攞", "搵", "聽", "睇", "諗", "估", "贏", "做", "入", "見", "講", "買", "拎", "執", "記", "追", "接", "學", "識", "抽", "玩", "過", "影"]);
 // With 得 or 唔 these verbs take a potential complement (食唔到).
 // Without it, 到 may still introduce a time or destination (食到六點).
 const potentialVerbs = new Set([
-  ...resultVerbs, "登入", "登出", "註冊", "下載", "上載", "安裝", "叉", "充", "返", "去", "嚟", "行", "走", "上", "落", "坐", "企", "瞓", "開", "閂", "帶", "打",
+  "攞", "搵", "聽", "睇", "諗", "估", "贏", "做", "入", "見", "講", "買", "拎", "執", "記", "追", "接", "學", "識", "抽", "玩", "過", "影",
+  "登入", "登出", "註冊", "下載", "上載", "安裝", "叉", "充", "返", "去", "嚟", "行", "走", "上", "落", "坐", "企", "瞓", "開", "閂", "帶", "打",
   "食", "飲", "答", "讀", "寫", "傳", "用", "換", "整", "裝", "揀", "約", "訂", "借", "收", "寄",
   "等", "趕", "捉", "掂", "避", "出", "揸", "畫", "嚇", "射", "兜", "車", "幫", "請", "救", "搶", "唱", "跑", "抬", "彈", "執"
 ]);
@@ -714,21 +714,6 @@ function clothingUse(tokens: readonly {origin: string}[], i: number): Variant | 
       && clothing.test(tokens[i + 2]?.origin ?? "")) || (next === "唔" && tokens[i + 2]?.origin === "落")) {
     return alt ? "wearAlt" : "wear";
   }
-}
-
-function resultUse(word: string, prev: string, next: string, after: string, before: string): Variant | undefined {
-  const doing = word === "做到";
-  const physical = /^(?:痕|痛|肚痛|頭痛|暈|肚餓|眼瞓|熱|攰|冷|凍|驚|咳|辣|臭|焗|嘈)$/.test(prev);
-  if (doing || physical || resultVerbs.has(prev) || /^(打|印|煮|整|行|傾|睇戲|食|飲|等|坐|笑|喊|瞓|跑|忙|返工|唱|嚇|嬲|寫|留|聽歌|滴)$/.test(prev)) {
-    if (clockTime(next, after) || untilTime.test(next) || (numeral.test(next) && /^(月|號|年|歲)/.test(after))
-        || (prev === "瞓" && next === "自然" && after === "醒") || next === "一半") return doing ? "workTo" : "until";
-    if (/^(好|咁|太|成個|成身|成地|連|幾乎|差啲|冇晒|唔想|想嘔|瞓唔着|傻|死|喊|攰|飽|半|天花龍鳳|七彩|飛起|出汁)$/.test(next)
-        || (next === "成" && /^(身|地|晚|個人)$/.test(after)) || undoubled(next)) return doing ? "workSo" : "extent";
-    if (physical && /^(?:我|你|佢|人哋|大家|隻手|隻腳|個人)?(?:唔|瞓|企|郁|行|頂|想|冇|打冷|發抖|震|流|食|講|醒|開唔|做唔|出晒|睜|擘|標)/.test(next + after)) return "extent";
-  }
-  if (doing) return "manage";
-  if (prev === "唔" && before === "得") return "result";
-  if (resultVerbs.has(prev) || ((prev === "唔" || prev === "得") && potentialVerbs.has(before))) return "result";
 }
 
 // Both halves of a separated idiom should agree, even when an aspect
@@ -1933,8 +1918,13 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       }
       break;
     case "到":
-    case "做到":
-      return resultUse(word, previous, next, tokens[index + 2]?.origin ?? "", beforePrevious);
+    case "做到": {
+      const {left, right} = nearbyClause(tokens, index, 6, 6);
+      const doing = word === "做到";
+      const use = cantoneseReach(doing ? left + "做" : left, right, tokens[index + 1]);
+      if (!doing) return use === "not" ? undefined : use;
+      return use === "until" ? "workTo" : use === "extent" ? "workSo" : "manage";
+    }
     case "住":
       if (previous === "mon" || previous === "勾") return "hold";
       if (previous === "食" && next === "花生") return "hold";
