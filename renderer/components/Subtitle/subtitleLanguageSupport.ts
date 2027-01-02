@@ -106,6 +106,9 @@ const subtitleLanguageSupportByLang: Record<string, SubtitleLanguageSupport> = {
 
 export const getSubtitleLanguageSupport = (language: string) => subtitleLanguageSupportByLang[language];
 
+/** Whether a word is saved as Learning or Known, by the class its level gives it. */
+export const hasLevel = (word: string, getLearningStateClass?: (word: string) => string) => /^state[12]$/.test(getLearningStateClass?.(word) ?? "");
+
 export const isLearningSubtitleLanguage = (language: string) => Boolean(getSubtitleLanguageSupport(language));
 
 // Glosses already fetched during one subtitle's processing, by target and reading.

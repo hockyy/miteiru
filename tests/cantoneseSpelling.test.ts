@@ -11,7 +11,8 @@ test("characters typed for their sound are read as the usual ones", () => {
     ["我宜家好忙", "我而家好忙"], ["送比你", "送畀你"], ["我比佢激死", "我畀佢激死"], ["笑哂", "笑晒"], ["好靚噶", "好靚㗎"], ["幾多錢架", "幾多錢㗎"],
     ["訓唔著", "瞓唔著"], ["吾該", "唔該"], ["唔洗驚", "唔使驚"], ["呢d野", "呢啲嘢"], ["D人好煩", "啲人好煩"],
     ["够鐘翻工", "夠鐘返工"], ["搵翻部電話", "搵返部電話"], ["傾計傾到好夜", "傾偈傾到好夜"], ["買優惠劵", "買優惠券"], ["食叉燒飽", "食叉燒包"],
-    ["我噶書", "我嘅書"], ["好食嘎", "好食㗎"], ["真係咖", "真係㗎"], ["記得帶遮啵", "記得帶遮噃"], ["食左腰果", "食咗腰果"]
+    ["我噶書", "我嘅書"], ["好食嘎", "好食㗎"], ["真係咖", "真係㗎"], ["記得帶遮啵", "記得帶遮噃"], ["食左腰果", "食咗腰果"],
+    ["買左道具", "買咗道具"], ["去左路環", "去咗路環"]
   ]) assert.equal(usualCantonese(typed), usual);
 });
 
@@ -42,8 +43,8 @@ test("the learner's own words keep the characters they were entered with", () =>
 });
 
 test("another script or form is the same word, and a character typed for its sound isn't", () => {
-  for (const [typed, usual] of [["边度", "邊度"], ["够", "夠"], ["説", "說"]]) assert.ok(sameWord(typed, usual), typed);
-  for (const [typed, usual] of [["左", "咗"], ["架", "㗎"], ["食左", "食咗"], ["翻工", "返工"], ["食", "食嘢"]]) assert.ok(!sameWord(typed, usual), typed);
+  for (const [typed, usual] of [["边度", "邊度"], ["够", "夠"], ["説", "說"], ["关系", "關係"], ["没关系", "沒關係"], ["联系", "聯繫"]]) assert.ok(sameWord(typed, usual), typed);
+  for (const [typed, usual] of [["左", "咗"], ["系", "係"], ["架", "㗎"], ["食左", "食咗"], ["翻工", "返工"], ["食", "食嘢"]]) assert.ok(!sameWord(typed, usual), typed);
 });
 
 test("what a word does in its line goes by the usual spelling", () => {

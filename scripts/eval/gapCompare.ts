@@ -64,10 +64,14 @@ export interface Change {
   example: string;
 }
 
-/** Each row with the characters of the line it stands for. */
-const placed = <Row extends readonly [string, ...string[]]>(rows: readonly Row[]) => {
+/** Each row with the characters of the line it stands for. Vietnamese tokens leave out the spaces between words, and may be in lower case. */
+const placed = <Row extends readonly [string, ...string[]]>(text: string, rows: readonly Row[]) => {
+  const line = text.toLowerCase();
   let at = 0;
-  return new Map(rows.map((row) => [`${at} ${at += row[0].length}`, row] as const));
+  return new Map(rows.map((row) => {
+    const start = Math.max(at, line.indexOf(row[0].toLowerCase(), at));
+    return [`${start} ${at = start + row[0].length}`, row] as const;
+  }));
 };
 const ends = (rows: Map<string, unknown>) => [...rows.keys()].map((place) => Number(place.split(" ")[1]));
 
@@ -84,7 +88,7 @@ export const buildChanges = (before: readonly SeenLine[], after: readonly SeenLi
     const was = known.get(line.text);
     if (!was) continue;
     const column = aspect === "meaning" ? 2 : 1;
-    const [old, now] = aspect === "hint" ? [placed(was.hints), placed(line.hints)] : [placed(was.words), placed(line.words)];
+    const [old, now] = aspect === "hint" ? [placed(line.text, was.hints), placed(line.text, line.hints)] : [placed(line.text, was.words), placed(line.text, line.words)];
     if (aspect !== "cut") {
       for (const [place, row] of now) {
         const [start, end] = place.split(" ").map(Number), previous = old.get(place);

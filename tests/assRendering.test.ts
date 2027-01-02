@@ -81,6 +81,12 @@ test("a primary word split across ASS runs has one hit target and normal lookup,
   assert.equal(renderToStaticMarkup(React.createElement("div", {}, children)).replace(/<[^>]+>/g, ""), event.text);
   assert.equal(assWords("音楽", content, "ja")[0].lookup, "音楽");
   assert.equal(assWords("你好", [{origin: "你好", pinyin: "nǐ hǎo", basicForm: "other"}], "zh-CN")[0].lookup, "你好");
+  // 边度 was saved in simplified characters, so a right click changes that word.
+  const changed: string[] = [];
+  const where = assText({...event, text: "边度", runs: [{...event.runs[0], text: "边度"}]}, 360, "yue", [{origin: "边度", basicForm: "邊度", jyutping: "bin1 dou6"}],
+    {setMeaning() {}, changeLearningState: (text) => { changed.push(text); }, getLearningStateClass: (text) => text === "边度" ? "state2" : "state0"});
+  (React.Children.toArray(where.children)[0] as React.ReactElement<any>).props.onContextMenu({preventDefault() {}});
+  assert.deepEqual(changed, ["边度"]);
   // 左 typed for 咗 opens 咗.
   assert.equal(assWords("左", [{origin: "左", jyutping: "zo2", basicForm: "咗"}], "yue")[0].lookup, "咗");
 });

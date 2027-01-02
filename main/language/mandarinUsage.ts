@@ -100,7 +100,15 @@ const heads = /(?:[县縣市省区區局处處科校院所站队隊班团團营�
 const clauseBefore = (tokens: readonly Word[], index: number) =>
   tokens.slice(Math.max(0, index - 8), index).map(t => t.origin).join("").split(/[。！？，；!?,;]/).at(-1) ?? "";
 const handsOn = /(?:[寄借写寫送发發买買卖賣还還传傳递遞教分倒付赔賠投献獻嫁租捐转轉颁頒赐賜输輸留交带帶拿讲講说說让讓]|介[绍紹]|推[荐薦])了?$/;
-const givesTo = (lead: string) => /[寄借写寫送发發买買卖賣还還传傳递遞教倒付赔賠献獻租捐做让讓打][了过過]?(?:.{1,8})$/.test(lead) && !/[把将將]/.test(lead);
+const transfer = /^(?:[寄借写寫送发發买買卖賣還还传傳递遞教倒付赔賠献獻租捐做打][了过過]?|[写寫寄]信|打[电電][话話]|[发發](?:短信|消息|信息|[邮郵]件|微信|[红紅]包|[语語]音)|[买買][单單菜花票]|[借还還付寄花捐][钱錢]|送[礼禮花]|[发發]送|[邮郵]寄|提供|[赠贈]送|捐款|做[饭飯菜]|[让讓][座位路]|倒[水茶酒])$/;
+/** 借书给我 and 写信给他 have the verb in front. 写完作业给你一本书 is done with it. */
+const givesTo = (tokens: readonly Word[], index: number) => {
+  for (let at = index - 1; at >= 0 && at >= index - 9 && !/^[\p{P}\s]/u.test(tokens[at].origin); at--) {
+    if (/^[把将將]$/.test(tokens[at].origin)) return false;
+    if (transfer.test(tokens[at].origin)) return !/^(?:完|好|[开開]|算)$/.test(tokens[at + 1]?.origin ?? "") && !tokens.slice(Math.max(0, at - 5), at).some(({origin}) => /^[把将將]$/.test(origin));
+  }
+  return false;
+};
 
 function isClassifier(word: string, previous: string, next: string) {
   if (!classifier.test(word)) return false;
@@ -609,7 +617,7 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
     case "给": case "給":
       // Handing something over: 给我一杯水, 给了他三本书, 把书给我. Otherwise it is "for" or "to" somebody.
       // 借书给我 and 介绍给他 say whom the verb before is for. 把杯子给我 hands it over.
-      if (handsOn.test(previous) || givesTo(clauseBefore(tokens, index))) break;
+      if (handsOn.test(previous) || givesTo(tokens, index)) break;
       if (/^[了过過]$/.test(next)) return "give";
       if (pronoun.test(next) && (/^(?:[一二两兩三四五六七八九十几幾半多]|[这這那][个個些本张張]?|[点點些]|[个個])/u.test(after) || !after || /^[\p{P}了吧啊呀嘛]/u.test(after))) return "give";
       // 给你做饭 is for you. 给你看 and 给你打电话 reach you.
@@ -801,6 +809,11 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       // 把他当朋友 / 拿它当礼物 use dàng. 他当老师 uses dāng.
       if (/^(?:把|拿)$/.test(tokens[index - 2]?.origin ?? "") && previous && !/[\p{P}\s]/u.test(previous)
           && next && !/[\p{P}\s]/u.test(next)) return "treat";
+      // 当我没说 and 我当他是朋友 take somebody for something.
+      if (pronoun.test(next) && /^(?:[没沒](?!有)|不?是|傻|死|空[气氣]|透明)/.test(after) || /(?:[把拿]|[將将](?![来來要会會])).{1,10}$/.test(clauseBefore(tokens, index))) return "as";
+      // 当我们到家时 says when. 我当班长的时候 is about being one.
+      if ((!previous || /^(?:每|正|而|但|但是|可是|所以|因[为為]|就|[\p{P}\s]+)$/u.test(previous))
+          && /(?:[时時]|[时時]候|之[后後]|[后後])(?:$|[我你您他她它就都才]|大家|[会會])/.test(tokens.slice(index + 1, index + 16).map(t => t.origin).join("").split(/[，。！？,!?]/)[0])) return "when";
       break;
     case "处": case "處":
       if (quantity.test(previous)) return "place";
@@ -1167,13 +1180,6 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
           && !/^(?:刺|胡子|[鬍胡][须鬚]|毛|草|痘|角|牙|[叶葉]|翅膀|尾巴|[虫蟲]|霉|肉|在|[什甚][么麼])/.test(next)) return "long";
       if (/^(?:名字|[头頭][发髮]|裙子|[裤褲]子|袖子|路|[队隊]伍|[时時][间間])$/.test(previous) && /^(?:[吗嗎]|不|了|[点點]|一些)$/.test(next)) return "long";
       break;
-    case "当": case "當": {
-      // 当我们到家时 says when. 当我没说 and 把他当朋友 take somebody for something.
-      if (/^(?:[没沒](?!有)|不?是|傻|死|空[气氣]|透明)/.test(after) && pronoun.test(next) || /[把拿將将].{1,10}$/.test(clauseBefore(tokens, index))) return "as";
-      const right = tokens.slice(index + 1, index + 14).map(t => t.origin).join("").split(/[，。！？,!?]/)[0];
-      if (/(?:[时時]|[时時]候|之[后後]|[后後])$/.test(right)) return "when";
-      break;
-    }
     case "信":
       if (/^(?:什[么麼]|哪[个個])$/.test(next) && tokens[index + 2]?.origin === "教") return "faith";
       if (pronoun.test(next) || /^(?:不|别|別|真|敢|[没沒]|[还還]|都|肯定|[会會])$/.test(previous)
@@ -1534,8 +1540,12 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if (previous && /^(?:[吃喝試试看聽听說说講讲做見见来來去玩住問问用輸输贏赢骑騎提遇查讀读學学買买坐當当聊数數]|[迟遲]到|答[应應]|回答|[认認][识識]|[没沒]用)$/.test(previous)
           && !/^(?:[万萬亿億]|去|[来來]|[头頭]|[关關]|一半|[几幾]分[钟鐘]|[几幾]秒)/.test(next)) return "experience";
       // 联系过了, 没想过会赢. But 躲过一劫 and 穿过马路 get past something.
-      if (/^v/.test(tokens[index - 1]?.part ?? "") && !/^(?:[躲穿跑走飞飛跳越渡驶駛逃掠绕繞闪閃挺熬撑撐混瞒瞞骗騙胜勝超错錯路经經翻跨爬度滑划闯闖流透难難想要会會能可]|煎熬|可以|必[须須])$/.test(previous)
-          || /^(?:游|想|爬|住|上|下|演|唱|拍|画|畫|养養|教|修|打[开開])$/.test(previous) && !/^(?:[头頭]|去|[来來]|了[头頭])/.test(next)) return "experience";
+      if (previous === "回" && /^(?:[头頭神身味]|[来來])/.test(next)) break;
+      if (/^v/.test(tokens[index - 1]?.part ?? "") && !/^(?:[躲穿跑走飞飛跳越渡驶駛逃掠绕繞闪閃挺熬撑撐混瞒瞞骗騙胜勝超错錯路经經翻跨爬度滑划闯闖流透难難想要会會能可吹飘飄递遞推端挤擠瞥扫掃擦拂淌漂驰馳冲衝踏踩迈邁攀滚滾溜横橫涉兜拐接抓抢搶夺奪扭背挨避游]|煎熬|可以|必[须須])$/.test(previous)
+          || /^(?:想|住|上|下|演|唱|拍|画|畫|[养養]|教|修|打[开開])$/.test(previous) && !/^(?:[头頭]|去|[来來]|了[头頭])/.test(next)
+          // 回过国 has been there. 回过头 turns round.
+          // 爬过长城 and 游过泳 are done once. 爬过围墙 gets over it.
+          || /^[爬游]$/.test(previous) && (!next || /^(?:[\p{P}\s]|[了的吗嗎吧啊呢]|泳|山|.{1,2}山|[长長]城|[楼樓]梯|[几幾一两兩三]次)/u.test(next))) return "experience";
       break;
     }
     case "着": case "著": {

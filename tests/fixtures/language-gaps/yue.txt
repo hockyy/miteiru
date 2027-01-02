@@ -1386,3 +1386,26 @@ BB 喊 咗 成 晚 | haam3 zo2 seng4 maan5
 呢 份 工 會 好 忙 | nei1/ni1 fan6 gung1 wui5 hou2 mong4
 架 車 停 正 門口 | gaa3 ce1 ting4 zeng3 mun4 hau2
 個 行李 架 好 高 | go3 hang4 lei5 gaa2 hou2 gou1
+# What a second look found: rules that reached one word too far
+努力 下 啦 | nou5 lik6 haa5 laa1
+支持 下 香港 隊 啦 | zi1 ci4 haa5 hoeng1 gong2 deoi2 laa1
+我 要 安排 下 時間 | ngo5 jiu3 on1 paai4 haa5 si4 gaan3
+喺 大家 支持 下 成功 | hai2 daai6 gaa1 zi1 ci4 haa6 sing4 gung1
+佢 喺 大學 睇 咗 樓 | keoi5 hai2 daai6 hok6 tai2 zo2 lau2
+用 卡 畀 錢 | jung6 kaat1 bei2 cin2
+我 冇 帶 卡 | ngo5 mou5 daai3 kaat1
+佢 想 學 卡達山 文 | keoi5 soeng2 hok6 kaa1 daat6 saan1 man4
+啲 餸 都 正 | di1 sung3 dou1 zeng3
+佢 唱歌 超級 正 | keoi5 coeng3 go1 ciu1 kap1 zeng3
+飲 完 茶 食 粒 糖 | jam2 jyun4 caa4 sik6 nap1 tong2
+牛油 、 麵粉 、 糖 | ngau4 jau4 min6 fan2 tong4
+當 我 流 㗎 | dong3 ngo5 lau4 gaa3
+當 你 老婆 咩 | dong3 nei5 lou5 po4 me1
+當 你 返到 屋企 ， 記得 食 藥 | dong1 nei5 faan1 dou3 uk1 kei2 gei3 dak1 sik6 joek6
+陳 太 晚上 唔 出街 | can4 taai2 maan5 soeng6 m4 ceot1 gaai1
+買 左 道具 | maai5 zo2 dou6 geoi6
+佢 去 左 路環 | keoi5 heoi3 zo2 lou6 waan4
+當 個 組織 嘅 活動 開始 影響 附近 嘅 居民 | dong1 go3 zou2 zik1 ge3 wut6 dung6 hoi1 ci2 jing2 hoeng2 fu6 gan6 ge3 geoi1 man4
+當 我 老婆 病 咗 ， 我 要 煮飯 | dong1 ngo5 lou5 po4 beng6/bing6 zo2 ngo5 jiu3 zyu2 faan6
+當 食 咗 餐 好 嘅 啦 | dong3 sik6 zo2 caan1 hou2 ge3 laa1
+邪 不能 勝 正 | ce4 bat1 nang4 sing3 zing3
