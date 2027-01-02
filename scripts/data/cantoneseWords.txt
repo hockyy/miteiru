@@ -1,5 +1,5 @@
 # Words Miteiru's Cantonese tokenizer should keep whole although its list cuts them apart or lacks them, and
-# with a - in front words it should cut although the list has them. Every word to keep has to be in CantoDict.
+# with a - in front words it should cut although the list has them. Every word to keep has to be in a dictionary.
 # After a change run scripts/data/buildCantoneseList.ts.
 
 # Common words with a character that also works alone
