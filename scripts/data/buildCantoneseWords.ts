@@ -34,7 +34,14 @@ const spoken: Record<string, string> = {
   玩樂: "waan4 lok6", 學長: "hok6 zoeng2", 叱咤: "cik1 zaa3", 慢慢行: "maan6 maan2 haang4", 彩蛋: "coi2 daan2", 吃飯: "hek3 faan6", 家婆: "gaa1 po2",
   知識產權: "zi1 sik1 caan2 kyun4", 知識份子: "zi1 sik1 fan6 zi2", 知識分子: "zi1 sik1 fan6 zi2",
   孤零零: "gu1 ling4 ling4", 一刻: "jat1 hak1", 此刻: "ci2 hak1",
-  上邊: "soeng6 bin6", 下邊: "haa6 bin6", 出面: "ceot1 min6", 慢慢嚟: "maan6 maan2 lai4", 慢慢: "maan6 maan2"
+  上邊: "soeng6 bin6", 下邊: "haa6 bin6", 出面: "ceot1 min6", 慢慢嚟: "maan6 maan2 lai4", 慢慢: "maan6 maan2",
+  // CantoDict has two readings, and Rime agrees with the one most people use.
+  行星: "hang4 sing1", 行會: "hang4 wui2", 聽晚: "ting1 maan5", 聽從: "ting1 cung4", 聽取: "ting1 ceoi2", 駭人聽聞: "haai5 jan4 ting3 man4", 昨日: "zok6 jat6", 昨天: "zok6 tin1",
+  幹勁: "gon3 ging6", 起勁: "hei2 ging6", 倒退: "dou3 teoi3", 分散: "fan1 saan3", 濫用: "laam6 jung6",
+  模擬: "mou4 ji5", 實踐: "sat6 cin5", 蓬勃: "pung4 but6", 大使: "daai6 si3", 大使館: "daai6 si3 gun2", 成千上萬: "sing4 cin1 soeng5 maan6", 名牌: "ming4 paai4", 精靈: "zing1 ling4",
+  摩洛哥: "mo1 lok3 go1", 氣泡: "hei3 pou5", 灰燼: "fui1 zeon6", 狹窄: "haap6 zaak3", 敏捷: "man5 zit6", 回饋: "wui4 gwai6", 渲染: "syun3 jim5", 嚮往: "hoeng3 wong5", 芫茜: "jyun4 sai1",
+  相稱: "soeng1 cing3", 目不暇給: "muk6 bat1 haa6 kap1", 疼愛: "tang4 oi3", 交錯: "gaau1 cok3", 嗚咽: "wu1 jit3", 飛簷走壁: "fei1 sim4 zau2 bik1", 隔籬鄰舍: "gaak3 lei4 leon4 se5", 班戟: "baan1 kik1",
+  叔父: "suk1 fu6"
 };
 
 /** 都會 is two words as often as one (main/language/cantoneseUsage.ts decides), and 利是 is heard as lai6 si6. */

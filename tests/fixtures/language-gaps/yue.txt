@@ -859,3 +859,118 @@ wifi 又 斷 線 | jau6 tyun5 sin3
 抽 到 隻 新 角色 | cau1 dou2 zek3 san1 gok3 sik1
 今期 流行 | gam1 kei4 lau4 hang4
 早抖 | zou2 tau2
+# A common word loses no character to a rarer one: 買/手信, 車/死火
+佢 識 講 法文 同 日文 | keoi5 sik1 gong2 faat3 man2/man4 tung4 jat6 man2/man4
+太陽系 有 幾多 粒 行星 | taai3 joeng4 hai6 jau5 gei2 do1 nap1/lap1 hang4 sing1
+佢 打 散工 | keoi5 daa2 saan2 gung1
+南乳 豬手 | naam4 jyu5 zyu1 sau2
+食 煙肉 做 早餐 | sik6 jin1 juk6 zou6 zou2 caan1
+一日 食 兩 餐 | jat1 jat6 sik6 loeng5 caan1
+唔使 用 刀 | m4 sai2 jung6 dou1
+# 泡 to steep and a bubble, 調 to set and to swap
+泡 杯 茶 俾 你 | paau3 bui1 caa4 bei2 nei5 | 泡=steep
+啤酒 好多 泡 | be1 zau2 hou2 do1 pou5 | 泡=bubble
+調 個 鬧鐘 | tiu4 go3 naau6 zung1
+我哋 調 位 坐 | ngo5 dei6 diu6 wai2 co5
+# Batch 8, 101 sentences, 6 wrong on the first run
+今朝 落 大 雨 | gam1 ziu1 lok6 daai6 jyu5
+架車 死火 咗 | gaa3 ce1 sei2 fo2 zo2
+要 叫 拖車 | jiu3 giu3 to1 ce1
+條 路 塞 到 郁 都 郁 唔 到 | tiu4 lou6 sak1 dou3 juk1 dou1 juk1 m4 dou2
+我 改 搭 地鐵 | ngo5 goi2 daap3 dei6 tit3
+月台 逼 滿 人 | jyut6 toi4 bik1 mun5 jan4
+有人 打尖 | jau5 jan4 daa2 zim1
+你 排 後 啲 啦 | nei5 paai4 hau6 di1 laa1
+張 八達通 唔 夠 錢 | zoeng1 baat3 daat6 tung1 m4 gau3 cin2
+增值機 喺 嗰 邊 | zang1 zik6 gei1 hai2 go2 bin1/bin6
+返工 第一 日 好 緊張 | faan1 gung1 dai6 jat1 jat6 hou2 gan2 zoeng1
+主管 教 我 用 系統 | zyu2 gun2 gaau3 ngo5 jung6 hai6 tung2
+個 密碼 唔 記得 咗 | go3 mat6 maa5 m4 gei3 dak1 zo2
+開會 開 到 眼瞓 | hoi1 wui2 hoi1 dou3 ngaan5 fan3
+同 客 傾 價錢 | tung4 haak3 king1 gaa3 cin4
+合約 簽 咗 未 ？ | hap6 joek3 cim1 zo2 mei6
+數目 唔 啱 | sou3 muk6 m4 ngaam1
+要 重新 計 過 | jiu3 cung4 san1 gai3 gwo3
+老闆 話 加人工 | lou5 baan2 waa6 gaa1 jan4 gung1
+今年 冇 花紅 | gam1 nin4/nin2 mou5 faa1 hung4
+我 諗 住 轉 工 | ngo5 nam2 zyu6 zyun3 gung1
+寄 咗 十 封 求職信 | gei3 zo2 sap6 fung1 kau4 zik1 seon3
+朋友 結婚 請 飲 | pang4 jau5 git3 fan1 ceng2/cing2 jam2
+做 人情 做 幾多 好 | zou6 jan4 cing4 zou6 gei2 do1 hou2
+著 西裝 好 焗 | zoek3 sai1 zong1 hou2 guk6
+伴娘 着 粉紅色 裙 | bun6 noeng2/noeng4 zoek3 fan2 hung4 sik1 kwan4
+新郎 喊 咗 | san1 long4 haam3 zo2
+食 咗 九 大 簋 | sik6 zo2 gau2 daai6 gwai2
+隻 乳豬 好 脆皮 | zek3 jyu5 zyu1 hou2 ceoi3 pei2/pei4
+抽獎 抽 到 部 風筒 | cau1 zoeng2 cau1 dou2 bou6 fung1 tung2
+間 屋 好 光猛 | gaan1 uk1 hou2 gwong1 maang5
+想 搬 去 大 啲 嘅 單位 | soeng2 bun1 heoi3 daai6 di1 ge3 daan1 wai2
+天花板 漏水 | tin1 faa1 baan2 lau6 seoi2
+搵 師傅 整 水喉 | wan2 si1 fu2 zing2 seoi2 hau4
+油 過 油漆 | jau4 gwo3 jau4 cat1
+買 張 新 梳化 | maai5 zoeng1 san1 so1 faa2
+隻 櫃 好 重 | zek3 gwai6 hou2 cung5
+搬 到 腰 痛 | bun1 dou3 jiu1 tung3
+洗衣機 壞 咗 | sai2 ji1 gei1 waai6 zo2
+啲 衫 未 乾 | di1 saam1 mei6 gon1
+晾 出 去 啦 | long6 ceot1 heoi3 laa1
+倒垃圾 | dou2 laap6 saap3
+掃 完 地 再 拖 地 | sou3 jyun4 dei6 zoi3 to1 dei6/dei2
+個 廁所 好 污糟 | go3 ci3 so2 hou2 wu1 zou1
+曱甴 呀 ！ | gaat6 zaat2/zaat6 aa3
+快啲 打 佢 | faai3 di1 daa2 keoi5
+BB 喊 咗 成 晚 | haam3 zo2 seng4 maan5
+餵 奶 | wai3 naai5
+換 尿片 | wun6 niu6 pin2
+佢 識 行 喇 | keoi5 sik1 haang4 laa3
+個仔 讀 幼稚園 | go3 zai2 duk6 jau3 zi6 jyun2
+要 幫 佢 溫書 | jiu3 bong1 keoi5 wan1 syu1
+默書 攞 一百 分 | mak6/mok6 syu1 lo2 jat1 baak3 fan1
+老師 讚 佢 乖 | lou5 si1 zaan3 keoi5 gwaai1
+開 家長會 | hoi1 gaa1 zoeng2 wui2
+學 彈 琴 | hok6 taan4 kam4
+去 公園 踩單車 | heoi3 gung1 jyun2 caai2 daan1 ce1
+跌 咗 落 地 | dit3 zo2 lok6 dei6
+隻 腳 流 血 | zek3 goek3 lau4 hyut3
+搽 啲 藥膏 | caa4 di1 joek6 gou1
+打 咗 石膏 | daa2 zo2 sek6 gou1
+照 X光 | ziu3 gwong1
+等 報告 | dang2 bou3 gou3
+醫生 話 冇 大礙 | ji1 sang1 waa6 mou5 daai6 ngoi6
+一日 食 三 次 藥 | jat1 jat6 sik6 saam1 ci3 joek6
+戒煙 好 難 | gaai3 jin1 hou2 naan4
+血壓 高 | hyut3 aat3 gou1
+減肥 減 咗 五 磅 | gaam2 fei4 gaam2 zo2 ng5 bong6
+唔好 食 咁 多 糖 | m4 hou2 sik6 gam3 do1 tong4
+今晚 打邊爐 | gam1 maan5 daa2 bin1 lou4
+買 肥牛 同 魚蛋 | maai5 fei4 ngau4 tung4 jyu4 daan2
+個 湯底 好 辣 | go3 tong1 dai2 hou2 laat6
+飲 支 啤酒 | jam2 zi1 be1 zau2
+乾杯 ！ | gon1 bui1
+飲 醉 咗 唔好 揸車 | jam2 zeoi3 zo2 m4 hou2 zaa1 ce1
+嗌 的士 返去 | aai3 dik1 si2 faan1 heoi3
+去 唱K | heoi3 coeng3
+佢 唱 走音 | keoi5 coeng3 zau2 jam1
+合唱 一 首 | hap6 coeng3 jat1 sau2
+場 演唱會 爆滿 | coeng4 jin2 coeng3 wui2 baau3 mun5
+搶 唔 到 飛 | coeng2 m4 dou2 fei1
+睇 直播 | tai2 zik6 bo3
+留言 鬧 人 | lau4 jin4 naau6 jan4
+俾 人 封鎖 咗 | bei2 jan4 fung1 so2 zo2
+開 咗 個 新 谷 | hoi1 zo2 go3 san1 guk1
+改 咗 個 花名 | goi2 zo2 go3 faa1 meng2
+出 post | ceot1
+呢 張 圖 好 好笑 | nei1/ni1 zoeng1 tou4 hou2 hou2 siu3
+笑 到 碌 地 | siu3 dou3 luk1 dei2/dei6
+佢 好 幽默 | keoi5 hou2 jau1 mak6
+去 韓國 玩 | heoi3 hon4 gwok3 waan2
+兌 韓元 | deoi3 hon4 jyun4
+機票 平 咗 | gei1 piu3 peng4 zo2
+過 海關 | gwo3 hoi2 gwaan1
+行李 超 重 | hang4 lei5 ciu1 cung5
+搭 廉航 | daap3 lim4 hong4
+時差 未 調 好 | si4 caa1 mei6 tiu4 hou2
+買 手信 | maai5 sau2 seon3
+滑雪 好 好玩 | waat6 syut3 hou2 hou2 waan2
+跌 到 一身 瘀 | dit3 dou3 jat1 san1 jyu2
+泡 溫泉 | paau3 wan1 cyun4

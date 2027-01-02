@@ -71,15 +71,21 @@ async function main() {
   }
   // The words that only have a meaning from CC-CEDICT: 及其, 新村.
   for (const word of Object.keys(JSON.parse(fs.readFileSync(path.join(root, "main/dictionary/spoken/yueWords.json"), "utf8")))) add(word);
-  const unknown = [...wanted.keys()].filter((word) => !known.has(word) && !shared.has(word));
+  const unknown = [...wanted.keys()].filter((word) => !known.has(word) && !shared.has(word) && !(wanted.get(word) && kept.has(word)));
   if (unknown.length) throw new Error(`No dictionary has these words of cantoneseWords.txt: ${unknown.join(" ")}`);
-  for (const word of wanted.keys()) if (!added.has(word)) add(word);
+  for (const [word, count] of wanted) {
+    if (!added.has(word)) add(word);
+    // A word the list has, with a better count.
+    const entry = kept.get(word);
+    if (entry && count > entry.count && !added.has(word)) added.set(word, {count, tag: entry.tag});
+  }
   // 溫習 is as whole as 温習, and 户口 as 戶口.
   const listed = [...kept.keys(), ...added.keys()].filter((word) => han.test(word) && word.length > 1);
   for (const word of listed) for (const form of otherForms(word)) {
     if (kept.has(form) || added.has(form) || unwanted.has(form) || spoken.has(form)) continue;
     const pieces = cut(form);
-    if (pieces.length > 1) added.set(form, {count: enough(pieces), tag: kept.get(word)?.tag || added.get(word)?.tag || ""});
+    const entry = added.get(word) ?? kept.get(word);
+    if (pieces.length > 1) added.set(form, {count: Math.max(enough(pieces), entry?.count ?? 0), tag: entry?.tag ?? ""});
   }
 
   console.error(`${gone.filter(Boolean).length} of ${rows.length} entries go, ${added.size} words are added`);

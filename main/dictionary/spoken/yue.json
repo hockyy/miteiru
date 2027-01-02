@@ -1091,5 +1091,7 @@
   {"surface": "女主", "reading": "neoi5 zyu2", "hint": "female lead", "meaning": "female lead (of a film, a series or a novel)", "example": "套戲嘅女主好識做戲。"},
   {"surface": "到飛起", "reading": "dou3 fei1 hei2", "hint": "like crazy", "meaning": "like crazy, extremely (after what it describes)", "example": "今日熱到飛起。"},
   {"surface": "愛錫", "reading": "oi3 sek3", "hint": "cherish", "meaning": "to love and take good care of, to cherish", "example": "阿嫲好愛錫個孫。"},
-  {"surface": "冚世界", "reading": "ham6 sai3 gaai3", "hint": "everywhere", "meaning": "everywhere, all over the place", "example": "佢冚世界搵你。"}
+  {"surface": "冚世界", "reading": "ham6 sai3 gaai3", "hint": "everywhere", "meaning": "everywhere, all over the place", "example": "佢冚世界搵你。"},
+  {"surface": "廉航", "reading": "lim4 hong4", "hint": "budget airline", "meaning": "budget airline, low-cost carrier (short for 廉價航空)", "example": "搭廉航去日本平好多。"},
+  {"surface": "泡", "reading": "paau3", "hint": "steep", "meaning": "to steep, to soak (tea, feet, a hot spring); to make (instant noodles)", "example": "我泡杯茶俾你飲。", "additionalReading":true}
 ]

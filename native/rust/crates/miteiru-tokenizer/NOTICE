@@ -259,7 +259,10 @@ words, with counts and tags and without the definitions. scripts/data/buildManda
 the file itself is available under CC BY-SA 4.0.
 
 data/yue-added.txt.gz holds words of CantoDict (https://www.cantonese.sheik.co.uk/), which the Cantonese pack
-already contains, with counts worked out from the pack's word list. scripts/data/buildCantoneseList.ts makes it.
+already contains, with counts worked out from the pack's word list. Some 750 of its words have a count estimated
+from public sentences: Tatoeba (https://tatoeba.org, CC BY 2.0 FR), the Hong Kong Cantonese Corpus
+(https://github.com/fcbond/hkcancor, CC BY) and the Cantonese-Traditional Chinese Parallel Corpus (CC0). No text
+of them is included. scripts/data/buildCantoneseList.ts makes the file.
 
 Japanese word list
 ==================
