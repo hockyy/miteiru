@@ -1099,3 +1099,123 @@ BB 喊 咗 成 晚 | haam3 zo2 seng4 maan5
 佢 射 失 十二碼 | keoi5 se6 sat1 sap6 ji6 maa5
 冠軍 係 邊個 ？ | gun3 gwan1 hai6 bin1 go3
 加油 呀 大家 | gaa1 jau2 aa3 daai6 gaa1
+# Lone characters both dictionaries read otherwise, 卡 for a card and for stuck, 會 behind an event and behind people
+醃 雞翼 | jip3 gai1 jik6
+跨 過 條 河 | kwaa1 gwo3 tiu4 ho4/ho2
+一 張 卡 紙 | jat1 zoeng1 kaat1 zi2
+骨頭 卡 喺 喉嚨 | gwat1 tau4 kaa1 hai2 hau4 lung4
+慶功 會 喺 酒樓 | hing3 gung1 wui2 hai2 zau2 lau4
+業主 會 加租 | jip6 zyu2 wui5 gaa1 zou1
+個 墊 好 軟 | go3 zin2 hou2 jyun5
+# Batch 10, 101 sentences, 3 wrong on the first run
+個 鐘 慢 咗 五 分鐘 | go3 zung1 maan6 zo2 ng5 fan1 zung1
+聽日 幾點 集合 ？ | ting1 jat6 gei2 dim2 zaap6 hap6
+搭 早機 好 辛苦 | daap3 zou2 gei1 hou2 san1 fu2
+酒店 有 早餐 食 | zau2 dim3 jau5 zou2 caan1 sik6
+房間 望 到 海 | fong4 gaan1 mong6 dou2 hoi2
+冷氣 太 細 | laang5 hei3 taai3 sai3
+條 毛巾 有 味 | tiu4 mou4 gan1 jau5 mei6
+前台 話 可以 換 | cin4 toi4 waa6 ho2 ji5 wun6
+今晚 去 夜市 | gam1 maan5 heoi3 je6 si5
+啲 海鮮 好 抵食 | di1 hoi2 sin1 hou2 dai2 sik6
+龍蝦 好 大 隻 | lung4 haa1 hou2 daai6 zek3
+老闆 好 熱情 | lou5 baan2 hou2 jit6 cing4
+講價 講 咗 好 耐 | gong2 gaa3 gong2 zo2 hou2 noi6
+平 咗 一半 | peng4 zo2 jat1 bun3
+買 咗 對 耳環 | maai5 zo2 deoi3 ji5 waan2
+條 頸鏈 好 閃 | tiu4 geng2 lin2 hou2 sim2
+戴 眼鏡 好 焗 | daai3 ngaan5 geng2 hou2 guk6
+隱形眼鏡 跌 咗 | jan2 jing4 ngaan5 geng2 dit3 zo2
+近視 三百 度 | gan6 si6 saam1 baak3 dou6
+去 驗眼 | heoi3 jim6 ngaan5
+蛀牙 要 補 | zyu3 ngaa4 jiu3 bou2
+牙醫 話 要 剝牙 | ngaa4 ji1 waa6 jiu3 mok1 ngaa4
+麻醉藥 過 咗 好 痛 | maa4 zeoi3 joek6 gwo3 zo2 hou2 tung3
+食 粥 好 啲 | sik6 zuk1 hou2 di1
+公司 搬 咗 去 觀塘 | gung1 si1 bun1 zo2 heoi3 gun1 tong4
+新 辦公室 好 細 | san1 baan6 gung1 sat1 hou2 sai3
+部 影印機 卡紙 | bou6 jing2 jan3 gei1 kaa1 zi2
+會議 取消 咗 | wui6 ji5/ji3 ceoi2 siu1 zo2
+改 到 下星期 | goi2 dou3 haa6 sing1 kei4
+客人 投訴 咗 | haak3 jan4 tau4 sou3 zo2
+經理 好 嬲 | ging1 lei5 hou2 nau1
+寫 悔過書 | se2 fui3 gwo3 syu1
+扣 人工 | kau3 jan4 gung1
+佢 遞 咗 辭職信 | keoi5 dai6 zo2 ci4 zik1 seon3
+歡送會 喺 星期五 | fun1 sung3 wui2 hai2 sing1 kei4 ng5
+夾 錢 買 禮物 | gaap3 cin2 maai5 lai5 mat6
+新 同事 好 醒目 | san1 tung4 si6 hou2 sing2 muk6
+佢 打字 好 快 | keoi5 daa2 zi6 hou2 faai3
+個 網站 打 唔 開 | go3 mong5 zaam6 daa2 m4 hoi1
+部 伺服器 死 咗 | bou6 zi6/si6 fuk6 hei3 sei2 zo2
+下載 好 慢 | haa6 zoi3 hou2 maan6
+個 影片 冇 聲 | go3 jing2 pin2 mou5 seng1
+開 大 聲 啲 | hoi1 daai6 seng1 di1
+戴 耳筒 聽 歌 | daai3 ji5 tung2 teng1 go1
+隔籬 裝修 好 嘈 | gaak3 lei4 zong1 sau1 hou2 cou4
+投訴 樓上 漏水 | tau4 sou3 lau4 soeng6 lau6 seoi2
+保安 唔 理 | bou2 on1 m4 lei5
+把 鎖 壞 咗 | baa2 so2 waai6 zo2
+配 條 新 鎖匙 | pui3 tiu4 san1 so2 si4
+忘記 熄 燈 | mong4 gei3 sik1 dang1
+電費 好 貴 | din6 fai3 hou2 gwai3
+交 水費 | gaau1 seoi2 fai3
+收 到 張 告票 | sau1 dou2 zoeng1 gou3 piu3
+超速 駕駛 | ciu1 cuk1 gaa3 sai2
+扣 三 分 | kau3 saam1 fan1
+佢 冇 戴 頭盔 | keoi5 mou5 daai3 tau4 kwai1
+踩單車 過 天橋 | caai2 daan1 ce1 gwo3 tin1 kiu4
+條 河 好 污糟 | tiu4 ho2/ho4 hou2 wu1 zou1
+釣 到 條 大 魚 | diu3 dou2 tiu4 daai6 jyu2
+放生 返 佢 | fong3 saang1/sang1 faan1 keoi5
+海龜 上 咗 岸 | hoi2 gwai1 soeng5 zo2 ngon6
+沙灘 唔准 燒烤 | saa1 taan1 m4 zeon2 siu1 haau1
+雞翼 要 醃 一晚 | gai1 jik6 jiu3 jip3 jat1 maan5
+塗 蜜糖 | tou4 mat6 tong4
+棉花糖 燒 燶 咗 | min4 faa1 tong2 siu1 nung1 zo2
+爐 火 太 猛 | lou4 fo2 taai3 maang5
+俾 煙 熏 到 流 眼水 | bei2 jin1 fan1 dou3 lau4 ngaan5 seoi2
+收拾 乾淨 先 走 | sau1 sap6 gon1 zeng6 sin1 zau2
+垃圾 帶 走 | laap6 saap3 daai3 zau2
+我 細 妹 讀 中三 | ngo5 sai3 mui2 duk6 zung1 saam1
+佢 英文 好 差 | keoi5 jing1 man2 hou2 caa1
+補 數學 | bou2 sou3 hok6
+個 補習 老師 好 靚仔 | go3 bou2 zaap6 lou5 si1 hou2 leng3 zai2
+默書 零 分 | mak6/mok6 syu1 ling4 fan1
+要 見 家長 | jiu3 gin3 gaa1 zoeng2
+罰企 一 堂 | fat6 kei5 jat1 tong4
+同學 傳 紙仔 | tung4 hok6 cyun4 zi2 zai2
+小息 去 小食部 | siu2 sik1 heoi3 siu2 sik6 bou6
+食 魚蛋 飲 維他奶 | sik6 jyu4 daan2 jam2 wai4 taa1 naai5
+放學 打籃球 | fong3 hok6 daa2 laam4 kau4
+扭親 隻 腳 | nau2 can1 zek3 goek3
+搽 藥酒 | caa4 joek6 zau2
+敷 冰 | fu1 bing1
+休息 兩 個 禮拜 | jau1 sik1 loeng5 go3 lai5 baai3
+學校 旅行 去 邊 ？ | hok6 haau6 leoi5 hang4 heoi3 bin1
+去 海洋公園 | heoi3 hoi2 joeng4 gung1 jyun2
+坐 過山車 | co5 gwo3 saan1 ce1
+排 咗 兩 個 鐘頭 | paai4 zo2 loeng5 go3 zung1 tau4
+嚇 到 腳 震 | haak3 dou3 goek3 zan3
+頭暈 想 嘔 | tau4 wan4 soeng2 au2
+睇 海豚 表演 | tai2 hoi2 tyun4 biu2 jin2
+企鵝 好 得意 | kei5 ngo2/ngo4 hou2 dak1 ji3
+買 紀念品 | maai5 gei2 nim6 ban2
+影 大合照 | jing2 daai6 hap6 ziu3
+校巴 走 咗 | haau6 baa1 zau2 zo2
+搭 小巴 返 屋企 | daap3 siu2 baa1 faan1 uk1 kei2
+司機 開 得 好 快 | si1 gei1 hoi1 dak1 hou2 faai3
+有落 ！ | jau5 lok6
+多 啲 休息 | do1 di1 jau1 sik1
+保重 身體 | bou2 zung6 san1 tai2
+遲 啲 再 約 | ci4 di1 zoi3 joek3
+# Endings and parts of longer words: 折射率, 肺活量, 左下方, 正三角形, 名列前茅, and a deposit
+折射 率 好 高 | zit3 se6 leot2 hou2 gou1
+佢 肺 活 量 好 大 | keoi5 fai3 wut6 loeng6 hou2 daai6
+我哋 量 咗 間房 | ngo5 dei6 loeng4 zo2 gaan1 fong2
+喺 左 下 方 | hai2 zo2 haa6 fong1
+正 三角形 | zing3 saam1 gok3 jing4
+重 估 價錢 | cung4 gu2 gaa3 cin4
+你 落 定 未 ？ | nei5 lok6 deng6 mei6
+坐定 啲 | co5 ding6 di1
+改 咗 名 | goi2 zo2 meng2
