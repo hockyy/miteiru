@@ -76,6 +76,30 @@ test('it never stops propagation, so other right-click handlers still run', () =
   } finally { cleanup(); }
 });
 
+test("a Cantonese word typed for its sound opens and saves the usual one, and Shift opens what stands there", () => {
+  const host = new HookHost();
+  const {ChineseSentence} = loadHooks<typeof import('../renderer/components/Subtitle/Sentence')>('renderer/components/Subtitle/Sentence.tsx', host);
+  const opened: string[] = [], changed: string[] = [];
+  const props = (extra: object) => ({
+    origin: '左', basicForm: '咗', separation: [{main: '左', jyutping: 'zo2'}], extraClass: 'subtitle', subtitleStyling: defaultPrimarySubtitleStyling,
+    setMeaning: (text: string) => { opened.push(text); }, changeLearningState: (text: string) => { changed.push(text); }, getLearningStateClass: () => 'state0', ...extra
+  });
+  try {
+    const typed = props({});
+    const button = host.render(() => ChineseSentence(typed));
+    button.props.onClick({shiftKey: false});
+    button.props.onClick({shiftKey: true});
+    button.props.onContextMenu({preventDefault() {}});
+    // 边度 was saved in simplified characters, so that is the form whose level changes.
+    const where = props({origin: '边度', basicForm: '邊度', savedForm: '边度', separation: [{main: '边度', jyutping: 'bin1 dou6'}]});
+    const simplified = host.render(() => ChineseSentence(where));
+    simplified.props.onClick({shiftKey: false});
+    simplified.props.onContextMenu({preventDefault() {}});
+    assert.deepEqual(opened, ['咗', '左', '邊度']);
+    assert.deepEqual(changed, ['咗', '边度']);
+  } finally { host.dispose(); }
+});
+
 for (const language of ['JapaneseSentence', 'ChineseSentence'] as const) {
   test(`${language} still changes the word's learning status once when the app suppresses menus`, () => {
     const host = new HookHost();

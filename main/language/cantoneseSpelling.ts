@@ -19,11 +19,14 @@ const word = "\\p{Script=Han}";
 const always = re("");
 
 const person = "(?:我|你|佢|人|大家)(?:哋|地)?";
+/** What a body has on the left: 左膝, 左前臂, 左腦. 食左腰果 has no such thing. */
+const side = "[大小前後上下]?(?:腿|臂)|腳|眼|耳|膝|膊|肩|胸(?!圍)|腎|腦|肺|心[房室]|臉|額|頰|腮|鼻|腕|踝|掌|拳|髖|乳|腰(?!果)|腹|肘|臀|屁股|睪|卵巢|鎖骨|盆骨|[食中拇]指|無名指|尾指|腳趾";
 
 /** The rules for a character, the first that fits. */
 const spellings: Record<string, Spelling | Spelling[]> = {
-  左: {usual: "咗", before: re(`${word}$`), notBefore: re("(?:向|靠|最|偏|極|轉|喺|係|嘅|在|從|由|右|虛|遼|江|證|旁|豎|一|姓|以|之|往|朝|分|好)$"),
-    notAfter: re("^(?:.右|邊|手|右|面|轉|近|翼|派|側|下角|上角|腳|眼|耳|膠|鄰|傾|撇|撚|擺|軚|方|岸|心房|心室|宗棠|拉|輪|口)")},
+  // 我左膝痛: behind 我 it is the left one.
+  左: {usual: "咗", before: re(`${word}$`), notBefore: re("(?:[我你佢哋人]|向|靠|最|偏|極|轉|喺|係|嘅|在|從|由|右|虛|遼|江|證|旁|豎|一|姓|以|之|往|朝|分|好)$"),
+    notAfter: re(`^(?:.右|邊|手|右|面|轉|近|翼|派|側|[上下][角方]|膠|鄰|傾|撇|撚|擺|軚|方|岸|宗棠|拉|輪|口|線|道|鍵|半[身球]|[前後](?:方|輪|衛|鋒)|閘|路|中場|${side})`)},
   既: {usual: "嘅", before: re(`[${word}A-Za-z0-9]$`), notBefore: re("^$|(?:一|如|無)$"), notAfter: re("^(?:然|定|得|成|往|有|要|可|能|是|又|係|濟|望|遂)")},
   系: [{usual: "喺", before: re("^$|(?:唔|我|你|佢|哋|地|都|就|又|仲|但|人|而家|宜家|今日|聽日|尋日|一直|成日|住)$"),
     after: re("^(?:度|呢度|嗰度|邊度|屋企|香港|公司|學校|街|入面|出面|上面|下面|日本|台灣|大陸|澳門)"), notAfter: re("^(?:香港|日本|台灣|大陸|澳門)人"), both: true}, {usual: "係", before: re(`(?:^|[\\s\\p{P}]|唔|我|你|佢|哋|地|都|就|先|又|仲|但|呢|嗰|啲|度|個|真|即|或|定|應該|可能|其實|人|原來|話|也|亦|明明|淨|如果|若|先至|正正|今日|聽日|而家|宜家|點解|樣|野|嘢|日)$`),
@@ -32,7 +35,7 @@ const spellings: Record<string, Spelling | Spelling[]> = {
   黎: {usual: "嚟", before: re("(?:過|返|番|入|出|落|上|拎|攞|帶|行|起|坐|企|睇|講|用|搵|話|又|唔|未|快啲|快d|先|再|會|想|到|度|我|你|佢|哋|地|人|啲|買|叫|請|俾|畀|比|做|食|走|跑|車|送|寄|一齊|聽日|今日|本|原|近|後|從|未|將|嘢|野|仲|都|就|個)$"),
     after: re("^(?:到|咗|左|緊|過|唔|啦|喇|呀|㗎|架|講|計|睇|食|玩|返|我|呢|香港|嘅|既|先|搵|接|做|俾|畀)"), notBefore: re("(?:巴|姓|群|黔|昌)$"),
     notAfter: re("^(?:明|民|姓|氏|生|小姐|太|先生|智英|姿|巴嫩|耀祥|苗|族|曙|庶|元洪|筍|芷珊|諾懿|彼得)")},
-  岩: {usual: "啱", before: always, notBefore: re("(?:石|火|熔|砂|花崗|花|攀|鑽|板|沉積|變質|變|玄武|石灰|礁|巉|懸|獅子|岩洞)$"), notAfter: re("^(?:石|漿|洞|層|壁|礦|鹽|巖|手|頁|屑|畫|盤|板|質|鷹|茶|井)")},
+  岩: {usual: "啱", before: always, notBefore: re("(?:石|火|熔|砂|花崗|花|攀|鑽|板|沉積|變質|變|玄武|石灰|礁|巉|懸|獅子|岩洞)$"), notAfter: re("^(?:巉|岩巉|石|漿|洞|層|壁|礦|鹽|巖|手|頁|屑|畫|盤|板|質|鷹|茶|井)")},
   甘: {usual: "咁", after: re("^(?:多|樣|大|耐|好|靚|貴|平|遠|近|快|慢|早|遲|就|都|嘅|既|岩|啱|先|又|點|唔|難|細|高|犀|勁|衰|慘|做|講|你|我|佢|即|所以|其實|都係|鬼|撚|鳩|多數|啲|勤|懶|嘈|靜|凍|熱|攰|重|輕|長|短|肥|瘦|醜|蠢|叻|嬲|開心)"),
     notBefore: re("(?:甜|苦|不|心|餘|同)$"), notAfter: re("^(?:草|蔗|心|願|油|露|筍|菊|甜|苦|味|泉|地|迺迪|比|肅|旨|國亮)")},
   野: {usual: "嘢", before: re("(?:食|飲|做|玩|買|講|有|冇|無|乜|咩|啲|件|樣|搞|執|搬|睇|諗|學|寫|聽|用|賣|拎|攞|帶|整|煮|多|呢|嗰|其他|靚|平|正|新|舊|蠢|衰|勁|傻|爛|貴|抵|d|D|偷|送|俾|畀|收|洗|掟|落|叫|嘅|既)$"),
@@ -44,8 +47,12 @@ const spellings: Record<string, Spelling | Spelling[]> = {
     notBefore: re("(?:對|相|好|無|反|百分|正|身材|評|類)$"), notAfter: re("^(?:較|賽|數|例|如|分|利|特|堅|喻|拼|對|率|重|武|目|薩|得上|唔上|起|之|想像|以前|之前|我(?:高|大|細|重|叻|勁|早|遲|快|慢|更)|你(?:高|大|細|重|叻|勁|早|遲|快|慢|更)|佢(?:高|大|細|重|叻|勁|早|遲|快|慢|更))|^(?!我|你|佢|人|番|返|面|錢|個|啲|心機|大家|阿)")}],
   哂: {usual: "晒", before: re(`${word}$`), notAfter: re("^(?:納|笑|谷|太陽)")},
   嗮: {usual: "晒", before: always},
-  噶: {usual: "㗎", before: re(`${word}$`), after: re(`^(?:${end}|啦|喇|咋|嘛|囉|喎|呢|咩)`), notAfter: re("^(?:瑪|爾|舉|當|倫|嗒|廈)")},
-  架: {usual: "㗎", after: re(`^(?:${end}|啦|喇|咋|嘛|囉|喎)`), notBefore: re("(?:^|吵|打|書|貨|衣|擔|框|骨|高|相|十字|支|綁|劫|招|嗌|拉|開|多|呢|嗰|一|兩|三|四|五|幾|部|第|個|隻|曬|晾|嘅|條|車|黑|上|落|層|腳|三腳|大|構|散|棚|度|鐵|床|屏|畫|頂|托|鷹|燈|掛|吊|眼鏡|鏡)$"), before: re("(?:係|好|靚|食|玩|嚟|黎|去|嘢|野|咗|左|過|到|唔|識|知|貴|平|用|會|得|多|啱|岩|錢|人|我|你|佢|哋|地|樣|咁|嬲|衰|勁|正|悶|易|難|快|慢|遠|近|要|夠|真|鬼|死|差|叻|抵|冇|有)$")},
+  噶: [{usual: "㗎", before: re(`${word}$`), after: re(`^(?:${end}|啦|喇|咋|嘛|囉|喎|呢|咩)`), both: true}, {usual: "嘅", before: re(`${word}$`), after: re(`^${word}`), both: true, notAfter: re("^(?:瑪|爾|舉|當|倫|嗒|廈|隆|布|丹)")}],
+  咖: {usual: "㗎", before: re("[係嘅到有唔好重名跡多啱過人嘢識]$"), after: re(`^(?:${end}|嘛|啦|喇|囉)`), both: true, notBefore: re("(?:大|黑|奶|凍|熱|飲)$")},
+  嘎: {usual: "㗎", before: re(`${word}$`), after: re(`^(?:${end}|嘛|啦|喇|囉)`), both: true, notBefore: re("嘎$")},
+  啵: {usual: "噃", before: re(`${word}$`), after: re(`^${end}`), both: true, notBefore: re("(?:啵|打|一)$")},
+  // 佢有架車 counts one. At the end of a clause it is the particle.
+  架: {usual: "㗎", both: true, after: re(`^(?:${end}|啦|喇|咋|嘛|囉|喎|呢|咩|嘞|吖|呀|啊)`), notBefore: re("(?:^|吵|打|書|貨|衣|擔|框|骨|高|相|十字|支|綁|劫|招|嗌|拉|開|多|呢|嗰|一|兩|三|四|五|幾|部|第|個|隻|曬|晾|嘅|條|車|黑|上|落|層|腳|三腳|大|構|散|棚|度|鐵|床|屏|畫|頂|托|鷹|燈|掛|吊|眼鏡|鏡)$"), before: re("(?:係|好|靚|食|玩|嚟|黎|去|嘢|野|咗|左|過|到|唔|識|知|貴|平|用|會|得|多|啱|岩|錢|人|我|你|佢|哋|地|樣|咁|嬲|衰|勁|正|悶|易|難|快|慢|遠|近|要|夠|真|鬼|死|差|叻|抵|冇|有)$")},
   訓: {usual: "瞓", before: re("(?:早|晏|未|去|想|要|仲|夜|唔夠|唔|好好|一齊|再|繼續|好|冇得|先|快啲|喺度|度)$"), after: re("^(?:覺|著|着|醒|晏|低|唔|咗|左|緊|到|街|得|多|啦|喇|先|陣|過|晒|飽|喺|埋|前)"),
     notBefore: re("(?:教|培|受|軍|家|特|集|校|古|祖|明|輪)$"), notAfter: re("^(?:練|話|示|導|斥|誡|勉|詁|政|令|讀|育)")},
   恁: {usual: "諗", before: always, notAfter: re("^(?:地|般|麼)")},
@@ -61,7 +68,8 @@ const spellings: Record<string, Spelling | Spelling[]> = {
 };
 /** Characters that only are another form of the one the dictionary has: 够鐘, 隻猫, 優惠劵. */
 const forms = "够夠 猫貓 猪豬 劵券 内內 増增 黄黃 别別 吿告 敎教 産產 况況 塲場 顔顏 墻牆 凈淨 緖緒 邉邊 逹達 査查 儍傻 寛寬 栢柏 窰窯 鴈雁 葯藥 綉繡 烟煙 歳歲 撦扯 拏拿 删刪 録錄 緑綠 横橫 呑吞 鎻鎖 絶絕 毎每 盗盜 羡羨 戱戲 侄姪 眞真";
-for (const pair of forms.split(" ")) spellings[pair[0]] = {usual: pair[1], before: always};
+const formOf = new Map(forms.split(" ").map((pair) => [pair[0], pair[1]]));
+for (const [form, usual] of formOf) spellings[form] = {usual, before: always};
 spellings.D = {...spellings.d as Spelling, notBefore: re("[A-Za-z0-9]$|(?:維他命|維生素|大|級|組|座|區|班)$")};
 
 /** Whole words that are often typed with a character of the same sound, and 宜家 for 而家 (after 去 it is the shop). */
@@ -70,11 +78,23 @@ const meant: Record<string, string> = Object.fromEntries(("宜家而家 傾計�
 const phrases = new RegExp("(?<!去|喺|係|間|逛|行|到|香港|買|嘅|嗰間)宜家(?!家居|傢俬|傢俱|嘅|買|食|度|啲|d|貨|肉丸|床)|傾計(?!劃|算|數)|" + Object.keys(meant).slice(2).join("|"), "gu");
 const other = new RegExp("[" + Object.keys(spellings).join("") + "]|" + Object.keys(meant).join("|"), "u");
 
+/** Where a line has words of the learner's own, which stay as they are. */
+const ownCharacters = (line: string, kept: Iterable<string>): Set<number> => {
+  const found = new Set<number>();
+  for (const own of kept) for (let at = own ? line.indexOf(own) : -1; at >= 0; at = line.indexOf(own, at + 1)) for (let i = 0; i < own.length; i++) found.add(at + i);
+  return found;
+};
+
+/** `converted` is `line` in Traditional characters, one for one. The learner's own words get back the characters they were entered with. */
+export const keepOwnWords = (converted: string, line: string, kept: Iterable<string>): string => {
+  const own = ownCharacters(line, kept);
+  return own.size ? Array.from({length: line.length}, (_, at) => (own.has(at) ? line : converted)[at]).join("") : converted;
+};
+
 /** The line with the usual characters, as long as the line itself. `kept` are words of the learner's own. */
 export const usualCantonese = (line: string, kept: Iterable<string> = []): string => {
   if (!other.test(line)) return line;
-  const locked = new Set<number>();
-  for (const own of kept) for (let at = own ? line.indexOf(own) : -1; at >= 0; at = line.indexOf(own, at + 1)) for (let i = 0; i < own.length; i++) locked.add(at + i);
+  const locked = ownCharacters(line, kept);
   let usual = line;
   const put = (at: number, text: string) => {
     for (let i = 0; i < text.length; i++) if (locked.has(at + i)) return;
@@ -114,6 +134,13 @@ export const asTyped = <T extends Written>(tokens: T[], line: string): T[] => {
       ...(token.separation ? {separation: token.separation.map((part) => ({...part, main: typed.slice(from, from += part.main.length)}))} : {})};
   });
 };
+
+/**
+ * Whether two spellings are the same word in another script or form: 边度 and 邊度, 够 and 夠. 左 typed for 咗 is a word of
+ * its own.
+ */
+export const sameWord = (typed: string, usual: string): boolean => typed.length === usual.length
+  && Array.from(typed, (char, at) => char === usual[at] || !Object.hasOwn(spellings, char) || formOf.get(char) === usual[at]).every(Boolean);
 
 /** What the rules for use look at: every token as it is usually written. */
 export const asUsual = <T extends Written>(tokens: readonly T[]): readonly T[] =>

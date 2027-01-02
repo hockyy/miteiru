@@ -8,6 +8,7 @@ import {mandarinSpokenTones} from "../../utils/mandarinTones";
 import {getTextShadowFromStroke} from "../../utils/subtitleStroke";
 import {ChineseSentence, JapaneseSentence} from "./Sentence";
 import {getSubtitleTokenPresentation, wordSeparator} from "./subtitleLanguageSupport";
+import {savedKey} from "../../../main/mcp/videoCoverage";
 
 const PhraseButton = styled.button<{$style: CJKStyling}>`
   color: ${({$style}) => ($style.textMeaning ?? $style.text).color};
@@ -45,6 +46,7 @@ export function subtitleWords({tokens, lang, hskWords, meanings, setMeaning, sub
     return <Sentence
       origin={token.origin} separation={token.separation}
       basicForm={token.basicForm === "*" ? "" : token.basicForm}
+      savedForm={savedKey(token, (form) => /^state[12]$/.test(getLearningStateClass?.(form) ?? ""))}
       spokenTones={tones[i]} hskLevel={lookupHsk(hskWords, token.origin)}
       extraClass={extraClass} subtitleStyling={subtitleStyling}
       wordMeaning={meanings[i] ?? ""} sharedMeaning={sharedMeaning}

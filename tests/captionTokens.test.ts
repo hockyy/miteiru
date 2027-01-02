@@ -173,6 +173,16 @@ test("abort before loading, between native stages or during analysis never yield
   }
 });
 
+test("Cantonese typed for its sound carries the usual form, and the learner's own words stay private", () => {
+  const line = [{origin: "食", jyutping: "sik6"}, {origin: "左", basicForm: "咗", jyutping: "zo2"}, {origin: "飯", jyutping: "faan6"}];
+  const {state} = updateCaptionTokens("yue", "食左飯", line);
+  assert.deepEqual(state.tokens.map(({text, base}) => [text, base]), [["食", undefined], ["左", "咗"], ["飯", undefined]]);
+  const own = updateCaptionTokens("yue", "食左飯", [line[0], {...line[1], userDictionaryId: "1"}, line[2]]);
+  assert.equal(own.state.tokens[1].base, undefined);
+  // Mandarin tokens have no other form.
+  assert.equal(updateCaptionTokens("zh-Hans", "你好", [{origin: "你好", basicForm: "other"}]).state.tokens[0].base, undefined);
+});
+
 test("synthetic revisions with repeated surfaces reconstruct the ordered snapshot from only deltas", () => {
   let seed = 243;
   function pick(n: number) {

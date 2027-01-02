@@ -16,6 +16,7 @@ import {
 } from "../main/helpers/userDictionary";
 import {setStoreFactory} from "../main/handler/common/storeHandlers";
 import {analyzeText} from "../main/handler/languages/analyzer";
+import {cantoneseEngine} from "../main/handler/chinese";
 import Japanese from "../main/handler/japanese";
 
 const entry = (overrides: Partial<UserDictionaryEntry> = {}): UserDictionaryEntry => ({
@@ -312,6 +313,27 @@ test("the application's analyzer uses enabled custom entries without requiring a
     assert.equal(tokens[0].hiragana, "しんぞうこゆうご");
     assert.equal(tokens[0].userDictionaryMeaning, "a personal coined term");
   } finally { Japanese.tokenizeUsingKuromoji = original; }
+});
+
+test("a Cantonese word entered in simplified characters is found in a simplified line", async () => {
+  const database = memory(true);
+  database.values.set(USER_DICTIONARY_KEY, {revision: 1, entries: [entry({language: "yue", surface: "头发", reading: "tau4 faat3", meaning: "my own note"})]});
+  setStoreFactory(async () => database.store);
+  const original = cantoneseEngine.jieba;
+  const lines: string[] = [];
+  // Only the learner's word keeps its characters. The rest is read in the usual ones.
+  cantoneseEngine.jieba = {
+    setUserWords: async () => undefined,
+    cutTagged: async (line: string) => { lines.push(line); return ["邊度", "有", "头发", "賣"].map((s) => ({s})); }
+  } as never;
+  cantoneseEngine.userWords = undefined;
+  try {
+    const tokens = await analyzeText("边度有头发卖", {tokenizerMode: "cantonese", toneType: "num"});
+    assert.deepEqual(lines, ["邊度有头发賣"]);
+    assert.deepEqual(tokens.map((token) => token.origin), ["边度", "有", "头发", "卖"]);
+    assert.equal(tokens[2].userDictionaryMeaning, "my own note");
+    assert.equal(tokens[0].basicForm, "邊度");
+  } finally { cantoneseEngine.jieba = original; cantoneseEngine.userWords = undefined; }
 });
 
 test("the application's analyzer retains its built-in tokenizer while the custom dictionary is disabled", async () => {

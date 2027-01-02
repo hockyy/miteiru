@@ -3,6 +3,7 @@ import {cantoneseHints, cantoneseSpellingAliases, japaneseHints, mandarinHints, 
 import {exampleLanguage} from "../../utils/mandarinScript";
 import {mandarinUsage} from "../../../main/language/mandarinUsage";
 import {cantoneseUsage, cantoneseVariant} from "../../../main/language/cantoneseUsage";
+import {asUsual} from "../../../main/language/cantoneseSpelling";
 import {japaneseUsage} from "../../../main/language/japaneseUsage";
 export {phraseLinks};
 
@@ -23,9 +24,10 @@ export type ConversationToken = {
   userDictionarySource?: string;
 };
 
-export function phraseAt(lang: string, tokens: readonly ConversationToken[], start: number) {
+export function phraseAt(lang: string, written: readonly ConversationToken[], start: number) {
   const language = phraseLanguage(lang);
   if (!language) return;
+  const tokens = language === "yue" ? asUsual(written) : written;
   const candidates = phraseIndex[language].get(tokens[start]?.origin);
   if (!candidates) return;
   for (const phrase of candidates) {
@@ -84,12 +86,12 @@ function contextualExample(row: LearnerPhrase, term: string, tokens: readonly Co
     // word in different senses. Keep the dictionary and omit that example.
     const senses = new Set<string | undefined>();
     for (const [i, token] of tokens.entries()) {
-      if (token.origin !== term && !(lang === "ja" && token.basicForm === term)) continue;
+      if (token.origin !== term && !(lang !== "zh" && token.basicForm === term)) continue;
       if (token.userDictionaryId || token.userDictionarySource || token.userDictionaryMeaning !== undefined
         || token.aiRetokenized || token.contextMeaning !== undefined) return;
       if (lang === "ja") {
         senses.add(japaneseUsage(tokens, i, term));
-      } else if (token.origin === term) {
+      } else {
         senses.add(lang === "zh" ? mandarinUsage(tokens, i) : cantoneseUsage(tokens, i));
       }
     }

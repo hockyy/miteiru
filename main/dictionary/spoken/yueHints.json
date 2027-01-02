@@ -347,6 +347,7 @@
     "賣": "sell",
     "切": "cut",
     "架": "frame",
+    "降": "fall",
     "車": "vehicle",
     "張": "counter",
     "飛": "fly",
@@ -928,6 +929,14 @@
     "執死雞": "snap up a chance",
     "埋": "too, along",
     "拍": "pat",
-    "一刻": "moment"
+    "一刻": "moment",
+    "說": "say",
+    "説": "say",
+    "噃": "reminds",
+    "嚕": "softens",
+    "咧": "notice",
+    "欸": "hey",
+    "作為": "as",
+    "作爲": "as"
   }
 }

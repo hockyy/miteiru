@@ -81,6 +81,8 @@ test("a primary word split across ASS runs has one hit target and normal lookup,
   assert.equal(renderToStaticMarkup(React.createElement("div", {}, children)).replace(/<[^>]+>/g, ""), event.text);
   assert.equal(assWords("音楽", content, "ja")[0].lookup, "音楽");
   assert.equal(assWords("你好", [{origin: "你好", pinyin: "nǐ hǎo", basicForm: "other"}], "zh-CN")[0].lookup, "你好");
+  // 左 typed for 咗 opens 咗.
+  assert.equal(assWords("左", [{origin: "左", jyutping: "zo2", basicForm: "咗"}], "yue")[0].lookup, "咗");
 });
 
 test("position and fade follow script time on a seek", () => {

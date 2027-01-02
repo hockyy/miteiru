@@ -1,4 +1,5 @@
 /** How much of a video's speech is made of words the learner saved (the rate_video tool). */
+import {sameWord} from "../language/cantoneseSpelling";
 import {toKatakana} from "../language/wanakana";
 
 /**
@@ -35,6 +36,16 @@ const HAS_LETTER = /\p{L}/u;
 export const wordKey = (token: any): string => {
   const base = token?.basicForm;
   return typeof base === "string" && base !== "" && base !== "*" ? base : String(token?.origin ?? "");
+};
+
+/**
+ * The form a token's word is saved under: `wordKey`, or the characters of the line when only they are saved. Cantonese
+ * in simplified characters used to be saved as it stood (边度), and now counts as 邊度.
+ */
+export const savedKey = (token: any, isSaved: (word: string) => boolean): string => {
+  const word = wordKey(token);
+  const typed = typeof token?.jyutping === "string" ? String(token.origin ?? "") : word;
+  return typed !== word && !isSaved(word) && isSaved(typed) && sameWord(typed, word) ? typed : word;
 };
 
 /**
@@ -98,7 +109,7 @@ export const computeCoverage = (lines: any[][], saved: SavedWords, minutes: numb
       spoken++;
       let stats = words.get(key);
       if (!stats) {
-        stats = {count: 0, level: levelOf(saved, key)};
+        stats = {count: 0, level: levelOf(saved, savedKey(token, (word) => levelOf(saved, word) !== undefined))};
         words.set(key, stats);
       }
       stats.count++;

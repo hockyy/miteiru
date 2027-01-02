@@ -35,6 +35,15 @@ test("Japanese responses keep their own words and exclude reported speech", () =
   assert.equal(phraseAt("ja", [{origin: "そう", pos: "名詞-特殊-助動詞語幹"}, ...wordsIn("です", "か")], 0), undefined);
 });
 
+test("a Cantonese phrase is found in the characters typed for its sound", () => {
+  const usual = ["唔", "使", "客氣"], typed = [{origin: "唔"}, {origin: "洗", basicForm: "使"}, {origin: "客氣"}];
+  assert.equal(phraseAt("yue", typed, 0)?.surface, phraseAt("yue", wordsIn(...usual), 0)?.surface);
+  const phrase = Object.keys(Object.fromEntries(cantonesePhrases)).find((surface) => surface.includes("咗") && phraseAt("yue", wordsIn(...surface), 0));
+  assert.ok(phrase);
+  const line = Array.from(phrase, (char) => char === "咗" ? {origin: "左", basicForm: "咗"} : {origin: char});
+  assert.equal(phraseAt("yue", line, 0)?.surface, phraseAt("yue", wordsIn(...phrase), 0)?.surface);
+});
+
 test("one phrase hint opens the expression, with separate Japanese and Cantonese word buttons underneath", () => {
   for (const [lang, parts, definitions, expected] of [
     ["ja", ["気", "に", "しないで"], ["spirit", "", "don't do"], "don't worry about it"],

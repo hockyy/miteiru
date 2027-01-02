@@ -1082,7 +1082,7 @@
   {"surface": "回敬", "reading": "wui4 ging3", "hint": "pay back", "meaning": "to return a toast; to answer somebody in the same way", "example": "佢鬧我，我就回敬佢一句。"},
   {"surface": "奴性", "reading": "nou4 sing3", "hint": "servility", "meaning": "a servile attitude, doing as one is told without a question", "example": "佢話啲打工仔太有奴性。"},
   {"surface": "掛波", "reading": "gwaa3 bo1", "hint": "storm signal", "meaning": "to hoist a typhoon signal, after which schools and offices may close", "example": "天文台話今晚掛波。"},
-  {"surface": "拍", "reading": "paak3", "hint": "pat", "meaning": "to pat, to clap, to knock on; to film, to take a photo", "example": "佢拍咗我膊頭一下。", "additionalReading":true},
+  {"surface": "拍", "reading": "paak3", "hint": "pat", "meaning": "to pat, to clap, to knock on; to film, to take a photo", "example": "佢拍咗我膊頭一下。", "additionalReading": true},
   {"surface": "組員", "reading": "zou2 jyun4", "hint": "group member", "meaning": "somebody in the same group or team", "example": "我個組員冇做嘢。"},
   {"surface": "事務處", "reading": "si6 mou6 cyu3", "hint": "office", "meaning": "office, bureau (of a school or a government department)", "example": "你去學生事務處問吓啦。"},
   {"surface": "無癮", "reading": "mou4 jan5", "hint": "no fun", "meaning": "no fun, boring; to lose interest in something", "example": "一個人打機好無癮。"},
@@ -1093,5 +1093,7 @@
   {"surface": "愛錫", "reading": "oi3 sek3", "hint": "cherish", "meaning": "to love and take good care of, to cherish", "example": "阿嫲好愛錫個孫。"},
   {"surface": "冚世界", "reading": "ham6 sai3 gaai3", "hint": "everywhere", "meaning": "everywhere, all over the place", "example": "佢冚世界搵你。"},
   {"surface": "廉航", "reading": "lim4 hong4", "hint": "budget airline", "meaning": "budget airline, low-cost carrier (short for 廉價航空)", "example": "搭廉航去日本平好多。"},
-  {"surface": "泡", "reading": "paau3", "hint": "steep", "meaning": "to steep, to soak (tea, feet, a hot spring); to make (instant noodles)", "example": "我泡杯茶俾你飲。", "additionalReading":true}
+  {"surface": "泡", "reading": "paau3", "hint": "steep", "meaning": "to steep, to soak (tea, feet, a hot spring); to make (instant noodles)", "example": "我泡杯茶俾你飲。", "additionalReading": true},
+  {"surface": "唔怪得知", "reading": "m4 gwaai3 dak1 zi1", "hint": "no wonder", "meaning": "no wonder; that explains it", "example": "佢成晚冇瞓，唔怪得知咁攰。"},
+  {"surface": "怪唔得知", "reading": "gwaai3 m4 dak1 zi1", "hint": "no wonder", "meaning": "no wonder; that explains it", "example": "原來停電，怪唔得知咁黑。"}
 ]

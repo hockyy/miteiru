@@ -61,18 +61,28 @@ const atPerson = /(?:呃|搵|揾|睇|見|幫|嚇|掂|打|追|捉|勸|鬧|傷|傷
 const potential = /(?<![覺記值懶難曉使捨])得$/u;
 const question = /(?![使想要會敢肯好應願可係得])(\p{Script=Han})唔\1\p{Script=Han}?$/u;
 /** 冇買到: didn't get round to it. 冇搵到 didn't find is a result. */
-const never = /(?<![乜咩]都|唔)(?:冇|未)(?:睇|買|食|飲|攞|偷|用|賣|打)$/u;
+const never = /(?<![乜咩]都|唔)(?:冇|未)(?:睇|講|買|食|飲|攞|偷|用|賣|打)$/u;
+
+/** 睇到而家港口有三艘船: that is what one sees now. 睇到而家都未完 goes on until now. */
+const seenNow = /(?:睇|聽|望|見)\n(?:而家|依家|今日|今朝|今晚|朝早|夜晚|聽日|尋日)(?!都|先|仲|至|就)(?=.*[有係嘅]).{4,}/u;
+/** 講到好似自己好叻, 講到嘞嘞聲: how somebody talks, and not what about. */
+const spoken = /(?:講|寫|話|形容|吹|扮|裝)\n(?:好似|似|自己|大家|個個|嘞嘞|一嚿|天花|飛起|口沫|[^，]{1,12}[咁噉](?:$|嘅|啦)|[^，]{1,6}又.{1,3}又)/u;
+/** 黑幫殺到喇: they are here. */
+const storms = /殺\n(?:$|[喇啦嚟黎埋上入]|門|去|現場)/u;
 
 /** `before` and `after` are the clause on either side of 到 and `next` the word behind it. */
 export const cantoneseReach = (before: string, after: string, next?: {origin: string; part?: string}): Reach | undefined => {
   if (/唔$/u.test(before)) return atPerson.test(before) || !subject.test(before) ? "result" : undefined;
   if (/^(?:去|嚟(?!自)|來(?!自)|返(?!工|學)|[入出上落]去|達|時(?:候)?$|期|埗|處)/u.test(after)) return;
   if (never.test(before)) return "not";
+  const tail = before.slice(-1) + "\n" + after;
+  if (storms.test(tail)) return;
+  if (seenNow.test(tail)) return "result";
+  if (spoken.test(tail)) return "extent";
   if (/^(?:幾[時點耐]|.{0,6}為止)/u.test(after) || /(\p{Script=Han})\n\1(?!唔)/u.test(before.slice(-1) + "\n" + after)) return "until";
   if (/^極(?![度限之])/u.test(after)) return "extent";
   const sure = surely.test(before), going = act.test(before);
   if (fromStart.test(before) && otherEnd.test(after)) return "until";
-  const tail = before.slice(-1) + "\n" + after;
   if (potential.test(before)) return "result";
   if (question.test(before)) return time.test(after) ? "until" : "result";
   if (sure) return /^(?:死(?!者|人|亡|訊|因)|手軟|攰|癲|傻|嘔|頭都|眼都)/u.test(after) ? "extent" : "result";
