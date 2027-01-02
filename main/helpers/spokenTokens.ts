@@ -484,7 +484,8 @@ export function joinMandarinSpoken(tokens: MandarinToken[], toneType = "num", li
     const next = words[i + 1];
     if (!line || word.origin !== "一" || protectedToken(word) || pinyinTone(word.pinyin ?? "") !== 1 || !next?.pinyin
         || /[第周週期拜初月零〇一二三四五六七八九十百千万萬亿億\d]$/u.test(words[i - 1]?.origin ?? "")
-        || /^[月号號日一二三四五六七八九十\d]/u.test(next.origin)) continue;
+        // 一是很忙，二是没空 counts.
+        || /^[月号號日是一二三四五六七八九十\d]/u.test(next.origin) || words[i - 1]?.origin === "其") continue;
     const following = pinyinTone(next.pinyin.split(" ")[0]);
     if (!following) continue;
     const pinyin = formatPinyinReading(following === 4 || following === 5 ? "yi2" : "yi4", toneType);

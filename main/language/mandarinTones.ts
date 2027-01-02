@@ -28,7 +28,7 @@ export const changedTones = (word: string, syllables: readonly string[]): string
     const next = pinyinTone(syllables[at + 1] ?? "");
     if (!next || chars.length !== syllables.length) return syllable;
     if (chars[at] === "不" && syllable === "bu4") return next === 4 ? "bu2" : syllable;
-    if (chars[at] !== "一" || syllable !== "yi1" || /[第之初高大小专專研十百]/u.test(chars[at - 1] ?? "")
+    if (chars[at] !== "一" || syllable !== "yi1" || /[第之其初高大小专專研十百]/u.test(chars[at - 1] ?? "")
       || /^[零〇一二两兩三四五六七八九十百千万萬月号號比]$|^.[一二两兩三四五六七八九十]$/u.test(chars.slice(at + 1).join("")) || /^.[一二两兩三四五六七八九十]/u.test(chars.slice(at + 1, at + 3).join("")) && /[对對穿追打比换換挑]/u.test(chars[at + 1])) return syllable;
     return next === 4 || next === 5 && /[个個]/u.test(chars[at + 1]) ? "yi2" : next < 4 ? "yi4" : syllable;
   });

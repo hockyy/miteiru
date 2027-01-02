@@ -14,6 +14,7 @@ const manner = new Set([
 // 一块地 and 扫地 end in the noun. So does a place in front of 上, 里 or another word of position.
 const ground = /^(?:一?[块塊片亩畝]|土地|大片|一大[块塊]|自己|目的|[这這那哪][里裡裏]?|[这這那][片块塊]|[满滿]|遍|[种種]|[扫掃]|拖|洗|擦|[随隨]|原|[当當]|外|田|草|空|[农農]|租|[买買卖賣]|[荒山]|落|倒|[坐趴躺跪蹲][在到]?|在|[从從]|到|把|一|每|各|[两兩几幾])$/u;
 const position = /^(?:上|下|里|[裡裏]|面(?![对對临臨])|板|方|道|皮|中|[边邊]|[铁鐵]|底|主|段|[点點]|[区區]|[图圖]|[球瓜毯瓷砖磚暖]|的|[长長]|大|小|很|[太真]|[干乾][净淨])/u;
+const site = /^(?:[发發]生|[举舉][办辦行]|出生|居住|工作|所在|目的|原[产產]|生[产產]|出[产產]|[来來]源|集合|聚集|交易|埋葬|降落|[着著][陆陸]|出[发發]|到[达達]|抵[达達]|取景|拍[摄攝]|取件|[发發收][货貨]|[户戶]籍|旅[游遊]|度假|避暑|安置|[注註][册冊]|起[飞飛]|[转轉中][机機转轉]|[驻駐][扎紮]|[实實][习習]|考察|[诞誕]生|[发發]源|比[赛賽]|供[应應]|加工|施工|[栖棲]息|繁殖|越冬)$/u;
 // 慢慢, 静悄悄, 高高兴兴, 一步一步, 一遍遍, 三三两两.
 const repeated = /^(?:(.)\1|.(.)\2|(.)\3(.)\4|一(.)一\5|一(.)\6|(.)(.)\7\8)$/u;
 const sound = /^[唰嗖噌啪轰轟哗嘩咚腾騰呼刷噗咻嗡咣当當咯咔嘭砰扑撲猛忽蓦驀倏霍]$/u;
@@ -26,7 +27,11 @@ export function adverbialDe(previous: string, part?: string, next?: string, prev
   if (!previous || /^[\p{P}\s]/u.test(previous)) return false;
   // 一颗一颗地数, 一把一把地掉. 一把地 alone is land.
   if (/^一(.)一$/u.test(before.slice(-3)) && before.at(-2) === previous || /^一./u.test(previous) && before.endsWith(previous)) return true;
+  // 钝钝地痛 and 光溜溜地 can be cut between the two.
+  if (previous.length === 1 && before.endsWith(previous) || /(?:性|所能)$/u.test(previous) || previous === "能" && before.endsWith("所")) return true;
   if (ground.test(previous)) return false;
+  // 事故发生地, 我的工作地离家很远: where it is done.
+  if (site.test(previous) || /^(?:有|是|在|[离離]|不明|附近|位[于於])$/.test(next ?? "") && /^v/.test(previousPart ?? "") && !manner.has(previous)) return false;
   if (manner.has(previous) || part === "uv" && previous.length > 1 || sound.test(previous)) return true;
   if (next === undefined || !next || /^[\p{P}\s]/u.test(next) || position.test(next)) return false;
   // 很快地走, 一颗一颗地数. 好 and 快 alone say less: 好地 is good land.
@@ -53,6 +58,8 @@ const closes = /^(?:$|[\p{P}\s]|[了啊呀吧哦啦喽哈]|[自]?己|人|孩子)
 export function zheUsage(previous: string, next: string, before: string, part?: string) {
   // 你着什么急 takes 着急 apart.
   if (/^(?:什[么麼]|[个個]|哪[门門]子)$/.test(next) && /^(?:[我你您他她][们們]?|[别別]|又|在|瞎|乾|干)$/.test(previous)) return "result";
+  // 他所著的书: he wrote it.
+  if (/^(?:所|合|[编編]|[专專]|原|名|巨|拙|[遗遺]|[译譯])$/.test(previous)) return;
   if (previous === "睡") return next === "呢" || /^[还還]$/.test(before) && next === "的" ? "ongoing" : "asleep";
   // 用不着, 犯得着, 找不着: what comes before 得 or 不 is the verb.
   if (/^[得不]$/.test(previous) && /\p{Script=Han}$/u.test(before) && !/^[的了是就也都]$/.test(before)) return before === "睡" ? "asleep" : "result";

@@ -131,6 +131,18 @@ yue
 去 嘟 卡 先 | heoi3 dut1 kaat1 sin1 | 嘟=Octopus
 食 一 啖 先 | sik6 jat1 daam6 sin1 | 啖=mouthful
 帶 埋 阿媽 去 | daai3 maai4 aa3 maa1 heoi3 | 埋=too
+# 架 counts cars, and at the end it is the particle
+我 架 車 壞 咗 | ngo5 gaa3 ce1 waai6 zo2 | 架=vehicles
+買 咗 架 新 車 | maai5 zo2 gaa3 san1 ce1 | 架=vehicles
+呢 度 好 貴 架 | nei1/ni1 dou6 hou2 gwai3 gaa3
+# 會: a meeting, an association, or what will be
+個 會 幾時 開 | go3 wui2 gei2 si4 hoi1 | 會=meeting
+今日 有 個 會 要 開 | gam1 jat6 jau5 go3 wui2 jiu3 hoi1 | 會=meeting
+聽日 會 落雨 | ting1 jat6 wui5 lok6 jyu5 | 會=will
+# A character typed for its sound means the usual one
+我 食 左 飯 | ngo5 sik6 zo2 faan6 | 左=perfective
+我 左 膝 好 痛 | ngo5 zo2 sat1 hou2 tung3 | 左=left
+呢 本 書 係 我 既 | nei1/ni1 bun2 syu1 hai6 ngo5 ge3
 
 zh-Hans
 弹幕 都 在 笑 | dan4 mu4 dou1 zai4 xiao4 | 弹幕=comments
@@ -142,6 +154,29 @@ zh-Hans
 我 直接 破防 了 | wo3 zhi2 jie1 po4 fang2 le5 | 破防=upset
 领导 叫 我 加班 | ling3 dao3 jiao4 wo3 jia1 ban1 | 领导=leader
 我 刷 到 你 的 视频 啦 | wo3 shua1 dao4 ni3 de5 shi4 pin2 la5 | 刷=scroll
+# 给 that hands over, and 给 that says for whom
+妈妈 给 了 我 一 个 苹果 | ma1 ma5 gei3 le5 wo3 yi2 ge4/ge5 ping2 guo3 | 给=give
+他 给 老师 写信 | ta1 gei3 lao3 shi1 xie3 xin4 | 给=to
+给 奶奶 买 一 张 票 | gei3 nai3 nai5 mai3 yi4 zhang1 piao4 | 给=for
+# 过 that has happened before, passes or is spent
+我 没 想 过 会 赢 | wo3 mei2 xiang3 guo5 hui4 ying2 | 过=experienced
+他们 过 着 平静 的 日子 | ta1 men5 guo4 zhe5 ping2 jing4 de5 ri4 zi5 | 过=pass
+# 长: long, to grow, to look
+她 有 一 头 长 头发 | ta1 you3 yi4 tou2 chang2 tou2 fa5 | 长=long
+树 长 高 了 | shu4 zhang3 gao1 le5 | 长=grow
+他 长 什么样 | ta1 zhang3 shen2 me5 yang4 | 长=look
+# 才, 在, 应, 起来, 当
+雨 停 了 才 出门 | yu3 ting2 le5 cai2 chu1 men2 | 才=then
+他 很 有 才 | ta1 hen3 you3 cai2 | 才=ability
+她 一直 在 学 开车 | ta1 yi4 zhi2 zai4 xue2 kai1 che1 | 在=progress
+发现 火 情 应 立刻 报警 | fa1 xian4 huo3 qing2 ying1 li4 ke4 bao4 jing3 | 应=should
+天气 慢慢 好 起来 了 | tian1 qi4 man4 man4/man1 hao3 qi3 lai5/lai2 le5 | 起来=beginning
+把 画 挂 起来 | ba3 hua4 gua4 qi3 lai5/lai2 | 起来=upward
+他 把 我 当 朋友 | ta1 ba3 wo3 dang4 peng2 you5 | 当=as
+# A counter, a place in a ranking, a slip of paper
+我 收到 一 封 信 | wo3 shou1 dao4 yi4 feng1 xin4 | 封=classifier
+他 名列 第 一 位 | ta1 ming2 lie4 di4 yi1 wei4 | 位=position
+他 连任 两 届 | ta1 lian2 ren4 liang3 jie4 | 届=classifier
 
 ja
 早すぎ て 草 | はやすぎ て くさ | 草=LOL
@@ -153,3 +188,20 @@ ja
 地獄 すぎる | じごく すぎる | すぎる=excessive
 今年 も よろしく | ことし も よろしく | よろしく=regards
 生誕 ライブ | せいたん ライブ | ライブ=performance
+# The words beside a word decide what it means
+ええ 店 や で | ええ みせ や で | ええ=good
+ええ 、 そう です | ええ 、 そう です | ええ=yes
+他 は 知らない | ほか は しらない | 他=other
+留守 の 間 に 来た | るす の あいだ に きた | 間=period
+木 と 木 の 間 | き と き の あいだ | 間=between
+また 明日 | また あした/あす | また=again
+靴下 に 穴 が 空いた | くつした に あな が あいた | 空いた=open
+席 が 空いた | せき が あいた | 空いた=vacant
+お腹 が 空いた | おなか が すいた | 空いた=hungry
+歌 が うまい | うた が うまい | うまい=skillful
+この みそ汁 うまい | この みそしる うまい | うまい=delicious
+大変 お世話 に なりました | たいへん おせわ に なりました | 大変=very
+それ は 大変 だ | それ は たいへん だ | 大変=difficult
+歓迎会 を 開く | かんげいかい を ひらく | 開く=hold
+サイフ を 忘れた | さいふ を わすれた | サイフ=purse
+三 日 に わたる 会議 | みっ か に わたる かいぎ

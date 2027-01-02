@@ -2146,7 +2146,18 @@
     "服:admire": "respect",
     "蹭:ride": "hitch",
     "不好意思": "sorry",
-    "不好意思:shy": "too embarrassed"
+    "不好意思:shy": "too embarrassed",
+    "起来:up": "up",
+    "起來:up": "up",
+    "单:form": "form / bill",
+    "單:form": "form / bill",
+    "位:place": "place",
+    "作为": "as",
+    "作為": "as",
+    "当:when": "when",
+    "當:when": "when",
+    "当:as": "treat as",
+    "當:as": "treat as"
   },
   "links": {
     "直播": [

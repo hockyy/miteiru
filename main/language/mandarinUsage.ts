@@ -2,7 +2,7 @@ import {mandarinHints} from "../dictionary/studyPacks";
 import {adverbialDe, zheUsage} from "./mandarinParticles";
 import {clause, colloquialSense} from "./mandarinColloquial";
 
-type Word = {origin: string; part?: string};
+type Word = {origin: string; part?: string; pinyin?: string};
 // Only split a title from a known surname. Keep 王国 and 家庭医生 intact.
 const title = /^(?:老[师師]|先生|女士|教授|[医醫]生|太太|小姐|校[长長]|警官|博士|教[练練])$/;
 export const isMandarinSurname = (name: string) => name.length === 1 && mandarinHints.has(name + ":surname");
@@ -17,6 +17,8 @@ const familiarName = (prefix: string, surname: string, after: string) =>
 const teaching = /^(?:[我你他她您咱][们們]?|大家|人|[儿兒]子|女[儿兒]|孩子|小孩|[学學]生|小朋友|得|了|[过過]|教|中[文语語]|[英日法德西俄韩韓汉漢粤粵][文语語]|普通[话話]|[数數][学學]|[历歷]史|物理|化[学學]|[语語]文|[鋼钢]琴|唱歌|跳舞|游泳|[书書])$/;
 const starting = /^(?:笑|哭|跳|跑|吵|打|聊|唱|喊|叫|忙|[热熱][闹鬧]|[说說]|[响響]|[动動])$/;
 const pronoun = /^(我|你|您|他|她|它|咱|[我你他她它咱][们們]|自己|大家|谁|誰)$/;
+/** People and pets one does something for: 给奶奶买票. */
+const someone = /^(?:大家|[别別]人|爸爸?|[妈媽]{1,2}|奶奶|[爷爺]{2}|外[婆公]|哥哥|姐姐|弟弟|妹妹|老[公婆]|孩子|[儿兒]子|女[儿兒]|[宝寶]{2}|朋友|同[学學]|老[师師]|[学學]生|客人|同事|老[板闆]|病人|小?[猫貓狗]|[猫貓]咪|狗狗)$/;
 const number = /^(?:[这這那本上下几幾]|第?[零〇一二两兩三四五六七八九十百\d]+)$/;
 const classifier = /^[首封幅副篇枚罐架栋棟幢趟棵座辆輛顿頓种種段件份扇部支束张張条條页頁位册冊双雙本笔筆列项項群对對只隻块塊道杯碗盏盞瓶门門台臺套款根朵批盒粒颗顆包滴串集遍排层層楼樓章届屆]$/;
 const quantity = /^(?:[这這那每某各几幾哪半两兩]|[零〇一二三四五六七八九十百千万萬几幾\d]+)$/;
@@ -93,6 +95,13 @@ export function countsKinds(previous: string) {
 // 有只白鸽 counts one without 一. 只羊肉贵 doesn't.
 const animal = /^(?:(?:可[爱愛]|受[伤傷]|流浪|[大小白黑灰黄黃红紅花胖瘦老肥死活])的?){0,3}(?:[猫貓狗兔狼]|[鸡雞鸭鴨鹅鵝羊猪豬](?!肉|蛋|腿|翅|排|毛)|[鸟鳥]|老虎|[狮獅]子|熊|猴|[鸽鴿]|蝴蝶|蜜蜂|蚊子|[苍蒼][蝇蠅]|蟑螂|老鼠|[仓倉]鼠|[乌烏][龟龜]|螃蟹|青蛙|狐狸|[蚂螞][蚁蟻]|蜘蛛|海[鸥鷗]|企[鹅鵝]|恐[龙龍]|怪[兽獸]|天[鹅鵝]|松鼠|刺猬|[鹦鸚][鹉鵡]|麻雀|[乌烏][鸦鴉]|喜[鹊鵲]|燕子|[鹰鷹]|[袜襪]子|手套|箱子)/;
 
+/** What a 长 is the head of: 无锡县长, 店长. */
+const heads = /(?:[县縣市省区區局处處科校院所站队隊班团團营營连連排军軍师師旅会會行店馆館厂廠船舰艦家村镇鎮乡鄉州厅廳司署部组組室庭社酋总總]|秘[书書])$/;
+const clauseBefore = (tokens: readonly Word[], index: number) =>
+  tokens.slice(Math.max(0, index - 8), index).map(t => t.origin).join("").split(/[。！？，；!?,;]/).at(-1) ?? "";
+const handsOn = /(?:[寄借写寫送发發买買卖賣还還传傳递遞教分倒付赔賠投献獻嫁租捐转轉颁頒赐賜输輸留交带帶拿讲講说說让讓]|介[绍紹]|推[荐薦])了?$/;
+const givesTo = (lead: string) => /[寄借写寫送发發买買卖賣还還传傳递遞教倒付赔賠献獻租捐做让讓打][了过過]?(?:.{1,8})$/.test(lead) && !/[把将將]/.test(lead);
+
 function isClassifier(word: string, previous: string, next: string) {
   if (!classifier.test(word)) return false;
   if (/^[种種]$/.test(word)) return countsKinds(previous);
@@ -100,8 +109,9 @@ function isClassifier(word: string, previous: string, next: string) {
   if (/^[对對]$/.test(word) && pronoun.test(next)) return false;
   if (word === "只" && /^(?:是|有|能|[会會]|想|要|[说說]|[为為]|[对對]|剩|[属屬]|[让讓]|靠|吃|喝|看|[听聽]|用|[带帶]|[买買]|做|需要|知道|算|[顾顧]|[许許]|代表|差)/.test(next)) return false;
   if (/^[只隻]$/.test(word) && /^(?:[猫貓]|狗|[鸟鳥]|兔|[鸡雞]|手|[脚腳]|鞋|眼睛|耳朵|[动動]物)/.test(next)) return true;
-  if (quantity.test(previous) || /^(?:好[几幾]|无数|無數)$/.test(previous)) return true;
+  if (quantity.test(previous) || /^(?:好[几幾]|无数|無數|任一|其[一二三四五六七八九十])$/.test(previous)) return true;
   if (word === "部" && countedByBu.test(next)) return true;
+  if (word === "封" && /^(?:.{0,3}信|[邮郵]件|情[书書]|[电電][报報])$/.test(next)) return true;
   if (/^[盏盞]$/.test(word) && /^(?:台|檯|路|油|吊|[电電])?[灯燈]/.test(next)) return true;
   if (/^[张張]$/.test(word) && /^(手[机機]卡|照片|[图圖]片|票|[纸紙]|桌子|[钞鈔]票|卡|本地)$/.test(next)) return true;
   return /^(?:首[歌詩诗曲]|封信|篇文章|[顿頓][饭飯]|道菜|[扇道][门門]|架[飞飛][机機]|[条條][鱼魚]|[张張][票卡]|杯[水茶]|碗[面麵]|朵花|根[線线]|副耳[机機]|套[连連]招)/.test(word + next);
@@ -165,17 +175,32 @@ const stretch = /^(?:[一二两兩三四五六七八九十几幾半\d]+|好[几�
 // A verb with its object can't take the 得 of a result (吃饭吃得快 repeats the verb), so 吃饭得排队 is about having to.
 const verbWithObject = /^(?:[吃做煮][饭飯]|[上下加]班|[上下开開][课課]|[上放][学學]|睡[觉覺]|起床|洗[澡手]|刷牙|[开開坐打停骑騎换換转轉上下][车車]|[买買订訂][票]|排[队隊]|看病|打[针針]|吃[药藥]|[请請]假|出差|出[门門]|回[家国國]|搬家|[结結离離]婚|[毕畢][业業]|考[试試]|[开開][会會]|[见見]面|聊天|游泳|跑步|跳舞|唱歌|喝[酒茶水]|[抽吸][烟煙]|[付花存挣掙赚賺借还還交][钱錢]|[买買][单單]|[结結][账賬帳]|理[发髮]|[报報]名|[签簽][名字]|[减減]肥|吵架|打架|道歉|[说說讲講][话話])$/;
 
+const prize = /^(?:第?[一二两兩三四五六七八九十百几幾\d]+)?[个個块塊枚座次份项項]?(?:[金银銀铜銅][牌奖獎]|[奖獎](?:[杯牌金状狀]|$|[，。！？了])|[一二三四五特\d]?等[奖獎]|[冠亚亞季][军軍]|第[一二三四五六七八九十]名)/;
+
+const described = /^(?:[上下]|知道|刻[画畫]|描[写寫绘繪]|打扮|[进進]展|交流|[发發]展|[发發]生|[装裝]修|[设設][计計])$/;
+const extent = /^(?:越|更|非常|十分|[极極]其|如此|相[当當]|特[别別]|很|太|挺|最|不|比|[这這那][么麼]|多[么麼]|怎[样樣]|怎[么麼][样樣]?)$/;
+
 function deRole(tokens: readonly Word[], index: number) {
   const prev = tokens[index - 1]?.origin ?? "";
   const next = tokens[index + 1]?.origin ?? "";
   const tag = tokens[index - 1]?.part ?? "";
   if (next === "了" && gainContext(tokens, index)) return "gain";
+  // 他得的病 and 他得三块金牌 are about what he got.
+  if (!mannerPredicates.has(prev) && (next === "的" || prize.test(tokens.slice(index + 1, index + 6).map(t => t.origin).join("")))) return "gain";
   if (potentialResult(prev, next)) return "complement";
   if (/^(?:要命|要死|不行|不得了|[厉厲]害|慌|半死|[够夠][呛嗆]|[发發]抖|[极極]了)$/.test(next) && !pronoun.test(prev)) return "complement";
   // 工作得多么快, 冷得足以结冰, 婚结得早.
   if (/^(?:多[么麼]|足以)$/.test(next) && !pronoun.test(prev)) return "complement";
-  if (/^(?:早|晚|快|慢|好|多|少|[远遠]|近|高|低|深|重|久|[满滿]|[准準]|[错錯]|[惨慘]|[帅帥]|美|[稳穩]|[细細]|大|小|[长長]|短)$/.test(next) && prev.length === 1
+  if (/^(?:早|晚|快|慢|好|多|少|[远遠]|近|高|低|深|重|久|[满滿]|[准準]|[错錯]|[惨慘]|[帅帥]|美|[稳穩]|[细細]|大|小|[长長]|短)$/.test(next) && (prev.length === 1 || described.test(prev) || /^v/.test(tag))
       && !modalLeads.has(prev) && !pronoun.test(prev) && /^(?:$|[\p{P}\s了吗嗎呢啊吧])/u.test(tokens[index + 2]?.origin ?? "")) return "complement";
+  // 人知道得越少越好, 刻画得非常精细, 雪下得不多: how it is done, or how much.
+  const third = tokens[index + 2]?.part ?? "";
+  if (described.test(prev) || prev.length > 1 && /^v/.test(tag) && !/^(?:必[须須]|[应應][该該]|可能|可以)$/.test(prev)) {
+    if (!/^v/.test(third) && (extent.test(next) || /^a/.test(tokens[index + 1]?.part ?? "")) || /^(?:都|也)$/.test(next) && extent.test(tokens[index + 2]?.origin ?? "")) return "complement";
+  }
+  // 皆得长者之誉, 因而得名, 得自民间, 得两百分: written Chinese gets something with it.
+  if (/^(?:皆|未|倘|亦|而|因而|略|遂|乃|俱|[终終]|不能|未能|始[终終]未)$/.test(prev) || /^(?:自|此|其|名|名列|尊|赦免)$/.test(next)
+      || stretch.test(next) && next !== "十" && /^(?:跑?分|票)$/.test(tokens[index + 2]?.origin ?? "")) return "gain";
   // 得不到 and 得了 are about getting something, not about having to.
   if (/^不(?:到|[了着著])$/.test(next) && !mannerPredicates.has(prev)) return "gain";
   // The staffing and shooter senses of 补人 are both actions. In
@@ -552,6 +577,8 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
   }
   if (/^可[乐樂]$/.test(word) && (/^(?:真|怪|挺|太|[这這][么麼]|很|多|[满滿])$/.test(previous)
       || /^(?:極|极|死|得很)/.test(next + after))) return "amusing";
+  // 名列第一位 is a place. 第一位老师 is a person.
+  if (word === "位" && tokens[index - 2]?.origin === "第" && (!next || /^(?:[\p{P}\s]|[的是了])/u.test(next))) return "place";
   if (isClassifier(word, previous, next)) return "count";
   if (hasMandarinTitle(word, next) || previous === "姓" && isMandarinSurname(word)
       || familiarName(previous, word, next)) return "surname";
@@ -581,10 +608,12 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       break;
     case "给": case "給":
       // Handing something over: 给我一杯水, 给了他三本书, 把书给我. Otherwise it is "for" or "to" somebody.
+      // 借书给我 and 介绍给他 say whom the verb before is for. 把杯子给我 hands it over.
+      if (handsOn.test(previous) || givesTo(clauseBefore(tokens, index))) break;
       if (/^[了过過]$/.test(next)) return "give";
       if (pronoun.test(next) && (/^(?:[一二两兩三四五六七八九十几幾半多]|[这這那][个個些本张張]?|[点點些]|[个個])/u.test(after) || !after || /^[\p{P}了吧啊呀嘛]/u.test(after))) return "give";
       // 给你做饭 is for you. 给你看 and 给你打电话 reach you.
-      if (pronoun.test(next) && /^v/.test(tokens[index + 2]?.part ?? "") && !/^(?:[看说說讲講打发發写寫寄送回留递遞介道转轉传傳]|电话|電話)/.test(after)) return "benefit";
+      if ((pronoun.test(next) || someone.test(next)) && /^v/.test(tokens[index + 2]?.part ?? "") && !/^(?:[看说說讲講打发發写寫寄送回留递遞介道转轉传傳]|电话|電話)/.test(after)) return "benefit";
       break;
     case "电": case "電":
       if (previous === "度" || /^(?:用|省|[耗充停断斷来來]|[没沒]有?|有)$/.test(previous)) return "power";
@@ -865,6 +894,8 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       break;
     case "应": case "應":
       if (next === "不" && /^[应應][该該]$/.test(tokens[index + 2]?.origin ?? "")) return "should";
+      if (/^[vdp]/.test(tokens[index + 1]?.part ?? "") && !/^(?:了|[声聲]|[试試]|征|徵|[战戰]|聘)/.test(next)
+          || /^(?:立[刻即]|[马馬]上|按|以|由|[为為]|有|是|在|取|做|[尽儘盡]|注意|及[时時]|避免|考[虑慮])/.test(next)) return "should";
       break;
     case "愿": case "願":
       if (next === "不" && /^[愿願]意$/.test(tokens[index + 2]?.origin ?? "")) return "willing";
@@ -963,8 +994,18 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
     case "楼": case "樓":
       if (/^(?:[栋棟]|幢|座|一[栋棟幢座])$/.test(previous)) return "building";
       break;
+    case "单": case "單":
+      // 快递单 is a slip of paper, and 单种 a single kind.
+      if (/(?:款|快[递遞]|[账賬菜名订訂清传傳保罚罰提货貨运運报報]|申[请請]|[价價]目|成[绩績]|[购購]物|外[卖賣]|化[验驗]|[检檢][验驗]|[体體][检檢])$/.test(previous)
+          && !/^(?:[独獨]|[纯純]|身|人|[个個])/.test(next)) return "form";
+      break;
     case "起来": case "起來":
       if (starting.test(previous === "了" ? tokens[index - 2]?.origin ?? "" : previous)) return "start";
+      // 好起来 begins to be so, and 挂起来 is up. Somebody gets up by himself.
+      if (/^a/.test(tokens[index - (previous === "了" ? 2 : 1)]?.part ?? "")) return "start";
+      if (/^v/.test(tokens[index - 1]?.part ?? "") && !/^(?:[想要能会會]|可以|必[须須]|[应應][该該])$/.test(previous)
+          || /^[挂掛包摺折写寫记記学學抬撿捡收藏关關锁鎖绑綁捆连連加合拼堆叠疊卷捲抱举舉穿戴存养養做说說看听聽吃用]$/.test(previous)
+          || /^[得不]$/.test(previous) && /^(?:v|$)/.test(tokens[index - 2]?.part ?? "")) return "up";
       break;
     case "教":
       if (/^(?:什[么麼]|哪[个個]|信)$/.test(previous) && !teaching.test(next)) return "faith";
@@ -1018,7 +1059,8 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if (/^[这這那]$/.test(previous) && /^(?:是|[对對])$/.test(next)) return "really";
       if (quantity.test(next) || /^(?:[一两兩几幾]|[这這那][么麼][点點]|[刚剛])/.test(next)) return "only";
       if (/^(?:遍|次|[年天]|[小分][时時钟鐘]|半天|好久|很久)$/.test(previous)) return "finally";
-      if (next && (/^v/.test(tokens[index + 1]?.part ?? "") || /^(?:能|[会會]|[来來]|到|知道|明白|懂|走|是|[对對]|[刚剛]|[发發][现現])/.test(next))) return "then";
+      if (next && (/^v/.test(tokens[index + 1]?.part ?? "") || /^(?:能|[会會]|[来來]|到|知道|明白|懂|走|是|[对對]|[刚剛]|[发發][现現]|[够夠]|好|行|有|真|最)/.test(next)
+          || /^[adz]/.test(tokens[index + 1]?.part ?? "") || /^[\p{Script=Han}]/u.test(next) && !/^(?:有|[无無]|[没沒]有?|[怜憐惜爱愛奇英文口多的]|的|[华華]|[气氣])$/.test(previous) && !/^(?:的|[气氣]|[华華]|子|女)$/.test(next))) return "then";
       break;
     case "班":
       if (/^(?:高[一二三]|初[一二三]|[一二三四五六七八九十]年[级級]?|年[级級]|年)$/.test(tokens[index - 2]?.origin ?? "") && number.test(previous)
@@ -1115,12 +1157,23 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
     case "長":
       if (next === "多" && /^[高大]$/.test(tokens[index + 2]?.origin ?? "")) return "grow";
       if (next === "得" && /^(?:很|挺|好|真|太|特[别別]|有[点點])?(?:[帅帥]|漂亮|好看|像|一[样樣]|可[爱愛]|丑|醜|[难難]看|好像|相似)/.test((tokens[index + 2]?.origin ?? "") + (tokens[index + 3]?.origin ?? ""))) return "look";
+      // The reading has settled it: cháng is long, and zhǎng grows, looks like something or heads a place.
+      if (/^ch/.test(tokens[index].pinyin ?? "")) return "long";
+      if (/^(?:[什甚][么麼]|[什甚][么麼][样樣]|啥|啥[样樣]|[像相]|[这這那][样樣])$/.test(next) && !/^(?:很|太|有[点點]|更|好|多|挺|最|超|比[较較])$/.test(previous)) return "look";
+      if (/^zh/.test(tokens[index].pinyin ?? "") && !heads.test(previous)) return "grow";
       if (/^(得|高|大|胖|出来|出來|着|著)$/.test(next)) return "grow";
       // 不长刺 and 好长胡子 are about growing.
       if (/^(很|太|有点|有點|更|好|多|挺|这么|這麼|那麼|那么|不|最|超|比较|比較)$/.test(previous)
           && !/^(?:刺|胡子|[鬍胡][须鬚]|毛|草|痘|角|牙|[叶葉]|翅膀|尾巴|[虫蟲]|霉|肉|在|[什甚][么麼])/.test(next)) return "long";
       if (/^(?:名字|[头頭][发髮]|裙子|[裤褲]子|袖子|路|[队隊]伍|[时時][间間])$/.test(previous) && /^(?:[吗嗎]|不|了|[点點]|一些)$/.test(next)) return "long";
       break;
+    case "当": case "當": {
+      // 当我们到家时 says when. 当我没说 and 把他当朋友 take somebody for something.
+      if (/^(?:[没沒](?!有)|不?是|傻|死|空[气氣]|透明)/.test(after) && pronoun.test(next) || /[把拿將将].{1,10}$/.test(clauseBefore(tokens, index))) return "as";
+      const right = tokens.slice(index + 1, index + 14).map(t => t.origin).join("").split(/[，。！？,!?]/)[0];
+      if (/(?:[时時]|[时時]候|之[后後]|[后後])$/.test(right)) return "when";
+      break;
+    }
     case "信":
       if (/^(?:什[么麼]|哪[个個])$/.test(next) && tokens[index + 2]?.origin === "教") return "faith";
       if (pronoun.test(next) || /^(?:不|别|別|真|敢|[没沒]|[还還]|都|肯定|[会會])$/.test(previous)
@@ -1442,7 +1495,7 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
     case "在":
       if (/^[干幹](?:[嘛吗嗎]|什[么麼])$/.test(next)) return "ongoing";
       if (/^(?:[摆擺][烂爛]|[摸抓][鱼魚]|[卖賣]萌|蹭[热熱]度|控[评評]|[扫掃][码碼]|[点點]餐|[闪閃]退|[练練]球)$/.test(next)) return "ongoing";
-      if (/^v/.test(tokens[index + 1]?.part ?? "") && (pronoun.test(previous) || /^(正|[还還]|一直|正在|也|都)$/.test(previous))) return "ongoing";
+      if ((/^v/.test(tokens[index + 1]?.part ?? "") || /^[说說讲講看听聽做吃喝玩写寫读讀学學想等找睡哭笑忙唱跳跑买買修洗煮画畫]$/.test(next)) && (pronoun.test(previous) || /^(正|[还還]|一直|正在|也|都)$/.test(previous))) return "ongoing";
       break;
     case "得": return deRole(tokens, index);
     case "借钱": case "借錢":
@@ -1472,7 +1525,7 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if ((/^(?:[几幾两兩一三四五六七八九十半])$/.test(next) && /^(?:天|年|[个個]?月|星期|周|週|分[钟鐘]|小[时時])/.test(tokens[index + 2]?.origin ?? "")
           || /^(?:不久|一[阵陣]|一[会會][儿兒]?|[几幾]天|[几幾]年)$/.test(next))
           && (!previous || /^[\p{P}\s]/u.test(previous) || /^(?:再|等|大概|估[计計]|可能|要不)$/.test(previous) || pronoun.test(previous))) return "after";
-      if (next === "得") return "spend";
+      if (/^[得着著]$/.test(next)) return "spend";
       if (previous === "坐" && next === "站") return "past";
       if (/^[得不]$/.test(previous) && /^(?:打|比|[说說]|跑|[斗鬥])$/.test(tokens[index - 2]?.origin ?? "")) return "beat";
       if (previous === "打" && phoneCall(tokens, index - 1)) return "experience";
@@ -1480,6 +1533,9 @@ export function mandarinUsage(tokens: readonly Word[], index: number) {
       if (next === "手" && handVerb.test(previous)) return "experience";
       if (previous && /^(?:[吃喝試试看聽听說说講讲做見见来來去玩住問问用輸输贏赢骑騎提遇查讀读學学買买坐當当聊数數]|[迟遲]到|答[应應]|回答|[认認][识識]|[没沒]用)$/.test(previous)
           && !/^(?:[万萬亿億]|去|[来來]|[头頭]|[关關]|一半|[几幾]分[钟鐘]|[几幾]秒)/.test(next)) return "experience";
+      // 联系过了, 没想过会赢. But 躲过一劫 and 穿过马路 get past something.
+      if (/^v/.test(tokens[index - 1]?.part ?? "") && !/^(?:[躲穿跑走飞飛跳越渡驶駛逃掠绕繞闪閃挺熬撑撐混瞒瞞骗騙胜勝超错錯路经經翻跨爬度滑划闯闖流透难難想要会會能可]|煎熬|可以|必[须須])$/.test(previous)
+          || /^(?:游|想|爬|住|上|下|演|唱|拍|画|畫|养養|教|修|打[开開])$/.test(previous) && !/^(?:[头頭]|去|[来來]|了[头頭])/.test(next)) return "experience";
       break;
     }
     case "着": case "著": {
@@ -1652,7 +1708,8 @@ export function mandarinReading(tokens: readonly Word[], index: number) {
   if (word === "只") return mandarinUsage(tokens, index) === "count" || animal.test(tokens.slice(index + 1, index + 5).map(t => t.origin).join("")) ? "zhi1" : "zhi3";
   if (word === "倒" && mandarinUsage(tokens, index) === "pour") return "dao4";
   if (word === "长" || word === "長") {
-    const usage = mandarinUsage(tokens, index);
+    // The words beside it decide. The reading it has so far is a guess.
+    const usage = mandarinUsage(tokens.map((token, at) => at === index ? {origin: token.origin, part: token.part} : token), index);
     if (usage === "grow" || usage === "look") return "zhang3";
     if (usage === "long") return "chang2";
   }
