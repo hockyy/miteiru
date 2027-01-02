@@ -29,6 +29,9 @@ const PLACE = /\b(?:city|province|capital|country|river|island|islands|sea|mount
 const NO_PLACE = /\b(?:commune|ward|village|township|surname|given name|district|hamlet|character|historical|former|ancient)\b/i;
 const NO_MEANING = /^(?:Used other than figuratively|The name of the Latin|[Aa]lternative (?:form|spelling|letter)|[Tt]raditional tone placement|[Ee]ye dialect|[Oo]bsolete (?:form|spelling)|[Mm]isspelling|only used in )/;
 
+/** Rare words that are spelled like a foreign name or sound: Dom, Min. */
+const NAMES = new Set(["dom", "min", "nhi", "bon", "jun"]);
+
 const plain = (text: string) => text.normalize("NFC").toLowerCase();
 const list = (name: string) => fs.readFileSync(path.join(__dirname, name), "utf8").split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
 
@@ -97,7 +100,7 @@ const main = async () => {
   for (const word of [...glosses.keys()].sort()) {
     const seen = spans.get(plain(word)) ?? 0;
     // A syllable of its own is often only part of a word that is listed whole, so it needs to be seen more.
-    if (word in own || seen < (word.includes(" ") ? word === plain(word) ? 2 : 1 : 6)) continue;
+    if (word in own || NAMES.has(word) || seen < (word.includes(" ") ? word === plain(word) ? 2 : 1 : 6)) continue;
     const meaning = meaningOf(glosses.get(word)!);
     if (meaning) words[word] = meaning;
   }
