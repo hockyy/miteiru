@@ -8,6 +8,7 @@ checkout's own build, without a profile, an installed pack or a running app.
 bun scripts/miteiru-mcp.mjs --build                       # once: the addon and the language data
 bun scripts/eval/languageGaps.ts sweep ja                 # dictionary words read differently on their own
 bun scripts/eval/languageGaps.ts next yue --from 40       # the next characters or words to write sentences for
+bun scripts/eval/languageGaps.ts edges yue --from 3000    # common words that lose a character to a neighbour
 bun scripts/eval/languageGaps.ts read ja lines.txt        # how Miteiru cuts and reads a text, with first meanings
 bun scripts/eval/languageGaps.ts scan vi lines.txt        # its words without a meaning, and its commonest first meanings
 bun scripts/eval/languageGaps.ts check my-batch.txt       # every difference in a batch of sentences
@@ -17,6 +18,9 @@ bun scripts/eval/languageGaps.ts scores                   # Miteiru's own test s
 - `sweep` and `next` go through the downloaded dictionaries, the most common words first. `next` lists the words with
   more than one reading, what each reading means and what Miteiru says of the word alone. Vietnamese has one reading
   per spelling, so there it lists words whose syllables are words too, where a cut can go wrong.
+- `edges` puts each common word of Mandarin or Cantonese behind and before the short words its kind often meets, and
+  prints the lines where a token runs over its edge: 好 before 感人 was cut 好感/人. Most of these pairs never meet in a
+  sentence, so look for the ones people say.
 - `read` and `scan` take any text, one line each, plain or `.gz`. Of a table they use the last column, and
   `--sample 20000` takes that many lines from all over it. Subtitles and [Tatoeba's sentences](https://tatoeba.org/downloads)
   show what people write. `scan` prints words and counts but no line of the text.

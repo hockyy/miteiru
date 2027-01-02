@@ -41,7 +41,7 @@ const spoken: Record<string, string> = {
   模擬: "mou4 ji5", 實踐: "sat6 cin5", 蓬勃: "pung4 but6", 大使: "daai6 si3", 大使館: "daai6 si3 gun2", 成千上萬: "sing4 cin1 soeng5 maan6", 名牌: "ming4 paai4", 精靈: "zing1 ling4",
   摩洛哥: "mo1 lok3 go1", 氣泡: "hei3 pou5", 灰燼: "fui1 zeon6", 狹窄: "haap6 zaak3", 敏捷: "man5 zit6", 回饋: "wui4 gwai6", 渲染: "syun3 jim5", 嚮往: "hoeng3 wong5", 芫茜: "jyun4 sai1",
   相稱: "soeng1 cing3", 目不暇給: "muk6 bat1 haa6 kap1", 疼愛: "tang4 oi3", 交錯: "gaau1 cok3", 嗚咽: "wu1 jit3", 飛簷走壁: "fei1 sim4 zau2 bik1", 隔籬鄰舍: "gaak3 lei4 leon4 se5", 班戟: "baan1 kik1",
-  叔父: "suk1 fu6"
+  叔父: "suk1 fu6", 舅父: "kau5 fu2", 舅母: "kau5 mou5", 話梅: "waa6 mui2"
 };
 
 /** 都會 is two words as often as one (main/language/cantoneseUsage.ts decides), and 利是 is heard as lai6 si6. */

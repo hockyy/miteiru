@@ -6,6 +6,8 @@
  *       reads every dictionary word on its own and lists those whose reading the dictionary doesn't have
  *   bun scripts/eval/languageGaps.ts next LANGUAGE [--from N] [--count N]
  *       the next words with more than one reading to write sentences for, the most common first
+ *   bun scripts/eval/languageGaps.ts edges zh-Hans|yue [--from N] [--count N]
+ *       common words that lose a character beside a common short word: 好 before 感人 is cut 好感/人
  *   bun scripts/eval/languageGaps.ts read LANGUAGE FILE... [--sample N]
  *       how Miteiru cuts and reads each line of a text, with the first meaning of each word
  *   bun scripts/eval/languageGaps.ts scan LANGUAGE FILE... [--from N] [--count N] [--sample N]
@@ -24,6 +26,7 @@ import {TOOL_LANGUAGES, type ToolLanguage} from "../../main/language/languages";
 import {comparableJyutping, comparablePinyin, pinyinNumbered} from "../../main/language/readings";
 import {evaluate, loadFixtures, VARIANTS} from "../evalTokenizers";
 import {compareLine, HAN, parseBatch, plainKana} from "./gapBatch";
+import {brokenEdges} from "./gapEdges";
 import {listedWords, openWords} from "./gapWords";
 import {openLanguage, type FullToken} from "./engines";
 import {loadGold, scoreAll} from "./japaneseReadings";
@@ -101,6 +104,15 @@ const next = async (language: ToolLanguage) => {
     console.log(`${from + index}  ${word}  ${listed.join("  |  ")}  =>  ${alone.map((token) => `${readingOf(token)} ${firstMeaning(token)}`.trim()).join(" + ")}`);
   }
   console.log(`== ${language}: ${words.length} words with ${language === "vi" ? "syllables that are words too" : "more than one reading"}. Go on with --from ${from + rows.length}`);
+};
+
+const edges = async (language: "zh-Hans" | "yue") => {
+  const engine = await openLanguage(language);
+  const words = listedWords(language).filter(({word, count, name}) => count > 0 && !name && word.length > 1 && word.length < 5).map(({word}) => word);
+  const from = Number(option("--from", "0"));
+  const part = words.slice(from, from + Number(option("--count", "1000")));
+  for (const {cut, frame} of await brokenEdges(engine, language, part)) console.log(`${cut}\t${frame}`);
+  console.log(`== ${language}: words ${from} to ${from + part.length} of ${words.length}. Many of these never meet in a sentence. Go on with --from ${from + part.length}`);
 };
 
 // ---- Texts --------------------------------------------------------------------------------------------
@@ -185,10 +197,11 @@ const main = async () => {
     const chosen = language as ToolLanguage;
     if (command === "sweep") return sweep(chosen);
     if (command === "next") return next(chosen);
+    if (command === "edges" && (chosen === "zh-Hans" || chosen === "yue")) return edges(chosen);
     if (command === "read" && files.length) return readLines(chosen, files);
     if (command === "scan" && files.length) return scan(chosen, files);
   }
-  throw new Error("Usage: bun scripts/eval/languageGaps.ts sweep LANGUAGE | next LANGUAGE | read LANGUAGE FILE... | scan LANGUAGE FILE... | check FILE... | scores");
+  throw new Error("Usage: bun scripts/eval/languageGaps.ts sweep LANGUAGE | next LANGUAGE | edges LANGUAGE | read LANGUAGE FILE... | scan LANGUAGE FILE... | check FILE... | scores");
 };
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
