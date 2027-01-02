@@ -12,6 +12,10 @@
  *       how Miteiru cuts and reads each line of a text, with the first meaning of each word
  *   bun scripts/eval/languageGaps.ts scan LANGUAGE FILE... [--from N] [--count N] [--sample N]
  *       the words of a text without a meaning, and the first meanings of its most common words. No lines.
+ *   bun scripts/eval/languageGaps.ts see LANGUAGE FILE... --out FILE [--sample N]
+ *       writes what a learner sees of each word: its cut, reading, first meaning and subtitle hint
+ *   bun scripts/eval/languageGaps.ts compare OLD NEW cut|reading|meaning|hint [--from N] [--count N]
+ *       what changed between two such files, one written by each build, the most frequent first
  *   bun scripts/eval/languageGaps.ts check FILE... [--all]
  *       runs sentence batches (tests/fixtures/language-gaps) and prints every difference
  *   bun scripts/eval/languageGaps.ts scores
@@ -26,6 +30,7 @@ import {TOOL_LANGUAGES, type ToolLanguage} from "../../main/language/languages";
 import {comparableJyutping, comparablePinyin, pinyinNumbered} from "../../main/language/readings";
 import {evaluate, loadFixtures, VARIANTS} from "../evalTokenizers";
 import {compareLine, HAN, parseBatch, plainKana} from "./gapBatch";
+import {ASPECTS, buildChanges, seenLines, type Aspect, type SeenLine} from "./gapCompare";
 import {brokenEdges} from "./gapEdges";
 import {listedWords, openWords} from "./gapWords";
 import {openLanguage, type FullToken} from "./engines";
@@ -168,6 +173,25 @@ const scan = async (language: ToolLanguage, files: string[]) => {
   console.log(`== ${language}: ${lines.length} lines, ${words} words, ${missing} without a meaning (${(100 * missing / Math.max(words, 1)).toFixed(2)} %)`);
 };
 
+// ---- Two builds ---------------------------------------------------------------------------------------
+
+const see = async (language: ToolLanguage, files: string[]) => {
+  const out = option("--out", "");
+  if (!out) throw new Error("see needs --out FILE");
+  const engine = await openLanguage(language);
+  const lines = await inParts(textLines(files), 200, (part) => seenLines(engine, language, part));
+  fs.writeFileSync(out, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
+  console.log(`== ${language}: ${lines.length} lines in ${out}`);
+};
+
+const compare = (before: string, after: string, aspect: Aspect) => {
+  const [old, now] = [before, after].map((file) => fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as SeenLine));
+  const changes = buildChanges(old, now, aspect);
+  const from = Number(option("--from", "0"));
+  for (const {what, count, example} of changes.slice(from, from + Number(option("--count", "100")))) console.log(`${String(count).padStart(5)}  ${what}   ${example}`);
+  console.log(`== ${aspect}: ${changes.length} kinds of changes in ${now.length} lines, ${changes.reduce((sum, {count}) => sum + count, 0)} places`);
+};
+
 // ---- Miteiru's own test sets --------------------------------------------------------------------------
 
 const scores = async () => {
@@ -193,6 +217,7 @@ const main = async () => {
   const [language, ...files] = rest.filter((arg, index) => !arg.startsWith("--") && !(rest[index - 1]?.startsWith("--") && rest[index - 1] !== "--all"));
   if (command === "check" && language) return check([language, ...files], rest.includes("--all"));
   if (command === "scores") return scores();
+  if (command === "compare" && files.length === 2 && (ASPECTS as readonly string[]).includes(files[1])) return compare(language, files[0], files[1] as Aspect);
   if ((TOOL_LANGUAGES as readonly string[]).includes(language)) {
     const chosen = language as ToolLanguage;
     if (command === "sweep") return sweep(chosen);
@@ -200,8 +225,9 @@ const main = async () => {
     if (command === "edges" && (chosen === "zh-Hans" || chosen === "yue")) return edges(chosen);
     if (command === "read" && files.length) return readLines(chosen, files);
     if (command === "scan" && files.length) return scan(chosen, files);
+    if (command === "see" && files.length) return see(chosen, files);
   }
-  throw new Error("Usage: bun scripts/eval/languageGaps.ts sweep LANGUAGE | next LANGUAGE | edges LANGUAGE | read LANGUAGE FILE... | scan LANGUAGE FILE... | check FILE... | scores");
+  throw new Error("Usage: bun scripts/eval/languageGaps.ts sweep LANGUAGE | next LANGUAGE | edges LANGUAGE | read LANGUAGE FILE... | scan LANGUAGE FILE... | see LANGUAGE FILE... --out FILE | compare OLD NEW cut|reading|meaning|hint | check FILE... | scores");
 };
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });
