@@ -22,7 +22,7 @@ export interface JapaneseUse {
 
 const noun = /^名詞/;
 /** What follows 大変 when it is hard, and いや when something is disliked. */
-const predicate = "(?:な|なの|なん|なら|だ|だっ.*|です|でし.*|で|に|そう.*|さ|の|じゃ.*|や|やっ.*|ね|よ|わ|は|が|も|を|か|と|だろ.*|らしい|みたい)";
+const predicate = "(?:な|なの|なん|なら|だ|だっ.*|です|でし.*|で|に|そう.*|さ|の|じゃ.*|や|やっ.*|ね|よ|わ|は|が|も|を|か|と|だろ.*|らしい|みたい|かも.*|って|けど.*|けれど.*|から|し|まで|より|すぎ.*|過ぎ.*)";
 /** Talk that is well done, unlike a tasty meal. */
 const skill = "(?:口先|口|話|話術|歌|腕|絵|字|演技|芝居|運転|英語|日本語|やり方|使い方|教え方|言い方|ギター|ピアノ)";
 /** 三つ is three before it is "three years of age". */
@@ -71,7 +71,9 @@ const USES: Readonly<Record<string, readonly JapaneseUse[]>> = {
   いつか: [{gloss: /^sometime/}],
   きのう: [{gloss: /^yesterday/}],
   いける: [
-    {written: /^いけ(?:な[いかくけ]|ませ|ね[えぇー]?|ん|ず)/, lead: /(?:[てで](?:は|も)?|ちゃ|じゃ|と|ば)$/, gloss: /^must not/, lookup: "いけない"},
+    // 行かないといけない has to go. 触ってはいけない must not.
+    {written: /^いけ(?:な[いかくけ]|ませ|ね[えぇー]?|ん|ず)/, lead: /(?:な(?:い|く)(?:と|ては|ちゃ)|なけれ?ば|なきゃ|なけりゃ|ねば)$/, gloss: /^have to/, lookup: "なければいけない", hint: ["have to"]},
+    {written: /^いけ(?:な[いかくけ]|ませ|ね[えぇー]?|ん|ず)/, lead: /(?:[てで](?:は|も)?|ちゃ|じゃ)$/, gloss: /^must not/, lookup: "いけない"},
     {written: /^いけ(?:な[いかくけ]|ませ|ね[えぇー]?|ん|ず)/, before: /^(?!(?:に|へ|まで)$)/, gloss: /^bad$/, lookup: "いけない"},
     {gloss: /^to be good \(at\)/}
   ],

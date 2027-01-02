@@ -24,4 +24,7 @@ test("two builds are compared word by word, the most frequent change first", () 
   // A word that is cut differently is listed there, and not as a changed reading.
   assert.deepEqual(buildChanges(before, after, "cut"), [{what: "好感|人 → 好|感人", count: 1, example: "[好感人]"}]);
   assert.deepEqual(buildChanges(before, before, "cut"), []);
+  // The tokens of a Vietnamese subtitle have no spaces between them.
+  const spaced = (hint: string): SeenLine => ({text: "Tôi yêu nhà hàng này", words: [], hints: [["tôi", "I"], ["yêu", "love"], ["nhà hàng", hint], ["này", "this"]]});
+  assert.deepEqual(buildChanges([spaced("shop")], [spaced("restaurant")], "hint").map(({example}) => example), ["Tôi yêu [nhà hàng] này"]);
 });

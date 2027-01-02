@@ -1,12 +1,14 @@
 import type {CSSProperties} from "react";
 import type {AssEvent, AssScript, AssStyle} from "../../../main/helpers/assSubtitles";
-import {wordKey} from "../../../main/mcp/videoCoverage";
+import {savedKey, wordKey} from "../../../main/mcp/videoCoverage";
 
 export interface AssWord {
   start: number;
   end: number;
   surface: string;
   lookup: string;
+  /** The form its level is saved under, when that isn't `lookup`. `isSaved` tells which words have a level. */
+  savedForm?: (isSaved: (word: string) => boolean) => string;
 }
 
 /** Tokenizers may omit spaces or change a newline to a space. Keep the original text and
@@ -37,7 +39,8 @@ export function assWords(text: string, content: string | any[], language: string
       fillGap(cursor, start);
       const end = start + origin.length;
       // 食べる for 食べた, and 咗 for a 左 typed for its sound.
-      words.push({start, end, surface: origin, lookup: language === "zh-CN" ? origin : wordKey(token)});
+      words.push({start, end, surface: origin, lookup: language === "zh-CN" ? origin : wordKey(token),
+        ...(language === "yue" ? {savedForm: (isSaved) => savedKey(token, isSaved)} : {})});
       cursor = end;
     }
   }

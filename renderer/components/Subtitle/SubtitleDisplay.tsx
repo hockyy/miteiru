@@ -91,7 +91,7 @@ export const SubtitleDisplay = ({
         <AssSubtitle videoPath={videoPath} clock={clock} primary={primaryAss} primaryShift={primaryShift}
           secondary={secondaryAss} secondaryShift={secondaryShift}
           onEnglishWord={englishLookup}
-          setMeaning={setMeaning} changeLearningState={changeLearningState}
+          setMeaning={setMeaning} changeLearningState={changeLearningState} getLearningStateClass={getLearningStateClass}
           setExternalContent={setExternalContent} setRubyCopyContent={setRubyCopyContent}
           showSpace={primaryStyling.showSpace}/>
       )}

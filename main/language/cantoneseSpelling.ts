@@ -26,7 +26,7 @@ const side = "[大小前後上下]?(?:腿|臂)|腳|眼|耳|膝|膊|肩|胸(?!圍
 const spellings: Record<string, Spelling | Spelling[]> = {
   // 我左膝痛: behind 我 it is the left one.
   左: {usual: "咗", before: re(`${word}$`), notBefore: re("(?:[我你佢哋人]|向|靠|最|偏|極|轉|喺|係|嘅|在|從|由|右|虛|遼|江|證|旁|豎|一|姓|以|之|往|朝|分|好)$"),
-    notAfter: re(`^(?:.右|邊|手|右|面|轉|近|翼|派|側|[上下][角方]|膠|鄰|傾|撇|撚|擺|軚|方|岸|宗棠|拉|輪|口|線|道|鍵|半[身球]|[前後](?:方|輪|衛|鋒)|閘|路|中場|${side})`)},
+    notAfter: re(`^(?:.右|邊|手|右|面|轉|近|翼|派|側|[上下][角方]|膠|鄰|傾|撇|撚|擺|軚|方|岸|宗棠|拉|輪|口|線(?:行車|道)|鍵|半[身球]|[前後](?:方|輪|衛|鋒)|閘|路(?:進攻|傳中)|中場|${side})`)},
   既: {usual: "嘅", before: re(`[${word}A-Za-z0-9]$`), notBefore: re("^$|(?:一|如|無)$"), notAfter: re("^(?:然|定|得|成|往|有|要|可|能|是|又|係|濟|望|遂)")},
   系: [{usual: "喺", before: re("^$|(?:唔|我|你|佢|哋|地|都|就|又|仲|但|人|而家|宜家|今日|聽日|尋日|一直|成日|住)$"),
     after: re("^(?:度|呢度|嗰度|邊度|屋企|香港|公司|學校|街|入面|出面|上面|下面|日本|台灣|大陸|澳門)"), notAfter: re("^(?:香港|日本|台灣|大陸|澳門)人"), both: true}, {usual: "係", before: re(`(?:^|[\\s\\p{P}]|唔|我|你|佢|哋|地|都|就|先|又|仲|但|呢|嗰|啲|度|個|真|即|或|定|應該|可能|其實|人|原來|話|也|亦|明明|淨|如果|若|先至|正正|今日|聽日|而家|宜家|點解|樣|野|嘢|日)$`),
@@ -140,7 +140,9 @@ export const asTyped = <T extends Written>(tokens: T[], line: string): T[] => {
  * its own.
  */
 export const sameWord = (typed: string, usual: string): boolean => typed.length === usual.length
-  && Array.from(typed, (char, at) => char === usual[at] || !Object.hasOwn(spellings, char) || formOf.get(char) === usual[at]).every(Boolean);
+  && Array.from(typed, (char, at) => char === usual[at] || !Object.hasOwn(spellings, char) || formOf.get(char) === usual[at]
+    // 关系 and 联系 are 關係 and 聯繫. 系 alone is typed for its sound.
+    || char === "系" && typed.length > 1 && /[係繫]/.test(usual[at])).every(Boolean);
 
 /** What the rules for use look at: every token as it is usually written. */
 export const asUsual = <T extends Written>(tokens: readonly T[]): readonly T[] =>

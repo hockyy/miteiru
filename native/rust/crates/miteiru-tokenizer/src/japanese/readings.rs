@@ -113,7 +113,14 @@ fn enough(tokenizer: &Tokenizer, tokens: &mut Vec<Token>) {
                 && (is_number(&tokens[index - 2])
                     || matches!(
                         tokens[index - 2].surface_form.as_str(),
-                        "時" | "約" | "たった" | "ほんの" | "わずか" | "徒歩" | "残り"
+                        "時" | "あと"
+                            | "約"
+                            | "たった"
+                            | "ほんの"
+                            | "わずか"
+                            | "僅か"
+                            | "徒歩"
+                            | "残り"
                     ))
                 || tokens.get(index + 2).is_some_and(is_number)
         };
@@ -207,8 +214,21 @@ fn lines_of_text(before: &[Token], after: &[Token]) -> bool {
 fn ten_minutes(before: &[Token], after: &[Token]) -> bool {
     let surface = |token: Option<&Token>| token.map_or("", |t| t.surface_form.as_str()).to_string();
     let (previous, next) = (surface(before.last()), surface(after.first()));
-    // 毎日十分な睡眠 and その後十分に休む say enough. 8時十分に is a time.
-    if next == "な" || next == "に" && previous != "時" {
+    // 毎日十分な睡眠 and その後十分に休む say enough. 8時十分に is a time, and あと十分に迫る how long.
+    if next == "な"
+        || next == "に"
+            && !matches!(
+                previous.as_str(),
+                "時" | "あと"
+                    | "約"
+                    | "たった"
+                    | "ほんの"
+                    | "わずか"
+                    | "僅か"
+                    | "徒歩"
+                    | "残り"
+            )
+    {
         return false;
     }
     matches!(

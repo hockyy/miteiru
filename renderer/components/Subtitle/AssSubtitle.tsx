@@ -1,8 +1,8 @@
 import React, {useEffect, useMemo, useSyncExternalStore} from "react";
 import type {AssEvent, AssScript} from "../../../main/helpers/assSubtitles";
 import {activeLineIndicesAt, type Line, type SubtitleContainer} from "./DataStructures";
-import {assAnchor, assOpacity, assPlacement, assShadow, assTextStyle, assTransform, assViewport, assWords} from "./assPresentation";
-import {buildRubyCopyHtml} from "./subtitleLanguageSupport";
+import {assAnchor, assOpacity, assPlacement, assShadow, assTextStyle, assTransform, assViewport, assWords, type AssWord} from "./assPresentation";
+import {buildRubyCopyHtml, hasLevel} from "./subtitleLanguageSupport";
 import {writeClipboardText} from "./Sentence";
 import {escapeHtml} from "../../utils/html";
 import {type PlaybackClock, usePlaybackValue} from "../../utils/playbackClock";
@@ -15,6 +15,7 @@ interface WordActions {
   onEnglishWord?: EnglishLookup;
   setMeaning?: (word: string) => void;
   changeLearningState?: (word: string) => void;
+  getLearningStateClass?: (word: string) => string;
 }
 
 interface AssSubtitleProps extends WordActions {
@@ -72,9 +73,9 @@ function useVisibleEvents(clock: PlaybackClock, subtitle: SubtitleContainer | un
 
 /** The text itself is the hit target. A style change within a word stays inside one button. */
 export function assText(event: AssEvent, height: number, language: string, content: Line["content"],
-                        {setMeaning, changeLearningState, onEnglishWord}: WordActions,
+                        {setMeaning, changeLearningState, getLearningStateClass, onEnglishWord}: WordActions,
                         fontFor?: (font: string) => string | undefined) {
-  const words = onEnglishWord ? englishWords(event.text) : setMeaning ? assWords(event.text, content, language) : [];
+  const words: AssWord[] = onEnglishWord ? englishWords(event.text) : setMeaning ? assWords(event.text, content, language) : [];
   const result: React.ReactNode[] = [];
   const firstTransform = assTransform(event.runs[0].style);
   const mixed = event.runs.some(run => assTransform(run.style) !== firstTransform);
@@ -120,7 +121,7 @@ export function assText(event: AssEvent, height: number, language: string, conte
         }}
         onContextMenu={e => {
           e.preventDefault();
-          changeLearningState?.(word.lookup);
+          changeLearningState?.(word.savedForm?.((form) => hasLevel(form, getLearningStateClass)) ?? word.lookup);
         }}>{take(word.end)}</button>);
   }
   result.push(...take(event.text.length));
@@ -135,7 +136,7 @@ function AssGroup({items, clock, actions, fontFor}: {
   const positioned = first.position || first.move;
   // Reuse word buttons throughout a move or fade. A still frame needs no per-tick render.
   const text = useMemo(() => items.map(item => assText(item.event, item.script.height, item.language,
-    item.content, item.primary ? {setMeaning: actions.setMeaning, changeLearningState: actions.changeLearningState}
+    item.content, item.primary ? {setMeaning: actions.setMeaning, changeLearningState: actions.changeLearningState, getLearningStateClass: actions.getLearningStateClass}
       : {onEnglishWord: actions.onEnglishWord}, font => fontFor(font, item.primary))), [items, actions, fontFor]);
   const time = usePlaybackValue(clock, seconds => {
     const t = adjustTimeWithShift(seconds, 0);
@@ -161,7 +162,7 @@ function AssGroup({items, clock, actions, fontFor}: {
 }
 
 export function AssSubtitle({videoPath, clock, primary, primaryShift, secondary, secondaryShift, setExternalContent,
-                              setRubyCopyContent, showSpace, setMeaning, changeLearningState, onEnglishWord}: AssSubtitleProps) {
+                              setRubyCopyContent, showSpace, setMeaning, changeLearningState, getLearningStateClass, onEnglishWord}: AssSubtitleProps) {
   const main = useVisibleEvents(clock, primary, primaryShift, true);
   const translation = useVisibleEvents(clock, secondary, secondaryShift, false);
   const fontFor = useAssFonts(videoPath, primary?.ass, secondary?.ass);
@@ -187,6 +188,6 @@ export function AssSubtitle({videoPath, clock, primary, primaryShift, secondary,
               style={assViewport((primary ?? secondary).ass)}>
     {Array.from(groups, ([key, items]) =>
       <AssGroup key={key} items={items} clock={clock} fontFor={fontFor}
-        actions={{setMeaning, changeLearningState, onEnglishWord}}/>)}
+        actions={{setMeaning, changeLearningState, getLearningStateClass, onEnglishWord}}/>)}
   </div>;
 }

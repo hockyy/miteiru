@@ -448,6 +448,26 @@ zh-Hans
 门口 的 电线杆 | men2 kou3 de5 dian4 xian4 gan1
 爷爷 奶奶 都 来 了 | ye2 ye5 nai3 nai5 dou1 lai2 le5
 东北 部 下雪 了 | dong1 bei3 bu4 xia4 xue3 le5
+# What a second look found: rules that reached one word too far
+我 生命 中 两 个 重要 的 人 | wo3 sheng1 ming4 zhong1 liang3 ge4/ge5 zhong4 yao4 de5 ren2
+袭击 中 两 人 受伤 | xi2 ji1/ji2 zhong1 liang3 ren2 shou4 shang1
+子弹 打 中 他 的 腿 | zi3 dan4 da3 zhong4 ta1 de5 tui3
+我 将来 想 当 医生 | wo3 jiang1 lai2 xiang3 dang1 yi1 sheng1
+帮 我 卷 一 根 烟 | bang1 wo3 juan3 yi4 gen1 yan1
+他 把 报纸 一 卷 就 走 了 | ta1 ba3 bao4 zhi3 yi4/yi1 juan3 jiu4 zou3 le5
+每 卷 胶带 五 块 钱 | mei3 juan3 jiao1 dai4 wu3 kuai4 qian2
+全 书 共 八 卷 | quan2 shu1 gong4 ba1 juan4
+床单 往 这里 铺 | chuang2 dan1 wang3 zhe4 li3/li5 pu1
+这 个 碗 盛 不下 | zhe4 ge4/ge5 wan3 cheng2 bu2/bu5/bu4 xia4
+汤 我 来 盛 | tang1 wo3 lai2 cheng2
+别 勒 我 的 脖子 | bie2 lei1 wo3 de5 bo2 zi5
+用 锤子 钉 木板 | yong4 chui2 zi5 ding4 mu4 ban3
+喂 ， 是 我 | wei2 shi4 wo3
+喂 ， 我 在 楼下 | wei2 wo3 zai4 lou2 xia4
+微风 吹 过 湖面 | wei1 feng1 chui1 guo4 hu2 mian4
+她 爬 过 围墙 | ta1 pa2 guo4 wei2 qiang2
+我 爬 过 长城 | wo3 pa2 guo5 chang2 cheng2
+你 回 过 老家 吗 | ni3 hui2 guo5 lao3 jia1 ma5
 zh-Hant
 昨天 颱風 把 陽台 的 盆栽 全 吹 倒 了 | zuo2 tian1 tai2 feng1 ba3 yang2 tai2 de5 pen2 zai1 quan2 chui1 dao3 le5
 捷運 上 遇到 國中 同學 ， 超 尷尬 | jie2 yun4 shang5 yu4 dao4 guo2 zhong1 tong2 xue2 chao1 gan1 ga4

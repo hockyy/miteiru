@@ -147,7 +147,9 @@ export const otherJapaneseSpelling = async (db: DictionaryDb, word: string, read
       const found = await find(other, (entry) => entry.sense[0].misc.includes("on-mim"));
       if (found) return {...found, katakana: true};
     }
-    return;
+    // ウレシイ and ムズカシイ. A name doesn't end like an adjective of four kana.
+    const adjective = /^[ァ-ヺー]{3,}イ$/u.test(word) && await find(toHiragana(word), (entry) => entry.sense[0].partOfSpeech.includes("adj-i") && entry.kana.some((kana) => kana.common));
+    return adjective ? {...adjective, katakana: true} : undefined;
   }
   const kanji = kanjiOf(word);
   if (kanji && reading.length > 2) {

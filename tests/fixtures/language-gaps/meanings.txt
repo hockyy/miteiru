@@ -177,6 +177,14 @@ zh-Hans
 我 收到 一 封 信 | wo3 shou1 dao4 yi4 feng1 xin4 | 封=classifier
 他 名列 第 一 位 | ta1 ming2 lie4 di4 yi1 wei4 | 位=position
 他 连任 两 届 | ta1 lian2 ren4 liang3 jie4 | 届=classifier
+# What a second look found: rules that reached one word too far
+当 我们 到家 时 他 睡 着 了 | dang1 wo3 men5 dao4 jia1 shi2 ta1 shui4 zhao2 le5 | 当=when
+我 当 班长 的 时候 | wo3 dang1 ban1 zhang3 de5 shi2 hou5 | 当=be
+我 打算 给 她 一 个 惊喜 | wo3 da3 suan4 gei3 ta1 yi2 ge4/ge5 jing1 xi3 | 给=give
+他 让 我 给 她 一 杯 水 | ta1 rang4 wo3 gei3 ta1 yi4 bei1 shui3 | 给=give
+写 完 作业 给 你 一 本 书 | xie3 wan2 zuo4 ye4 gei3 ni3 yi4 ben3 shu1 | 给=give
+白云 飘 过 天空 | bai2 yun2 piao1 guo4 tian1 kong1 | 过=cross
+他 借钱 给 我 | ta1 jie4 qian2 gei3 wo3 | 给=to
 
 ja
 早すぎ て 草 | はやすぎ て くさ | 草=LOL
@@ -205,3 +213,10 @@ ja
 歓迎会 を 開く | かんげいかい を ひらく | 開く=hold
 サイフ を 忘れた | さいふ を わすれた | サイフ=purse
 三 日 に わたる 会議 | みっ か に わたる かいぎ
+# What a second look found: rules that reached one word too far
+それ は 大変 かもしれない | それ は たいへん かもしれない | 大変=difficult
+大変 って 言ってた | たいへん って いってた | 大変=difficult
+もう 行かない と いけない | もう いかない と いけない | いけない=have
+ここ で 走って は いけない | ここ で はしって は いけない | いけない=must
+ウレシイ 知らせ | うれしい しらせ | ウレシイ=happy
+コドモ の 頃 | こども の ころ | コドモ=child
