@@ -22,6 +22,8 @@ const variants = {
   displayScreen: {word: "芒", hint: "screen", reading: "mon1"},
   grainAwn: {word: "芒", hint: "awn", reading: "mong4"},
   foam: {word: "起泡", hint: "form bubbles", reading: "hei2 pou5"},
+  steep: {word: "泡", hint: "steep", reading: "paau3"},
+  bubble: {word: "泡", hint: "bubble", reading: "pou5"},
   blister: {word: "起泡", hint: "blister", reading: "hei2 pok1"},
   watchClosely: {word: "mon", hint: "monitor"},
   socialLike: {word: "like", hint: "like", reading: "lai1"},
@@ -1916,6 +1918,10 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       if (tentative.has(previous) || /^(?:measure|measuring)$/.test(measurementUse(tokens, index - 1) ?? "")) {
         return word === "下" ? "briefly" : "brieflyHa";
       }
+      break;
+    case "泡":
+      if (/^(?:個|啲|起|好多|咁多|大|細|吹|有|冇)$/.test(previous) && !/^(?:溫泉|溫|杯|茶|麵|奶|腳|水|咖啡|澡|湯)/.test(next)) return "bubble";
+      if (!final(next) || !final(previous)) return "steep";
       break;
     case "到":
     case "做到": {

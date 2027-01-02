@@ -65,8 +65,10 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 | Mandarin | A word is cut apart, or two are glued together | [`mandarinWords.txt`](../scripts/data/mandarinWords.txt), see [the tokenizer](chinese-tokenizer.md#corrections-to-the-word-lists) |
 | Cantonese | One character, several readings, and nouns with a changed tone (袋, 牌, 樣) | [`cantonesePolyphones.ts`](../main/language/cantonesePolyphones.ts), and [`cantoneseUsage.ts`](../main/language/cantoneseUsage.ts) where the meaning changes too |
 | Cantonese | A word's own reading (表面, 咕嚕肉) | [`buildCantoneseWords.ts`](../scripts/data/buildCantoneseWords.ts). Its `spoken` list holds the words decided by hand |
+| Cantonese | 到 after a verb: it works out, goes on until, or is so much that | [`cantoneseReach.ts`](../main/language/cantoneseReach.ts) |
 | Cantonese | A word is cut apart, or two are glued together | [`cantoneseWords.txt`](../scripts/data/cantoneseWords.txt) and `buildCantoneseList.ts` |
-| Cantonese | Characters typed for their sound (左 for 咗, 既 for 嘅) | [`cantoneseSpelling.ts`](../main/language/cantoneseSpelling.ts) |
+| Cantonese | A rare word takes a character of a common one (買手/信) | The same file with a count, see [the tokenizer](chinese-tokenizer.md#corrections-to-the-word-lists) |
+| Cantonese | Characters typed for their sound (左 for 咗, 翻 for 返), other forms (够, 猫) and misspelled words (傾計) | [`cantoneseSpelling.ts`](../main/language/cantoneseSpelling.ts). A line in simplified characters is read through its Hong Kong form, and [`cantoneseVariants.ts`](../main/language/cantoneseVariants.ts) pairs the two spellings Hong Kong uses (説, 說) |
 | Cantonese | An ordinary word without a meaning (物種, 函數) | [`buildCantoneseMeanings.ts`](../scripts/data/buildCantoneseMeanings.ts), which takes it from CC-CEDICT |
 | Japanese | One word, several readings (間, 止める, 描く) | [`ja-homographs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-homographs.txt), and `readings.rs` beside it for numbers, counters and what needs code |
 | Japanese | A word the dictionary of 2007 lacks, or reads the old way (令和, 鶏肉) | [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) and [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) |
