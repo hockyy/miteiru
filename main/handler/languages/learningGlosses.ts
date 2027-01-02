@@ -1,12 +1,12 @@
 import {convertOpencc} from "#miteiru/opencc";
 import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
-import {chineseSearchCandidates, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
+import {chineseSearchCandidates, wordsForIds, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
 import {otherForms} from "../../language/cantoneseVariants";
 import {cantoneseSpellingAliases, japaneseSpellingAliases, mandarinVariants} from "../../dictionary/studyPacks";
 import {mandarinSensePriority, spokenHint, withChineseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
 import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubtitleHint} from "../../dictionary/learningHints";
-import {getJsonRecords, valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
+import {valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
 import {cantoneseSensePriority, normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
 import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
 import {doubledJyutping, doubledPinyin, undoubled} from "../../language/doubledWords";
@@ -251,7 +251,7 @@ export const rankChineseMatches = (matches: any[], cantoneseQuery?: string) => {
 
 async function exactRows(db: DictionaryDb, word: string) {
   const ids = await valuesWithPrefix(db, `indexes/${word}-`);
-  return getJsonRecords<ChineseEntry>(db, [...new Set(ids)].map((id) => `raw/words/${id}`));
+  return wordsForIds(db, [...new Set(ids)]);
 }
 
 // Some editions of CC-CEDICT index only one Traditional spelling, e.g.

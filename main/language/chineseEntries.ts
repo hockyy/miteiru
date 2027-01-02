@@ -134,8 +134,11 @@ const measureWordsOf = (text: string): string[] => text.split(",").map((part) =>
 /** Strips CC-CEDICT's pinyin after a word (葡萄[pu2 tao2] is 葡萄). */
 const withoutBracketReadings = (text: string) => text.replace(/([\p{Script=Han}|]+)\[[a-zü:\d ]+\]/giu, (_, word: string) => word.includes("|") ? word.split("|")[1] : word);
 
+/** CantoDict still has 273 entries whose whole meaning is its editors' note "DELETE", 癌症 and 儲物櫃 among them. */
+export const removedEntry = (entry: {meaning?: unknown; [field: string]: unknown}) => /^(?:to )?DELETE\b/.test(asStrings([entry.meaning].flat(2))[0] ?? "");
+
 export const normalizeChineseEntry = (raw: any): ChineseEntryView | null => {
-  if (!raw || typeof raw !== "object" || typeof raw.content !== "string") return null;
+  if (!raw || typeof raw !== "object" || typeof raw.content !== "string" || removedEntry(raw)) return null;
   const traditionalForms = raw.content.split(/，|, /).map((form: string) => form.trim()).filter(Boolean);
   const simplifiedForms = typeof raw.simplified === "string" && raw.simplified
     ? raw.simplified.split(/，|, /).map((form: string) => form.trim()).filter(Boolean) : traditionalForms;

@@ -200,6 +200,24 @@ test("Chinese dictionary searches by prefix, anywhere and single character", asy
   assert.deepEqual((await hanzi(db, "我")).map((character) => character.content), ["我"]);
 });
 
+test("entries CantoDict's editors struck out are left out", async () => {
+  const file = await writeJson("struck-out.json", {
+    version: "1.0.0",
+    words: [
+      {id: "0", content: "癌症", jyutping: ["ngaam4", "zing3"], meaning: ["DELETE! Duplicate entry"]},
+      {id: "1", content: "癌症", jyutping: "ngaam4 zing3", meaning: [["cancer"]]},
+      {id: "2", content: "菠蘿飽", jyutping: ["bo1", "lo4", "baau2"], meaning: ["DELETE Classifier: 個"]},
+      {id: "3", content: "刪除", jyutping: ["saan1", "ceoi4"], meaning: ["to delete"]}
+    ],
+    characters: []
+  });
+  const {db} = track(await setupChineseDictionary(path.join(directory, "struck-out-db"), file));
+
+  assert.deepEqual((await charBeginning(db, "癌症")).map((word) => word.id), ["1"]);
+  assert.deepEqual(await charAnywhere(db, "菠蘿"), []);
+  assert.deepEqual((await charBeginning(db, "刪除")).map((word) => word.id), ["3"]);
+});
+
 test("Chinese characters that reuse an id keep their own records", async () => {
   const file = await writeJson("cantodict-characters.json", {
     version: "1.0.0",
