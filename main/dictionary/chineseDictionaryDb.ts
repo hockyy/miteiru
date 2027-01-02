@@ -1,3 +1,4 @@
+import {removedEntry} from "../language/chineseEntries";
 import {allSubstrings, DictionaryDb, DictionaryImport, getJsonRecords, openDictionary, valuesWithPrefix} from "./levelDictionary";
 
 /** A CC-CEDICT / CantoDict word or character entry; the renderer reads the remaining fields. */
@@ -75,8 +76,8 @@ export const setupChineseDictionary = async (dbPath: string, importPath = "") =>
   return {db, version: metadata["raw/version"]};
 };
 
-const wordsForIds = (db: DictionaryDb, ids: string[]) =>
-  getJsonRecords<ChineseEntry>(db, ids.map((id) => `raw/words/${id}`));
+export const wordsForIds = async (db: DictionaryDb, ids: string[]) =>
+  (await getJsonRecords<ChineseEntry>(db, ids.map((id) => `raw/words/${id}`))).filter((entry) => !removedEntry(entry));
 
 /** Words whose traditional or simplified form starts with `prefix`. */
 export const charBeginning = async (db: DictionaryDb, prefix: string, limit = -1) =>

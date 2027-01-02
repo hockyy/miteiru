@@ -261,6 +261,16 @@ const rows: Record<string, Row> = {
   鴨: {cases: [["aap3", null, re("^(?:脷|肉|腿|血|腎|蛋|苗|脾|翼|胸|掌|舌|嘴|膶)")]], word: "aap2"},
   豆: {cases: [["dau6", null, re("^(?:皮|粉|漿|腐|豉|沙|芽|花|類|奶|莢)")]], word: "dau2"},
   吃: {cases: [], word: "hek3"},
+  竇: {cases: [], word: "dau3"},
+  // 一磅 is a pound, and 個磅 the scales.
+  磅: {cases: [["bong6", re(count + "$")], ["bong2", re("(?:個|部|電子|上|落|踩|體重|廁所)$")]], word: "bong6"},
+  腍: {cases: [], word: "nam4"},
+  芡: {cases: [], word: "hin3"},
+  嚫: {cases: [], word: "can1"},
+  攣: {cases: [["lyun4", re("痙$")]], word: "lyun1"},
+  褪: {cases: [], word: "tan3"},
+  鈪: {cases: [], word: "aak2"},
+  媾: {cases: [], word: "kau1"},
   摷: {cases: [], word: "caau3"},
   瞇: {cases: [], word: "mei1"}
 };

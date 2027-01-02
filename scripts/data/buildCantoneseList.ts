@@ -69,6 +69,8 @@ async function main() {
     known.add(form);
     add(form);
   }
+  // The words that only have a meaning from CC-CEDICT: 及其, 新村.
+  for (const word of Object.keys(JSON.parse(fs.readFileSync(path.join(root, "main/dictionary/spoken/yueWords.json"), "utf8")))) add(word);
   const unknown = [...wanted.keys()].filter((word) => !known.has(word) && !shared.has(word));
   if (unknown.length) throw new Error(`No dictionary has these words of cantoneseWords.txt: ${unknown.join(" ")}`);
   for (const word of wanted.keys()) if (!added.has(word)) add(word);
