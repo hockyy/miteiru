@@ -534,7 +534,7 @@ export function joinCantoneseSpoken(tokens: JyutpingResult[], toneType = "num", 
     const word = words[i];
     const start = at;
     at += word.origin.length > 1 ? Array.from(word.origin).length : 1;
-    if (protectedToken(word)) continue;
+    if (protectedToken(word) || word.origin.length === 1 && /[\p{P}\p{Z}]/u.test(word.origin)) continue;
     const usage = cantoneseUsage(words, i);
     const reading = cantoneseVariant(word.origin, usage)?.reading
       ?? (chars && cantonesePolyphone(word.origin, chars, start, () => word.separation.map(part => part.jyutping).join(" "), words[i + 1]))

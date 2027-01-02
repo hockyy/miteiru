@@ -379,13 +379,14 @@ function tasteful(tokens: TaggedChineseWord[], i: number) {
 /** Two words that share their characters with a commoner pair: 個人/數 is 個/人數, 手/機會 is 手機/會. */
 function cantonesePair(tokens: TaggedChineseWord[], i: number): string[] | undefined {
   const word = tokens[i].s, next = tokens[i + 1].s, after = tokens[i + 2]?.s ?? "";
-  if (/^(?:個|啲|冇|有|一個|呢個|嗰個|每個|同|好多)人$/.test(word) && /^[數手性情氣格心體口才物權民士員質命流類材群渣頭]$/.test(next)) return [word.slice(0, -1), "人" + next];
+  const last = word[word.length - 1];
+  if (last === "人" && next.length === 1 && /^(?:個|啲|冇|有|一個|呢個|嗰個|每個|同|好多)人$/.test(word) && /^[數手性情氣格心體口才物權民士員質命流類材群渣頭]$/.test(next)) return [word.slice(0, -1), "人" + next];
   if (next === "機會" && /^[手相飛]$/.test(word)) return [word + "機", "會"];
-  if (/^(?:唔好|最好|幾好|好好|都好)$/.test(word) && pleasant.test(next) && tasteful(tokens, i)) return [word[0], "好" + next];
+  if (last === "好" && next.length === 1 && /^(?:唔好|最好|幾好|好好|都好)$/.test(word) && pleasant.test(next) && tasteful(tokens, i)) return [word[0], "好" + next];
   // 唔同人 are different people. 唔同人講 keeps it from people.
   if (word === "唔" && next === "同人") return /^(?:講|傾|玩|爭|分|比|打|夾|合|拍拖|行|食|去|住|計較|嘈|嗌|爭執)/.test(after) ? ["唔", "同", "人"] : ["唔同", "人"];
   // 學生會唔會 asks whether the students will.
-  if (/^(?:學生|家長|同學|校友|員工)會$/.test(word) && next === "唔" && after === "會") return [word.slice(0, -1), "會", "唔"];
+  if (last === "會" && next === "唔" && after === "會" && /^(?:學生|家長|同學|校友|員工)會$/.test(word)) return [word.slice(0, -1), "會", "唔"];
   if (word === "有" && next === "事先" && /^(?:走|返|去|離開|失陪|收線|唔)/.test(after)) return ["有事", "先"];
   if (word === "好聽" && next === "話" && !/^(?:講|啲|句|幾句|嘅)$/.test(tokens[i - 1]?.s ?? "")) return ["好", "聽話"];
 }
