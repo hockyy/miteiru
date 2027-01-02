@@ -13,6 +13,8 @@ bun scripts/eval/languageGaps.ts read ja lines.txt        # how Miteiru cuts and
 bun scripts/eval/languageGaps.ts scan vi lines.txt        # its words without a meaning, and its commonest first meanings
 bun scripts/eval/languageGaps.ts check my-batch.txt       # every difference in a batch of sentences
 bun scripts/eval/languageGaps.ts scores                   # Miteiru's own test sets
+bun scripts/eval/languageGaps.ts see ja lines.txt --out new.json    # what a learner sees of each word
+bun scripts/eval/languageGaps.ts compare old.json new.json hint     # what changed since an older build
 ```
 
 - `sweep` and `next` go through the downloaded dictionaries, the most common words first. `next` lists the words with
@@ -24,6 +26,11 @@ bun scripts/eval/languageGaps.ts scores                   # Miteiru's own test s
 - `read` and `scan` take any text, one line each, plain or `.gz`. Of a table they use the last column, and
   `--sample 20000` takes that many lines from all over it. Subtitles and [Tatoeba's sentences](https://tatoeba.org/downloads)
   show what people write. `scan` prints words and counts but no line of the text.
+
+- `see` and `compare` show what a change did to plain text. Run `see` in this checkout and in one of `main` with its
+  own build, on the same 15,000 lines or more, and compare `cut`, `reading`, `meaning` and `hint`. Look at the frequent
+  changes first. Your own sentences can't show a rule that fires where it shouldn't: a lookup for オマエ once made
+  every トム "to be rich in".
 
 ## A batch
 
@@ -59,7 +66,8 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 4. **Measure on a fresh batch.** A list you have fixed things for always looks good. Write 100 new sentences
    first, run them once, and count that run. A language is done when such a batch has at most two real mistakes
    and `scores` has not gone down.
-5. **Never read the lines of a `*.test.jsonl` set.** `scores` prints totals for them. Tune on the dev halves.
+5. **Compare the builds** before a change ships, as above.
+6. **Never read the lines of a `*.test.jsonl` set.** `scores` prints totals for them. Tune on the dev halves.
 
 | Language | What is wrong | Where it is fixed |
 | --- | --- | --- |
@@ -77,7 +85,8 @@ bar, and with `--all` a `light tone`. A finer or coarser cut is no mistake.
 | Japanese | One word, several readings (間, 止める, 描く) | [`ja-homographs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-homographs.txt), and `readings.rs` beside it for numbers, counters and what needs code |
 | Japanese | A word the dictionary of 2007 lacks, or reads the old way (令和, 鶏肉) | [`japaneseWords.txt`](../scripts/data/japaneseWords.txt) and [`buildJapaneseWords.ts`](../scripts/data/buildJapaneseWords.ts) |
 | Japanese | A rare entry wins over two ordinary words (行く方) | [`ja-costs.txt`](../native/rust/crates/miteiru-tokenizer/data/ja-costs.txt) |
-| Japanese | The first meaning isn't the one the line has (はず, すごい, 着いたばかり) | [`japaneseUses.ts`](../main/language/japaneseUses.ts) |
+| Japanese | The first meaning isn't the one the line has (はず, すごい, 着いたばかり) | [`japaneseUses.ts`](../main/language/japaneseUses.ts), for subtitles and for other programs |
+| Japanese | A word in katakana for effect has no meaning (オマエ, サイフ) | [`katakanaWords.ts`](../main/language/katakanaWords.ts), one by one: most other katakana is a name |
 | Chinese | The first meaning isn't the one the line has (被, 节食) | [`mandarinUsage.ts`](../main/language/mandarinUsage.ts) or [`cantoneseUsage.ts`](../main/language/cantoneseUsage.ts) with a hint for the use, and [`hintedSenses.ts`](../main/language/hintedSenses.ts) when the hint is worded unlike the dictionary |
 | Vietnamese | A word without a meaning or with a rare one first (bia as tombstone), or a plain phrase taken for a word | [`vietnameseWords.txt`](../scripts/data/vietnameseWords.txt) and [`vietnamesePhrases.txt`](../scripts/data/vietnamesePhrases.txt), then [`buildVietnameseWords.ts`](../scripts/data/buildVietnameseWords.ts) |
 | Chinese | An edge between two words in one exact spelling | `zhBoundaries.json` and `yueBoundaries.json` in [`main/dictionary/spoken`](../main/dictionary/spoken/) |
