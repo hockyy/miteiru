@@ -51,7 +51,7 @@ const rows: Record<string, Row> = {
   ], word: "zhong1"},
   假: {cases: [
     ["jia4", re("(?:请|放|休|批|销|续|补)(?:了|过|个|一|两|几|三|天|半|周|星期|礼拜|个月|年|长|小|的)*$")],
-    ["jia4", re("(?:寒|暑|年|病|事|婚|产|丧|探亲|带薪|例|节|休|度|长|短|" + count + "天)$")],
+    ["jia4", re("(?:寒|暑|年|病|事|婚|产|丧|探亲|台风|颱风|暴雨|高温|连|春|补|调|带薪|例|节|休|度|长|短|" + count + "天)$")],
     ["jia4", null, re("^(?:期|日(?!本)|条)")]
   ], word: "jia3"},
   为: {cases: [
@@ -317,6 +317,7 @@ const rows: Record<string, Row> = {
   // Alone it is mostly a piece of a name: 帕弥什.
   什: {cases: [["shen2", null, re("^[么麽鬼]")]], word: "shi2"},
   簿: {cases: [], word: "bu4"},
+  姊: {cases: [["zi3", null, re("^妹")]], word: "jie3"},
   栅: {cases: [], word: "zha4"},
   帖: {cases: [["tie4", re("(?:字|碑|法|临)$")], ["tie4", null, re("^(?:学|派)")]], word: "tie3"},
   肖: {cases: [["xiao4", null, re("^(?:像|想|似)")], ["xiao4", re("(?:不|生|惟妙惟)$")]], word: "xiao1"},

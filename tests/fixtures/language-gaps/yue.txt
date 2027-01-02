@@ -619,3 +619,243 @@ yue
 阿嫲 幾時 都 咁 精明 | aa3 maa4 gei2 si4 dou1 gam3 zing1 ming4
 盡情 玩樂 | zeon6 cing4 waan4 lok6
 食煙 嘅 人 有增無減 | sik6 jin1 ge3 jan4 jau5 zang1 mou4 gaam2
+# What 到 says behind a verb: it works out (dou2), up to then or so much that (dou3), it gets there (dou3)
+我 搵 到 一 份 長工 | ngo5 wan2 dou2 jat1 fan6 coeng4 gung1
+佢 考到 車牌 喇 | keoi5 haau2 dou2 ce1 paai4 laa3
+我 呃 佢 唔 到 | ngo5 ngaak1/aak1 keoi5 m4 dou2
+件 行李 送 到 酒店 | gin6 hang4 lei5 sung3 dou3 zau2 dim3
+佢哋 由 細 玩 到 大 | keoi5 dei6 jau4 sai3 waan2 dou3 daai6
+睇到 眼 都 花 晒 | tai2 dou3 ngaan5 dou1 faa1 saai3
+今日 做到 金睛火眼 | gam1 jat6 zou6 dou3 gam1 zing1 fo2 ngaan5
+佢 俾 人 打 到 口腫面腫 | keoi5 bei2 jan4 daa2 dou3 hau2 zung2 min6 zung2
+得到 大家 嘅 支持 | dak1 dou2 daai6 gaa1 ge3 zi1 ci4
+佢 做到 好好 嘅 成績 | keoi5 zou6 dou2 hou2 hou2 ge3 sing4 zik1
+你 聽日 嚟 唔 嚟 到 ？ | nei5 ting1 jat6 lai4/lei4 m4 lai4/lei4 dou2
+等 咗 好 耐 先 入到 場 | dang2 zo2 hou2 noi6 sin1 jap6 dou2 coeng4
+間 屋 賣 到 成 千萬 | gaan1 uk1 maai6 dou3 seng4 cin1 maan6
+你 打 到 我 好 痛 | nei5 daa2 dou3 ngo5 hou2 tung3
+見到 佢 喺度 喊 | gin3 dou2 keoi5 hai2 dou6 haam3
+改 到 滿意 為止 | goi2 dou3 mun5 ji3 wai4 zi2
+冇 買 到 嗰 本 書 | mou5 maai5 dou3 go2 bun2 syu1
+食 到 厭 喇 | sik6 dou3 jim3 laa3
+搜集 到 好多 資料 | sau2 zaap6 dou2 hou2 do1 zi1 liu2
+點解 貴 到 咁 ？ | dim2 gaai2 gwai3 dou3 gam2
+# Entries CantoDict's editors struck out, whose meaning read "DELETE"
+我 放 咗 喺 儲物櫃 | ngo5 fong3 zo2 hai2 cyu5 mat6 gwai6 | 儲物櫃=locker
+要 去 學生 事務處 | jiu3 heoi3 hok6 saang1 si6 mou6 cyu3 | 事務處=office
+住 喺 新村 | zyu6 hai2 san1 cyun1 | 新村=housing
+# Another form of a character, a word typed with one of the same sound, and 翻 for 返
+够鐘 翻工 喇 | gau3 zung1 faan1 gung1 laa3 | 翻工=work
+隻 猫 搵 翻 喇 | zek3 maau1 wan2 faan1 laa3 | 猫=cat 翻=again
+我哋 傾計 傾 到 好 夜 | ngo5 dei6 king1 gai2 king1 dou3 hou2 je6 | 傾計=chat
+有無搞錯 | jau5 mou5 gaau2 co3
+叉燒飽 好 好食 | caa1 siu1 baau1 hou2 hou2 sik6 | 叉燒飽=bun
+食 到 好 飽 | sik6 dou3 hou2 baau2
+推翻 晒 之前 嘅 情况 | teoi1 faan1 saai3 zi1 cin4 ge3 cing4 fong3 | 情况=condition
+# Batch 6, 103 sentences, 3 wrong on the first run
+今朝 地鐵 逼爆 | gam1 ziu1 dei6 tit3 bik1 baau3
+牙醫 話 要 剝 牙 | ngaa4 ji1 waa6 jiu3 mok1 ngaa4
+我 老母 又 催 我 結婚 | ngo5 lou5 mou2/mou5 jau6 ceoi1 ngo5 git3 fan1
+老細 今日 黑面 | lou5 sai3 gam1 jat6 hak1/haak1 min6/min2
+後日 去 旅行 喇 | hau6 jat6 heoi3 leoi5 hang4 laa3
+仲 未 執 行李 | zung6 mei6 zap1 hang4 lei5
+酒店 張 床 好 軟 | zau2 dim3 zoeng1 cong4 hou2 jyun5
+我 暈車浪 | ngo5 wan4 ce1 long6
+海邊 好 大 風 | hoi2 bin1 hou2 daai6 fung1
+背囊 好 重 | bui3 nong4 hou2 cung5
+偶像 生日 快樂 | ngau5 zoeng6 saang1 jat6 faai3 lok6
+飛 一 出 就 冇 晒 | fei1 jat1 ceot1 zau6 mou5 saai3
+前面 嗰 個 人 太 高 | cin4 min6 go2 go3 jan4 taai3 gou1
+嗌 到 聲沙 | aai3 dou3 seng1 saa1
+呢 首 歌 啲 歌詞 好 正 | nei1/ni1 sau2 go1 di1 go1 ci4 hou2 zeng3
+畫 咗 三 個 鐘 | waak6 zo2 saam1 go3 zung1
+聽日 交稿 ， 今晚 通頂 | ting1 jat6 gaau1 gou2 gam1 maan5 tung1 deng2
+份 論文 仲 差 兩 千 字 | fan6 leon6 man2/man4 zung6 caa1 loeng5 cin1 zi6
+教授 叫 我 重新 寫 過 | gaau3 sau6 giu3 ngo5 cung4 san1 se2 gwo3
+肥佬 咗 點算 | fei4 lou2 zo2 dim2 syun3
+搵 工 好 難 | wan2 gung1 hou2 naan4
+面試 遲到 五 分鐘 | min6 si5/si3 ci4 dou3 ng5 fan1 zung1
+出糧 請 阿媽 食飯 | ceot1 loeng4 ceng2/cing2 aa3 maa1 sik6 faan6
+今日 準時 走得 | gam1 jat6 zeon2 si4 zau2 dak1
+大假 用 晒 喇 | daai6 gaa3 jung6 saai3 laa3
+腰骨 痛 到 企 唔 直 | jiu1 gwat1 tung3 dou3 kei5 m4 zik6
+眼 好 乾 | ngaan5 hou2 gon1
+咳 咗 成 個 禮拜 | kat1 zo2 seng4 go3 lai5 baai3
+睇 醫生 等 咗 兩 個 鐘 | tai2 ji1 sang1 dang2 zo2 loeng5 go3 zung1
+啲 藥 好 苦 | di1 joek6 hou2 fu2
+隻 貓 匿 咗 喺 被竇 | zek3 maau1 nei1/nik1 zo2 hai2 pei5 dau3
+隻 狗 咬 爛 張 梳化 | zek3 gau2 ngaau5 laan6 zoeng1 so1 faa3/faa2
+樓上 日日 裝修 | lau4 soeng6 jat6 jat6 zong1 sau1
+啲 花 謝 晒 | di1 faa1 ze6 saai3
+今日 轉涼 ， 著 多 件 衫 | gam1 jat6 zyun3/zyun2 loeng4 zoek3 do1 gin6 saam1
+聽日 掛 八 號 | ting1 jat6 gwaa3 baat3 hou6
+把 遮 又 唔見 咗 | baa2 ze1 jau6 m4 gin3 zo2
+落 咗 成日 雨 | lok6 zo2 seng4 jat6 jyu5
+碗 湯 有啲 鹹 | wun2 tong1 jau5 di1 haam4
+隻 蛋 煎 燶 咗 | zek3 daan2 zin1 nung1 zo2
+加 底 唔該 | gaa1 dai2 m4 goi1
+張 優惠券 過 咗 期 | zoeng1 jau1 wai6 gyun3/hyun3 gwo3 zo2 kei4
+排隊 排 到 腳 軟 | paai4 deoi2 paai4 dou3 goek3 jyun5
+個 侍應 好 黑面 | go3 si6 jing3 hou2 hak1/haak1 min6/min2
+個 磅 壞 咗 啩 | go3 bong2 waai6 zo2 gwaa3
+跑 完 步 成 身 汗 | paau2 jyun4 bou6 seng4 san1 hon6
+爆呔 喇 | baau3 taai1 laa3
+喺 天橋 塞車 | hai2 tin1 kiu4 sak1 ce1
+搭 唔 到 尾班車 | daap3 m4 dou2 mei5 baan1 ce1
+漏 咗 條 鎖匙 喺 屋企 | lau6 zo2 tiu4 so2 si4 hai2 uk1 kei2
+業主 話 要 加租 | jip6 zyu2 waa6 jiu3 gaa1 zou1
+搬屋 攰 死 | bun1 uk1 gui6 sei2
+部 洗衣機 壞 咗 | bou6 sai2 ji1 gei1 waai6 zo2
+盞 燈 閃 下 閃 下 | zaan2 dang1 sim2 haa5 sim2 haa5
+電話 爆 mon | din6 waa2 baau3
+用 晒 data | jung6 saai3
+佢 藍剔 我 | keoi5 laam4 tik1 ngo5
+暗戀 咗 好耐 | am3 lyun2/lyun5 zo2 hou2 noi6
+表白 被 拒 | biu2 baak6 bei6 keoi5
+表姐 下個月 擺酒 | biu2 ze2 haa6 go3 jyut6 baai2 zau2
+個 BB 識 轉身 喇 | go3 sik1 zyun3/zyun2 san1 laa3
+呢 關 好 難 過 | nei1/ni1 gwaan1 hou2 naan4 gwo3
+啲 裝備 跌 晒 | di1 zong1 bei6 dit3 saai3
+隊友 係 豬 | deoi6 jau5 hai6 zyu1
+最後 一 分鐘 俾 人 追 平 | zeoi3 hau6 jat1 fan1 zung1 bei2 jan4 zeoi1 ping4
+今晚 睇 波 | gam1 maan5 tai2 bo1
+今年 一定 要 減肥 | gam1 nin2/nin4 jat1 ding6 jiu3 gaam2 fei4
+茶記 個 阿姐 記得 我 | caa4 gei3 go3 aa3 ze1/ze4 gei3 dak1 ngo5
+巴士 上面 有 人 嗌交 | baa1 si2 soeng6 min6 jau5 jan4 aai3 gaau1
+去 便利店 買 支 水 | heoi3 bin6 lei6 dim3 maai5 zi1 seoi2
+凍奶茶 少甜 | dung3 naai5 caa4 siu2 tim4
+牛腩麵 加 辣 | ngau4 naam5 min6 gaa1 laat6
+街市 好 多 人 | gaai1 si5 hou2 do1 jan4
+打風 唔使 返工 | daa2 fung1 m4 sai2 faan1 gung1
+對 鞋 濕 晒 | deoi3 haai4 sap1 saai3
+架 車 開 唔 到 | gaa3 ce1 hoi1 m4 dou2
+搵 唔 到 車位 | wan2 m4 dou2 ce1 wai2
+考 車 一 take 過 | haau2 ce1 jat1 gwo3
+本 書 睇 唔明 | bun2 syu1 tai2 m4 ming4
+圖書館 冷氣 太 凍 | tou4 syu1 gun2 laang5 hei3 taai3 dung3
+份 功課 聽日 交 | fan6 gung1 fo3 ting1 jat6 gaau1
+阿 sir 好 惡 | aa3 hou2 ok3
+組員 完全 冇 做嘢 | zou2 jyun4 jyun4 cyun4 mou5 zou6 je5
+室友 扯 鼻鼾 | sat1 jau5 ce2 bei6 hon4
+宿舍 又 冇 熱水 | suk1 se5/se3 jau6 mou5 jit6 seoi2
+儲 錢 買 相機 | cou5 cin2 maai5 soeng2 gei1
+張 相 影 得 好 靚 | zoeng1 soeng2 jing2 dak1 hou2 leng3
+隻 狗 係咁 擰 尾 | zek3 gau2 hai6 gam2 ning6 mei5
+隔籬 屋 好 嘈 | gaak3 lei4 uk1 hou2 cou4
+𨋢 又 壞 咗 | lip1 jau6 waai6 zo2
+個 包裹 寄 失 咗 | go3 baau1 gwo2 gei3 sat1 zo2
+客服 冇 人 聽 電話 | haak3 fuk6 mou5 jan4 teng1 din6 waa2
+套 劇 完 咗 喇 | tou3 kek6 jyun4 zo2 laa3
+個 結局 好 爛 | go3 git3 guk6 hou2 laan6
+男主角 好 型 | naam4 zyu2 gok3 hou2 jing4
+俾 個 劇情 激 死 | bei2 go3 kek6 cing4 gik1 sei2
+大個 想 做 獸醫 | daai6 go3 soeng2 zou6 sau3 ji1
+新年 派 幾多 利是 | san1 nin4 paai3 gei2 do1 lai6 si6
+收工 去 飲 返 杯 | sau1 gung1 heoi3 jam2 faan1 bui1
+瞓 過龍 遲 咗 返學 | fan3 gwo3 lung4 ci4 zo2 faan1 hok6
+多士 塗 咗 牛油 | do1 si2 tou4 zo2 ngau4 jau4
+佢 成日 放 我 飛機 | keoi5 seng4 jat6 fong3 ngo5 fei1 gei1
+阿爺 鍾意 飲 普洱 | aa3 je4 zung1 ji3 jam2 pou2 lei2
+# Batch 7, 102 sentences, 3 wrong on the first run
+琴晚 瞓 得 好 差 | kam4 maan5 fan3 dak1 hou2 caa1
+朝早 起身 眼 都 擘 唔 開 | ziu1 zou2 hei2 san1 ngaan5 dou1 maak3 m4 hoi1
+食 咗 個 腸仔包 | sik6 zo2 go3 coeng2/coeng4 zai2 baau1
+杯 咖啡 倒 瀉 咗 | bui1 gaa3 fe1 dou2 se2/se3 zo2
+條 褲 整 污糟 咗 | tiu4 fu3 zing2 wu1 zou1 zo2
+落 街 先 發現 冇 帶 遮 | lok6 gaai1 sin1 faat3 jin6 mou5 daai3 ze1
+等 咗 三 架 巴士 先 上 到 | dang2 zo2 saam1 gaa3 baa1 si2 sin1 soeng5 dou2
+司機 揸車 好 狼 | si1 gei1 zaa1 ce1 hou2 long4
+同事 請 飲 嘢 | tung4 si6 ceng2/cing2 jam2 je5
+個 會 開 咗 成 朝 | go3 wui2 hoi1 zo2 seng4 ziu1
+老細 又 改 需求 | lou5 sai3 jau6 goi2 seoi1 kau4
+份 報告 做 到 嘔 | fan6 bou3 gou3 zou6 dou3 au2
+午飯 食 咩 好 | ng5 faan6 sik6 me1 hou2
+間 餐廳 要 等位 | gaan1 caan1 teng1 jiu3 dang2 wai2
+叫 咗 個 焗豬扒飯 | giu3 zo2 go3 guk6 zyu1 paa2 faan6
+隻 雞翼 炸 得 好 脆 | zek3 gai1 jik6 zaa3 dak1 hou2 ceoi3
+碟 炒飯 好 油 | dip6 caau2 faan6 hou2 jau4
+埋單 唔該 | maai4 daan1 m4 goi1
+加 一 服務費 | gaa1 jat1 fuk6 mou6 fai3
+下晝 好 眼瞓 | haa6 zau3 hou2 ngaan5 fan3
+放工 去 做 gym | fong3 gung1 heoi3 zou6
+教練 話 我 姿勢 唔 啱 | gaau3 lin6 waa6 ngo5 zi1 sai3 m4 ngaam1
+做 完 腳 軟 到 行 唔 到 | zou6 jyun4 goek3 jyun5 dou3 haang4 m4 dou2
+街市 條 魚 好 新鮮 | gaai1 si5 tiu4 jyu2 hou2 san1 sin1
+買 咗 兩 斤 菜心 | maai5 zo2 loeng5 gan1 coi3 sam1
+煲 湯 要 煲 三 個 鐘 | bou1 tong1 jiu3 bou1 saam1 go3 zung1
+阿媽 煲 嘅 湯 最 好 飲 | aa3 maa1 bou1 ge3 tong1 zeoi3 hou2 jam2
+細佬 打爛 隻 碗 | sai3 lou2 daa2 laan6 zek3 wun2
+家姐 出 咗 街 | gaa1 ze1/ze4 ceot1 zo2 gaai1
+阿爸 喺 度 睇 報紙 | aa3 baa1/baa4 hai2 dou6 tai2 bou3 zi2
+沖 完 涼 好 舒服 | cung1 jyun4 loeng4 hou2 syu1 fuk6
+吹 乾 頭髮 先 瞓 | ceoi1 gon1 tau4 faat3 sin1 fan3
+煲劇 煲 到 三 點 | bou1 kek6 bou1 dou3 saam1 dim2
+呢 集 好 悶 | nei1/ni1 zaap6 hou2 mun6
+男主 死 咗 ！ | naam4 zyu2 sei2 zo2
+喊 到 眼 腫 | haam3 dou3 ngaan5 zung2
+隻 歌 好 洗腦 | zek3 go1 hou2 sai2 nou5
+手機 冇 電 | sau2 gei1 mou5 din6
+借 條 叉電 線 | ze3 tiu4 caa1 din6 sin3
+wifi 又 斷 線 | jau6 tyun5 sin3
+張 相 矇 咗 | zoeng1 soeng2 mung4 zo2
+再 影 過 張 啦 | zoi3 jing2 gwo3 zoeng1 laa1
+個 濾鏡 好 靚 | go3 leoi6 geng3/geng2 hou2 leng3
+星期日 去 行山 | sing1 kei4 jat6 heoi3 haang4 saan1
+山頂 好 凍 | saan1 deng2 hou2 dung3
+行 到 腳趾 起 水泡 | haang4 dou3 goek3 zi2 hei2 seoi2 pou5/paau1/pok1
+沙灘 好 多 垃圾 | saa1 taan1 hou2 do1 laap6 saap3
+水 好 清 | seoi2 hou2 cing1
+曬 到 成 身 黑 晒 | saai3 dou3 seng4 san1 hak1/haak1 saai3
+出 海 影 日落 | ceot1 hoi2 jing2 jat6 lok6
+八 月 十五 賞 月 | baat3 jyut6 sap6 ng5 soeng2 jyut6/jyut2
+食 月餅 | sik6 jyut6 beng2
+冬至 做 節 | dung1 zi3 zou6 zit3
+聖誕 大餐 | sing3 daan3 daai6 caan1
+拆 禮物 | caak3 lai5 mat6
+年三十 團年飯 | nin4 saam1 sap6 tyun4 nin4 faan6
+大掃除 | daai6 sou3 ceoi4
+買 年貨 | maai5 nin4 fo3
+逗 利是 | dau6 lai6 si6
+去 拜年 | heoi3 baai3 nin4
+祝 你 身體 健康 | zuk1 nei5 san1 tai2 gin6 hong1
+隻 鸚鵡 識 講嘢 | zek3 jing1 mou5 sik1 gong2 je5
+隻 兔仔 好 乖 | zek3 tou3 zai2 hou2 gwaai1
+帶 隻 貓 去 打針 | daai3 zek3 maau1 heoi3 daa2 zam1
+個 獸醫 好 好人 | go3 sau3 ji1 hou2 hou2 jan4
+貓 瞓 咗 喺 我 個 枕頭 | maau1 fan3 zo2 hai2 ngo5 go3 zam2 tau4
+盆 花 死 咗 | pun4 faa1 sei2 zo2
+牙 痛 慘 過 大病 | ngaa4 tung3 caam2 gwo3 daai6 beng6
+傷風 流 鼻水 | soeng1 fung1 lau4 bei6 seoi2
+個 鼻 塞 晒 | go3 bei6 sak1 saai3
+量 體溫 | loeng4 tai2 wan1
+請 咗 兩 日 病假 | cing2/ceng2 zo2 loeng5 jat6 beng6 gaa3
+拎 醫生紙 | ling1 ji1 sang1 zi2
+覆診 | fuk1 can2/zan2
+考試 臨急抱佛腳 | haau2 si5/si3 lam4 gap1 pou5 fat6 goek3
+抄 咗 人 份 功課 | caau1 zo2 jan4 fan6 gung1 fo3
+俾 阿sir 鬧 | bei2 aa3 naau6
+校服 太 細 | haau6 fuk6 taai3 sai3
+畢業 影 相 | bat1 jip6 jing2 soeng2
+入 唔 到 大學 | jap6 m4 dou2 daai6 hok6
+補習 好 貴 | bou2 zaap6 hou2 gwai3
+交 唔 起 租 | gaau1 m4 hei2 zou1
+信用卡 爆 咗 | seon3 jung6 kaat1 baau3 zo2
+碌 卡 定 現金 ？ | luk1 kaat1 ding6 jin6 gam1
+間 舖 執 咗 笠 | gaan1 pou3 zap1 zo2 lap1
+平 嘢 冇 好 | peng4 je5 mou5 hou2
+中伏 喇 | zung3 fuk6 laa3
+件 貨 爛 咗 | gin6 fo3 laan6 zo2
+想 退款 | soeng2 teoi3 fun2
+俾 人 放 飛機 | bei2 jan4 fong3 fei1 gei1
+佢 好 大 脾氣 | keoi5 hou2 daai6 pei4 hei3
+佢 唔 睬 我 | keoi5 m4 coi2 ngo5
+兩 個 嗌 完 交 就 和好 | loeng5 go3 aai3 jyun4 gaau1 zau6 wo4 hou2
+追 咗 佢 半 年 | zeoi1 zo2 keoi5 bun3 nin4
+佢哋 散 咗 喇 | keoi5 dei6 saan3 zo2 laa3
+場 波 輸 一 球 | coeng4 bo1 syu1 jat1 kau4
+龍門 救 咗 個 十二碼 | lung4 mun4 gau3 zo2 go3 sap6 ji6 maa5
+球證 偏幫 | kau4 zing3 pin1 bong1
+打 機 打 到 手 軟 | daa2 gei1 daa2 dou3 sau2 jyun5
+抽 到 隻 新 角色 | cau1 dou2 zek3 san1 gok3 sik1
+今期 流行 | gam1 kei4 lau4 hang4
+早抖 | zou2 tau2
