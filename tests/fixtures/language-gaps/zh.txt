@@ -405,6 +405,49 @@ zh-Hans
 堵 在 高架 上 | du3 zai4 gao1 jia4 shang4/shang5
 没 赶上 末班 车 | mei2 gan3 shang4 mo4 ban1 che1
 钥匙 落 在 家里 了 | yao4 shi5 la4 zai4 jia1 li3/li5 le5
+# 得: what somebody gets, has to do, or how something is done
+这 是 他 得 的 病 | zhe4 shi4 ta1 de2 de5 bing4
+她 得 三 块 金牌 | ta1 de2 san1 kuai4 jin1 pai2
+人 知道 得 越 少 越 好 | ren2 zhi1 dao4 de5 yue4 shao3 yue4 hao3
+她 把 细节 刻画 得 非常 精细 | ta1 ba3 xi4 jie2 ke4 hua4 de5 fei1 chang2 jing1 xi4
+昨晚 雪 下 得 不 多 | zuo2 wan3 xue3 xia4 de5 bu4 duo1
+他 会 长 得 更 像 爸爸 | ta1 hui4 zhang3 de5 geng4 xiang4 ba4 ba5
+这 首 歌 得 自 民间 | zhe4 shou3 ge1 de2 zi4 min2 jian1
+他 得 自己 去 | ta1 dei3 zi4 ji3 qu4
+她 听 得 十分 入迷 | ta1 ting1 de5 shi2 fen1 ru4 mi2
+衣服 得 晾 干 | yi1 fu5 dei3 liang4 gan1
+# 长: long, and to grow or to look
+他 留 着 长 头发 | ta1 liu2 zhe5 chang2 tou2 fa5
+绳子 长 三 米 | sheng2 zi5 chang2 san1 mi3
+你 哥 长 什么样 | ni3 ge1 zhang3 shen2 me5 yang4
+额头 上 长 痘痘 了 | e2 tou2 shang4 zhang3 dou4 dou5 le5
+树 长 在 河边 | shu4 zhang3 zai4 he2 bian1
+尾巴 长 长 了 | wei3 ba5 zhang3 chang2 le5
+我 买 的 裤子 太 长 | wo3 mai3 de5 ku4 zi5 tai4 chang2
+# 地 that names a place, and 地 behind how something is done
+他 的 工作 地 在 海边 | ta1 de5 gong1 zuo4 di4 zai4 hai3 bian1
+脚趾 钝 钝 地 痛 | jiao3 zhi3 dun4 dun4 de5 tong4
+他 象征性 地 笑 了 笑 | ta1 xiang4 zheng1 xing4 de5 xiao4 le5 xiao4
+# Characters with a usual reading and a rare one
+他 把 绳子 勒 紧 了 | ta1 ba3 sheng2 zi5 lei1 jin3 le5
+地毯 卷 起来 了 | di4 tan3 juan3 qi3 lai5/lai2 le5
+上 卷 比 下 卷 厚 | shang4 juan4 bi3 xia4 juan4 hou4
+桌 上 铺 了 一 块 布 | zhuo1 shang4 pu1 le5 yi2 kuai4 bu4
+墙 上 钉 着 一 张 图 | qiang2 shang4 ding4 zhe5 yi4 zhang1 tu2
+给 我 盛 碗 饭 | gei3 wo3 cheng2 wan3 fan4
+他 钻 进 了 山洞 | ta1 zuan1 jin4 le5 shan1 dong4
+这 枚 钻 很 亮 | zhe4 mei2 zuan4 hen3 liang4
+喂 ， 你好 | wei2 ni3 hao3
+喂 ， 你 干 什么 | wei4 ni3 gan4 shen2 me5
+喂 ， 我 到了 | wei2 wo3 dao4 le5
+医生 缝 了 三 针 | yi1 sheng1 feng2 le5 san1 zhen1
+光 从 门 缝 里 进来 | guang1 cong2 men2 feng4 li3 jin4 lai2/lai5
+# Tones of 一 and 不 when counting
+一 是 太 贵 ， 二 是 太 远 | yi1 shi4 tai4 gui4 er4 shi4 tai4 yuan3
+隆重 开幕 | long2 zhong4 kai1 mu4
+门口 的 电线杆 | men2 kou3 de5 dian4 xian4 gan1
+爷爷 奶奶 都 来 了 | ye2 ye5 nai3 nai5 dou1 lai2 le5
+东北 部 下雪 了 | dong1 bei3 bu4 xia4 xue3 le5
 zh-Hant
 昨天 颱風 把 陽台 的 盆栽 全 吹 倒 了 | zuo2 tian1 tai2 feng1 ba3 yang2 tai2 de5 pen2 zai1 quan2 chui1 dao3 le5
 捷運 上 遇到 國中 同學 ， 超 尷尬 | jie2 yun4 shang5 yu4 dao4 guo2 zhong1 tong2 xue2 chao1 gan1 ga4
@@ -660,3 +703,7 @@ zh-Hant
 被 劇情 氣 哭 | bei4 ju4 qing2 qi4 ku1
 長大 以後 想 當 獸醫 | zhang3 da4 yi3 hou4 xiang3 dang1 shou4 yi1
 過年 要 包 多少 紅包 | guo4 nian2 yao4 bao1 duo1 shao5/shao3 hong2 bao1
+他 留 著 長 頭髮 | ta1 liu2 zhe5 chang2 tou2 fa3/fa5
+我 忘 了 他 長 什麼樣 | wo3 wang4 le5 ta1 zhang3 shen2 me5 yang4
+他 所 著 的 書 | ta1 suo3 zhu4 de5 shu1
+鼻子 上 長 了 一 顆 痘 | bi2 zi5 shang4 zhang3 le5 yi4 ke1 dou4

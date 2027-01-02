@@ -33,8 +33,8 @@ const left = new Set([
   "更深", "几米", "美的", "一打", "一行", "正着", "点着", "引着", "吸着",
   // The dictionary of 现代汉语词典 reads these as pinyin-pro does.
   "标识", "标识符", "空位", "绿荫", "一字不差",
-  // Slips in the dictionary: jiàn shù, hǎi lù kōng and Shí gǔ. 梵高 is heard as Fàn Gāo.
-  "件数", "海陆空", "石鼓", "石鼓区", "梵高",
+  // Slips in the dictionary: jiàn shù, hǎi lù kōng, Shí gǔ and tuō zhuài. 梵高 is heard as Fàn Gāo.
+  "件数", "海陆空", "石鼓", "石鼓区", "拖拽", "梵高",
   // Directions are light behind a verb and full on their own. The rules decide those in the sentence.
   ...[..."上下进出回过起开"].flatMap((first) => [first + "来", first + "去"])
 ]);

@@ -46,7 +46,7 @@ const chosen: Record<"zh" | "yue", ReadonlyMap<string, RegExp | null>> = {
     谷子: /merchandise/, 弹幕: /^"bullet screen"/, "弹幕:barrage": /^barrage/, 一直: /^continuously/, 原来: /as it turns out/, "原来:original": /^original/,
     头像: /avatar/, 破防: /^to make sb feel upset/, 拍: /^to take \(a photo/, "拍:pat": /^to pat/, 外卖: /^takeout \(meal/, 领导: /^leader$/, 语音: /^voice$/, 满: /^full$/,
     本: /^\(bound form\) this/, 前任: /^ex \(spouse/, 刷: /^to scroll/, 心灵: /^heart/, 倒: /^to pour out/, 长: /^to grow|^long$/, 更新: /^to update/, 项目: /^project/, 番: /^classifier/, 接: null, 呢: null, "呢:whatAbout": null,
-    "多:over": /^\(after a numeral/, "下:fall": /^to go down/, "给:give": /^to give/, "千万:insist": /\bmust\b/, "过:spend": /^to pass \(time/, "过:celebrate": /^to celebrate/, "度:degrees": /^degree \(angles/,
+    "多:over": /^\(after a numeral/, "下:fall": /^to go down/, "给:give": /^to give/, "千万:insist": /\bmust\b/, 过: /^to cross/, "起来:up": /upward movement/, "当:as": /^to regard as/, "单:form": /\bbill\b/, "位:place": /^position/, "过:spend": /^to pass \(time/, "过:celebrate": /^to celebrate/, "度:degrees": /^degree \(angles/,
     "场:match": /sporting/, "块:price": /\bmoney\b/, "下去:continue": /^to go on/, "起来:start": /\bbeginning\b/
   })),
   yue: new Map<string, RegExp | null>(Object.entries({
