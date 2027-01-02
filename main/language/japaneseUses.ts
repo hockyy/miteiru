@@ -46,6 +46,7 @@ const USES: Readonly<Record<string, readonly JapaneseUse[]>> = {
     {reading: /^あいだ/, gloss: /^between/}
   ],
   方: [{reading: /^かた/, pos: /接尾/, gloss: /^method of/}, {reading: /^かた/, pos: noun, gloss: /^person$/}],
+  かた: [{pos: /接尾|非自立/, lead: /[いきしちにひみりぎじびえけせてねへめれげぜべ]$/, gloss: /^method of/, lookup: "方"}],
   君: [{reading: /^きみ/, gloss: /^you$/}],
   位: [{reading: /^[くぐ]らい/, gloss: /^approximately/, lookup: "くらい"}],
   日: [{reading: /^(?:にち|か)/, lead: /(?:[二三四五六七八九2-9２-９][、,，・][二三四五六七八九0-9０-９]|数|何)$/, gloss: /^counter for days/}],

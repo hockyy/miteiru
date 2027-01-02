@@ -263,9 +263,10 @@ const WRITTEN_NUMBER = /^[零〇一二兩两三四五六七八九十廿卅百千
 const NICKNAME = /^阿\p{Script=Han}$/u;
 const POINTING = /^[这這那哪呢嗰]$/u;
 
-/** Whether a number stands in front, or 这 and a noun around it: 三[扇]窗, 这[扇]窗. */
+/** Whether a number stands in front, or 这 and a noun around it: 三[扇]窗, 这[扇]窗. 听一听 has a listen. */
 const isCounted = (tokens: readonly {origin?: string}[], index: number) => {
   const previous = tokens[index - 1]?.origin ?? "";
+  if (previous === "一" && tokens[index - 2]?.origin === tokens[index].origin) return false;
   return COUNT.test(previous) || POINTING.test(previous) && /^\p{Script=Han}/u.test(tokens[index + 1]?.origin ?? "");
 };
 

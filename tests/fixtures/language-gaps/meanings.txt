@@ -185,6 +185,7 @@ zh-Hans
 写 完 作业 给 你 一 本 书 | xie3 wan2 zuo4 ye4 gei3 ni3 yi4 ben3 shu1 | 给=give
 白云 飘 过 天空 | bai2 yun2 piao1 guo4 tian1 kong1 | 过=cross
 他 借钱 给 我 | ta1 jie4 qian2 gei3 wo3 | 给=to
+你 听 一 听 | ni3 ting1 yi5/yi1/yi4 ting1 | 听=listen
 
 ja
 早すぎ て 草 | はやすぎ て くさ | 草=LOL
@@ -220,3 +221,5 @@ ja
 ここ で 走って は いけない | ここ で はしって は いけない | いけない=must
 ウレシイ 知らせ | うれしい しらせ | ウレシイ=happy
 コドモ の 頃 | こども の ころ | コドモ=child
+食べ かた を 教える | たべ かた を おしえる | かた=method
+あつい お茶 ？ つめたい お茶 ？ | あつい おちゃ ？ つめたい おちゃ ？ | つめたい=cold
