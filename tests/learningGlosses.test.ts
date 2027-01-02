@@ -9,6 +9,7 @@ import {chineseImport} from "../main/dictionary/chineseDictionaryDb";
 import {jmdictImport} from "../main/dictionary/jmdictDb";
 import {normalizeChineseEntry, rankChineseEntries} from "../main/language/chineseEntries";
 import {fillLineWithLearningContent, getSubtitleLanguageSupport} from "../renderer/components/Subtitle/subtitleLanguageSupport";
+import {japaneseUseIndex} from "../main/language/japaneseUses";
 import {memoryDictionary} from "./helpers/memoryDictionary";
 import {kanjiNumeralHint} from "../main/language/japaneseNumbers";
 import {
@@ -1469,12 +1470,32 @@ test("japaneseLearningGloss reads exact spellings, not every word that starts wi
   }
 });
 
+test("a Japanese hint follows the use a word has in its line", async () => {
+  const verb = (id: string, kanji: string, kana: string, ...glosses: string[]) => ({
+    id, kanji: [{common: true, text: kanji, tags: []}], kana: [{common: true, text: kana, tags: [], appliesToKanji: ["*"]}],
+    sense: glosses.map((text) => ({partOfSpeech: ["v5r", "v1"], appliesToKanji: ["*"], appliesToKana: ["*"], related: [], antonym: [], field: [], dialect: [], misc: [], info: [],
+      languageSource: [], gloss: [{lang: "eng", text, type: null}]}))
+  });
+  const db = await memoryDictionary(jmdictImport, {version: "test", dictDate: "2026-01-01", dictRevisions: [], tags: {}, words: [
+    verb("1", "得る", "える", "to get", "to be able to ..., can ..."), verb("2", "富む", "とむ", "to be rich in"), verb("3", "財布", "さいふ", "purse")
+  ]} as never);
+  const use = japaneseUseIndex({surface: "得る", pos: "動詞-非自立", previous: "あり", next: "", lead: "あり"});
+  assert.equal(await japaneseLearningGloss(db, {target: "得る", reading: "える", pos: "動詞-非自立", use}), "can");
+  assert.equal(await japaneseLearningGloss(db, {target: "得る", reading: "えない", pos: "動詞-非自立", use}), "can't");
+  assert.equal(await japaneseLearningGloss(db, {target: "得る", reading: "える", pos: "動詞-自立"}), "to get");
+  // トム is a name and no 富む. サイフ is 財布.
+  assert.equal(await japaneseLearningGloss(db, {target: "トム", reading: "とむ", pos: "名詞-固有名詞-人名-名"}), "");
+  assert.equal(await japaneseLearningGloss(db, {target: "サイフ", reading: "さいふ", pos: "名詞-一般"}), "purse");
+});
+
 test("Chinese and Vietnamese glosses keep their short-meaning rules", () => {
   const entry = {content: "學生，学生", simplified: "学生", meaning: ["student (school); pupil", "schoolchild [formal]"]};
   assert.equal(pickChineseGloss([entry], "學生"), "student");
   assert.equal(pickChineseGloss([entry], "学生"), "student");
   assert.equal(pickChineseGloss([entry], "大學"), "");
-  assert.equal(pickVietnameseGloss("to eat (food); to consume, dine"), "dine");
+  // này is "this" before it is "hey", and nhau "each other" before "placenta".
+  assert.equal(pickVietnameseGloss("to eat (food); to consume, dine"), "to eat");
+  assert.equal(pickVietnameseGloss("(final particle, stresses); muscle; machine, engine"), "muscle");
   assert.equal(pickVietnameseGloss("a very long meaning that will not fit, another overly long meaning"), "");
 });
 

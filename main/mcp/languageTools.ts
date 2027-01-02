@@ -15,9 +15,9 @@ import {cantoneseSenseHint, mandarinSenseHint} from "../dictionary/learningHints
 import {CEDICT_PREFIX, spokenHint} from "../dictionary/spoken";
 import {spokenDefinition} from "../dictionary/studyPacks";
 import {japaneseRuby, chineseRuby, type RubySegment} from "../language/japaneseRuby";
-import {japaneseUse} from "../language/japaneseUses";
+import {besideWord} from "../language/japaneseUses";
 import {japaneseLevelFields, type JapaneseLevels} from "../language/japaneseLevels";
-import {kanaOf, rankJapaneseEntries, rankSenses, senseFitsPos, senseLine, type SenseContext} from "../language/japaneseSenses";
+import {kanaOf, rankJapaneseEntries, rankSenses, senseFitsPos, senseForUse, senseLine, type SenseContext} from "../language/japaneseSenses";
 import {isToolLanguage, toolLanguageInfo, type StoredLanguageCode, type ToolLanguage, type ToolLanguageInfo} from "../language/languages";
 import {mandarinSpokenTones} from "../language/mandarinTones";
 import {classifyAccent, lookupPitchAccent, splitIntoMorae, type PitchAccentMap} from "../language/pitchAccent";
@@ -26,7 +26,7 @@ import {otherSpellings} from "../language/vietnamese";
 import {alignTokens, type Piece} from "../language/tokenAlign";
 import {savedLevelName, type SavedLevel} from "../language/savedLevels";
 import {ToolError} from "./protocol";
-import {isCountedWord, wordKey} from "./videoCoverage";
+import {isCountedWord, savedKey, wordKey} from "./videoCoverage";
 
 /**
  * The language tools (docs/LOCAL_API.md): analyze_text's full detail and the dictionary tools. Every
@@ -77,6 +77,7 @@ const MAX_TOTAL_CHARACTERS = 200_000;
 export {SAVED_LEVELS, savedLevelName, type SavedLevel} from "../language/savedLevels";
 
 const levelOf = (saved: SavedWords, key: string) => (Object.prototype.hasOwnProperty.call(saved, key) ? saved[key]?.level : undefined);
+const tokenLevel = (saved: SavedWords, token: unknown) => levelOf(saved, savedKey(token, (word) => levelOf(saved, word) !== undefined));
 
 const languageSummary = (info: ToolLanguageInfo) => ({code: info.id, name: info.name});
 
@@ -277,7 +278,8 @@ const rankedByUse = (entries: ChineseEntryView[], match: ChineseMatch, usage?: s
   const level = read(ranked[0]);
   const own = spokenDefinition(cantonese ? "yue" : "zh", match.word);
   return entriesByHint(ranked, senseHint(match.word, usage, ranked[0], cantonese), cantonese ? "yue" : "zh",
-    (entry) => !entry.surname && read(entry) === level, own && {hint: own.hint, keywords: own.senseKeywords});
+    // The light tones of 收起来 belong to the same word as 起来.
+    (entry) => !entry.surname && (read(entry) === level || usage === "up" || usage === "start"), own && {hint: own.hint, keywords: own.senseKeywords});
 };
 
 const chineseGloss = (entry: ChineseEntryView, source: string, alternatives: ChineseEntryView[], resolved?: ResolvedChineseReference, hint?: SenseHint) => ({
@@ -392,23 +394,18 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
     const romaji = (token.separation ?? []).map((part: any) => part?.romaji ?? "").join("") || toRomaji(kana);
     const inflected = piece.s !== base;
     const db = deps.jmdict();
-    // The brackets of a date, 5日（金）, say as much as a word does.
-    const beside = (step: 1 | -1) => {
-      const piece = pieces[index + step];
-      return piece && (piece.kind === "word" || /^[()（）・]/.test(piece.s)) ? piece.s : undefined;
-    };
-    const senseContext: SenseContext = {pos: tag, sentenceEnd: endsSentence(pieces, index), surface: base, written: piece.s, previous: beside(-1), next: beside(1)};
+    const senseContext: SenseContext = {pos: tag, sentenceEnd: endsSentence(pieces, index), surface: base, written: piece.s, reading: kana, ...besideWord((at) => pieces[at]?.s, index)};
 
     let entry: JmdictWord | undefined;
     let alternatives: JmdictWord[] = [];
     let entries: JmdictWord[] = [];
     if (db && !user) {
       entries = await japaneseEntries(db, base);
-      const other = await otherJapaneseSpelling(db, base, inflected ? "" : kana, entries);
+      const other = await otherJapaneseSpelling(db, base, inflected ? "" : kana, entries, tag);
       // 思いがけず has an entry, and no dictionary form.
       const whole = !other && !entries.length && inflected ? await japaneseEntries(db, piece.s) : [];
       const headword = other?.word ?? (whole.length ? piece.s : base);
-      const ranked = rankJapaneseEntries(other?.entries ?? (whole.length ? whole : entries), {base: headword, ...(inflected ? {formReading: kana} : {reading: kana}), context: {...senseContext, surface: headword}});
+      const ranked = rankJapaneseEntries(other?.entries ?? (whole.length ? whole : entries), {base: headword, ...(inflected ? {formReading: kana} : {reading: kana}), context: {...senseContext, surface: headword, anyPos: other?.katakana}});
       // The nominalizer ん / の before です or だ is the explanatory のです (んです) of JMdict.
       const next = pieces.slice(index + 1).find((candidate) => candidate.kind === "word");
       if (/^名詞-非自立/.test(tag) && /^[んの]$/.test(piece.s) && next && /^(です|だ|でした|だった|でしょう|だろう)/.test(next.s)) {
@@ -416,8 +413,8 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
           .find((word) => word.sense.some((sense) => sense.partOfSpeech.includes("exp")));
         if (expression) entry = expression;
       }
-      const use = japaneseUse(senseContext);
-      if (use?.lookup) entry = (await japaneseEntries(db, use.lookup)).find((word) => word.sense.some((sense) => use.gloss.test(sense.gloss[0]?.text ?? "")));
+      if (other?.katakana) Object.assign(senseContext, {surface: headword, anyPos: true});
+      entry = await senseForUse(senseContext, (word) => japaneseEntries(db, word)) ?? entry;
       entry ??= ranked.find((word) => (isKana(headword) ? true : word.kanji.some((kanji) => kanji.text === headword)))
         ?? ranked[0];
       alternatives = ranked.filter((word) => word !== entry && word.sense.some((sense) => senseFitsPos(sense, tag) !== false));
@@ -535,7 +532,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
       levels: {...(typeof hsk === "number" ? {hsk} : {})},
       ...(tones.some((tone) => tone !== null) ? {tones} : {}),
       ...(!cantonese && numbered.length ? {tones_dictionary: numbered.map((syllable) => numberedTone(syllable, 5))} : {}),
-      saved: savedLevelName(levelOf(context.saved, word)),
+      saved: savedLevelName(tokenLevel(context.saved, token)),
       reading_check: readingCheck,
       ...(dictionaryReadings ? {dictionary_readings: dictionaryReadings} : {})
     };
@@ -630,7 +627,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
         ...(reading && reading !== token.origin ? {reading} : {}),
         ...(meaning ? {meaning} : {}),
         ...(pos ? {pos} : {}),
-        level: savedLevelName(levelOf(context.saved, key))
+        level: savedLevelName(tokenLevel(context.saved, token))
       };
     });
   };
@@ -989,7 +986,7 @@ export const createLanguageTools = (deps: LanguageToolDeps) => {
         counted++;
         let stats = lemmas.get(key);
         if (!stats) {
-          stats = {count: 0, level: savedLevelName(levelOf(context.saved, key))};
+          stats = {count: 0, level: savedLevelName(tokenLevel(context.saved, token))};
           lemmas.set(key, stats);
         }
         stats.count++;

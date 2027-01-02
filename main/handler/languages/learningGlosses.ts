@@ -8,7 +8,9 @@ import {mandarinSensePriority, spokenHint, withChineseSpoken, withJapaneseSpoken
 import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubtitleHint} from "../../dictionary/learningHints";
 import {valuesWithPrefix, type DictionaryDb} from "../../dictionary/levelDictionary";
 import {cantoneseSensePriority, normalizeChineseEntry, rankChineseEntries, resolveChineseReference, shortSense, type ChineseEntryView, type ChineseMatch} from "../../language/chineseEntries";
-import {rankJapaneseEntries, rankSenses} from "../../language/japaneseSenses";
+import {rankJapaneseEntries, rankSenses, senseForUse, type SenseContext} from "../../language/japaneseSenses";
+import {japaneseUse} from "../../language/japaneseUses";
+import {katakanaHeadword, mimeticSpellings} from "../../language/katakanaWords";
 import {doubledJyutping, doubledPinyin, undoubled} from "../../language/doubledWords";
 import {inflectedVerbHint} from "./inflectedVerbHint";
 import {kanjiNumeralHint} from "../../language/japaneseNumbers";
@@ -23,6 +25,8 @@ export interface LearningGlossRequest {
   pos?: string;
   /** A bounded cue such as "praise" for 好正 or "comments" for 发弹幕. */
   usage?: string;
+  /** Japanese: which reviewed use the word has in its line (japaneseUseIndex). */
+  use?: number;
 }
 
 // Token readings keep ー (こーひー) while JMdict may not, so compare both spelled out (こうひい).
@@ -113,25 +117,35 @@ export const exactJapaneseMatches = async (db: DictionaryDb, query: string) => {
 const isHeadword = (word: JmdictWord, text: string) => word.kanji.some((form) => form.text === text) || word.kana.some((form) => form.text === text);
 const kanjiOf = (text: string) => [...text].filter((character) => isKanji(character)).join("");
 
+/** A word that JMdict files under another spelling. */
+export interface OtherSpelling {
+  word: string;
+  entries: JmdictWord[];
+  /** Written in katakana for effect, so the tokenizer's part of speech says nothing. */
+  katakana?: boolean;
+}
+
 /**
- * The headword of a word that JMdict files under another spelling: アナタ and サイコー for the katakana of あなた and
- * 最高, お客 for 客, 差しのべる for 差し伸べる, 何らかの for 何らか and ピタッ for ぴたっと. Any entry of its own stays.
+ * The headword of a word that JMdict files under another spelling: オマエ for お前, お客 for 客, 差しのべる for 差し伸べる,
+ * 何らかの for 何らか and ピタッ for ぴたっと. Any entry of its own stays, except for the katakana words in
+ * katakanaWords.ts. Other katakana is mostly a name and finds nothing.
  */
-export const otherJapaneseSpelling = async (db: DictionaryDb, word: string, reading: string, entries: JmdictWord[]): Promise<{word: string; entries: JmdictWord[]} | undefined> => {
-  if (entries.length) return;
-  // オー is no おう "to chase".
-  const katakana = /^[ァ-ヺー]{2,}$/u.test(word) && !/^.ー$/u.test(word);
+export const otherJapaneseSpelling = async (db: DictionaryDb, word: string, reading: string, entries: JmdictWord[], pos = ""): Promise<OtherSpelling | undefined> => {
   const find = async (other: string, fits: (entry: JmdictWord) => boolean = () => true) => {
     if (other === word || !other) return;
     const found = (await exactJapaneseMatches(db, other)).filter((entry) => isHeadword(entry, other) && fits(entry));
     return found.length ? {word: other, entries: found} : undefined;
   };
-  if (katakana) {
-    const plain = toHiragana(word, {convertLongVowelMark: false});
-    const spellings = [plain, toHiragana(word), toHiragana(word.replace(/([エケゲセゼテデネヘベペメレ])ー/gu, "$1イ")), ...(/ッ$/u.test(word) ? [plain + "と", word + "ト"] : [])];
-    for (const other of new Set(spellings)) {
-      const found = await find(other);
-      if (found) return found;
+  const headword = katakanaHeadword(word);
+  if (headword) {
+    const found = await find(headword, (entry) => isKana(headword) || entry.kana.some(({text}) => sameKanaReading(text, word))) ?? await find(headword);
+    return found && {...found, katakana: true};
+  }
+  if (entries.length) return;
+  if (isKana(word) && /^[ァ-ヺー]/u.test(word)) {
+    for (const other of mimeticSpellings(word)) {
+      const found = await find(other, (entry) => entry.sense[0].misc.includes("on-mim"));
+      if (found) return {...found, katakana: true};
     }
     return;
   }
@@ -140,7 +154,8 @@ export const otherJapaneseSpelling = async (db: DictionaryDb, word: string, read
     const found = await find(toHiragana(reading, {convertLongVowelMark: false}), (entry) => entry.kanji.some((form) => kanjiOf(form.text).startsWith(kanji)));
     if (found) return found;
   }
-  const ending = /^(.{2,})(?:の|たる|に|と)$/u.exec(word)?.[1];
+  // 何らかの and ちらりと, but にわたる is no 庭.
+  const ending = pos.startsWith("助詞") ? undefined : /^(.{2,})(?:の|に|と)$/u.exec(word)?.[1] ?? /^(.*\p{Script=Han}.*)たる$/u.exec(word)?.[1];
   return ending && await find(ending) || (/^[おご御]./u.test(word) ? await find(word.slice(1), (entry) => entry.sense.some((sense) => sense.partOfSpeech.some((tag) => /^(?:n|vs|adj-na|adj-no)$/.test(tag)))) : undefined);
 };
 
@@ -168,12 +183,12 @@ export const findJapaneseEntry = (entries: JmdictWord[], target: string, reading
     ?? entries.find((word) => spelled(word) || read(word) || word.kana.some(form => form.text === target));
 };
 
-/** The first gloss of `entry`'s best sense for `pos` and the word (its first sense without them), without parenthesised notes. */
-const firstGloss = (entry: JmdictWord | undefined, pos = "", surface = "") => {
+/** The first gloss of `entry`'s best sense in `context` (its first sense without one), without parenthesised notes. */
+const firstGloss = (entry: JmdictWord | undefined, context?: SenseContext) => {
   if (!entry) return "";
   const hint = spokenHint(entry.id);
   if (hint) return hint;
-  const sense = pos ? rankSenses(entry, {pos, surface})[0] : entry.sense[0];
+  const sense = context ? rankSenses(entry, context)[0] : entry.sense[0];
   // Some notes contain a nested pair of parentheses (e.g. 犬's taxonomy).
   return (sense?.gloss[0]?.text ?? "").replace(/\((?:[^()]|\([^()]*\))*\)/g, "").replace(/\s+/g, " ").trim();
 };
@@ -192,7 +207,7 @@ const SPELLING_PREFIX_FALLBACK = 200;
  */
 export const japaneseLearningGloss = async (
   db: DictionaryDb,
-  {target, reading = "", baseReading = reading, pos = "", usage}: LearningGlossRequest
+  {target, reading = "", baseReading = reading, pos = "", usage, use}: LearningGlossRequest
 ): Promise<string> => {
   if (!target || target === "*") return "";
   if (pos === "名詞-数") {
@@ -201,20 +216,24 @@ export const japaneseLearningGloss = async (
   }
   const own = await exactJapaneseMatches(db, target);
   target = japaneseAlias(target, own) ?? target;
-  // The hints below still go by the spelling in the line: サビ is a chorus, and 錆 rust.
-  const {word: headword, entries: exact} = await otherJapaneseSpelling(db, target, baseReading, own) ?? {word: target, entries: own};
+  // The hints below go by the spelling in the line first: サビ is a chorus, and 錆 rust.
+  const {word: headword, entries: exact, katakana} = await otherJapaneseSpelling(db, target, baseReading, own, pos) ?? {word: target, entries: own};
+  const context: SenseContext | undefined = pos || katakana ? {pos, surface: headword, reading: baseReading, use, anyPos: katakana} : undefined;
+  const elsewhere = context && await senseForUse(context, (word) => exactJapaneseMatches(db, word));
   // With the token's part of speech the entry that fits its use wins: さん the name suffix, not 酸 "acid".
-  const ranked = pos ? rankJapaneseEntries(exact, {base: headword, reading: baseReading, context: {pos}}) : rankJapaneseMatches(exact, headword);
-  const entry = findJapaneseEntry(ranked, headword, baseReading);
+  const ranked = context ? rankJapaneseEntries(exact, {base: headword, reading: baseReading, context}) : rankJapaneseMatches(exact, headword);
+  const entry = elsewhere ?? findJapaneseEntry(ranked, headword, baseReading);
+  const short = context && japaneseUse(context)?.hint;
+  if (short) return /(?:な[いかくけ]|ませ|ぬ$|ず$|ん$)/.test(reading) ? short[1] ?? short[0] : short[0];
   if (entry) {
     if (pos.startsWith("形容詞-自立")) {
       const inflected = adjectiveHint(entry, target, reading, usage);
       if (inflected) return inflected;
     }
-    const specific = spokenHint(entry.id) ?? japaneseSubtitleHint(target, reading, pos, usage);
+    const specific = spokenHint(entry.id) ?? japaneseSubtitleHint(target, reading, pos, usage) ?? (katakana ? japaneseSubtitleHint(headword, reading, pos, usage) : undefined);
     // Empty and hungry are state descriptions with their own negative forms.
-    if (specific && (target === "空く" || (target === "減る" && usage === "hungry"))) return specific;
-    const hint = specific ?? firstGloss(entry, pos, target);
+    if (specific && (target === "空く" && !/^to open/.test(firstGloss(entry, context)) || (target === "減る" && usage === "hungry"))) return specific;
+    const hint = specific ?? firstGloss(entry, context);
     return pos === "動詞-自立" ? inflectedVerbHint(entry, target, reading, hint) ?? hint : hint;
   }
   // Spellings start with kanji; a kana word (a name, slang) missing from JMdict has nothing to find.
@@ -384,11 +403,10 @@ export const chineseLearningGloss = async (db: DictionaryDb, {target, usage}: Le
   return "";
 };
 
-/** The shortest meaningful part (≤ 15 characters) of a VNEDict meaning. */
+/** The first part of a Vietnamese meaning that fits below a word (≤ 15 characters). The usual meaning comes first. */
 export const pickVietnameseGloss = (meaning: string): string => {
   const cleaned = meaning.replace(/\([^)(]*\)/g, "").trim().replace(/\[[^\][]*]/g, "").trim();
-  const parts = cleaned.split(/[,;]/).sort((a, b) => a.trim().length - b.trim().length);
-  return parts.map((part) => part.trim()).find((part) => part !== "" && part.length <= 15) ?? "";
+  return cleaned.split(/[,;]/).map((part) => part.trim()).find((part) => part !== "" && part.length <= 15) ?? "";
 };
 
 /** Glosses for a batch of words; a failed lookup yields "" rather than failing the batch. */

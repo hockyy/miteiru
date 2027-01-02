@@ -74,6 +74,8 @@ const senseText = (sense: JmdictSense) => [...sense.gloss.map((gloss) => gloss.t
 export interface SenseContext extends JapaneseLineContext {
   /** The word ends its sentence (only punctuation or nothing follows). */
   sentenceEnd?: boolean;
+  /** The part of speech is a guess: whatever stands in katakana and isn't known is taken for a noun. */
+  anyPos?: boolean;
 }
 
 const fitsUse = (sense: JmdictSense, use: JapaneseUse | undefined) => Boolean(use && sense.gloss[0] && use.gloss.test(sense.gloss[0].text));
@@ -87,7 +89,7 @@ const scoreSense = (sense: JmdictSense, index: number, context: SenseContext, wa
     : (context.sentenceEnd ? /sentence end/.test(info) : /non-final clause/.test(info)) ? 1 : -1;
   return [
     fitsUse(sense, wanted) ? 1 : 0,
-    senseFitsPos(sense, context.pos ?? "") === false ? 0 : 1,
+    !context.anyPos && senseFitsPos(sense, context.pos ?? "") === false ? 0 : 1,
     use ? (use[1].test(text) ? 1 : 0) : 0,
     position,
     sense.misc.some((tag) => tag === "arch" || tag === "obs" || tag === "rare") ? 0 : 1,
@@ -107,6 +109,12 @@ export const rankSenses = (entry: JmdictWord, context: SenseContext): JmdictSens
     .map((sense, index) => ({sense, score: scoreSense(sense, index, context, wanted)}))
     .sort((a, b) => compareScores(a.score, b.score))
     .map(({sense}) => sense);
+};
+
+/** The entry that holds the sense of a word's use when its own doesn't: いけない for いけません, くらい for 位. */
+export const senseForUse = async (context: SenseContext, lookup: (word: string) => Promise<JmdictWord[]>): Promise<JmdictWord | undefined> => {
+  const use = japaneseUse(context);
+  return use?.lookup ? (await lookup(use.lookup)).find((word) => word.sense.some((sense) => fitsUse(sense, use))) : undefined;
 };
 
 /** The sense as one gloss line: its glosses joined, without parenthesised notes. */
@@ -141,7 +149,7 @@ export const rankJapaneseEntries = (entries: JmdictWord[], {base, reading, formR
   const score = (word: JmdictWord, order: number): number[] => {
     const spelled = kanaWord ? word.kana.some((kana) => kana.text === base || sameKanaReading(kana.text, base)) : spelledAs(word, base);
     const read = reading ? readAs(word, reading) : formReading ? startsAs(word, kanaOf(formReading)) : false;
-    const fits = word.sense.some((sense) => senseFitsPos(sense, context.pos ?? "") !== false);
+    const fits = context.anyPos || word.sense.some((sense) => senseFitsPos(sense, context.pos ?? "") !== false);
     return [spelled && word.sense.some((sense) => fitsUse(sense, wanted)) ? 1 : 0, spelled && read ? 1 : 0, spelled ? 1 : 0, fits ? 1 : 0, -order];
   };
   return ranked
