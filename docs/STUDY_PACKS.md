@@ -80,19 +80,19 @@ to support independent updates.
 
 ## What ships where
 
-These are the 8.11.2 revisions. Adding [category metadata](DATA_FORMAT.md#schema-compatibility)
-changes the file hashes, so the spoken pack advances from r1 to r2 and notes
-from r2 to r3. The public 8.11.1 files remain usable as schema v1.
+The notes packs are those of 8.11.2. Adding [category metadata](DATA_FORMAT.md#schema-compatibility)
+changed their file hashes, so they advanced from r2 to r3. The public 8.11.1 files remain usable as schema v1.
 
 | ID | Revision | Contents | Compressed bytes |
 | --- | ---: | --- | ---: |
-| `spoken` | 2 | 5,223 definitions and phrases across three languages | 341,657 |
+| `spoken` | 3 | 5,421 definitions and phrases across three languages, and 3,900 words for Cantonese and Vietnamese | 535,150 |
 | `notes-ja` | 3 | 6,115 lessons and 18,346 translated examples | 1,447,741 |
 | `notes-yue` | 3 | 6,120 lessons and 18,364 translated examples | 1,430,343 |
 | `notes-zh` | 3 | 6,187 lessons and 18,573 translated examples | 1,832,466 |
 
-Revision 3 of `spoken` is ready for the next release. It adds corrections to all three languages and a
-Vietnamese part: 2,600 words, and how common words are, which the tokenizer uses. Older apps ignore that part.
+Revision 3 of `spoken` comes with 8.13.1. It adds corrections to all three languages, 1,600 Cantonese words that
+CantoDict lacks and a Vietnamese part: 2,300 words, and how common words are, which the tokenizer uses. Older apps
+ignore what they don't know.
 
 The three notes packs total 4,710,550 bytes for 18,422 lessons and
 55,283 translated examples. The Mandarin count includes 6,176 lessons with
