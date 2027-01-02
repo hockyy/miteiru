@@ -318,7 +318,8 @@ const choose = (row: Row, line: readonly string[], at: number, length: number) =
   if (row.cases.length) {
     const {before, after} = clauseAround(line, at, at + length);
     for (const [reading, left, right] of row.cases) {
-      if ((!left || left.test(before)) && (!right || right.test(after))) return reading;
+      // What stands behind is anchored and fails fastest.
+      if ((!right || right.test(after)) && (!left || left.test(before))) return reading;
     }
   }
   return row.word;

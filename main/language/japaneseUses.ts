@@ -16,7 +16,11 @@ export interface JapaneseUse {
 }
 
 const noun = /^名詞/;
+/** 三つ is three before it is "three years of age". */
+const numbers = Object.fromEntries("one two three four five six seven eight nine".split(" ").map((english, index) => [`${"一二三四五六七八九"[index]}つ`, [{gloss: new RegExp(`^${english}$`)}]]));
 const USES: Readonly<Record<string, readonly JapaneseUse[]>> = {
+  ...numbers,
+  三つ子: [{gloss: /^triplets/}],
   はず: [{gloss: /^should \(be\)/}],
   // それは草 and 草生える laugh. 草が伸びる is grass.
   草: [{after: /^(?:生え|はえ|不可避)/, gloss: /^LOL/}, {before: /^$|(?:て|で|の|は|すぎ|過ぎ|[るたん])$/, after: /^$/, gloss: /^LOL/}],
