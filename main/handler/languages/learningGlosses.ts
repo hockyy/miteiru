@@ -3,6 +3,7 @@ import {isKana, isKanji, toHiragana, toKatakana} from "../../language/wanakana";
 import {japaneseSearchCandidates, kanjiBeginning, readingBeginning, type JmdictWord} from "../../dictionary/jmdictDb";
 import {chineseSearchCandidates, wordsForIds, type ChineseEntry} from "../../dictionary/chineseDictionaryDb";
 import {otherForms} from "../../language/cantoneseVariants";
+import {usualCantonese} from "../../language/cantoneseSpelling";
 import {cantoneseSpellingAliases, japaneseSpellingAliases, mandarinVariants} from "../../dictionary/studyPacks";
 import {mandarinSensePriority, spokenHint, withChineseSpoken, withJapaneseSpoken} from "../../dictionary/spoken";
 import {adjectiveHint, cantoneseSubtitleHint, japaneseSubtitleHint, mandarinSubtitleHint} from "../../dictionary/learningHints";
@@ -281,12 +282,18 @@ async function exactRows(db: DictionaryDb, word: string) {
 // any other word of two characters or more that isn't listed itself: 奇蹟 and
 // 奇跡 are both 奇迹. A single character could be a different word there, and
 // 三臺 (three of a machine) isn't the county of 三台.
+/** 傾偈 for 傾計, and 唔係 for 唔系: a word typed with a character of the same sound. */
+const usualSpelling = (query: string) => {
+  const usual = usualCantonese(query);
+  return usual === query ? undefined : usual;
+};
+
 async function includeChineseSupplements(db: DictionaryDb, entries: ChineseEntry[], query: string, language: string) {
   const results = withChineseSpoken(entries, query, language);
   const listed = results.some(entry => entry.content === query || entry.simplified === query);
   if (listed) return results;
   const reviewed = language === "yue" ? cantoneseSpellingAliases.get(query) : language === "zh-CN" ? mandarinVariants.get(query) : undefined;
-  const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : language === "yue" ? await otherCantoneseForm(db, query) : undefined);
+  const key = reviewed ?? (language === "zh-CN" ? await simplifiedSpelling(query) : language === "yue" ? await otherCantoneseForm(db, query) ?? usualSpelling(query) : undefined);
   const base = undoubled(query);
   if (base) {
     const doubled = key && (await exactRows(db, key)).some(entry => entry.simplified === key) ? [] : await doubledEntries(db, query, base, language);

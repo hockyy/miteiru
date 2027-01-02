@@ -102,6 +102,20 @@ test("Mandarin date questions add an everyday sense without hiding the original 
   }
 });
 
+test("Cantonese typed with a character of the same sound is found under its usual spelling", async () => {
+  const db = await memoryDictionary(chineseImport, {version: "test", characters: [], words: [
+    {id: "17571", content: "傾偈", simplified: "傾偈", jyutping: ["king1 gai2"], meaning: ["to chat"]},
+    {id: "2322", content: "唔係", simplified: "唔係", jyutping: ["m4 hai6"], meaning: ["to be not"]},
+    {id: "9", content: "左手", simplified: "左手", jyutping: ["zo2 sau2"], meaning: ["left hand"]}
+  ]});
+  for (const [typed, id] of [["傾計", "17571"], ["唔系", "2322"]]) {
+    assert.deepEqual((await exactChineseViews(db, typed, "yue")).map((view) => [view.id, view.traditional]), [[id, typed]]);
+  }
+  assert.deepEqual((await exactChineseViews(db, "左手", "yue")).map((view) => view.id), ["9"]);
+  // In Mandarin 系 is a department, and nothing is respelled.
+  assert.deepEqual(await exactChineseViews(db, "唔系", "zh-CN"), []);
+});
+
 test("Mandarin spoken senses rank above a longer literary entry and defer to an upstream colloquial sense", async () => {
   const base = {id: "9", content: "慫", simplified: "怂", pinyin: ["song3"],
     meaning: ["used in 慫恿", "(literary) terrified"]};

@@ -177,6 +177,15 @@ test("study focus marks inflections and phrases across whole tokens but never ex
   assert.deepEqual([...noteExampleFocus("从来", line("我", "从来没", "去过"), ["从来没"])], [1]);
   assert.deepEqual([...noteExampleFocus("屋企", line("返屋企", "屋企"), ["返屋企"])], [1]);
   assert.deepEqual([...noteExampleFocus("関して", line("に関して"), ["について"])], []);
+  // Japanese keeps 具体的 and 選挙権 whole. A word of its own goes first, and an ending isn't one.
+  const noun = (...words: string[]) => words.map((origin) => ({origin, pos: "名詞-一般"}));
+  assert.deepEqual([...noteExampleFocus("具体", noun("もう少し", "具体的"))], [1]);
+  assert.deepEqual([...noteExampleFocus("権", noun("選挙権"))], [0]);
+  assert.deepEqual([...noteExampleFocus("お", noun("お水", "一杯"))], [0]);
+  assert.deepEqual([...noteExampleFocus("新", noun("新製品", "新", "機能"))], [1]);
+  assert.deepEqual([...noteExampleFocus("か", noun("かばん"))], []);
+  assert.deepEqual([...noteExampleFocus("原", [{origin: "呢"}, {origin: "原價", part: "n"}])], [1]);
+  assert.deepEqual([...noteExampleFocus("門", [{origin: "澳門", part: "ns"}])], []);
   assert.deepEqual([...noteExampleFocus("か", line("かっこいい"), ["かっこいい"])], []);
   assert.deepEqual([...noteExampleFocus("本书", line("这本", "书"))], []);
   assert.deepEqual([...noteExampleFocus("本书", line("本", "，", "书"))], []);

@@ -128,5 +128,12 @@ export function noteExampleFocus(term: string | undefined, tokens: readonly Conv
           : origin.startsWith(term) || origin.endsWith(term))) focus.add(index);
     });
   }
+  // 具体 in 具体的, お in お水 and 原 in 原價: the tokenizers keep these whole, and the example shows the part. 澳門 is
+  // the name of a place, and no example of 門.
+  if (!focus.size && /\p{Script=Han}|^[おご]$|^[ァ-ヺー]{2,}$/u.test(term)) {
+    tokens.forEach(({origin, pos = "", part = ""}, index) => {
+      if ((/^(?:名詞(?!-固有)|動詞)/.test(pos) || /^(?!n[rstz])./.test(part)) && (origin.startsWith(term) || origin.endsWith(term))) focus.add(index);
+    });
+  }
   return focus;
 }
