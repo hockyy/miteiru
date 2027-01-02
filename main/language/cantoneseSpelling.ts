@@ -53,18 +53,25 @@ const spellings: Record<string, Spelling | Spelling[]> = {
   痾: {usual: "屙", before: always, notBefore: re("(?:沉|沈|宿|舊)$")},
   吾: {usual: "唔", after: re("^(?:係|系|該|好|知|得|見|同|使|洗|會|可|要|想|識|通|駛|敢|記|夠|多|理|撚|覺|緊要|鍾意|中意|錯|信|駁|開心)"), notBefore: re("(?:支吾|支|伊|執金)$"), notAfter: re("^(?:爾|輩|人|兒|妻|國|友|道)")},
   洗: {usual: "使", before: re("(?:唔|吾|冇得|駛|不)$"), notAfter: re("^(?:碗|衫|手|頭|面|身|澡|腳|車|地|牙|杯|樓|腦|菜|米|乾淨|得甩|甩|咗|完|唔|嘢|野|牌|廁所|錢|黑錢|淨|澡)")},
+  翻: {usual: "返", before: re("(?:執|拎|攞|搵|揾|食|買|做|用|還|著|着|俾|畀|戴|放|收|行|跑|走|擺|換|賺|補|改|一齊|帶|送|聽日|今日|要|想|唔|先|都|會|再|又|就|我|你|佢|哋|未|冇|啱啱|幾時|快啲|記|認|醒|靚|靜|暖|借|贏|追)$"),
+    after: re("^(?:工(?!具)|學(?!者|生)|屋企|歸|鄉下|黎|嚟|到|去(?!年)|咗|左|落|入|出)"), notBefore: re("(?:推|打|反|掀|揭|顛|撞|踢|吹|鬧|天|地|滾|撥|倒|翻|吵|[兩三幾一]|劈|炒|唱|車|船|碗|杯)$"),
+    notAfter: re("^(?:譯|版|新|身|生|滾|倒|查|閱|案|騰|臉|牆|唱|拍|兜|風|蓋|雲|箱|枱|檯|炒|叮|開|側|轉|覆|書|頁|盤|本(?!書|簿)|山|越|江|印|刻|修|建|煲|熱|翻|起|看|睇|貼|攪|弄|找|尋)")},
   d: {usual: "啲", before: re("(?:呢|嗰|快|慢|早|遲|多|少|大|細|有|好|靚|貴|平|高|低|遠|近|熱|凍|緊|食|買|做|飲|畀|俾|比|睇|講|拎|攞|嘅|既|我|你|佢|哋|地|一|新|舊|長|短|重|輕|小心|開心|呢一|整|嘆|唱|啱|岩|咁|甘|加|落|叫|搵|整|呃)$"), after: re(`^(?:人|嘢|野|錢|衫|書|朋友|${word})`), notBefore: re("[A-Za-z0-9]$"), notAfter: re("^[A-Za-z0-9'’.]")}
 };
+/** Characters that only are another form of the one the dictionary has: 够鐘, 隻猫, 優惠劵. */
+const forms = "够夠 猫貓 猪豬 劵券 内內 増增 黄黃 别別 吿告 敎教 産產 况況 塲場 顔顏 墻牆 凈淨 緖緒 邉邊 逹達 査查 儍傻 寛寬 栢柏 窰窯 鴈雁 葯藥 綉繡 烟煙 歳歲 撦扯 拏拿 删刪 録錄 緑綠 横橫 呑吞 鎻鎖 絶絕 毎每 盗盜 羡羨 戱戲 侄姪 眞真";
+for (const pair of forms.split(" ")) spellings[pair[0]] = {usual: pair[1], before: always};
 spellings.D = {...spellings.d as Spelling, notBefore: re("[A-Za-z0-9]$|(?:維他命|維生素|大|級|組|座|區|班)$")};
 
-/** The characters that take another place at, by where they are (宜家 is 而家, and after 去 the shop). */
-const phrases: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?<!去|喺|係|間|逛|行|到|香港|買|嘅|嗰間)宜家(?!家居|傢俬|傢俱|嘅|買|食|度|啲|d|貨|肉丸|床)/gu, "而家"]
-];
+/** Whole words that are often typed with a character of the same sound, and 宜家 for 而家 (after 去 it is the shop). */
+const meant: Record<string, string> = Object.fromEntries(("宜家而家 傾計傾偈 有無搞錯有冇搞錯 龍卷風龍捲風 寒喧寒暄 決擇抉擇 服伺服侍 自投落網自投羅網 矇茶茶矇查查 按步就班按部就班 班馬線斑馬線 毛管鬆毛管戙 癡身黐身 痴身黐身 "
+  + "監制監製 凶手兇手 希奇稀奇 多余多餘 丑化醜化 半天弔半天吊 發羊弔發羊吊 叉燒飽叉燒包 菠蘿飽菠蘿包 蓮蓉飽蓮蓉包 奶黃飽奶黃包 豬仔飽豬仔包 雞尾飽雞尾包 流沙飽流沙包 小籠飽小籠包").split(" ").map((pair) => [pair.slice(0, pair.length / 2), pair.slice(pair.length / 2)]));
+const phrases = new RegExp("(?<!去|喺|係|間|逛|行|到|香港|買|嘅|嗰間)宜家(?!家居|傢俬|傢俱|嘅|買|食|度|啲|d|貨|肉丸|床)|傾計(?!劃|算|數)|" + Object.keys(meant).slice(2).join("|"), "gu");
+const other = new RegExp("[" + Object.keys(spellings).join("") + "]|" + Object.keys(meant).join("|"), "u");
 
 /** The line with the usual characters, as long as the line itself. `kept` are words of the learner's own. */
 export const usualCantonese = (line: string, kept: Iterable<string> = []): string => {
-  if (!/[左既系黎岩甘野番比哂嗮噶架訓恁惗痾吾洗宜dD]/u.test(line)) return line;
+  if (!other.test(line)) return line;
   const locked = new Set<number>();
   for (const own of kept) for (let at = own ? line.indexOf(own) : -1; at >= 0; at = line.indexOf(own, at + 1)) for (let i = 0; i < own.length; i++) locked.add(at + i);
   let usual = line;
@@ -72,7 +79,7 @@ export const usualCantonese = (line: string, kept: Iterable<string> = []): strin
     for (let i = 0; i < text.length; i++) if (locked.has(at + i)) return;
     usual = usual.slice(0, at) + text + usual.slice(at + text.length);
   };
-  for (const [pattern, text] of phrases) for (const {index} of line.matchAll(pattern)) put(index, text);
+  for (const {0: typed, index} of line.matchAll(phrases)) put(index, meant[typed]);
   for (let at = 0; at < line.length; at++) {
     if (!Object.hasOwn(spellings, line[at])) continue;
     const rules = spellings[line[at]];
