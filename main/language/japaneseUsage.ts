@@ -309,7 +309,7 @@ export function japaneseUsage(tokens: readonly {origin: string}[], index: number
   if (target === "枚" || target === "度" || target === "口" || target === "本") return counterSense(tokens, index, target);
   if (target === "割引" && /^(?:[一二三四五六七八九十1-9１-９]|10|１０)$/.test(tokens[index - 1]?.origin ?? "")) return "tenths";
   if (target === "開く" && tokens[index - 1]?.origin === "を"
-      && /^(?:会|会議|集会|同窓会|大会|食事会|勉強会|イベント|パーティー?|講座|ライブ|記者会見)$/.test(tokens[index - 2]?.origin ?? "")) return "hold";
+      && /(?:会|会議|イベント|パーティー?|講座|講習|ライブ|会見|セミナー|フェス|祭り?|個展|式)$/.test(tokens[index - 2]?.origin ?? "")) return "hold";
   if (target === "門構え" || target === "下心") {
     const before = tokens.slice(Math.max(0, index - 4), index).map(t => t.origin).join("");
     const after = tokens.slice(index + 1, index + 6).map(t => t.origin).join("");

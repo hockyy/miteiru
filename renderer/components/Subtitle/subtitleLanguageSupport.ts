@@ -2,6 +2,8 @@ import {isHiragana, isKatakana} from "../../../main/language/wanakana";
 import {cantoneseUsage} from "../../../main/language/cantoneseUsage";
 import {cantoneseLoanContext} from "../../../main/language/jyutpingReading";
 import {japaneseBaseReading, japaneseUsage} from "../../../main/language/japaneseUsage";
+import {besideWord, japaneseUseIndex} from "../../../main/language/japaneseUses";
+import {katakanaHeadword} from "../../../main/language/katakanaWords";
 import {mandarinUsage} from "../../../main/language/mandarinUsage";
 import {languageCodes} from "../../languages/manifest";
 import {escapeHtml} from "../../utils/html";
@@ -16,6 +18,7 @@ interface LearningLookup {
   baseReading?: string;
   pos?: string;
   usage?: string;
+  use?: number;
 }
 
 interface SubtitleLanguageSupport {
@@ -67,11 +70,14 @@ const subtitleLanguageSupportByLang: Record<string, SubtitleLanguageSupport> = {
       const usage = token.pos === "名詞-接尾-助数詞" && /^[一1１]$/.test(tokens?.[index - 1]?.origin ?? "")
         ? (sense ? sense + "One" : "one") : sense;
       const baseReading = target !== token.origin && japaneseBaseReading(token, target);
+      const use = tokens && japaneseUseIndex({pos: token.pos, surface: katakanaHeadword(target) ?? target, written: token.origin,
+        reading: token.hiragana ?? "", ...besideWord((at) => tokens[at]?.origin, index)});
       return {
         target, reading: token.hiragana ?? "",
         ...(baseReading ? {baseReading} : {}),
         ...(typeof token.pos === "string" && token.pos ? {pos: token.pos} : {}),
-        ...(usage ? {usage} : {})
+        ...(usage ? {usage} : {}),
+        ...(use === undefined ? {} : {use})
       };
     }
   },
@@ -106,9 +112,10 @@ export const isLearningSubtitleLanguage = (language: string) => Boolean(getSubti
 type GlossCache = Map<string, string>;
 
 // Cache a word's uses separately (好正 "awesome" vs. 正喺度 "currently").
-const glossKey = ({target, reading, baseReading, pos = "", usage}: LearningLookup) => {
+const glossKey = ({target, reading, baseReading, pos = "", usage, use}: LearningLookup) => {
   let key = reading === undefined ? target : `${target}\u0000${reading}\u0000${pos}`;
   if (baseReading) key += `\u0000base=${baseReading}`;
+  if (use !== undefined) key += `\u0000use=${use}`;
   return usage ? `${key}\u0000${usage}` : key;
 };
 

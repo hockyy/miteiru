@@ -21,6 +21,8 @@ pub(super) fn refine(tokenizer: &Tokenizer, tokens: Vec<Token>) -> Vec<Token> {
         }
     }
     good_or_said(&mut tokens);
+    good_in_kansai(tokenizer, &mut tokens);
+    enough(tokenizer, &mut tokens);
     too_much(tokenizer, &mut tokens);
     context(tokenizer, &mut tokens);
     counters(&mut tokens);
@@ -103,6 +105,53 @@ fn good_or_said(tokens: &mut [Token]) {
     }
 }
 
+/// 食後十分に休む is a good rest. 8時十分に出る and 十分に一回 are about the clock.
+fn enough(tokenizer: &Tokenizer, tokens: &mut Vec<Token>) {
+    for index in (1..tokens.len().saturating_sub(1)).rev() {
+        let clock = || {
+            index >= 2
+                && (is_number(&tokens[index - 2])
+                    || matches!(
+                        tokens[index - 2].surface_form.as_str(),
+                        "時" | "約" | "たった" | "ほんの" | "わずか" | "徒歩" | "残り"
+                    ))
+                || tokens.get(index + 2).is_some_and(is_number)
+        };
+        if tokens[index - 1].surface_form != "十"
+            || tokens[index].surface_form != "分"
+            || !matches!(tokens[index + 1].surface_form.as_str(), "な" | "に")
+            || clock()
+        {
+            continue;
+        }
+        let word = tokenizer.known_token("十分", tokens[index - 1].word_position, |fields| {
+            fields[1] == "名詞" && fields[8] == "ジュウブン"
+        });
+        if let Some(word) = word {
+            tokens.splice(index - 1..=index, [word]);
+        }
+    }
+}
+
+/// ええ店 is a good shop, and no え said twice.
+fn good_in_kansai(tokenizer: &Tokenizer, tokens: &mut Vec<Token>) {
+    for index in (2..tokens.len()).rev() {
+        let noun = &tokens[index];
+        if noun.pos != "名詞"
+            || !noun.surface_form.chars().all(|c| c.is_alphanumeric())
+            || tokens[index - 2..index].iter().any(|t| t.surface_form != "え")
+        {
+            continue;
+        }
+        let good = tokenizer.known_token("ええ", tokens[index - 2].word_position, |fields| {
+            fields[1] == "形容詞" && fields[6] == "基本形"
+        });
+        if let Some(good) = good {
+            tokens.splice(index - 2..index, [good]);
+        }
+    }
+}
+
 // A written line (ぎょう) has to compete with the group noun 一行, the
 // place name 三行, the five elements 五行 and the bank counter こう.
 // Look for an ordinal, a text operation or a local cue about a document.
@@ -158,6 +207,10 @@ fn lines_of_text(before: &[Token], after: &[Token]) -> bool {
 fn ten_minutes(before: &[Token], after: &[Token]) -> bool {
     let surface = |token: Option<&Token>| token.map_or("", |t| t.surface_form.as_str()).to_string();
     let (previous, next) = (surface(before.last()), surface(after.first()));
+    // 毎日十分な睡眠 and その後十分に休む say enough. 8時十分に is a time.
+    if next == "な" || next == "に" && previous != "時" {
+        return false;
+    }
     matches!(
         previous.as_str(),
         "時" | "あと"
@@ -2820,9 +2873,13 @@ fn independent_noun(tokens: &[Token], index: usize) -> bool {
         "車" | "海" | "山" | "川" | "店" | "犬" | "花" | "水" | "声" | "話" | "服" | "歌"
         | "音" | "鏡" | "湯" | "船" | "城" | "心" | "薬" | "星" | "手" | "足" | "目" | "本"
         | "絵" | "字" | "肉" | "魚" | "茶" | "酒" | "米" | "家" | "外" | "罪" | "波" => {
+            // 2回目 and 何日目 count. その日目が覚めた has an eye.
+            let counted = index >= 2
+                && (tokens[index - 2].pos_detail_1 == "数"
+                    || matches!(tokens[index - 2].surface_form.as_str(), "何" | "数"));
             (matches!(previous.pos_detail_1.as_str(), "副詞可能" | "代名詞")
                 || previous.pos == "副詞"
-                || matches!(
+                || !(counted && tokens[index].surface_form == "目") && matches!(
                     previous.surface_form.as_str(),
                     "回" | "日" | "時" | "分" | "度" | "時間" | "日間" | "週間"
                 ))
@@ -2833,6 +2890,18 @@ fn independent_noun(tokens: &[Token], index: usize) -> bool {
         }
         _ => false,
     }
+}
+
+/// ねえお願い calls someone. ねえよ and its like say that there is none.
+fn calls_out(tokens: &[Token], index: usize) -> bool {
+    let word = |token: &Token| token.surface_form.chars().any(char::is_alphanumeric);
+    !index
+        .checked_sub(1)
+        .is_some_and(|before| word(&tokens[before]))
+        && !tokens.get(index + 1).is_some_and(|next| {
+            matches!(next.pos.as_str(), "助詞" | "助動詞")
+                || matches!(next.surface_form.as_str(), "ん" | "の" | "わけ" | "はず")
+        })
 }
 
 fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
@@ -2883,6 +2952,13 @@ fn context(tokenizer: &Tokenizer, tokens: &mut [Token]) {
                 reading.replace_range("ア".len().."アヅ".len(), "ズ");
             }
             Some(deposit)
+        } else if matches!(token.surface_form.as_str(), "ねえ" | "ねぇ" | "ねー")
+            && token.pos == "形容詞"
+            && calls_out(tokens, index)
+        {
+            tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
+                fields[1] == "感動詞"
+            })
         } else if token.pos_detail_1 == "接尾" && independent_noun(tokens, index) {
             tokenizer.known_token(&token.surface_form, token.word_position, |fields| {
                 fields[1] == "名詞" && fields[2] == "一般"

@@ -422,7 +422,9 @@
     "いける:taste": "pretty good",
     "いける:flowers": "arrange flowers",
     "いける:available": "can make it",
-    "惜しい:precious": "precious"
+    "惜しい:precious": "precious",
+    "わけ": "reason",
+    "方:plural": "plural, politely"
   },
   "adjectives": {
     "ラグい": "laggy",

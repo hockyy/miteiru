@@ -74,6 +74,7 @@ export function japaneseSubtitleHint(target: string, reading: string, pos = "", 
     return (usage ? japaneseHints.get(target + ":" + usage) : undefined) ?? counters.get(target);
   }
   if (target === "目" && pos === "名詞-接尾-一般") return "ordinal";
+  if (target === "方" && reading === "がた") return japaneseHints.get("方:plural");
   if (target === "方" && reading === "かた") {
     return japaneseHints.get(pos.startsWith("名詞-接尾") ? "方:method" : "方:person");
   }
