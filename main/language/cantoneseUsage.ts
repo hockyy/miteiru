@@ -676,8 +676,9 @@ export function separateCantoneseCompound(word: string, prev = "", next = "", af
   // 唔同 means different in 好唔同, but negates the following
   // preposition in 我唔同佢玩. Only join the clear adjective uses.
   if (word === "唔同") {
-    if (pronouns.has(next) || /^(?:意|情|阿|人哋|邊個|朋友|同事|屋企人|老細|老師)/.test(next)) return true;
-    return !(final(next) || /^(?:嘅|㗎|呀|啊|喎|咗|啦|啫|囉|啲|晒|之處|程度|種類|顏色|地方|款式)/.test(next)
+    if (next === "人" && /^(?:講|傾|玩|爭|分|比|打|夾|合|拍拖|行|食|去|住|計較|嘈|嗌)/.test(after)) return true;
+    if (pronouns.has(next) || /^(?:意(?!見|思|義|識)|情(?!況|形|節|景|緒)|阿|人哋|邊個|朋友|同事|屋企人|老細|老師)/.test(next)) return true;
+    return !(final(next) || /^(?:嘅|㗎|呀|啊|喎|咗|啦|啫|囉|啲|晒|之處|程度|種類|顏色|地方|款式|語言|類型|國家|地區|文化|領域|方面|方[式法向案]|時[間期代]|世界|背景|版本|行業|種族|族[群裔]|角度|形[式狀]|部[份分位門落]|主題|年[代齡紀]|分支|口味|物種|風格|大小|社區|媒體|原因|用途|意見|想法|諗法|睇法|做法|立場|性格|生活|層次|動物|食物|牌子|品[牌種]|公司|學校|階[段層]|系統|結果|情[況形緒]|問題|味道|尺寸|例子|季節|場[合景]|職業|語氣|讀音|材料|食材|功能|選擇|需[要求]|標準|價[錢格值]|[歌書菜衫字詞嘢款版]$|人[士物種]?$)/.test(next)
       || /^(?:好|咁|幾|真係|完全|咩|乜|有啲|好多|各有|各種|非常|太)$/.test(prev));
   }
   // 英文會話班 contains wui6 waa2. In 我會話畀你聽 the same

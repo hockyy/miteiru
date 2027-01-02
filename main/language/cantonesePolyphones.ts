@@ -268,6 +268,7 @@ const rows: Record<string, Row> = {
   腍: {cases: [], word: "nam4"},
   芡: {cases: [], word: "hin3"},
   嚫: {cases: [], word: "can1"},
+  賊: {cases: [["caak6", re("(?:反|漢|國)$")]], word: "caak2"},
   攣: {cases: [["lyun4", re("痙$")]], word: "lyun1"},
   褪: {cases: [], word: "tan3"},
   鈪: {cases: [], word: "aak2"},

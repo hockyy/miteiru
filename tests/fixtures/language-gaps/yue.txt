@@ -974,3 +974,128 @@ BB 喊 咗 成 晚 | haam3 zo2 seng4 maan5
 滑雪 好 好玩 | waat6 syut3 hou2 hou2 waan2
 跌 到 一身 瘀 | dit3 dou3 jat1 san1 jyu2
 泡 溫泉 | paau3 wan1 cyun4
+# 唔好食 and 最好食 judge a dish, or advise somebody
+啲 餸 唔 好食 | di1 sung3 m4 hou2 sik6
+你 唔好 食 呀 | nei5 m4 hou2 sik6 aa3
+唔好 食 咁 多 | m4 hou2 sik6 gam3 do1
+呢 間 餐廳 最 好食 | nei1/ni1 gaan1 caan1 teng1 zeoi3 hou2 sik6
+最好 食 多 啲 菜 | zeoi3 hou2 sik6 do1 di1 coi3
+笑話 都 唔 好笑 嘅 | siu3 waa2 dou1 m4 hou2 siu3 ge3
+細路仔 唔好 睇 | sai3 lou6 zai2 m4 hou2 tai2
+把 聲 唔 好聽 | baa2 seng1 m4 hou2 teng1
+# A common word behind 個人, 手 and 唔: 個/人數, 手機/會, 唔同/人, and who says what
+有 個 日本人 話 唔 去 | jau5 go3 jat6 bun2 jan4 waa6 m4 heoi3
+部 手機 會 自動 熄 | bou6 sau2 gei1 wui5 zi6 dung6 sik1
+個 人數 唔 啱 | go3 jan4 sou3 m4 ngaam1
+冇 人手 做 | mou5 jan4 sau2 zou6
+冇人 知 | mou5 jan4 zi1
+個 仔 好 聽話 | go3 zai2 hou2 teng1 waa6
+我 有事 先 走 | ngo5 jau5 si6 sin1 zau2
+唔同 人 有 唔同 意見 | m4 tung4 jan4 jau5 m4 tung4 ji3 gin3
+我 唔 同 人 講 | ngo5 m4 tung4 jan4 gong2
+佢 唔 同意 | keoi5 m4 tung4 ji3
+# 地 for 哋
+我地 上堂 | ngo5 dei6 soeng5 tong4
+佢 地址 係 邊 | keoi5 dei6 zi2 hai6 bin1
+# Batch 9, 101 sentences, 4 wrong on the first run
+圖書館 好 靜 | tou4 syu1 gun2 hou2 zing6
+借 書 過 咗 期 | ze3 syu1 gwo3 zo2 kei4
+罰 咗 十 蚊 | fat6 zo2 sap6 man1
+呢 本 小說 好 感人 | nei1/ni1 bun2 siu2 syut3 hou2 gam2 jan4
+睇到 第三 章 | tai2 dou3 dai6 saam1 zoeng1
+個 作者 好 出名 | go3 zok3 ze2 hou2 ceot1 meng2
+佢 寫 信 俾 我 | keoi5 se2 seon3 bei2 ngo5
+郵差 派 信 | jau4 caai1 paai3 seon3
+個 包裹 未 到 | go3 baau1 gwo2 mei6 dou3
+要 去 郵局 攞 | jiu3 heoi3 jau4 guk2 lo2
+警察 查 身份證 | ging2 caat3 caa4 san1 fan2 zing3
+佢 俾 人 偷 咗 錢包 | keoi5 bei2 jan4 tau1 zo2 cin4 baau1
+報警 啦 | bou3 ging2 laa1
+個 賊 走 甩 咗 | go3 caak2 zau2 lat1 zo2
+法庭 判 佢 坐監 | faat3 ting4 pun3 keoi5 co5 gaam1
+律師 好 貴 | leot6 si1 hou2 gwai3
+選舉 幾時 ？ | syun2 geoi2 gei2 si4
+投票 要 帶 證件 | tau4 piu3 jiu3 daai3 zing3 gin2/gin6
+物價 又 升 | mat6 gaa3 jau6 sing1
+租 又 加 | zou1 jau6 gaa1
+儲 唔 到 錢 買 樓 | cou5 m4 dou2 cin2 maai5 lau2
+股票 跌 晒 | gu2 piu3 dit3 saai3
+蝕 咗 好多 | sit6 zo2 hou2 do1
+買 六合彩 中 咗 獎 | maai5 luk6 hap6 coi2 zung3 zo2 zoeng2
+發達 喇 | faat3 daat6 laa3
+山火 燒 咗 兩 日 | saan1 fo2 siu1 zo2 loeng5 jat6
+地震 好 恐怖 | dei6 zan3 hou2 hung2 bou3
+水浸 街 | seoi2 zam3 gaai1
+斷 咗 電 | tyun5 zo2 din6
+部 升降機 壞 咗 | bou6 sing1 gong3 gei1 waai6 zo2
+困 𨋢 困 咗 半 個 鐘 | kwan3 lip1 kwan3 zo2 bun3 go3 zung1
+天台 好 曬 | tin1 toi2 hou2 saai3
+種 花 種 草 | zung3 faa1 zung3 cou2
+淋水 淋 太 多 | lam4 seoi2 lam4 taai3 do1
+隻 蚊 好 煩 | zek3 man1 hou2 faan4
+俾 蚊 咬 咗 | bei2 man1 ngaau5 zo2
+隻 狗 追 住 隻 貓 | zek3 gau2 zeoi1 zyu6 zek3 maau1
+動物園 有 熊貓 | dung6 mat6 jyun4 jau5 hung4 maau1
+隻 馬騮 偷 嘢 食 | zek3 maa5 lau1 tau1 je5 sik6
+佢 細細個 就 識 游水 | keoi5 sai3 sai3 go3 zau6 sik1 jau4 seoi2
+學 揸車 好 難 | hok6 zaa1 ce1 hou2 naan4
+考 車牌 肥佬 咗 | haau2 ce1 paai4 fei4 lou2 zo2
+泊車 泊 咗 好 耐 | paak3 ce1 paak3 zo2 hou2 noi6
+入油 好 貴 | jap6 jau2 hou2 gwai3
+條 隧道 塞車 | tiu4 seoi6 dou6 sak1 ce1
+轉 左 定 轉 右 ？ | zyun3 zo2 ding6 zyun3 jau6
+前面 有 燈位 | cin4 min6 jau5 dang1 wai2
+行 過 對面 馬路 | haang4 gwo3 deoi3 min6 maa5 lou6
+個 阿婆 跌 低 咗 | go3 aa3 po4/po2 dit3 dai1 zo2
+扶 佢 起身 | fu4 keoi5 hei2 san1
+叫 救護車 | giu3 gau3 wu6 ce1
+個 護士 好 溫柔 | go3 wu6 si6 hou2 wan1 jau4
+做 手術 要 簽名 | zou6 sau2 seot6 jiu3 cim1 meng2
+生 BB 好 痛 | saang1 hou2 tung3
+坐月 要 飲 薑醋 | co5 jyut2/jyut6 jiu3 jam2 goeng1 cou3
+滿月 酒 | mun5 jyut2/jyut6 zau2
+爺爺 九十 歲 生日 | je4 je4/je2 gau2 sap6 seoi3 saang1 jat6
+切 蛋糕 許願 | cit3 daan6 gou1 heoi2 jyun6
+收 咗 好多 禮物 | sau1 zo2 hou2 do1 lai5 mat6
+佢 鍾意 紫色 | keoi5 zung1 ji3 zi2 sik1
+染 咗 金色 頭髮 | jim5 zo2 gam1 sik1 tau4 faat3
+剪 短 啲 啦 | zin2 dyun2 di1 laa1
+化妝 化 咗 一 個 鐘 | faa3 zong1 faa3 zo2 jat1 go3 zung1
+唇膏 唔 見 咗 | seon4 gou1 m4 gin3 zo2
+件 褸 好 暖 | gin6 lau1 hou2 nyun5
+著 返 條 頸巾 | zoek3 faan1 tiu4 geng2 gan1
+雙 鞋 刮腳 | soeng1 haai4 gwaat3 goek3
+條 裙 縮水 | tiu4 kwan4 suk1 seoi2
+洗衫 唔好 用 熱水 | sai2 saam1 m4 hou2 jung6 jit6 seoi2
+熨 衫 好 麻煩 | tong3 saam1 hou2 maa4 faan4
+煮飯 唔 記得 落 水 | zyu2 faan6 m4 gei3 dak1 lok6 seoi2
+飯 燶 咗 | faan6 nung1 zo2
+加 少少 鹽 | gaa1 siu2 siu2 jim4
+太 甜 喇 | taai3 tim4 laa3
+煎 隻 蛋 | zin1 zek3 daan2
+隻 碗 好 熱 手 | zek3 wun2 hou2 jit6 sau2
+冰箱 冇 嘢 | bing1 soeng1 mou5 je5
+叫 外賣 啦 | giu3 ngoi6 maai6 laa1
+送 到 門口 | sung3 dou3 mun4 hau2
+多謝 晒 | do1 ze6 saai3
+唔使 找 | m4 sai2 zaau2
+記得 攞 單 | gei3 dak1 lo2 daan1
+電視 壞 咗 冇 得 睇 | din6 si6 waai6 zo2 mou5 dak1 tai2
+今晚 有 直播 | gam1 maan5 jau5 zik6 bo3
+主持 好 搞笑 | zyu2 ci4 hou2 gaau2 siu3
+歌手 走音 | go1 sau2 zau2 jam1
+佢 跳舞 好 勁 | keoi5 tiu3 mou5 hou2 ging6
+粉絲 排 咗 成 晚 | fan2 si1 paai4 zo2 seng4 maan5
+攞 到 簽名 | lo2 dou2 cim1 meng2
+影 咗 合照 | jing2 zo2 hap6 ziu3
+開心 到 喊 | hoi1 sam1 dou3 haam3
+隻 新 碟 出 咗 | zek3 san1 dip2 ceot1 zo2
+呢 首 歌 有 共鳴 | nei1/ni1 sau2 go1 jau5 gung6 ming4
+朝早 起身 跑步 | ziu1 zou2 hei2 san1 paau2 bou6
+跑 到 氣咳 | paau2 dou3 hei3 kat1
+去 健身室 | heoi3 gin6 san1 sat1
+瑜伽 好 放鬆 | jyu4 gaa1 hou2 fong3 sung1
+打 羽毛球 | daa2 jyu5 mou4 kau4
+佢 射 失 十二碼 | keoi5 se6 sat1 sap6 ji6 maa5
+冠軍 係 邊個 ？ | gun3 gwan1 hai6 bin1 go3
+加油 呀 大家 | gaa1 jau2 aa3 daai6 gaa1

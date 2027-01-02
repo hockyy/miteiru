@@ -358,6 +358,36 @@ function cantoneseParts(tokens: TaggedChineseWord[], i: number) {
   return cantoneseAmount(word, prev, next);
 }
 
+/** What 好 makes an adjective of: 好食 tasty, 好睇 worth seeing. */
+const pleasant = /^(?:食|飲|睇|聽|玩|笑|用|瞓|行|傾|味|受|客)$/;
+const closing = /^(?:嘅|㗎|𠸏|吓|囖|囉|喎|呀|啊|咩|吖|添|啦|喇)?$/u;
+const thing = /(?:[個隻條件本部套齣出場首間碟杯幅張啲份款種樽碗包盒把][^，。！？]{0,4}|度|嘢|戲|歌|餸|飯|湯|麵|粥|衫|書|片|劇|波|笑話|遊戲|茶|酒|餅|糖|肉|菜|魚|果)$/u;
+const people = /(?:你|我|佢|哋|大家|人|仔|女|哥|佬|友|學生|老師|阿\p{Script=Han})$/u;
+/** 唔好食 says "not tasty" of a dish and "don't eat it" to a person. 最好食 is the tastiest, and advice before an object. */
+function tasteful(tokens: TaggedChineseWord[], i: number) {
+  const word = tokens[i].s, after = tokens[i + 2]?.s ?? "";
+  if (word === "幾好" || word === "好好") return true;
+  const ends = closing.test(after) || /^[\p{P}\s]/u.test(after);
+  if (word === "最好") return ends || /^(?:係|就係|又|都)$/.test(after);
+  if (!ends) return false;
+  if (word === "都好") return true;
+  const left = (tokens.slice(Math.max(0, i - 6), i).map(({s}) => s).join("").split(/[\p{P}\s]/u).at(-1) ?? "").replace(/都$/u, "");
+  if (people.test(left) || /(?:千祈|記住|記得|請|快啲|不如|就|叫|勸|再)$/u.test(left)) return false;
+  return /^(?:嘅|㗎|𠸏)$/u.test(after) || /(?:得|覺得|真係|其實|一啲|完全|好似|又|仲)$/u.test(left) || thing.test(left);
+}
+
+/** Two words that share their characters with a commoner pair: 個人/數 is 個/人數, 手/機會 is 手機/會. */
+function cantonesePair(tokens: TaggedChineseWord[], i: number): string[] | undefined {
+  const word = tokens[i].s, next = tokens[i + 1].s, after = tokens[i + 2]?.s ?? "";
+  if (/^(?:個|啲|冇|有|一個|呢個|嗰個|每個|同|好多)人$/.test(word) && /^[數手性情氣格心體口才物權民士員質命流類材]$/.test(next)) return [word.slice(0, -1), "人" + next];
+  if (next === "機會" && /^[手相飛]$/.test(word)) return [word + "機", "會"];
+  if (/^(?:唔好|最好|幾好|好好|都好)$/.test(word) && pleasant.test(next) && tasteful(tokens, i)) return [word[0], "好" + next];
+  // 唔同人 are different people. 唔同人講 keeps it from people.
+  if (word === "唔" && next === "同人") return /^(?:講|傾|玩|爭|分|比|打|夾|合|拍拖|行|食|去|住|計較|嘈|嗌|爭執)/.test(after) ? ["唔", "同", "人"] : ["唔同", "人"];
+  if (word === "有" && next === "事先" && /^(?:走|返|去|離開|失陪|收線|唔)/.test(after)) return ["有事", "先"];
+  if (word === "好聽" && next === "話" && !/^(?:講|啲|句|幾句|嘅)$/.test(tokens[i - 1]?.s ?? "")) return ["好", "聽話"];
+}
+
 function cantoneseDate(tokens: TaggedChineseWord[], i: number) {
   const word = tokens[i].s;
   const next = tokens[i + 1].s;
@@ -446,7 +476,7 @@ export function correctChineseBoundaries(
       if (!prefixes.has(text)) break;
     }
     if (!best && lang === "yue" && tokens[i + 1] && !personal.has(tokens[i].s) && !personal.has(tokens[i + 1].s)) {
-      const parts = cantoneseDate(tokens, i);
+      const parts = cantoneseDate(tokens, i) ?? cantonesePair(tokens, i);
       if (parts && !parts.some(part => personal.has(part))) {
         best = parts;
         end = i + 1;
