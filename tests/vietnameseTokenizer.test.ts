@@ -107,6 +107,12 @@ test("other spellings move the tone mark and swap final i and y, and leave the r
   for (const word of ["quá", "hai", "toán", "ngày mai", "mua", "tôi"]) assert.deepEqual(otherSpellings(word), [], word);
 });
 
+test("another spelling of a word is found at the start of a sentence too", () => {
+  Vietnamese.dictionary = new Map([["lý do", "reason"], ["khỏe", "healthy"], ["là", "to be"]]);
+  assert.deepEqual(summarize("Lí do là").map(([origin, , meaning]) => [origin, meaning]), [["lý do", "reason"], ["là", "to be"]]);
+  assert.deepEqual(summarize("Khoẻ")[0].slice(1), ["Khoẻ", "healthy"]);
+});
+
 test("among the possible cuts the most common words win, and a plain phrase is never one word", () => {
   Vietnamese.dictionary = new Map(["câu", "chuyện", "này", "câu chuyện", "chuyện này", "của", "anh", "của anh"].map((word) => [word, word]));
   for (const [word, level] of [["câu", 6], ["chuyện", 7], ["này", 12], ["câu chuyện", 9], ["chuyện này", 7], ["của", 13], ["anh", 14]] as const) vietnameseWords.levels.set(word, level);

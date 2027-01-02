@@ -142,7 +142,7 @@ class Vietnamese {
     // still ends a word.
     const chunks = sentence.replace(/([,;:!?…”)\]]|\.{2,})(?=\p{L})/gu, "$1 ").split(/\s+/).filter(Boolean).map((raw) => {
       const [, lead, core, trail] = raw.normalize("NFC").match(/^([\p{P}\p{S}]*)(.*?)([\p{P}\p{S}]*)$/u);
-      return {raw, lead, core, trail, odd: otherSpellings(core).length > 0};
+      return {raw, lead, core, trail, odd: otherSpellings(core.toLowerCase()).length > 0};
     });
     const longest = this.dictionary instanceof VietnameseDictionary ? this.dictionary.maxSyllables : chunks.length;
     const words: Array<Map<number, string>> = [];
