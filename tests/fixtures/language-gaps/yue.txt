@@ -1219,3 +1219,109 @@ BB 喊 咗 成 晚 | haam3 zo2 seng4 maan5
 你 落 定 未 ？ | nei5 lok6 deng6 mei6
 坐定 啲 | co5 ding6 di1
 改 咗 名 | goi2 zo2 meng2
+# 撞到舊 is no name, and entries no dictionary explains fall apart into words that have a meaning
+識 到 新 同學 | sik1 dou2 san1 tung4 hok6
+遊戲 規則 好 簡單 | jau4 hei3 kwai1 zak1 hou2 gaan2 daan1 | 規則=rule
+退 一步 諗 | teoi3 jat1 bou6 nam2
+# Batch 11, 101 sentences, 1 wrong on the first run
+條 狗 成日 咬 沙發 | tiu4 gau2 seng4 jat6 ngaau5 saa1 faat3
+佢 養 咗 兩 隻 兔 | keoi5 joeng5 zo2 loeng5 zek3 tou3
+魚缸 要 換 水 | jyu4 gong1 jiu3 wun6 seoi2
+隻 龜 瞓 咗覺 | zek3 gwai1 fan3 zo2 gaau3
+天文台 掛 八號波 | tin1 man4 toi4 gwaa3 baat3 hou6 bo1
+落 狗屎 | lok6 gau2 si2
+把 遮 反 咗 | baa2 ze1 faan2 zo2
+行雷 閃電 | haang4 leoi4 sim2 din6
+聽日 回暖 | ting1 jat6 wui4 nyun5
+皮膚 好 乾 | pei4 fu1 hou2 gon1
+搽 潤膚膏 | caa4 jeon6 fu1 gou1
+嘴唇 爆拆 | zeoi2 seon4 baau3 caak3
+流 鼻血 | lau4 bei6 hyut3
+打 乞嗤 | daa2 hat1 ci1
+隔離 七 日 | gaak3 lei4 cat1 jat6
+快測 係 陰性 | faai3 cak1/caak1 hai6 jam1 sing3
+打 疫苗 | daa2 jik6 miu4
+手臂 好 痠 | sau2 bei3 hou2 syun1
+個 老人家 好 健談 | go3 lou5 jan4 gaa1 hou2 gin6 taam4
+佢 耳仔 唔 好 | keoi5 ji5 zai2 m4 hou2
+助聽器 | zo6 ting3/teng1 hei3
+坐 輪椅 | co5 leon4 ji2
+請 個 工人 照顧 | ceng2/cing2 go3 gung1 jan4 ziu3 gu3
+工人 放假 | gung1 jan4 fong3 gaa3
+今日 行 大運 | gam1 jat6 haang4 daai6 wan6
+去 黃大仙 求籤 | heoi3 wong4 daai6 sin1 kau4 cim1
+支 籤 係 上籤 | zi1 cim1 hai6 soeng6 cim1
+拜神 要 燒香 | baai3 san4 jiu3 siu1 hoeng1
+睇相 佬 好 準 | tai2 soeng3 lou2 hou2 zeon2
+星座 運程 | sing1 zo6 wan6 cing4
+我 係 獅子座 | ngo5 hai6 si1 zi2 zo6
+屬 龍 | suk6 lung4
+改 名 改 運 | goi2 meng2 goi2 wan6
+影 咗 好多 張 相 | jing2 zo2 hou2 do1 zoeng1 soeng2
+放 上 網 | fong3 soeng5 mong5
+好多 人 俾 like | hou2 do1 jan4 bei2
+限時 動態 | haan6 si4 dung6 taai3
+睇 完 刪 咗 | tai2 jyun4 saan1 zo2
+個 帳號 俾 人 盜用 | go3 zoeng3 hou6 bei2 jan4 dou6 jung6
+騙徒 好 猖狂 | pin3 tou4 hou2 coeng1 kwong4
+唔好 撳 條 link | m4 hou2 gam6 tiu4
+電訊公司 客服 | din6 seon3 gung1 si1 haak3 fuk6
+上網 好 慢 | soeng5 mong5 hou2 maan6
+轉 台 啦 | zyun3 toi4 laa1
+台 合約 未 完 | toi4 hap6 joek3 mei6 jyun4
+送 埋 耳機 | sung3 maai4 ji5 gei1
+部 平板 好 輕 | bou6 ping4 baan2 hou2 heng1/hing1
+個 鍵盤 黏 咗 | go3 gin6 pun2/pun4 nim1/zim1 zo2
+隻 滑鼠 唔 郁 | zek3 waat6 syu2 m4 juk1
+儲存 咗 未 ？ | cyu5/cou5 cyun4 zo2 mei6
+檔案 太 大 | dong2 on3 taai3 daai6
+印 兩 份 | jan3 loeng5 fan6
+釘 埋 一齊 | deng1 maai4 jat1 cai4
+過膠 | gwo3 gaau1
+用 膠紙 黐 住 | jung6 gaau1 zi2 ci1 zyu6
+剪刀 喺 櫃桶 | zin2 dou1 hai2 gwai6 tung2
+支 筆 冇 墨 | zi1 bat1 mou5 mak6
+搽 膠擦 | caa4 gaau1 caat3
+本 簿 用 晒 | bun2 bou2 jung6 saai3
+背囊 好 重 | bui3 nong4 hou2 cung5
+條 鞋帶 鬆 咗 | tiu4 haai4 daai2/daai3 sung1 zo2
+綁 緊 啲 | bong2 gan2 di1
+對 鞋 好 臭 | deoi3 haai4 hou2 cau3
+著 襪 | zoek3 mat6
+件 校服 要 燙 | gin6 haau6 fuk6 jiu3 tong3
+條 領呔 | tiu4 leng5 taai1
+領獎 | ling5/leng5 zoeng2
+上台 好 緊張 | soeng5 toi4 hou2 gan2 zoeng1
+忘記 對白 | mong4 gei3 deoi3 baak6
+觀眾 拍手 | gun1 zung3 paak3 sau2
+謝幕 | ze6 mok6
+慶祝 下 | hing3 zuk1 haa5
+去 酒吧 飲 嘢 | heoi3 zau2 baa1 jam2 je5
+撞 到 舊同學 | zong6 dou2 gau6 tung4 hok6
+佢 肥 咗 好多 | keoi5 fei4 zo2 hou2 do1
+好耐 冇 見 | hou2 noi6 mou5 gin3
+佢 移咗民 | keoi5 ji4 zo2 man4
+喺 英國 教書 | hai2 jing1 gwok3 gaau3 syu1
+過年 先 返嚟 | gwo3 nin4 sin1 faan1 lai4/lei4
+留 個 電話 | lau4 go3 din6 waa2
+得閒 約 | dak1 haan4 joek3
+時間 過 得 好 快 | si4 gaan3 gwo3 dak1 hou2 faai3
+我 老 咗 | ngo5 lou5 zo2
+有 白頭髮 | jau5 baak6 tau4 faat3
+唔好 諗 咁 多 | m4 hou2 nam2 gam3 do1
+開心 就 得 | hoi1 sam1 zau6 dak1
+平安 最 緊要 | ping4 on1 zeoi3 gan2 jiu3
+求 其 食 啲 嘢 | kau4 kei4 sik6 di1 je5
+雪櫃 有 餸 | syut3 gwai6 jau5 sung3
+解凍 先 煮 得 | gaai2 dung3 sin1 zyu2 dak1
+個 爐頭 好 油膩 | go3 lou4 tau4 hou2 jau4 nei6
+抽油煙機 好 嘈 | cau1 jau4 jin1 gei1 hou2 cou4
+開 窗 透 氣 | hoi1 coeng1 tau3 hei3
+有 陣 怪 味 | jau5 zan6 gwaai3 mei6
+係 咪 漏 煤氣 ？ | hai6 mai6 lau6 mui4 hei3
+閂 掣 先 | saan1 zai3 sin1
+打電話 俾 煤氣公司 | daa2 din6 waa2 bei2 mui4 hei3 gung1 si1
+等 人 嚟 修理 | dang2 jan4 lai4/lei4 sau1 lei5
+嚇 死 我 | haak3 sei2 ngo5
+冇事 就 好 | mou5 si6 zau6 hou2
+早啲 瞓 | zou2 di1 fan3

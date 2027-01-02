@@ -23,7 +23,7 @@ import {otherForms} from "../../main/language/cantoneseVariants";
 import {normalizeChineseEntry} from "../../main/language/chineseEntries";
 import {openLanguage, root} from "../eval/engines";
 import {spokenSource} from "./spokenSource";
-import {printRevision, readList, reviewedWords, shortenedList, writeRevision} from "./wordListRevision";
+import {printRevision, readList, reviewedWords, shortenedList, wordParts, writeRevision} from "./wordListRevision";
 
 const packs = path.join(root, "renderer/public/language-assets");
 const han = /^\p{Script=Han}+$/u;
@@ -41,7 +41,11 @@ async function main() {
   await openLanguage("yue");
   const {wanted, unwanted} = reviewedWords("cantoneseWords.txt");
   const rows = readList(path.join(packs, "cantonese/cantonese/yue.jieba.txt"));
-  const gone = rows.map(({word}) => unwanted.has(word));
+  // Longer entries no dictionary explains fall apart into words that have a meaning: 某/程度, 遊戲/規則. Places stay.
+  const explained = new Set<string>([...spokenSource.yue.entries, ...spokenSource.yue.phrases].map(({surface}) => surface));
+  for (const entry of [...entriesOf("cantonese/cantonese/cantodict.json"), ...entriesOf("mandarin/chinese/chinese.json")]) for (const form of entry.traditionalForms) for (const spelling of [form, ...otherForms(form)]) explained.add(spelling);
+  const gone = rows.map(({word, tag}) => unwanted.has(word)
+    || !wanted.has(word) && han.test(word) && Array.from(word).length > 2 && !explained.has(word) && !/^n[rst]/.test(tag) && !/[山灣圍島角涌埔坪洲環嶺坑邨]$/.test(word) && !!wordParts(word, explained));
   const {kept, cut, enough} = await shortenedList(loadAddon(defaultAddonPath(root)), rows, gone, "yue.jieba.kept.txt");
 
   const mandarin = new Map(readList(path.join(packs, "mandarin/chinese/zh.jieba.txt")).map(({word, count, tag}) => [word, {count, tag}]));

@@ -731,7 +731,15 @@ impl Tokenizer {
             {
                 continue;
             }
-            if length == 2 && self.part(&text[start..start + first.len_utf8()]) != b'R' {
+            let surname = self.part(&text[start..start + first.len_utf8()]) == b'R';
+            // 撞到舊同學 is no name: a verb and its complement stand in front.
+            if !surname
+                && (length == 2
+                    || word
+                        .chars()
+                        .nth(1)
+                        .is_some_and(|letter| "到完晒埋見见住返個个位啲".contains(letter)))
+            {
                 continue;
             }
             let middle = characters[position + 2].0;
@@ -1327,6 +1335,8 @@ mod tests {
         .unwrap();
         assert_eq!(tokenizer.cut("汪聿新先生", true), ["汪聿新", "先生"]);
         assert_eq!(tokenizer.cut("貴公司老師", true), ["貴", "公司", "老師"]);
+        assert_eq!(tokenizer.cut("撞到新老師", true).last(), Some(&"老師"));
+        assert!(!tokenizer.cut("撞到新老師", true).contains(&"撞到新"));
     }
 
     #[test]
