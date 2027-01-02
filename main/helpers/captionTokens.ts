@@ -40,7 +40,7 @@ function annotate(language: ToolLanguage, token: NativeToken, span: Span) {
   if (token.userDictionaryId || token.userDictionarySource || token.userDictionaryMeaning) return;
   const reading = field(language === "ja" ? token.hiragana : language === "yue" ? token.jyutping
     : language === "vi" ? undefined : token.pinyin);
-  const base = field(language === "ja" ? token.basicForm : language === "vi" ? token.origin : undefined);
+  const base = field(language === "ja" || language === "yue" ? token.basicForm : language === "vi" ? token.origin : undefined);
   const pos = field(language === "ja" ? token.pos : token.part);
   if (reading && reading !== span.text) span.reading = reading;
   if (base && base !== span.text) span.base = base;

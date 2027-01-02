@@ -4,7 +4,7 @@ import {limiter} from "../helpers/limiter";
 import {parseSubtitleCues} from "../helpers/subtitleParser";
 import {type CaptionTrack, chooseCaptions, describeTracks} from "./captionChoice";
 import {errorMessage, ToolError} from "./protocol";
-import {computeCoverage, readingDiffers, wordKey} from "./videoCoverage";
+import {computeCoverage, readingDiffers, savedKey, wordKey} from "./videoCoverage";
 import {parseYoutubeSearch, type SearchDuration, youtubeSearchUrl} from "./youtubeSearch";
 import {createLanguageTools, type LanguageToolDeps} from "./languageTools";
 import {isToolLanguage, toolLanguageInfo, type ToolLanguage} from "../language/languages";
@@ -539,6 +539,7 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
     if (typeof args.text !== "string") throw new ToolError("Missing argument: text");
     const language = await ensureLanguageLoaded();
     const [tokens, saved] = await Promise.all([deps.analyze(String(args.text)), deps.savedWords(language.code)]);
+    const isSaved = (word: string) => Object.prototype.hasOwnProperty.call(saved, word);
     const words = tokens.filter((token) => hasLetterOrDigit(token?.origin)).map((token) => {
       const key = wordKey(token);
       const reading = trimmed(language.code === "ja" ? token.hiragana : language.code === "zh-CN" ? token.pinyin
@@ -551,7 +552,7 @@ export const createMiteiruTools = (deps: MiteiruToolDeps): MiteiruTools => {
         ...(reading && readingDiffers(token.origin, reading) ? {reading} : {}),
         ...(meaning ? {meaning} : {}),
         ...(pos ? {pos} : {}),
-        level: levelName(Object.prototype.hasOwnProperty.call(saved, key) ? saved[key]?.level : undefined)
+        level: levelName(saved[savedKey(token, isSaved)]?.level)
       };
     });
     return {language: languageSummary(language), words};

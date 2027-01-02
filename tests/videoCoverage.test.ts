@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {computeCoverage, isCountedWord, readingDiffers, wordKey} from "../main/mcp/videoCoverage";
+import {computeCoverage, isCountedWord, readingDiffers, savedKey, wordKey} from "../main/mcp/videoCoverage";
 
 const ja = (origin: string, pos = "名詞", extra: Record<string, unknown> = {}) => ({
   origin,
@@ -19,6 +19,20 @@ test("wordKey is the dictionary form when it is a real one, else the text", () =
   assert.equal(wordKey({origin: "ググる", basicForm: "*"}), "ググる");
   assert.equal(wordKey({origin: "猫", basicForm: ""}), "猫");
   assert.equal(wordKey({origin: "你好"}), "你好");
+});
+
+test("a word saved in simplified Cantonese counts under both spellings", () => {
+  const where = {origin: "边度", basicForm: "邊度", jyutping: "bin1 dou6"};
+  const saved = (...words: string[]) => (word: string) => words.includes(word);
+  assert.equal(savedKey(where, saved("边度")), "边度");
+  assert.equal(savedKey(where, saved("邊度")), "邊度");
+  assert.equal(savedKey(where, saved("边度", "邊度")), "邊度");
+  assert.equal(savedKey(where, saved()), "邊度");
+  // 左 typed for 咗 is not the learner's 左 "left", and 食べた is saved as 食べる.
+  assert.equal(savedKey({origin: "左", basicForm: "咗", jyutping: "zo2"}, saved("左")), "咗");
+  assert.equal(savedKey({origin: "食べた", basicForm: "食べる"}, saved("食べた")), "食べる");
+  const line = [[{...where, part: "r"}]];
+  assert.equal(computeCoverage(line, {边度: {level: 2}}, 1).coverage.known, 100);
 });
 
 test("function words and punctuation are not counted words", () => {

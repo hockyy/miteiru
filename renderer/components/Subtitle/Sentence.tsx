@@ -175,6 +175,8 @@ interface SentenceParam {
   /** A phrase spanning multiple buttons supplies the single meaning row. */
   sharedMeaning?: boolean,
   basicForm?: string,
+  /** The form the word is saved under, when that isn't the basic form. */
+  savedForm?: string,
   getLearningStateClass?: any,
   changeLearningState?: any,
   pinyin?: string[],
@@ -350,11 +352,16 @@ export const ChineseSentence = ({
   subtitleStyling,
   spokenTones,
   hskLevel,
+  basicForm = '',
+  savedForm = '',
   wordMeaning = '',
   sharedMeaning = false,
   changeLearningState = () => '',
   getLearningStateClass = () => ''
 }: SentenceParam) => {
+  // 左 typed for 咗 opens 咗, as 食べた opens 食べる. Shift-click opens what was typed.
+  const word = basicForm || origin;
+  const saved = savedForm || word;
   const handleChange = useCallback((pressedString) => {
     writeClipboardText(pressedString);
     setMeaning(pressedString)
@@ -364,20 +371,20 @@ export const ChineseSentence = ({
   useEffect(() => {
     if (!getLearningStateClass) return;
     setLearningClassName(() => {
-      if (subtitleStyling.learning) return getLearningStateClass(origin);
+      if (subtitleStyling.learning) return getLearningStateClass(saved);
       return '';
     })
-  }, [subtitleStyling, origin, getLearningStateClass]);
+  }, [subtitleStyling, saved, getLearningStateClass]);
 
-  const handleClick = useCallback(() => {
-    handleChange(origin);
-  }, [handleChange, origin]);
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    handleChange(e.shiftKey ? origin : word);
+  }, [handleChange, origin, word]);
 
   const handleRightClick = useCallback((e: React.MouseEvent) => {
     // Right-click saves the word; the webview's own menu would open on top of that.
     e.preventDefault();
-    changeLearningState(origin);
-  }, [changeLearningState, origin]);
+    changeLearningState(saved);
+  }, [changeLearningState, saved]);
 
   useEffect(() => {
     // Check if this is Vietnamese (no jyutping/pinyin but has separation)

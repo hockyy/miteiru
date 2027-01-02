@@ -12,7 +12,7 @@ import type {DictionaryDb} from "../dictionary/levelDictionary";
 import {joinCantoneseSpoken, joinMandarinSpoken} from "../helpers/spokenTokens";
 import {correctChineseBoundaries} from "../helpers/chineseBoundaries";
 import {convertOpencc} from "#miteiru/opencc";
-import {asTyped, isSimplified, usualCantonese} from "../language/cantoneseSpelling";
+import {asTyped, isSimplified, keepOwnWords, usualCantonese} from "../language/cantoneseSpelling";
 
 
 export interface JyutpingResult {
@@ -26,11 +26,11 @@ export interface JyutpingResult {
 
 export type ChineseLanguageCode = "zh-CN" | "yue";
 
-/** A line in Traditional characters, one for one, so that every token can show what was typed. */
-const inTraditional = async (line: string): Promise<string> => {
+/** A line in Traditional characters, one for one, so that every token can show what was typed. The learner's words stay. */
+const inTraditional = async (line: string, own: Iterable<string>): Promise<string> => {
   if (!isSimplified(line)) return line;
   const [converted] = await convertOpencc("s2hk", [line]);
-  return converted.length === line.length ? converted : line;
+  return converted.length === line.length ? keepOwnWords(converted, line, own) : line;
 };
 
 /**
@@ -142,7 +142,7 @@ export class ChineseEngine {
   getJyutpingForSentence(sentence: string, toneType: string): Promise<JyutpingResult[]> {
     return Promise.resolve().then(async () => {
       const entries = await this.updateUserWords();
-      const line = this.languageCode === "yue" ? usualCantonese(await inTraditional(sentence), entries.keys()) : sentence;
+      const line = this.languageCode === "yue" ? usualCantonese(await inTraditional(sentence, entries.keys()), entries.keys()) : sentence;
       const segments = correctChineseBoundaries(await this.jieba.cutTagged(line), "yue", entries);
       const result: JyutpingResult[] = [];
 

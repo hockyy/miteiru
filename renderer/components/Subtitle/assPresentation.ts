@@ -1,6 +1,6 @@
 import type {CSSProperties} from "react";
 import type {AssEvent, AssScript, AssStyle} from "../../../main/helpers/assSubtitles";
-import {getSubtitleTokenPresentation} from "./subtitleLanguageSupport";
+import {wordKey} from "../../../main/mcp/videoCoverage";
 
 export interface AssWord {
   start: number;
@@ -36,8 +36,8 @@ export function assWords(text: string, content: string | any[], language: string
       if (start < 0) continue;
       fillGap(cursor, start);
       const end = start + origin.length;
-      const form = getSubtitleTokenPresentation(token).sentenceKind === "japanese" && token.basicForm;
-      words.push({start, end, surface: origin, lookup: form && form !== "*" ? form : origin});
+      // 食べる for 食べた, and 咗 for a 左 typed for its sound.
+      words.push({start, end, surface: origin, lookup: language === "zh-CN" ? origin : wordKey(token)});
       cursor = end;
     }
   }

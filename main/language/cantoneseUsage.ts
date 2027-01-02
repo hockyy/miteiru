@@ -7,6 +7,8 @@ import {cantoneseReach} from "./cantoneseReach";
 // separately selectable, and send only a bounded sense key to the gloss cache.
 const variants = {
   low: {word: "低", hint: "low"},
+  meeting: {word: "會", hint: "meeting"},
+  club: {word: "會", hint: "association"},
   knowPerson: {word: "識", hint: "know"},
   clutchRound: {word: "殘局", hint: "clutch round"},
   chessEndgame: {word: "殘局", hint: "endgame"},
@@ -792,7 +794,7 @@ function nameAndTitle(tokens: readonly {origin: string}[], start: number) {
     || /^(?:買|訂|揀|約|留|拎|打|畀|俾|帶|問|講|覆|寄|交|搵)咗/.test(next + (tokens[start + 3]?.origin ?? ""));
 }
 
-export function cantoneseUsage(written: readonly {origin: string; part?: string; basicForm?: string}[], index: number): Variant | undefined {
+export function cantoneseUsage(written: readonly {origin: string; part?: string; basicForm?: string; jyutping?: string}[], index: number): Variant | undefined {
   const tokens = asUsual(written);
   const word = tokens[index]?.origin;
   const previous = tokens[index - 1]?.origin ?? "";
@@ -1433,7 +1435,8 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       break;
     case "唔":
       if (previous.length === 1 && /^\p{Script=Han}$/u.test(previous) && previous !== "唔" &&
-          (previous === next || questionEcho(previous, next) || previous === "得" && next === "得閒" || previous === "記" && next === "記得"
+          // 做唔做得嚟 and 考唔考到 ask as well.
+          (previous === next || next.length > 1 && next.startsWith(previous) && !/^(?:[我你佢人]|得意$|會議$)/.test(next) || questionEcho(previous, next) || previous === "得" && next === "得閒" || previous === "記" && next === "記得"
             || previous === "好" && /^好[食睇聽玩]$/.test(next))) return "either";
       break;
     case "收到":
@@ -1523,6 +1526,10 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       )) return "sleep";
       break;
     }
+    case "會":
+      // Its reading tells it from 會 that says what will be.
+      if (tokens[index].jyutping !== "wui2") break;
+      return /(?:學生|同學|業主|家長|校友|宿生|股東|粉絲|歌迷|影迷|歌友|後援|居民|記者|工|商|協|教|球|宗親|福利|慈善|同鄉|互助)$/.test(previous) ? "club" : "meeting";
     case "女":
       // Several terms for people can follow the classifier too. 女 in
       // 我個女同學 modifies 同學, while 我個女 is a kinship term.
@@ -1591,7 +1598,7 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       // In 佢係老師嚟㗎 the speaker identifies a person. Keep the motion
       // verb intact in 佢幾時嚟㗎 and 我朋友嚟咗.
       if (/^(?:㗎|嘅|架)$/.test(next) && (/^(?:邊個|乜嘢|咩人|乜人)$/.test(previous)
-          || (/^(?:人|好人|壞人|[香港中美英日法台灣澳門]+人|朋友|同事|同學|老師|醫生|學生|老闆|屋企人|哥哥|姐姐|阿媽|阿爸|男朋友|女朋友)$/.test(previous)
+          || (/^(?:人|[大好壞男女老工病普通]+人|[香港中美英日法台灣澳門]+人|朋友|同事|同學|老師|醫生|學生|老闆|屋企人|哥哥|姐姐|阿媽|阿爸|男朋友|女朋友)$/.test(previous)
             && /(?:係|咩|乜|邊個|嘅)[^，。！？,!?]*$/.test(tokens.slice(Math.max(0, index - 6), index).map(t => t.origin).join(""))))) return "identify";
       break;
     case "要":
@@ -1799,7 +1806,10 @@ export function cantoneseUsage(written: readonly {origin: string; part?: string;
       break;
     case "泊": if (transport.test(previous) || transport.test(next) || /^(喺|位|咗)$/.test(next)
       || next === "好" && transport.test(tokens[index + 2]?.origin ?? "")) return "park"; break;
-    case "架": if (transport.test(next) || devices.test(next)) return "vehicle"; break;
+    case "架":
+      // 我架車, 買咗架新嘅 and 呢架 count one. 個架 is a rack.
+      if (next && /^[\p{Script=Han}A-Za-z]/u.test(next) && !/^(?:個|嘅)$|(?:層|貨|書|衫|麵包|花|鞋|擔|酒|碗|腳|支|鐵|木|眼鏡|報紙|雜誌|行李|晾|置物|展示)$/.test(previous) || /^(?:呢|嗰|邊|幾|每|第?[一二兩三四五六七八九十百]+)$/.test(previous)) return "vehicle";
+      break;
     case "班": if (transport.test(next) || next === "機") return "service"; break;
     case "部": if (devices.test(next) || /^(戲|電影|小說|作品)$/.test(next)) return "device"; break;
     case "機":
@@ -2019,12 +2029,12 @@ export function cantoneseVariant(word: string, usage?: string): {hint: string; r
 
 // Lookups by spelling have no cursor position. If two occurrences need
 // different senses, retain the pack order and let the user choose.
-export function lineUsage(tokens: readonly {origin: string; part?: string; userDictionaryId?: string; userDictionarySource?: string;
+export function lineUsage(tokens: readonly {origin: string; basicForm?: string; part?: string; userDictionaryId?: string; userDictionarySource?: string;
   userDictionaryMeaning?: string; contextMeaning?: string; aiRetokenized?: boolean}[] | undefined, word: string) {
   if (!tokens || !word || word.length > 3) return;
   let found: Variant | undefined;
   for (const [i, token] of tokens.entries()) {
-    if (token.origin !== word) continue;
+    if ((token.basicForm || token.origin) !== word) continue;
     if (token.userDictionaryId || token.userDictionarySource || token.userDictionaryMeaning !== undefined ||
         token.contextMeaning !== undefined || token.aiRetokenized) return;
     const usage = cantoneseUsage(tokens, i);
@@ -2037,6 +2047,7 @@ export function lineUsage(tokens: readonly {origin: string; part?: string; userD
 // Identify the relevant CantoDict entry by its sense rather than an ID
 // which may change when the learner installs a newer language pack.
 const usageSenses: Partial<Record<Variant, RegExp>> = {
+  meeting: /meeting|conference/i, club: /club|society/i,
   clutchRound: /closing stage of a round|clutch round/i,
   chessEndgame: /chess|endgame/i,
   aftermath: /aftermath/i,
